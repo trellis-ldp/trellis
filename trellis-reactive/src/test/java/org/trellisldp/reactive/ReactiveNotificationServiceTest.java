@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 
-import io.smallrye.config.inject.ConfigProducer;
+import io.smallrye.config.inject.ConfigExtension;
 import io.smallrye.reactive.messaging.providers.MediatorFactory;
 import io.smallrye.reactive.messaging.providers.connectors.WorkerPoolRegistry;
 import io.smallrye.reactive.messaging.providers.extension.HealthCenter;
@@ -72,9 +72,8 @@ class ReactiveNotificationServiceTest {
                                            ReactiveNotificationService.class,
                                            WorkerPoolRegistry.class,
                                            Wiring.class,
-                                           DefaultNotificationSerializationService.class,
-                                           ConfigProducer.class)
-                                       .extensions(new ReactiveMessagingExtension()));
+                                           DefaultNotificationSerializationService.class)
+                                       .extensions(new ConfigExtension(), new ReactiveMessagingExtension()));
 
     @Inject
     private TestCollector collector;

@@ -25,7 +25,7 @@ import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
 import static org.apache.jena.commonsrdf.JenaCommonsRDF.fromJena;
 import static org.apache.jena.graph.GraphMemFactory.createDefaultGraph;
 import static org.apache.jena.graph.NodeFactory.createBlankNode;
-import static org.apache.jena.graph.NodeFactory.createLiteral;
+import static org.apache.jena.graph.NodeFactory.createLiteralString;
 import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.apache.jena.graph.Triple.create;
 import static org.apache.jena.vocabulary.DCTerms.spatial;
@@ -565,7 +565,7 @@ class JenaIOServiceTest {
     static Stream<Triple> getTriples() {
         final Node sub = createURI(identifier);
         return of(
-                create(sub, title.asNode(), createLiteral("A title")),
+                create(sub, title.asNode(), createLiteralString("A title")),
                 create(sub, spatial.asNode(), createURI("http://sws.geonames.org/4929022/")),
                 create(sub, type, Text.asNode()))
             .map(JenaCommonsRDF::fromJena);
@@ -575,9 +575,9 @@ class JenaIOServiceTest {
         final Node sub = createURI(identifier);
         final Node bn = createBlankNode();
         return of(
-                create(sub, title.asNode(), createLiteral("A title")),
+                create(sub, title.asNode(), createLiteralString("A title")),
                 create(sub, subject.asNode(), bn),
-                create(bn, title.asNode(), createLiteral("Other title")),
+                create(bn, title.asNode(), createLiteralString("Other title")),
                 create(sub, spatial.asNode(), createURI("http://sws.geonames.org/4929022/")),
                 create(sub, type, Text.asNode()))
             .map(JenaCommonsRDF::fromJena);

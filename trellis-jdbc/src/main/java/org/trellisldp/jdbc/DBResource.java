@@ -404,7 +404,7 @@ public class DBResource implements Resource {
         final Model model = createDefaultModel();
         jdbi.withHandle(handle -> handle.select(query, data.getId(), extensions.get(graphName))
                 .map((rs, ctx) -> rs.getString("data")).findFirst())
-            .ifPresent(triples -> RDFParser.fromString(triples).lang(NTRIPLES).parse(model));
+            .ifPresent(triples -> RDFParser.fromString(triples, NTRIPLES).parse(model));
         return fromJena(model.getGraph()).stream().map(triple -> rdf.createQuad(graphName, triple.getSubject(),
                     triple.getPredicate(), triple.getObject())).map(Quad.class::cast);
     }

@@ -18,7 +18,7 @@ package org.trellisldp.app;
 import static java.util.stream.StreamSupport.stream;
 import static org.junit.jupiter.api.Assertions.*;
 
-import io.smallrye.config.inject.ConfigProducer;
+import io.smallrye.config.inject.ConfigExtension;
 
 import jakarta.inject.Inject;
 
@@ -43,7 +43,6 @@ class CDIServiceBundlerTest {
     @WeldSetup
     private WeldInitiator weld = WeldInitiator.of(WeldInitiator.createWeld()
                                        .beanClasses(
-                                           ConfigProducer.class,
                                            BaseServiceBundler.class,
                                            CDIConstraintServices.class,
                                            DefaultIdentifierService.class,
@@ -57,7 +56,8 @@ class CDIServiceBundlerTest {
                                            TestServices.class)
                                        .alternatives(
                                            DefaultTimemapGenerator.class,
-                                           FileMementoService.class));
+                                           FileMementoService.class)
+                                       .extensions(new ConfigExtension()));
 
     @Inject
     private ServiceBundler serviceBundler;

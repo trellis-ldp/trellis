@@ -46,7 +46,7 @@ public interface ResourceService extends RetrievalService<Resource> {
      * the {@link CompletionStage} will complete exceptionally and can be handled with
      * {@link CompletionStage#handle}, {@link CompletionStage#exceptionally} or similar methods.
      */
-    default CompletionStage<Void> create(Metadata metadata, Dataset dataset) {
+    default CompletionStage<Void> create(final Metadata metadata, final Dataset dataset) {
         return replace(metadata, dataset);
     }
 

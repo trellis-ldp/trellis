@@ -18,7 +18,7 @@ package org.trellisldp.rdfa;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.stream.Stream.of;
 import static org.apache.jena.graph.NodeFactory.createBlankNode;
-import static org.apache.jena.graph.NodeFactory.createLiteral;
+import static org.apache.jena.graph.NodeFactory.createLiteralString;
 import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.apache.jena.graph.Triple.create;
 import static org.junit.jupiter.api.Assertions.*;
@@ -207,9 +207,9 @@ class DefaultRdfaWriterServiceTest {
         final Node sub = createURI("trellis:data/resource");
         final Node bn = createBlankNode();
         return of(
-                create(sub, DCTerms.title.asNode(), createLiteral("A title")),
+                create(sub, DCTerms.title.asNode(), createLiteralString("A title")),
                 create(sub, DCTerms.subject.asNode(), bn),
-                create(bn, DCTerms.title.asNode(), createLiteral("Other title")),
+                create(bn, DCTerms.title.asNode(), createLiteralString("Other title")),
                 create(sub, DCTerms.spatial.asNode(), createURI("http://sws.geonames.org/4929022/")),
                 create(sub, DCTerms.spatial.asNode(), createURI("http://sws.geonames.org/4929023/")),
                 create(sub, DCTerms.spatial.asNode(), createURI("http://sws.geonames.org/4929024/")),

@@ -21,6 +21,7 @@ module org.trellisldp.http {
     requires org.trellisldp.vocabulary;
 
     requires org.apache.commons.codec;
+    requires org.apache.commons.lang3;
     requires org.apache.commons.rdf.api;
     requires org.slf4j;
 
@@ -31,5 +32,5 @@ module org.trellisldp.http {
     requires jakarta.xml.bind;
     requires microprofile.config.api;
     requires microprofile.metrics.api;
-    requires microprofile.openapi.api;
+    requires org.eclipse.microprofile.openapi;
 }

@@ -18,7 +18,7 @@ package org.trellisldp.cdi;
 import static java.util.stream.StreamSupport.stream;
 import static org.junit.jupiter.api.Assertions.*;
 
-import io.smallrye.config.inject.ConfigProducer;
+import io.smallrye.config.inject.ConfigExtension;
 
 import jakarta.inject.Inject;
 
@@ -37,10 +37,10 @@ class CDIConstraintServicesTest {
     @WeldSetup
     private WeldInitiator weld = WeldInitiator.of(WeldInitiator.createWeld()
                                        .beanClasses(
-                                           ConfigProducer.class,
                                            DefaultIdentifierService.class,
                                            CDIConstraintServices.class,
-                                           LdpConstraintService.class));
+                                           LdpConstraintService.class)
+                                       .extensions(new ConfigExtension()));
 
     @Inject
     private ConstraintServices constraintServices;
