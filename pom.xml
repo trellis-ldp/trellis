@@ -635,7 +635,7 @@
             <id>aggregate</id>
             <inherited>false</inherited>
             <configuration>
-                <skippedModules>trellis-test,trellis-quarkus,trellis-openliberty</skippedModules>
+                <skippedModules>trellis-test,trellis-quarkus</skippedModules>
             </configuration>
             <reports>
               <report>aggregate</report>

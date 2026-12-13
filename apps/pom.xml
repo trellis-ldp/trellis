@@ -22,7 +22,6 @@
 
   <modules>
       <module>quarkus</module>
-      <module>openliberty</module>
   </modules>
 
   <build>
