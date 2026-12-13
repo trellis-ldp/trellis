@@ -16,7 +16,7 @@
 package org.trellisldp.quarkus;
 
 import static com.google.common.cache.CacheBuilder.newBuilder;
-import static java.util.concurrent.TimeUnit.HOURS;
+import static java.time.Duration.ofHours;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -45,7 +45,7 @@ class ProfileCache implements CacheService<String, String> {
 
     @PostConstruct
     void initialize() {
-        cache = new TrellisCache<>(newBuilder().maximumSize(size).expireAfterWrite(expire, HOURS).build());
+        cache = new TrellisCache<>(newBuilder().maximumSize(size).expireAfterWrite(ofHours(expire)).build());
     }
 
     @Override

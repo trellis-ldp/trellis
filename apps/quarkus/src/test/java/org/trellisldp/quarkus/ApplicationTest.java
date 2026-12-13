@@ -65,6 +65,24 @@ class ApplicationTest {
     }
 
     @Test
+    void corsPreflight() {
+        given().header("Origin", "https://app.example.com")
+            .header("Access-Control-Request-Method", "PUT")
+            .header("Access-Control-Request-Headers", "Content-Type,Link")
+            .when().options("/").then().assertThat()
+            .statusCode(200)
+            .header("Access-Control-Allow-Origin", "https://app.example.com");
+    }
+
+    @Test
+    void corsExposedHeaders() {
+        final String exposed = given().header("Origin", "https://app.example.com").when().get("/")
+            .getHeader("Access-Control-Expose-Headers");
+        assertNotNull(exposed, "Missing Access-Control-Expose-Headers!");
+        assertTrue(exposed.contains("Link"), "Link header is not exposed!");
+    }
+
+    @Test
     void rootResourceBody() {
         final String body = get("/").getBody().asString();
         assertTrue(body.contains("ldp:BasicContainer"));
