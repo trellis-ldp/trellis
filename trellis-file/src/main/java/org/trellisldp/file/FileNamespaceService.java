@@ -97,8 +97,8 @@ public class FileNamespaceService implements NamespaceService {
         if (file.exists()) {
             try {
                 Optional.ofNullable(MAPPER.readTree(new File(filePath)))
-                    .filter(JsonNode::isObject).map(JsonNode::fields).ifPresent(fields ->
-                        fields.forEachRemaining(node -> {
+                    .filter(JsonNode::isObject).map(JsonNode::properties).ifPresent(fields ->
+                        fields.forEach(node -> {
                             final JsonNode value = node.getValue();
                             if (value.isTextual()) {
                                 namespaces.put(node.getKey(), value.textValue());

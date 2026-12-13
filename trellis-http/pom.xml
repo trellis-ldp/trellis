@@ -191,6 +191,7 @@
             <argLine>
                 ${surefire.jacoco.args}
                 --add-opens java.base/java.net=ALL-UNNAMED
+                -XX:+EnableDynamicAgentLoading
             </argLine>
         </configuration>
       </plugin>

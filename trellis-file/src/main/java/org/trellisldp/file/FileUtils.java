@@ -213,7 +213,7 @@ public final class FileUtils {
             throws IOException {
         final long skipped = stream.skip(from);
         LOGGER.debug("Skipped {} bytes", skipped);
-        return new BoundedInputStream(stream, (long) to - from);
+        return BoundedInputStream.builder().setInputStream(stream).setMaxCount((long) to - from).get();
     }
 
     /**

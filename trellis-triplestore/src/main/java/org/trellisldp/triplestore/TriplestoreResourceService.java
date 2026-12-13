@@ -239,18 +239,18 @@ public class TriplestoreResourceService implements ResourceService {
         dataset.add(PreferServerManaged, identifier, DC.modified, time);
 
         final UpdateRequest req = new UpdateRequest();
-        req.add(new UpdateDeleteWhere(new QuadAcc(singletonList(new Quad(toJena(identifier), SUBJECT, PREDICATE,
+        req.add(new UpdateDeleteWhere(new QuadAcc(singletonList(Quad.create(toJena(identifier), SUBJECT, PREDICATE,
                                 OBJECT)))));
         extensions.forEach((ext, graph) ->
-            req.add(new UpdateDeleteWhere(new QuadAcc(singletonList(new Quad(
+            req.add(new UpdateDeleteWhere(new QuadAcc(singletonList(Quad.create(
                                 getExtIRI(identifier, ext), SUBJECT, PREDICATE, OBJECT))))));
 
         req.add(new UpdateDeleteWhere(new QuadAcc(asList(
-                            new Quad(toJena(PreferServerManaged), toJena(identifier), toJena(type),
+                            Quad.create(toJena(PreferServerManaged), toJena(identifier), toJena(type),
                                 toJena(LDP.NonRDFSource)),
-                            new Quad(toJena(PreferServerManaged), toJena(identifier), toJena(DC.hasPart), SUBJECT),
-                            new Quad(toJena(PreferServerManaged), SUBJECT, PREDICATE, OBJECT)))));
-        req.add(new UpdateDeleteWhere(new QuadAcc(singletonList(new Quad(toJena(PreferServerManaged),
+                            Quad.create(toJena(PreferServerManaged), toJena(identifier), toJena(DC.hasPart), SUBJECT),
+                            Quad.create(toJena(PreferServerManaged), SUBJECT, PREDICATE, OBJECT)))));
+        req.add(new UpdateDeleteWhere(new QuadAcc(singletonList(Quad.create(toJena(PreferServerManaged),
                                 toJena(identifier), PREDICATE, OBJECT)))));
 
         final QuadDataAcc sink = new QuadDataAcc(synchronizedList(new ArrayList<>()));
@@ -261,12 +261,12 @@ public class TriplestoreResourceService implements ResourceService {
             dataset.stream().filter(q -> q.getGraphName().filter(PreferServerManaged::equals).isPresent())
                     .map(JenaCommonsRDF::toJena).forEach(sink::addQuad);
             dataset.getGraph(PreferUserManaged).ifPresent(g -> g.stream()
-                    .map(t -> new Quad(toJena(identifier), toJena(t))).forEach(sink::addQuad));
+                    .map(t -> Quad.create(toJena(identifier), toJena(t))).forEach(sink::addQuad));
             dataset.getGraph(PreferAudit).ifPresent(g -> g.stream()
-                    .map(t -> new Quad(getExtIRI(identifier, "audit"), toJena(t))).forEach(sink::addQuad));
+                    .map(t -> Quad.create(getExtIRI(identifier, "audit"), toJena(t))).forEach(sink::addQuad));
             extensions.forEach((ext, graph) ->
                     dataset.getGraph(graph).ifPresent(g -> g.stream()
-                        .map(t -> new Quad(getExtIRI(identifier, ext), toJena(t))).forEach(sink::addQuad)));
+                        .map(t -> Quad.create(getExtIRI(identifier, ext), toJena(t))).forEach(sink::addQuad)));
         }
         req.add(new UpdateDataInsert(sink));
 
@@ -355,18 +355,21 @@ public class TriplestoreResourceService implements ResourceService {
             final UpdateRequest update = new UpdateRequest();
 
             final QuadDataAcc sink = new QuadDataAcc();
-            sink.addQuad(new Quad(toJena(PreferServerManaged), triple(toJena(root), toJena(type),
+            sink.addQuad(Quad.create(toJena(PreferServerManaged), triple(toJena(root), toJena(type),
                             toJena(LDP.BasicContainer))));
-            sink.addQuad(new Quad(toJena(PreferServerManaged), triple(toJena(root), toJena(DC.modified),
+            sink.addQuad(Quad.create(toJena(PreferServerManaged), triple(toJena(root), toJena(DC.modified),
                             toJena(time))));
 
-            sink.addQuad(new Quad(getExtIRI(root, ACL_EXT), triple(toJena(auth), toJena(ACL.mode), toJena(ACL.Read))));
-            sink.addQuad(new Quad(getExtIRI(root, ACL_EXT), triple(toJena(auth), toJena(ACL.mode), toJena(ACL.Write))));
-            sink.addQuad(new Quad(getExtIRI(root, ACL_EXT), triple(toJena(auth), toJena(ACL.mode),
+            sink.addQuad(Quad.create(getExtIRI(root, ACL_EXT), triple(toJena(auth), toJena(ACL.mode),
+                            toJena(ACL.Read))));
+            sink.addQuad(Quad.create(getExtIRI(root, ACL_EXT), triple(toJena(auth), toJena(ACL.mode),
+                            toJena(ACL.Write))));
+            sink.addQuad(Quad.create(getExtIRI(root, ACL_EXT), triple(toJena(auth), toJena(ACL.mode),
                             toJena(ACL.Control))));
-            sink.addQuad(new Quad(getExtIRI(root, ACL_EXT), triple(toJena(auth), toJena(ACL.agentClass),
+            sink.addQuad(Quad.create(getExtIRI(root, ACL_EXT), triple(toJena(auth), toJena(ACL.agentClass),
                             toJena(FOAF.Agent))));
-            sink.addQuad(new Quad(getExtIRI(root, ACL_EXT), triple(toJena(auth), toJena(ACL.accessTo), toJena(root))));
+            sink.addQuad(Quad.create(getExtIRI(root, ACL_EXT), triple(toJena(auth), toJena(ACL.accessTo),
+                            toJena(root))));
 
             update.add(new UpdateDataInsert(sink));
             rdfConnection.update(update);

@@ -46,6 +46,9 @@
     <!-- tooling -->
     <checkstyle.tool.version>14.5.0</checkstyle.tool.version>
 
+    <!-- set by plugins such as Quarkus; referenced as @{argLine} by surefire and failsafe -->
+    <argLine></argLine>
+
     <!-- sonar -->
     <sonar.coverage.jacoco.xmlReportPaths>${maven.multiModuleProjectDirectory}/report/target/site/jacoco-merged/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
     <sonar.projectKey>trellis-ldp_trellis</sonar.projectKey>
@@ -246,7 +249,7 @@
           <artifactId>maven-surefire-plugin</artifactId>
           <version>${surefire.plugin.version}</version>
           <configuration>
-            <argLine>${surefire.jacoco.args}</argLine>
+            <argLine>@{argLine} ${surefire.jacoco.args} -XX:+EnableDynamicAgentLoading</argLine>
             <systemPropertyVariables>
               <maven.home>${maven.home}</maven.home>
             </systemPropertyVariables>
@@ -266,7 +269,7 @@
             </execution>
           </executions>
           <configuration>
-            <argLine>${failsafe.jacoco.args}</argLine>
+            <argLine>@{argLine} ${failsafe.jacoco.args} -XX:+EnableDynamicAgentLoading</argLine>
             <systemPropertyVariables>
               <maven.home>${maven.home}</maven.home>
             </systemPropertyVariables>
@@ -510,18 +513,22 @@
         <groupId>com.mycila</groupId>
         <artifactId>license-maven-plugin</artifactId>
         <configuration>
-            <header>./buildtools/src/main/resources/license/HEADER.txt</header>
+          <licenseSets>
+            <licenseSet>
+              <header>./buildtools/src/main/resources/license/HEADER.txt</header>
+              <excludes>
+                <exclude>**/src/main/resources/**</exclude>
+                <exclude>**/src/test/resources/**</exclude>
+              </excludes>
+              <includes>
+                <include>**/src/main/java/**</include>
+                <include>**/src/test/java/**</include>
+              </includes>
+            </licenseSet>
+          </licenseSets>
           <mapping>
             <java>SLASHSTAR_STYLE</java>
           </mapping>
-          <excludes>
-            <exclude>**/src/main/resources/**</exclude>
-            <exclude>**/src/test/resources/**</exclude>
-          </excludes>
-          <includes>
-            <include>**/src/main/java/**</include>
-            <include>**/src/test/java/**</include>
-          </includes>
         </configuration>
         <executions>
           <execution>

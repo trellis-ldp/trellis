@@ -121,7 +121,7 @@ public interface CommonTests {
      */
     default String generateRandomValue(final String suffix) {
         final RandomStringGenerator generator = new RandomStringGenerator.Builder()
-            .withinRange('a', 'z').build();
+            .withinRange('a', 'z').get();
         return generator.generate(16) + "-" + suffix;
     }
 

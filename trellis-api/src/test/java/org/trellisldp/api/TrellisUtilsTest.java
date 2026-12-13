@@ -37,7 +37,7 @@ class TrellisUtilsTest {
     private static final RDF rdf = RDFFactory.getInstance();
     private static final long size = 10000L;
     private static final RandomStringGenerator generator = new RandomStringGenerator.Builder()
-        .withinRange('a', 'z').build();
+        .withinRange('a', 'z').get();
 
     @Test
     void testCollectGraph() throws Exception {

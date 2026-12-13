@@ -17,7 +17,6 @@ package org.trellisldp.webdav.impl;
 
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toList;
-import static org.apache.commons.lang3.StringUtils.replaceOnce;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 import static org.trellisldp.api.TrellisUtils.toDataset;
@@ -30,6 +29,7 @@ import java.util.concurrent.CompletionStage;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
+import org.apache.commons.lang3.Strings;
 import org.apache.commons.rdf.api.BlankNodeOrIRI;
 import org.apache.commons.rdf.api.Dataset;
 import org.apache.commons.rdf.api.IRI;
@@ -257,13 +257,13 @@ public final class WebDAVUtils {
      */
     public static String externalUrl(final IRI identifier, final String baseUrl) {
         if (baseUrl.endsWith("/")) {
-            return replaceOnce(identifier.getIRIString(), TRELLIS_DATA_PREFIX, baseUrl);
+            return Strings.CS.replaceOnce(identifier.getIRIString(), TRELLIS_DATA_PREFIX, baseUrl);
         }
-        return replaceOnce(identifier.getIRIString(), TRELLIS_DATA_PREFIX, baseUrl + "/");
+        return Strings.CS.replaceOnce(identifier.getIRIString(), TRELLIS_DATA_PREFIX, baseUrl + "/");
     }
 
     private static IRI mapDestination(final IRI child, final IRI parent, final IRI parentDestination) {
-        final String childDestination = replaceOnce(child.getIRIString(), parent.getIRIString(),
+        final String childDestination = Strings.CS.replaceOnce(child.getIRIString(), parent.getIRIString(),
                 parentDestination.getIRIString());
         return rdf.createIRI(childDestination);
     }
