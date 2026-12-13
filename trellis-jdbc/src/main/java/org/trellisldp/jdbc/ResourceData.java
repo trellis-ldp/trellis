@@ -15,11 +15,13 @@
  */
 package org.trellisldp.jdbc;
 
+import static java.util.Collections.unmodifiableMap;
 import static java.util.Optional.ofNullable;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -28,6 +30,7 @@ import org.apache.commons.rdf.api.RDF;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.RDFFactory;
 import org.trellisldp.vocabulary.LDP;
+import org.trellisldp.vocabulary.OA;
 
 /**
  * A simple Data POJO.
@@ -36,7 +39,7 @@ class ResourceData {
 
     private static final RDF rdf = RDFFactory.getInstance();
 
-    private int id;
+    private long id;
     private long modified;
     private String isPartOf;
     private boolean resourceHasAcl;
@@ -55,7 +58,7 @@ class ResourceData {
         final String ixnModel = rs.getString("interaction_model");
 
         this.interactionModel = ixnModel != null ? rdf.createIRI(ixnModel) : LDP.Resource;
-        this.id = rs.getInt("id");
+        this.id = rs.getLong("id");
         this.modified = rs.getLong("modified");
         this.isPartOf = rs.getString("is_part_of");
         this.resourceHasAcl = rs.getBoolean("acl");
@@ -68,9 +71,16 @@ class ResourceData {
 
         this.binary = DBUtils.getBinaryMetadata(this.interactionModel, rs.getString("binary_location"),
                 rs.getString("binary_format"));
+
+        // Link header values, keyed by target IRI with the predicate as the rel value
+        final Map<String, String> links = new HashMap<>();
+        ofNullable(rs.getString("ldp_inbox")).ifPresent(iri -> links.put(iri, LDP.inbox.getIRIString()));
+        ofNullable(rs.getString("oa_annotation_service"))
+            .ifPresent(iri -> links.put(iri, OA.annotationService.getIRIString()));
+        this.extra = unmodifiableMap(links);
     }
 
-    public int getId() {
+    public long getId() {
         return id;
     }
 
@@ -119,9 +129,5 @@ class ResourceData {
 
     public Map<String, String> getExtra() {
         return extra;
-    }
-
-    public void setExtra(final Map<String, String> extra) {
-        this.extra = extra;
     }
 }

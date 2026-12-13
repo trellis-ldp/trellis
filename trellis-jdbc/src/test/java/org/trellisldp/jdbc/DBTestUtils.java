@@ -18,20 +18,12 @@ package org.trellisldp.jdbc;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.slf4j.LoggerFactory.getLogger;
 
-import java.sql.Connection;
-import java.sql.SQLException;
-
 import javax.sql.DataSource;
 
+import org.flywaydb.core.Flyway;
 import org.postgresql.ds.PGSimpleDataSource;
 import org.slf4j.Logger;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-
-import liquibase.Contexts;
-import liquibase.Liquibase;
-import liquibase.database.jvm.JdbcConnection;
-import liquibase.exception.LiquibaseException;
-import liquibase.resource.ClassLoaderResourceAccessor;
 
 /**
  * DB Test Utilities.
@@ -50,18 +42,7 @@ final class DBTestUtils {
         ds.setURL(postgres.getJdbcUrl());
         ds.setUser(postgres.getUsername());
         ds.setPassword(postgres.getPassword());
-        try {
-            // Set up database migrations
-            try (final Connection c = ds.getConnection()) {
-                final Liquibase liquibase = new Liquibase("org/trellisldp/jdbc/migrations.yml",
-                        new ClassLoaderResourceAccessor(),
-                        new JdbcConnection(c));
-                final Contexts ctx = null;
-                liquibase.update(ctx);
-            }
-        } catch (final SQLException | LiquibaseException ex) {
-            LOGGER.error("Error setting up tests", ex);
-        }
+        Flyway.configure().dataSource(ds).load().migrate();
         datasource = ds;
     }
 

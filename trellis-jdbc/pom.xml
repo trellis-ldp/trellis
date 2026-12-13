@@ -136,13 +136,13 @@
       <scope>test</scope>
     </dependency>
     <dependency>
-      <groupId>org.yaml</groupId>
-      <artifactId>snakeyaml</artifactId>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-core</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
-      <groupId>org.liquibase</groupId>
-      <artifactId>liquibase-core</artifactId>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-database-postgresql</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
@@ -163,9 +163,11 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
-            <systemPropertyVariables>
-                <trellis.jdbc.test.postgres-container-version>10.8</trellis.jdbc.test.postgres-container-version>
-            </systemPropertyVariables>
+          <!-- Flyway reads the migrations from db/migration, which a named module would encapsulate -->
+          <useModulePath>false</useModulePath>
+          <systemPropertyVariables>
+            <trellis.jdbc.test.postgres-container-version>18</trellis.jdbc.test.postgres-container-version>
+          </systemPropertyVariables>
         </configuration>
       </plugin>
     </plugins>

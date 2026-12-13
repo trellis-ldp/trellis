@@ -126,7 +126,7 @@ public class DBWrappedMementoService implements MementoService {
     private void putTime(final IRI identifier, final Instant instant) {
         try {
             jdbi.useHandle(handle ->
-                    handle.execute("INSERT INTO memento (subject, moment) VALUES (?, ?)",
+                    handle.execute("INSERT INTO memento (subject, moment) VALUES (?, ?) ON CONFLICT DO NOTHING",
                         identifier.getIRIString(), instant.getEpochSecond()));
         } catch (final UnableToExecuteStatementException ex) {
             LOGGER.debug("Unable to insert memento value: {}", ex.getMessage());
