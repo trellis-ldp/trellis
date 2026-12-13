@@ -412,7 +412,7 @@
           <artifactId>central-publishing-maven-plugin</artifactId>
           <version>${central.plugin.version}</version>
           <configuration>
-            <publishingServerId>central</publishingServerId>
+            <publishingServerId>maven-central</publishingServerId>
             <autoPublish>true</autoPublish>
             <waitUntil>published</waitUntil>
             <excludeArtifacts>
