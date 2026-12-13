@@ -22,9 +22,6 @@ import static java.util.stream.Collectors.toList;
 import static org.awaitility.Awaitility.await;
 import static org.trellisldp.vocabulary.RDF.type;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import io.smallrye.jwt.build.Jwt;
 
 import jakarta.ws.rs.core.Link;
@@ -49,6 +46,9 @@ import org.trellisldp.vocabulary.AS;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.PROV;
 
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+
 /**
  * Common utility functions.
  */
@@ -56,7 +56,6 @@ public final class TestUtils {
 
     private static final IOService ioService = JenaIOService.newJenaIOService();
     private static final ObjectMapper MAPPER = new ObjectMapper();
-
 
     /**
      * Get a bearer token for the given webid.
@@ -74,7 +73,6 @@ public final class TestUtils {
     public static IOService getIOService() {
         return ioService;
     }
-
 
     /**
      * Read an entity as an RDF Graph.
@@ -111,11 +109,7 @@ public final class TestUtils {
      * @return the entity as the desired type
      */
     public static <T> T readEntityAsJson(final Object entity, final TypeReference<T> valueType) {
-        try {
-            return MAPPER.readValue(readEntityAsString(entity), valueType);
-        } catch (final IOException ex) {
-            throw new UncheckedIOException(ex);
-        }
+        return MAPPER.readValue(readEntityAsString(entity), valueType);
     }
 
     /**

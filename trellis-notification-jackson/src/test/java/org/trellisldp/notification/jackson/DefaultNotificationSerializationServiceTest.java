@@ -24,9 +24,6 @@ import static org.trellisldp.vocabulary.AS.Create;
 import static org.trellisldp.vocabulary.LDP.Container;
 import static org.trellisldp.vocabulary.PROV.Activity;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +39,9 @@ import org.trellisldp.api.Notification;
 import org.trellisldp.api.NotificationSerializationService;
 import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.vocabulary.AS;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * @author acoburn
@@ -159,6 +159,6 @@ class DefaultNotificationSerializationServiceTest {
     }
 
     static void sneakyJsonException() {
-        sneakyThrow(new JsonProcessingException("expected"){});
+        sneakyThrow(new JacksonException("expected"){});
     }
 }

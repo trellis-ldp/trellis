@@ -15,10 +15,10 @@
  */
 package org.trellisldp.quarkus;
 
-import io.quarkus.arc.DefaultBean;
-
+import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
+import jakarta.enterprise.inject.Reserve;
 
 import org.trellisldp.api.MementoService;
 import org.trellisldp.api.NoopMementoService;
@@ -33,13 +33,15 @@ class ServiceProducers {
     private TimemapGenerator timemapGenerator = new DefaultTimemapGenerator();
 
     @Produces
-    @DefaultBean
+    @Reserve
+    @Priority(0)
     MementoService getMementoService() {
         return mementoService;
     }
 
     @Produces
-    @DefaultBean
+    @Reserve
+    @Priority(0)
     TimemapGenerator getTimemapGenerator() {
         return timemapGenerator;
     }
