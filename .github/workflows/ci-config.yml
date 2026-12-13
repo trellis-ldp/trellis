@@ -4,7 +4,8 @@ on:
   pull_request:
     branches:
       - main
-
+  # Run the required checks on the merge queue's candidate commits too
+  merge_group:
 
 jobs:
   build:
