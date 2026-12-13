@@ -8,7 +8,7 @@ A scalable platform for building [linked data](https://www.w3.org/TR/ldp/) appli
 
 Trellis is a rock-solid, enterprise-ready linked data server.
 The quickest way to get started with Trellis is to use
-a pre-built [docker container](https://hub.docker.com/r/trellisldp/trellis).
+a pre-built [docker container](https://github.com/trellis-ldp/trellis/pkgs/container/trellis-triplestore).
 
 Trellis is built on existing [Web standards](https://github.com/trellis-ldp/trellis/wiki/Web-Standards).
 It is modular, extensible and fast.
@@ -22,21 +22,15 @@ All source code is open source and licensed as Apache 2. Contributions are alway
 
 ## Docker Containers
 
-Docker containers for Trellis are published on [Docker Hub](https://hub.docker.com/u/trellisldp).
-Container environments are published with every commit to the `main` branch and are available for all stable
-releases. More details are available on the
+Docker containers for Trellis are published on the
+[GitHub Container Registry](https://github.com/trellis-ldp/trellis/pkgs/container/trellis-triplestore)
+for all stable releases. More details are available on the
 [Trellis Wiki](https://github.com/trellis-ldp/trellis/wiki/Dockerized-Trellis).
 
-Docker pull command
+Docker pull command, where `VERSION` is a Trellis release
 
 ```bash
-docker pull trellisldp/trellis-triplestore
-```
-
-Or, for the PostgreSQL-based persistence layer
-
-```bash
-docker pull trellisldp/trellis-postgresql
+docker pull ghcr.io/trellis-ldp/trellis-triplestore:VERSION
 ```
 
 ## Building Trellis
@@ -44,7 +38,7 @@ docker pull trellisldp/trellis-postgresql
 In most cases, you won't need to compile Trellis. Released components are available on Maven Central,
 and the deployable application can be [downloaded](https://www.trellisldp.org/download.html) directly
 from the Trellis website. However, if you want to build the latest snapshot, you will need, at the very least,
-to have Java 11+ available. The software can be built with [Maven](https://maven.apache.org/what-is-maven.html) using this command:
+to have Java 21+ available. The software can be built with [Maven](https://maven.apache.org/what-is-maven.html) using this command:
 
 ```bash
 ./mvnw install

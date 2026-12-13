@@ -16,7 +16,7 @@
 package org.trellisldp.quarkus;
 
 import static com.google.common.cache.CacheBuilder.newBuilder;
-import static java.util.concurrent.TimeUnit.SECONDS;
+import static java.time.Duration.ofSeconds;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -48,7 +48,7 @@ class AuthorizationCache implements CacheService<String, AuthorizedModes> {
 
     @PostConstruct
     void initialize() {
-        cache = new TrellisCache<>(newBuilder().maximumSize(size).expireAfterWrite(expire, SECONDS).build());
+        cache = new TrellisCache<>(newBuilder().maximumSize(size).expireAfterWrite(ofSeconds(expire)).build());
     }
 
     @Override

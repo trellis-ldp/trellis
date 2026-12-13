@@ -23,9 +23,6 @@ import static org.apache.commons.rdf.api.RDFSyntax.RDFA;
 import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
 import static org.apache.jena.graph.GraphMemFactory.createDefaultGraph;
 import static org.apache.jena.riot.Lang.JSONLD;
-import static org.apache.jena.riot.RDFFormat.JSONLD10_COMPACT_FLAT;
-import static org.apache.jena.riot.RDFFormat.JSONLD10_EXPAND_FLAT;
-import static org.apache.jena.riot.RDFFormat.JSONLD10_FLATTEN_FLAT;
 import static org.apache.jena.riot.system.StreamRDFWriter.defaultSerialization;
 import static org.apache.jena.riot.system.StreamRDFWriter.getWriterStream;
 import static org.apache.jena.update.UpdateAction.execute;
@@ -37,19 +34,41 @@ import static org.trellisldp.vocabulary.JSONLD.expanded;
 import static org.trellisldp.vocabulary.JSONLD.flattened;
 import static org.trellisldp.vocabulary.JSONLD.getNamespace;
 
+import com.apicatalog.jsonld.JsonLd;
+import com.apicatalog.jsonld.JsonLdError;
+import com.apicatalog.jsonld.JsonLdErrorCode;
+import com.apicatalog.jsonld.JsonLdOptions;
+import com.apicatalog.jsonld.document.Document;
+import com.apicatalog.jsonld.document.JsonDocument;
+import com.apicatalog.jsonld.loader.DocumentLoaderOptions;
+
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.json.Json;
+import jakarta.json.JsonArray;
+import jakarta.json.JsonException;
+import jakarta.json.JsonObject;
+import jakarta.json.JsonObjectBuilder;
+import jakarta.json.JsonReader;
+import jakarta.json.JsonStructure;
+import jakarta.json.JsonWriter;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.io.StringReader;
+import java.io.Writer;
 import java.net.MalformedURLException;
+import java.net.URI;
 import java.net.URL;
 import java.util.*;
 import java.util.stream.Stream;
 
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.io.output.CloseShieldOutputStream;
 import org.apache.commons.rdf.api.Graph;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.RDFSyntax;
@@ -60,21 +79,14 @@ import org.apache.jena.atlas.web.TypedInputStream;
 import org.apache.jena.commonsrdf.JenaCommonsRDF;
 import org.apache.jena.http.HttpOp;
 import org.apache.jena.query.QueryParseException;
-import org.apache.jena.riot.JsonLDWriteContext;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFDataMgr;
 import org.apache.jena.riot.RDFFormat;
 import org.apache.jena.riot.RDFParser;
-import org.apache.jena.riot.RDFParserRegistry;
-import org.apache.jena.riot.RDFWriter;
-import org.apache.jena.riot.RDFWriterRegistry;
-import org.apache.jena.riot.ReaderRIOT;
-import org.apache.jena.riot.ReaderRIOTFactory;
 import org.apache.jena.riot.RiotException;
-import org.apache.jena.riot.lang.LangJSONLD10;
-import org.apache.jena.riot.system.ParserProfile;
 import org.apache.jena.riot.system.StreamRDF;
-import org.apache.jena.sparql.core.DatasetGraph;
+import org.apache.jena.riot.system.jsonld.JenaToTitanium;
+import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.apache.jena.update.UpdateException;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -106,10 +118,9 @@ public class JenaIOService implements IOService {
     public static final String CONFIG_IO_RELATIVE_IRIS = "trellis.jena.relative-iris";
 
     private static final Logger LOGGER = getLogger(JenaIOService.class);
-    private static final Map<IRI, RDFFormat> JSONLD_FORMATS = Map.of(
-                compacted, JSONLD10_COMPACT_FLAT,
-                flattened, JSONLD10_FLATTEN_FLAT,
-                expanded, JSONLD10_EXPAND_FLAT);
+    private static final String JSONLD_CONTEXT = "@context";
+    private static final String JSONLD_GRAPH = "@graph";
+    private static final String JSONLD_VOCAB = "@vocab";
 
     private final List<RDFSyntax> readable = List.of(TURTLE, RDFSyntax.JSONLD, NTRIPLES, RDFA);
     private final List<RDFSyntax> writable = List.of(TURTLE, RDFSyntax.JSONLD, NTRIPLES);
@@ -146,12 +157,6 @@ public class JenaIOService implements IOService {
         allowedContexts = allowedContextsConfig.map(Set::of).orElseGet(Collections::emptySet);
         allowedContextDomains = allowedDomainsConfig.map(Set::of).orElseGet(Collections::emptySet);
         relativeIRIs = relativeIriConfig.orElse(Boolean.FALSE);
-
-        // Use JSON-LD 1.0 parser
-        final var jsonldParser = new ReaderRIOTFactoryJSONLD10();
-        RDFParserRegistry.registerLangTriples(Lang.JSONLD, jsonldParser);
-        RDFParserRegistry.registerLangQuads(Lang.JSONLD, jsonldParser);
-        RDFWriterRegistry.register(Lang.JSONLD, RDFFormat.JSONLD10);
 
         LOGGER.info("Using Jena IO Service");
     }
@@ -221,7 +226,7 @@ public class JenaIOService implements IOService {
                     graph.getPrefixMapping().setNsPrefixes(namespaceService.getNamespaces());
                     triples.map(JenaCommonsRDF::toJena).forEachOrdered(graph::add);
                     if (JSONLD.equals(lang)) {
-                        writeJsonLd(output, DatasetGraphFactory.create(graph), profiles);
+                        writeJsonLd(output, graph, profiles);
                     } else {
                         RDFDataMgr.write(output, graph, lang);
                     }
@@ -242,7 +247,16 @@ public class JenaIOService implements IOService {
             final Lang lang = JenaCommonsRDF.toJena(syntax).orElseThrow(() ->
                     new TrellisRuntimeException("Unsupported RDF Syntax: " + syntax.mediaType()));
 
-            RDFParser.source(input).lang(lang).base(base).parse(graph);
+            if (JSONLD.equals(lang)) {
+                // Read the entity once, so that it can be checked before it is parsed as RDF
+                final byte[] entity = input.readAllBytes();
+                try (final JsonReader reader = Json.createReader(new ByteArrayInputStream(entity))) {
+                    JsonLdInputValidator.validate(reader.readValue());
+                }
+                RDFParser.source(new ByteArrayInputStream(entity)).lang(lang).base(base).parse(graph);
+            } else {
+                RDFParser.source(input).lang(lang).base(base).parse(graph);
+            }
 
             // Check the graph for any new namespace definitions
             final Set<String> namespaces = new HashSet<>(namespaceService.getNamespaces().values());
@@ -253,8 +267,10 @@ public class JenaIOService implements IOService {
                 }
             });
             return JenaCommonsRDF.fromJena(graph).stream().map(Triple.class::cast);
-        } catch (final RiotException | AtlasException | IllegalArgumentException ex) {
+        } catch (final RiotException | AtlasException | IllegalArgumentException | JsonException ex) {
             throw new TrellisRuntimeException(ex);
+        } catch (final IOException ex) {
+            throw new TrellisRuntimeException("Error reading RDF input", ex);
         }
     }
 
@@ -283,31 +299,112 @@ public class JenaIOService implements IOService {
         }
     }
 
-    private boolean canUseCustomJsonLdProfile(final String profile) {
-        return profile != null;
+    private void writeJsonLd(final OutputStream output, final org.apache.jena.graph.Graph graph,
+            final IRI... profiles) {
+        try {
+            final JsonArray expandedJson = JenaToTitanium.convert(DatasetGraphFactory.wrap(graph),
+                    new JsonLdOptions());
+            final JsonDocument expandedDoc = JsonDocument.of(expandedJson);
+            final String profile = getCustomJsonLdProfile(profiles);
+            final JsonStructure custom = profile != null ? compactWithProfile(expandedDoc, profile) : null;
+
+            final JsonStructure result;
+            if (custom != null) {
+                result = custom;
+            } else {
+                final IRI form = mergeProfiles(profiles);
+                if (expanded.equals(form)) {
+                    result = expandedJson;
+                } else {
+                    final JsonDocument context = JsonDocument.of(createJsonLdContext(graph.getPrefixMapping()));
+                    if (flattened.equals(form)) {
+                        result = ensureGraph(JsonLd.flatten(expandedDoc).context(context).get());
+                    } else {
+                        result = JsonLd.compact(expandedDoc, context).get();
+                    }
+                }
+            }
+            writeJson(output, result);
+        } catch (final JsonLdError | JsonException ex) {
+            throw new TrellisRuntimeException("Error serializing JSON-LD", ex);
+        }
     }
 
-    private void writeJsonLd(final OutputStream output, final DatasetGraph graph, final IRI... profiles) {
-        final String profile = getCustomJsonLdProfile(profiles);
-        final RDFFormat format = canUseCustomJsonLdProfile(profile) ? JSONLD10_COMPACT_FLAT
-            : getJsonLdProfile(profiles);
-        final JsonLDWriteContext ctx = new JsonLDWriteContext();
-        if (canUseCustomJsonLdProfile(profile)) {
-            LOGGER.debug("Setting JSON-LD context with profile: {}", profile);
-            final String c = cache.get(profile, p -> {
-                try (final TypedInputStream res = HttpOp.httpGet(profile)) {
-                    return IOUtils.toString(res.getInputStream(), UTF_8);
-                } catch (final IOException | HttpException ex) {
-                    LOGGER.warn("Error fetching profile {}: {}", p, ex.getMessage());
-                    return null;
-                }
-            });
-            if (c != null) {
-                ctx.setJsonLDContext(c);
-                ctx.setJsonLDContextSubstitution("\"" + profile + "\"");
-            }
+    /**
+     * Compact JSON-LD with a remote profile document, returning null if the profile cannot be used.
+     */
+    private JsonStructure compactWithProfile(final JsonDocument expandedDoc, final String profile) {
+        LOGGER.debug("Compacting JSON-LD with profile: {}", profile);
+        try {
+            final JsonObject compactedJson = JsonLd.compact(expandedDoc, URI.create(profile))
+                .loader(this::loadProfile).get();
+            // Titanium inlines the profile's context: refer to it by IRI instead
+            return Json.createObjectBuilder(compactedJson).add(JSONLD_CONTEXT, profile).build();
+        } catch (final JsonLdError | IllegalArgumentException ex) {
+            LOGGER.warn("Unable to use JSON-LD profile {}: {}", profile, ex.getMessage());
+            return null;
         }
-        RDFWriter.create().format(format).context(ctx).source(graph).output(output);
+    }
+
+    /**
+     * Load a remote JSON-LD document (such as a profile or a context that it references) via the profile cache.
+     */
+    private Document loadProfile(final URI url, final DocumentLoaderOptions options) throws JsonLdError {
+        final String location = url.toString();
+        final String document = cache.get(location, this::fetchProfile);
+        if (document == null) {
+            throw new JsonLdError(JsonLdErrorCode.LOADING_DOCUMENT_FAILED, "Unable to load " + location);
+        }
+        final Document doc = JsonDocument.of(new StringReader(document));
+        doc.setDocumentUrl(url);
+        return doc;
+    }
+
+    private String fetchProfile(final String location) {
+        try (final TypedInputStream res = HttpOp.httpGet(location)) {
+            return IOUtils.toString(res.getInputStream(), UTF_8);
+        } catch (final IOException | HttpException ex) {
+            LOGGER.warn("Error fetching profile {}: {}", location, ex.getMessage());
+            return null;
+        }
+    }
+
+    private static void writeJson(final OutputStream output, final JsonStructure json) {
+        // Do not close the underlying output stream: that is the caller's responsibility
+        try (final Writer writer = new OutputStreamWriter(CloseShieldOutputStream.wrap(output), UTF_8);
+                final JsonWriter jsonWriter = Json.createWriter(writer)) {
+            jsonWriter.write(json);
+        } catch (final IOException ex) {
+            throw new TrellisRuntimeException("Error writing JSON-LD", ex);
+        }
+    }
+
+    /**
+     * Express flattened JSON-LD with a top-level @graph, even when it describes a single node.
+     */
+    private static JsonStructure ensureGraph(final JsonStructure json) {
+        if (json instanceof JsonObject && !((JsonObject) json).containsKey(JSONLD_GRAPH)) {
+            final JsonObject obj = (JsonObject) json;
+            final JsonObjectBuilder node = Json.createObjectBuilder(obj).remove(JSONLD_CONTEXT);
+            final JsonObjectBuilder wrapped = Json.createObjectBuilder();
+            if (obj.containsKey(JSONLD_CONTEXT)) {
+                wrapped.add(JSONLD_CONTEXT, obj.get(JSONLD_CONTEXT));
+            }
+            return wrapped.add(JSONLD_GRAPH, Json.createArrayBuilder().add(node)).build();
+        }
+        return json;
+    }
+
+    /**
+     * Build a JSON-LD context from namespace prefixes, as Jena's own JSON-LD writer does.
+     *
+     * <p>The empty prefix, if defined, becomes the default vocabulary.
+     */
+    static JsonObject createJsonLdContext(final PrefixMapping prefixes) {
+        final JsonObjectBuilder context = Json.createObjectBuilder();
+        prefixes.getNsPrefixMap().forEach((prefix, namespace) ->
+                context.add(prefix.isEmpty() ? JSONLD_VOCAB : prefix, namespace));
+        return Json.createObjectBuilder().add(JSONLD_CONTEXT, context).build();
     }
 
     private String getCustomJsonLdProfile(final IRI... profiles) {
@@ -340,10 +437,6 @@ public class JenaIOService implements IOService {
         return compacted;
     }
 
-    static RDFFormat getJsonLdProfile(final IRI... profiles) {
-        return JSONLD_FORMATS.get(mergeProfiles(profiles));
-    }
-
     static boolean shouldAddNamespace(final Set<String> namespaces, final String namespace, final String base) {
         if (!namespaces.contains(namespace) && base != null) {
             try {
@@ -368,13 +461,5 @@ public class JenaIOService implements IOService {
             }
         }
         return defaultValue;
-    }
-
-    private static final class ReaderRIOTFactoryJSONLD10 implements ReaderRIOTFactory {
-        @Override
-        public ReaderRIOT create(final Lang language, final ParserProfile profile) {
-            // force the use of jsonld-java (i.e., JSON-LD 1.0)
-            return new LangJSONLD10(language, profile, profile.getErrorHandler());
-        }
     }
 }

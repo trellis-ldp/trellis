@@ -38,6 +38,8 @@ import static org.trellisldp.vocabulary.Trellis.AnonymousAgent;
 import static org.trellisldp.vocabulary.Trellis.PreferAudit;
 import static org.trellisldp.vocabulary.Trellis.effectiveAcl;
 
+import io.micrometer.core.annotation.Timed;
+
 import jakarta.annotation.Priority;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.ForbiddenException;
@@ -56,7 +58,6 @@ import java.util.Set;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.RDF;
 import org.eclipse.microprofile.config.Config;
-import org.eclipse.microprofile.metrics.annotation.Timed;
 import org.slf4j.Logger;
 import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.ResourceService;

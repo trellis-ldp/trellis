@@ -54,6 +54,8 @@ import static org.trellisldp.webdav.impl.WebDAVUtils.recursiveDelete;
 import static org.trellisldp.webdav.impl.WebDAVUtils.skolemizeQuads;
 import static org.trellisldp.webdav.xml.DavUtils.DAV_NAMESPACE;
 
+import io.micrometer.core.annotation.Timed;
+
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.security.PermitAll;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -93,7 +95,6 @@ import org.apache.commons.rdf.api.Literal;
 import org.apache.commons.rdf.api.Quad;
 import org.apache.commons.rdf.api.RDF;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.eclipse.microprofile.metrics.annotation.Timed;
 import org.slf4j.Logger;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.Metadata;

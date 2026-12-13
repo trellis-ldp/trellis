@@ -21,6 +21,7 @@ import static org.slf4j.LoggerFactory.getLogger;
 
 import com.github.mustachejava.DefaultMustacheFactory;
 import com.github.mustachejava.Mustache;
+import com.github.mustachejava.MustacheException;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -111,6 +112,14 @@ public class DefaultRdfaWriterService implements RDFaWriterService {
                 .flush();
         } catch (final IOException ex) {
             throw new UncheckedIOException(ex);
+        } catch (final MustacheException ex) {
+            // Mustache wraps (possibly several times) any I/O error raised while rendering the template
+            for (Throwable cause = ex.getCause(); cause != null; cause = cause.getCause()) {
+                if (cause instanceof IOException) {
+                    throw new UncheckedIOException((IOException) cause);
+                }
+            }
+            throw ex;
         }
     }
 }

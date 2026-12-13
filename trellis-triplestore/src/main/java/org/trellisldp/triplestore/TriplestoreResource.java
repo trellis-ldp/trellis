@@ -282,7 +282,7 @@ public class TriplestoreResource implements Resource {
     /**
      * This code is equivalent to the SPARQL query below.
      *
-     * <p><pre><code>
+     * <pre><code>
      * SELECT ?subject ?predicate ?object
      * WHERE { GRAPH fromGraphName { ?subject ?predicate ?object } }
      * </code></pre>
@@ -311,7 +311,7 @@ public class TriplestoreResource implements Resource {
     /**
      * This code is equivalent to the SPARQL query below.
      *
-     * <p><pre><code>
+     * <pre><code>
      * SELECT ?subject ?predicate ?object
      * WHERE { GRAPH IDENTIFIER?ext=audit { ?subject ?predicate ?object } }
      * </code></pre>
@@ -323,7 +323,7 @@ public class TriplestoreResource implements Resource {
     /**
      * This code is equivalent to the SPARQL query below.
      *
-     * <p><pre><code>
+     * <pre><code>
      * SELECT ?subject ?predicate ?object
      * WHERE { GRAPH IDENTIFIER?ext=acl { ?subject ?predicate ?object } }
      * </code></pre>
@@ -340,7 +340,7 @@ public class TriplestoreResource implements Resource {
     /**
      * This code is equivalent to the SPARQL query below.
      *
-     * <p><pre><code>
+     * <pre><code>
      * SELECT ?subject ?predicate ?object
      * WHERE {
      *   GRAPH trellis:PreferServerManaged {
@@ -392,7 +392,7 @@ public class TriplestoreResource implements Resource {
     /**
      * This code is equivalent to the SPARQL query below.
      *
-     * <p><pre><code>
+     * <pre><code>
      * SELECT ?subject ?predicate ?object ?type
      * WHERE {
      *   GRAPH trellis:PreferServerManaged {
@@ -439,7 +439,7 @@ public class TriplestoreResource implements Resource {
     /**
      * This code is equivalent to the SPARQL query below.
      *
-     * <p><pre><code>
+     * <pre><code>
      * SELECT ?predicate ?object ?type
      * WHERE {
      *   GRAPH trellis:PreferServerManaged {
@@ -484,7 +484,7 @@ public class TriplestoreResource implements Resource {
     /**
      * This code is equivalent to the SPARQL query below.
      *
-     * <p><pre><code>
+     * <pre><code>
      * SELECT ?object ?type
      * WHERE {
      *   GRAPH trellis:PreferServerManaged {
@@ -528,7 +528,7 @@ public class TriplestoreResource implements Resource {
     /**
      * This code is equivalent to the SPARQL query below.
      *
-     * <p><pre><code>
+     * <pre><code>
      * SELECT ?subject ?predicate ?object
      * WHERE { GRAPH IDENTIFIER { ?subject ?predicate ?object } }
      * </code></pre>

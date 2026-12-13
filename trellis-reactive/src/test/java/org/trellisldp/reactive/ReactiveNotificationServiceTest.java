@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 
-import io.smallrye.config.inject.ConfigProducer;
+import io.smallrye.config.inject.ConfigExtension;
 import io.smallrye.reactive.messaging.providers.MediatorFactory;
 import io.smallrye.reactive.messaging.providers.connectors.WorkerPoolRegistry;
 import io.smallrye.reactive.messaging.providers.extension.HealthCenter;
@@ -39,9 +39,11 @@ import java.time.Instant;
 
 import org.apache.commons.rdf.api.RDF;
 import org.apache.commons.rdf.simple.SimpleRDF;
+import org.eclipse.microprofile.config.ConfigProvider;
 import org.jboss.weld.junit5.WeldInitiator;
 import org.jboss.weld.junit5.WeldJunit5Extension;
 import org.jboss.weld.junit5.WeldSetup;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -60,6 +62,13 @@ class ReactiveNotificationServiceTest {
     private static final RDF rdf = new SimpleRDF();
     private final Instant time = now();
 
+    @BeforeAll
+    static void initConfig() {
+        // The reactive messaging extension reads the configuration while the container is validated, which may
+        // happen before ConfigExtension creates it, so create it before the container starts.
+        ConfigProvider.getConfig();
+    }
+
     @WeldSetup
     private WeldInitiator weld = WeldInitiator.of(WeldInitiator.createWeld()
                                        .beanClasses(
@@ -72,9 +81,8 @@ class ReactiveNotificationServiceTest {
                                            ReactiveNotificationService.class,
                                            WorkerPoolRegistry.class,
                                            Wiring.class,
-                                           DefaultNotificationSerializationService.class,
-                                           ConfigProducer.class)
-                                       .extensions(new ReactiveMessagingExtension()));
+                                           DefaultNotificationSerializationService.class)
+                                       .extensions(new ConfigExtension(), new ReactiveMessagingExtension()));
 
     @Inject
     private TestCollector collector;

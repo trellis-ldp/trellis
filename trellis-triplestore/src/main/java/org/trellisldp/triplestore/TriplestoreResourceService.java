@@ -215,7 +215,7 @@ public class TriplestoreResourceService implements ResourceService {
     /**
      * This is equivalent to the SPARQL below.
      *
-     * <p><pre><code>
+     * <pre><code>
      * DELETE WHERE { GRAPH IDENTIFIER { ?s ?p ?o } };
      * DELETE WHERE { GRAPH IDENTIFIER?ext=acl { ?s ?p ?o } };
      * DELETE WHERE { GRAPH trellis:PreferServerManaged {
@@ -230,7 +230,7 @@ public class TriplestoreResourceService implements ResourceService {
      *   GRAPH trellis:PreferServerManaged { ... }
      *   GRAPH IDENTIFIER?ext=audit { ... }
      * }
-     * </code></pre></p>
+     * </code></pre>
      */
     private UpdateRequest buildUpdateRequest(final IRI identifier, final Literal time, final Dataset dataset,
             final OperationType operation) {
@@ -276,12 +276,12 @@ public class TriplestoreResourceService implements ResourceService {
     /**
      * This code is equivalent to the SPARQL query below.
      *
-     * <p><pre><code>
+     * <pre><code>
      * WITH trellis:PreferServerManaged
      *   DELETE { IDENTIFIER dc:modified ?time }
      *   INSERT { IDENTIFIER dc:modified TIME }
      *   WHERE { IDENTIFIER dc:modified ?time } .
-     * </code></pre></p>
+     * </code></pre>
      */
     private UpdateRequest buildUpdateModificationRequest(final IRI identifier, final Literal time) {
         final UpdateRequest req = new UpdateRequest();

@@ -37,7 +37,7 @@ public interface AuditService {
      * @param session the session data
      * @return the list of quads
      */
-    default List<Quad> creation(IRI identifier, Session session) {
+    default List<Quad> creation(final IRI identifier, final Session session) {
         return emptyList();
     }
 
@@ -48,7 +48,7 @@ public interface AuditService {
      * @param session the session data
      * @return the list of quads
      */
-    default List<Quad> deletion(IRI identifier, Session session) {
+    default List<Quad> deletion(final IRI identifier, final Session session) {
         return emptyList();
     }
 
@@ -59,7 +59,7 @@ public interface AuditService {
      * @param session the session data
      * @return the list of quads
      */
-    default List<Quad> update(IRI identifier, Session session) {
+    default List<Quad> update(final IRI identifier, final Session session) {
         return emptyList();
     }
 }

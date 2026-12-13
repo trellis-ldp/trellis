@@ -26,7 +26,7 @@ module org.trellisldp.webdav {
     requires org.apache.jena.arq;
     requires org.apache.jena.core;
     requires org.slf4j;
-    requires microprofile.metrics.api;
+    requires static micrometer.core;
 
     requires microprofile.config.api;
     requires jakarta.cdi;

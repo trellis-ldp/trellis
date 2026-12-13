@@ -47,7 +47,8 @@ public interface ConstraintService {
      * @param graph the graph
      * @return any constraint violations on the graph
      */
-    default Stream<ConstraintViolation> constrainedBy(IRI identifier, IRI interactionModel, Graph graph) {
+    default Stream<ConstraintViolation> constrainedBy(final IRI identifier, final IRI interactionModel,
+            final Graph graph) {
         return constrainedBy(identifier, interactionModel, graph, TrellisUtils.TRELLIS_DATA_PREFIX);
     }
 }

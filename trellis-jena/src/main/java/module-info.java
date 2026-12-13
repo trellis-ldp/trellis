@@ -30,6 +30,7 @@ module org.trellisldp.jena {
     requires jakarta.annotation;
     requires jakarta.json;
     requires microprofile.config.api;
+    requires titanium.json.ld;
     requires org.slf4j;
 
     opens org.trellisldp.jena to org.apache.jena.arq;

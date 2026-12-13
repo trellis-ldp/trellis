@@ -11,7 +11,7 @@ if [[ $VERSION != *SNAPSHOT* ]]; then
     ##################################
     # Quarkus-based triplestore image
     ##################################
-    IMAGE=docker.pkg.github.com/trellis-ldp/trellis/trellis-triplestore
+    IMAGE=ghcr.io/trellis-ldp/trellis-triplestore
 
     docker build -f src/main/docker/Dockerfile.jvm -t "$IMAGE:$VERSION" .
     docker push "$IMAGE:$VERSION"

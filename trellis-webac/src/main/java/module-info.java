@@ -32,7 +32,7 @@ module org.trellisldp.webac {
     requires jakarta.xml.bind;
     requires jakarta.ws.rs;
     requires microprofile.config.api;
-    requires microprofile.metrics.api;
+    requires static micrometer.core;
 
     uses org.trellisldp.api.ResourceService;
     uses org.trellisldp.api.IOService;

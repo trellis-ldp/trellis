@@ -238,7 +238,7 @@ public interface Resource {
      * @param graphName the named graph
      * @return the RDF quads
      */
-    default Stream<Quad> stream(IRI graphName) {
+    default Stream<Quad> stream(final IRI graphName) {
         return stream(singleton(graphName));
     }
 
@@ -248,7 +248,7 @@ public interface Resource {
      * @param graphNames the named graphs
      * @return the RDF quads
      */
-    default Stream<Quad> stream(Collection<IRI> graphNames) {
+    default Stream<Quad> stream(final Collection<IRI> graphNames) {
         return stream().filter(quad -> quad.getGraphName().filter(graphNames::contains).isPresent());
     }
 
@@ -268,7 +268,7 @@ public interface Resource {
      * @param graphName the name of the metadata graph
      * @return true if this resource has an attached metadata resource; false otherwise
      */
-    default boolean hasMetadata(IRI graphName) {
+    default boolean hasMetadata(final IRI graphName) {
         return getMetadataGraphNames().contains(graphName);
     }
 

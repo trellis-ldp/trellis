@@ -16,52 +16,56 @@
 
   <properties>
     <maven.compiler.parameters>true</maven.compiler.parameters>
-    <maven.compiler.source>11</maven.compiler.source>
-    <maven.compiler.target>11</maven.compiler.target>
+    <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
     <!-- platform -->
-    <microprofile.version>6.1</microprofile.version>
+    <microprofile.version>7.1</microprofile.version>
     <jakarta.platform.version>10.0.0</jakarta.platform.version>
 
     <!-- dependencies -->
-    <commons.codec.version>1.16.1</commons.codec.version>
-    <commons.io.version>2.15.1</commons.io.version>
-    <commons.lang3.version>3.13.0</commons.lang3.version>
+    <commons.codec.version>1.23.0</commons.codec.version>
+    <commons.io.version>2.22.0</commons.io.version>
+    <commons.lang3.version>3.22.0</commons.lang3.version>
     <commons.rdf.version>0.5.0</commons.rdf.version>
-    <commons.text.version>1.11.0</commons.text.version>
-    <guava.version>33.1.0-jre</guava.version>
-    <jackson.version>2.17.2</jackson.version>
-    <jakarta.xml.bind.version>4.0.2</jakarta.xml.bind.version>
-    <jdbi.version>3.45.0</jdbi.version>
-    <jena.version>4.10.0</jena.version>
+    <commons.text.version>1.15.0</commons.text.version>
+    <guava.version>33.8.0-jre</guava.version>
+    <jackson.version>2.23.0</jackson.version>
+    <jakarta.xml.bind.version>4.0.6</jakarta.xml.bind.version>
+    <jdbi.version>3.55.0</jdbi.version>
+    <jena.version>6.3.0</jena.version>
+    <!-- keep aligned with the version used by Quarkus -->
+    <micrometer.version>1.17.1</micrometer.version>
+    <!-- keep aligned with the version used by Jena -->
+    <titanium.version>1.7.0</titanium.version>
     <mustache.version>0.9.14</mustache.version>
-    <smallrye.config.version>3.5.4</smallrye.config.version>
-    <smallrye.health.version>4.1.0</smallrye.health.version>
-    <smallrye.jwt.version>4.5.3</smallrye.jwt.version>
-    <smallrye.reactive.version>4.18.0</smallrye.reactive.version>
-    <smallrye.reactive.operators.version>2.5.6</smallrye.reactive.operators.version>
-    <slf4j.version>2.0.13</slf4j.version>
+    <smallrye.config.version>3.18.3</smallrye.config.version>
+    <smallrye.health.version>4.3.0</smallrye.health.version>
+    <smallrye.jwt.version>4.6.4</smallrye.jwt.version>
+    <!-- keep aligned with the versions used by Quarkus (quarkus-messaging) -->
+    <smallrye.reactive.version>4.37.0</smallrye.reactive.version>
+    <smallrye.reactive.operators.version>3.3.0</smallrye.reactive.operators.version>
+    <slf4j.version>2.0.20</slf4j.version>
     <rxjava.version>2.2.21</rxjava.version>
-    <postgres.version>42.7.2</postgres.version>
-    <snakeyaml.version>2.2</snakeyaml.version>
-    <jaxb.version>4.0.5</jaxb.version>
-    <quarkus.version>3.6.6</quarkus.version>
+    <postgres.version>42.7.15</postgres.version>
+    <snakeyaml.version>2.7</snakeyaml.version>
+    <jaxb.version>4.0.10</jaxb.version>
+    <quarkus.version>3.40.2</quarkus.version>
     <glassfish.json.version>2.0.1</glassfish.json.version>
-    <parsson.version>1.1.5</parsson.version>
+    <parsson.version>1.1.9</parsson.version>
 
     <!-- testing -->
-    <awaitility.version>4.2.1</awaitility.version>
-    <junit.version>5.10.3</junit.version>
-    <hamcrest.version>2.2</hamcrest.version>
-    <jersey.version>3.1.9</jersey.version>
-    <liquibase.version>4.26.0</liquibase.version>
-    <mockito.version>5.12.0</mockito.version>
-    <restassured.version>5.4.0</restassured.version>
-    <testcontainers.version>1.20.1</testcontainers.version>
-    <yasson.version>3.0.3</yasson.version>
-    <weld.version>4.0.2.Final</weld.version>
+    <awaitility.version>4.4.0</awaitility.version>
+    <junit.version>6.1.3</junit.version>
+    <hamcrest.version>3.0</hamcrest.version>
+    <jersey.version>3.1.12</jersey.version>
+    <liquibase.version>4.33.0</liquibase.version>
+    <mockito.version>5.25.0</mockito.version>
+    <restassured.version>6.3.0</restassured.version>
+    <testcontainers.version>2.0.5</testcontainers.version>
+    <yasson.version>3.0.5</yasson.version>
+    <weld.version>4.0.6.Final</weld.version>
 
   </properties>
 
@@ -113,6 +117,16 @@
         <version>${jena.version}</version>
       </dependency>
       <dependency>
+        <groupId>io.micrometer</groupId>
+        <artifactId>micrometer-core</artifactId>
+        <version>${micrometer.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.apicatalog</groupId>
+        <artifactId>titanium-json-ld</artifactId>
+        <version>${titanium.version}</version>
+      </dependency>
+      <dependency>
         <groupId>com.google.guava</groupId>
         <artifactId>guava</artifactId>
         <version>${guava.version}</version>
@@ -133,24 +147,11 @@
         <version>${mustache.version}</version>
       </dependency>
       <dependency>
-        <groupId>com.fasterxml.jackson.core</groupId>
-        <artifactId>jackson-core</artifactId>
+        <groupId>com.fasterxml.jackson</groupId>
+        <artifactId>jackson-bom</artifactId>
         <version>${jackson.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.fasterxml.jackson.core</groupId>
-        <artifactId>jackson-annotations</artifactId>
-        <version>${jackson.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.fasterxml.jackson.core</groupId>
-        <artifactId>jackson-databind</artifactId>
-        <version>${jackson.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.fasterxml.jackson.datatype</groupId>
-        <artifactId>jackson-datatype-jsr310</artifactId>
-        <version>${jackson.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
       </dependency>
       <dependency>
         <groupId>org.yaml</groupId>
@@ -325,7 +326,7 @@
       </dependency>
       <dependency>
         <groupId>org.testcontainers</groupId>
-        <artifactId>postgresql</artifactId>
+        <artifactId>testcontainers-postgresql</artifactId>
         <version>${testcontainers.version}</version>
       </dependency>
     </dependencies>

@@ -25,7 +25,7 @@ import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
 import static org.apache.jena.commonsrdf.JenaCommonsRDF.fromJena;
 import static org.apache.jena.graph.GraphMemFactory.createDefaultGraph;
 import static org.apache.jena.graph.NodeFactory.createBlankNode;
-import static org.apache.jena.graph.NodeFactory.createLiteral;
+import static org.apache.jena.graph.NodeFactory.createLiteralString;
 import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.apache.jena.graph.Triple.create;
 import static org.apache.jena.vocabulary.DCTerms.spatial;
@@ -49,6 +49,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -442,6 +443,48 @@ class JenaIOServiceTest {
     }
 
     @Test
+    void testJsonLdReadError() throws IOException {
+        doThrow(new IOException()).when(mockInputStream).readAllBytes();
+        assertThrows(TrellisRuntimeException.class, () -> service.read(mockInputStream, JSONLD, "context"),
+                "No read exception on bad JSON-LD input stream!");
+    }
+
+    @Test
+    void testJsonLdReadMalformedJson() {
+        final InputStream input = new ByteArrayInputStream("{\"@id\": ".getBytes(UTF_8));
+        assertThrows(TrellisRuntimeException.class, () -> service.read(input, JSONLD, identifier),
+                "No read exception on malformed JSON!");
+    }
+
+    @Test
+    void testJsonLdReadInvalidIdentifiers() {
+        for (final String json : List.of("{\"@id\": \"\", \"@type\": \"some type\"}",
+                "{\"@id\": \"not an iri\", \"http://purl.org/dc/terms/title\": \"A title\"}",
+                "[{\"@id\": \"\", \"@type\": [\"http://example.com/Type\", \"bad type\"]}]",
+                "{\"@id\": \"\", \"http://purl.org/dc/terms/subject\": {\"@id\": \"bad id\"}}")) {
+            final InputStream input = new ByteArrayInputStream(json.getBytes(UTF_8));
+            assertThrows(TrellisRuntimeException.class, () -> service.read(input, JSONLD, identifier),
+                    "No read exception on invalid identifier: " + json);
+        }
+    }
+
+    @Test
+    void testJsonLdReadValidIdentifiers() {
+        final String json = "{\"@context\": {\"dc\": \"http://purl.org/dc/terms/\","
+            + " \"@vocab\": \"http://example.com/\"},"
+            + " \"@id\": \"\", \"@type\": [\"dc:Agent\", \"Thing\", \"http://example.com/Type\"],"
+            + " \"dc:subject\": {\"@id\": \"_:b0\", \"dc:title\": \"A title\"}, \"dc:relation\": {\"@id\": \"other\"}}";
+        final Graph graph = rdf.createGraph();
+        service.read(new ByteArrayInputStream(json.getBytes(UTF_8)), JSONLD, identifier).forEach(graph::add);
+        assertEquals(6L, graph.size(), "Incorrect graph size!");
+        assertTrue(graph.contains(rdf.createIRI(identifier), rdf.createIRI(uri + "type"),
+                    rdf.createIRI("http://example.com/Thing")), "Missing vocabulary-relative type!");
+        assertTrue(graph.contains(rdf.createIRI(identifier), rdf.createIRI(DCTerms.relation.getURI()),
+                    rdf.createIRI(identifier.substring(0, identifier.lastIndexOf('/') + 1) + "other")),
+                "Missing document-relative identifier!");
+    }
+
+    @Test
     void testWriteError() throws IOException {
         when(mockNamespaceService.getNamespaces()).thenReturn(namespaces);
         doThrow(new IOException()).when(mockOutputStream).write(any(byte[].class), anyInt(), anyInt());
@@ -565,7 +608,7 @@ class JenaIOServiceTest {
     static Stream<Triple> getTriples() {
         final Node sub = createURI(identifier);
         return of(
-                create(sub, title.asNode(), createLiteral("A title")),
+                create(sub, title.asNode(), createLiteralString("A title")),
                 create(sub, spatial.asNode(), createURI("http://sws.geonames.org/4929022/")),
                 create(sub, type, Text.asNode()))
             .map(JenaCommonsRDF::fromJena);
@@ -575,9 +618,9 @@ class JenaIOServiceTest {
         final Node sub = createURI(identifier);
         final Node bn = createBlankNode();
         return of(
-                create(sub, title.asNode(), createLiteral("A title")),
+                create(sub, title.asNode(), createLiteralString("A title")),
                 create(sub, subject.asNode(), bn),
-                create(bn, title.asNode(), createLiteral("Other title")),
+                create(bn, title.asNode(), createLiteralString("Other title")),
                 create(sub, spatial.asNode(), createURI("http://sws.geonames.org/4929022/")),
                 create(sub, type, Text.asNode()))
             .map(JenaCommonsRDF::fromJena);
@@ -599,7 +642,8 @@ class JenaIOServiceTest {
 
     static Stream<Executable> checkCompactSerialization(final String serialized, final Graph graph) {
         return of(
-                () -> assertTrue(serialized.contains("\"title\":\"A title\""), "missing/invalid dc:title value!"),
+                () -> assertTrue(serialized.contains("\"dcterms:title\":\"A title\""),
+                    "missing/invalid dc:title value!"),
                 () -> assertTrue(serialized.contains("\"@context\":"), "missing @context!"),
                 () -> assertFalse(serialized.contains("\"@graph\":"), "unexpected @graph!"),
                 () -> assertTrue(validateGraph(graph), "Not all triples present in output graph!"));
@@ -607,7 +651,8 @@ class JenaIOServiceTest {
 
     static Stream<Executable> checkFlattenedSerialization(final String serialized, final Graph graph) {
         return of(
-                () -> assertTrue(serialized.contains("\"title\":\"A title\""), "missing/invalid dc:title value!"),
+                () -> assertTrue(serialized.contains("\"dcterms:title\":\"A title\""),
+                    "missing/invalid dc:title value!"),
                 () -> assertTrue(serialized.contains("\"@context\":"), "missing @context!"),
                 () -> assertTrue(serialized.contains("\"@graph\":"), "unexpected @graph!"),
                 () -> assertTrue(validateGraph(graph), "Not all triples present in output graph!"));
