@@ -36,7 +36,7 @@
     <jdbi.version>3.55.0</jdbi.version>
     <jena.version>6.3.0</jena.version>
     <!-- keep aligned with the version used by Quarkus -->
-    <micrometer.version>1.17.1</micrometer.version>
+    <micrometer.version>1.18.0</micrometer.version>
     <!-- keep aligned with the version used by Jena -->
     <titanium.version>1.7.0</titanium.version>
     <mustache.version>0.9.14</mustache.version>
