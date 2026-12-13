@@ -77,6 +77,7 @@ class TrellisHttpResourceTest extends AbstractTrellisHttpResourceTest {
     protected Application configure() {
 
         openMocks(this);
+        useFreePort();
 
         System.setProperty(WebSubHeaderFilter.CONFIG_HTTP_WEB_SUB_HUB, HUB);
         System.setProperty(CONFIG_HTTP_BASE_URL, getBaseUrl());

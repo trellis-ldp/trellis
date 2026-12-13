@@ -259,6 +259,9 @@
             <argLine>@{argLine} ${surefire.jacoco.args} -javaagent:${org.mockito:mockito-core:jar}</argLine>
             <systemPropertyVariables>
               <maven.home>${maven.home}</maven.home>
+              <!-- Listen on free ports, so that tests never conflict with each other or with other processes -->
+              <jersey.config.test.container.port>0</jersey.config.test.container.port>
+              <quarkus.http.test-port>0</quarkus.http.test-port>
             </systemPropertyVariables>
           </configuration>
         </plugin>
@@ -279,6 +282,9 @@
             <argLine>@{argLine} ${failsafe.jacoco.args}</argLine>
             <systemPropertyVariables>
               <maven.home>${maven.home}</maven.home>
+              <!-- Listen on free ports, so that tests never conflict with each other or with other processes -->
+              <jersey.config.test.container.port>0</jersey.config.test.container.port>
+              <quarkus.http.test-port>0</quarkus.http.test-port>
             </systemPropertyVariables>
           </configuration>
         </plugin>
