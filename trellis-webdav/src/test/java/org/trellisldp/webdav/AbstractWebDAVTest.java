@@ -40,6 +40,7 @@ import static java.util.concurrent.CompletableFuture.completedFuture;
 import static java.util.concurrent.CompletableFuture.supplyAsync;
 import static java.util.function.Predicate.isEqual;
 import static java.util.stream.Collectors.toList;
+import static java.util.stream.IntStream.range;
 import static org.apache.commons.io.IOUtils.readLines;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.AdditionalAnswers.returnsFirstArg;
@@ -307,6 +308,43 @@ abstract class AbstractWebDAVTest extends JerseyTest {
         assertTrue(entity.contains("collection"));
         assertTrue(entity.contains("HTTP/1.1 200 OK"));
         assertNull(res.getHeaderString("DAV"));
+    }
+
+    @Test
+    void testPropFindContainerManyChildren() throws IOException {
+        // The child lookups complete on other threads, and every child must appear once, in order
+        final int count = 200;
+        final List<IRI> children = range(0, count).mapToObj(i -> rdf.createIRI(root.getIRIString() + "child-" + i))
+            .collect(toList());
+        when(mockRootResource.stream(any(IRI.class))).thenAnswer(inf -> children.stream()
+                .map(child -> rdf.createQuad(LDP.PreferContainment, root, LDP.contains, child)));
+        for (final IRI child : children) {
+            final Resource childResource = mock(Resource.class);
+            when(childResource.getIdentifier()).thenReturn(child);
+            when(childResource.getInteractionModel()).thenReturn(LDP.RDFSource);
+            when(childResource.getModified()).thenReturn(time);
+            when(childResource.getBinaryMetadata()).thenReturn(empty());
+            when(childResource.stream(PreferUserManaged)).thenAnswer(inf -> Stream.of(
+                    rdf.createQuad(PreferUserManaged, child, DC.title,
+                        rdf.createLiteral("Title " + child.getIRIString()))));
+            when(mockResourceService.get(child)).thenAnswer(inv -> supplyAsync(() -> childResource));
+        }
+
+        final Response res = target().request()
+            .method("PROPFIND", xml("<D:propfind xmlns:D=\"DAV:\">\n"
+                        + "  <D:prop xmlns:dc=\"http://purl.org/dc/terms/\">\n"
+                        + "    <dc:title/>\n"
+                        + "  </D:prop>\n"
+                        + "</D:propfind>"));
+
+        assertEquals(SC_MULTI_STATUS, res.getStatus(), "Unexpected response code!");
+        final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+        int position = -1;
+        for (final IRI child : children) {
+            final int next = entity.indexOf("Title " + child.getIRIString() + "<");
+            assertTrue(next > position, "Missing or out of order: " + child);
+            position = next;
+        }
     }
 
     @Test

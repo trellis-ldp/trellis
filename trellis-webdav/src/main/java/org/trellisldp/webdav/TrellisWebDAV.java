@@ -446,23 +446,27 @@ public class TrellisWebDAV {
             final List<DavResponse> responses = new ArrayList<>();
             responses.add(response);
 
-            try (final Stream<Quad> children = res.stream(LDP.PreferContainment)) {
-                children.map(Quad::getObject).filter(IRI.class::isInstance).map(IRI.class::cast)
-                    .parallel().map(id -> services.getResourceService().get(id).thenApply(r -> {
-                        final DavProp childProp = new DavProp();
-                        childProp.setNodes(getPropertyElements(doc, r, properties, allprops, propname));
+            // Start every child lookup before waiting on any, so that they can run concurrently. The responses
+            // are then built on this thread, in order: neither the DOM document nor the list is thread-safe.
+            final List<CompletableFuture<? extends Resource>> children;
+            try (final Stream<Quad> stream = res.stream(LDP.PreferContainment)) {
+                children = stream.map(Quad::getObject).filter(IRI.class::isInstance).map(IRI.class::cast)
+                    .map(id -> services.getResourceService().get(id).toCompletableFuture()).collect(toList());
+            }
+            for (final CompletableFuture<? extends Resource> child : children) {
+                final Resource r = child.join();
+                final DavProp childProp = new DavProp();
+                childProp.setNodes(getPropertyElements(doc, r, properties, allprops, propname));
 
-                        final DavPropStat childPropstat = new DavPropStat();
-                        childPropstat.setProp(childProp);
-                        childPropstat.setStatus(SUCCESS);
+                final DavPropStat childPropstat = new DavPropStat();
+                childPropstat.setProp(childProp);
+                childPropstat.setStatus(SUCCESS);
 
-                        final DavResponse childResponse = new DavResponse();
-                        childResponse.setHref(externalUrl(r.getIdentifier(), baseUrl));
-                        childResponse.setDescription("PROPFIND request for " + externalUrl(r.getIdentifier(), baseUrl));
-                        childResponse.setPropStats(List.of(childPropstat));
-
-                        return childResponse;
-                    })).map(CompletionStage::toCompletableFuture).map(CompletableFuture::join).forEach(responses::add);
+                final DavResponse childResponse = new DavResponse();
+                childResponse.setHref(externalUrl(r.getIdentifier(), baseUrl));
+                childResponse.setDescription("PROPFIND request for " + externalUrl(r.getIdentifier(), baseUrl));
+                childResponse.setPropStats(List.of(childPropstat));
+                responses.add(childResponse);
             }
 
             final DavMultiStatus multistatus = new DavMultiStatus();
