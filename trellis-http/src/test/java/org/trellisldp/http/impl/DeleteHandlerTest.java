@@ -19,6 +19,7 @@ import static jakarta.ws.rs.core.Link.fromUri;
 import static jakarta.ws.rs.core.MediaType.TEXT_PLAIN_TYPE;
 import static jakarta.ws.rs.core.Response.Status.NO_CONTENT;
 import static java.util.Collections.emptySet;
+import static java.util.Optional.of;
 import static java.util.concurrent.CompletableFuture.completedFuture;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -38,6 +39,7 @@ import org.apache.commons.rdf.api.IRI;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.trellisldp.api.AuditService;
+import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.audit.DefaultAuditService;
 import org.trellisldp.vocabulary.LDP;
@@ -64,13 +66,30 @@ class DeleteHandlerTest extends BaseTestHandler {
 
     @Test
     void testDeleteWithBinaryPurge() {
-        System.setProperty(CONFIG_HTTP_PURGE_BINARY_ON_DELETE, "true");
+        // Use the documented key, rather than the constant, to catch a misspelled constant
+        System.setProperty("trellis.http.purge-binary-on-delete", "true");
+        final IRI binaryLocation = rdf.createIRI("file:///binary");
         when(mockResource.getInteractionModel()).thenReturn(LDP.NonRDFSource);
+        when(mockResource.getBinaryMetadata()).thenReturn(of(BinaryMetadata.builder(binaryLocation).build()));
         final DeleteHandler handler = new DeleteHandler(mockTrellisRequest, mockBundler, extensions, null);
         try (final Response res = handler.deleteResource(handler.initialize(mockParent, mockResource))
                 .toCompletableFuture().join().build()) {
             assertEquals(NO_CONTENT, res.getStatusInfo(), ERR_RESPONSE_CODE);
         }
+        verify(mockBinaryService).purgeContent(binaryLocation);
+    }
+
+    @Test
+    void testDeleteWithoutBinaryPurge() {
+        when(mockResource.getInteractionModel()).thenReturn(LDP.NonRDFSource);
+        when(mockResource.getBinaryMetadata()).thenReturn(of(BinaryMetadata.builder(rdf.createIRI("file:///binary"))
+                    .build()));
+        final DeleteHandler handler = new DeleteHandler(mockTrellisRequest, mockBundler, extensions, null);
+        try (final Response res = handler.deleteResource(handler.initialize(mockParent, mockResource))
+                .toCompletableFuture().join().build()) {
+            assertEquals(NO_CONTENT, res.getStatusInfo(), ERR_RESPONSE_CODE);
+        }
+        verify(mockBinaryService, never()).purgeContent(any(IRI.class));
     }
 
     @Test
