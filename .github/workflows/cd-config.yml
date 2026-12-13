@@ -24,12 +24,14 @@ jobs:
         cache: 'maven'
 
     - name: Build with Maven
-      run: ./mvnw -B -ntp verify javadoc:javadoc
+      run: ./mvnw -B -ntp install javadoc:javadoc
 
-    - name: Publish to SonarCloud
+    - name: Analyze with SonarCloud
       if: ${{ github.actor != 'dependabot[bot]' }}
       continue-on-error: true
-      run: ./mvnw -B -ntp sonar:sonar -Dsonar.login=${{ secrets.SONAR_TOKEN }}
+      run: ./mvnw -B -ntp sonar:sonar
+      env:
+        SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   central:
     name: Deploy artifacts to Maven Central
