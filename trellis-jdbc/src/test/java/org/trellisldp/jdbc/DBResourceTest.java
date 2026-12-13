@@ -15,11 +15,13 @@
  */
 package org.trellisldp.jdbc;
 
+import static java.util.Arrays.asList;
 import static java.util.Collections.singleton;
 import static java.util.Collections.singletonMap;
 import static java.util.Optional.of;
 import static java.util.concurrent.CompletableFuture.allOf;
 import static java.util.function.Predicate.isEqual;
+import static java.util.stream.Collectors.toList;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.condition.OS.WINDOWS;
 import static org.mockito.Mockito.doThrow;
@@ -43,6 +45,7 @@ import javax.sql.DataSource;
 import org.apache.commons.rdf.api.Dataset;
 import org.apache.commons.rdf.api.Graph;
 import org.apache.commons.rdf.api.IRI;
+import org.apache.commons.rdf.api.Literal;
 import org.apache.commons.rdf.api.RDF;
 import org.jdbi.v3.core.Jdbi;
 import org.junit.jupiter.api.Test;
@@ -244,6 +247,55 @@ class DBResourceTest {
                     () -> assertEquals(6L, res.stream(Trellis.PreferAccessControl).count()),
                     () -> assertEquals(1L, res.stream(extGraph).count())))
             .toCompletableFuture().join();
+    }
+
+    @Test
+    void testReplaceKeepsResourceId() {
+        final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + idService.getSupplier().get());
+        final String inbox = "http://example.com/inbox";
+        final Dataset dataset = rdf.createDataset();
+        dataset.add(Trellis.PreferUserManaged, identifier, DC.title, rdf.createLiteral("First"));
+        dataset.add(Trellis.PreferUserManaged, identifier, LDP.inbox, rdf.createIRI(inbox));
+        dataset.add(Trellis.PreferAccessControl, identifier, ACL.mode, ACL.Read);
+        assertDoesNotThrow(() -> svc.create(builder(identifier).interactionModel(LDP.RDFSource).container(root)
+                    .build(), dataset).toCompletableFuture().join());
+        final long id = getResourceId(identifier);
+
+        final Dataset replacement = rdf.createDataset();
+        replacement.add(Trellis.PreferUserManaged, identifier, DC.title, rdf.createLiteral("Second"));
+        assertDoesNotThrow(() -> svc.replace(builder(identifier).interactionModel(LDP.RDFSource).container(root)
+                    .build(), replacement).toCompletableFuture().join());
+
+        assertEquals(id, getResourceId(identifier), "The resource id changed on replace");
+        svc.get(identifier).thenAccept(res -> assertAll("Check that the earlier data was replaced",
+                    () -> assertEquals(of(rdf.createQuad(Trellis.PreferUserManaged, identifier, DC.title,
+                                rdf.createLiteral("Second"))), res.stream(Trellis.PreferUserManaged).findFirst()),
+                    () -> assertEquals(1L, res.stream(Trellis.PreferUserManaged).count()),
+                    () -> assertEquals(0L, res.stream(Trellis.PreferAccessControl).count()),
+                    () -> assertFalse(res.hasMetadata(Trellis.PreferAccessControl)),
+                    () -> assertEquals(0L, res.getExtraLinkRelations().count())))
+            .toCompletableFuture().join();
+    }
+
+    @Test
+    void testAuditOrder() {
+        final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + idService.getSupplier().get());
+        for (int i = 0; i < 5; i++) {
+            final Dataset dataset = rdf.createDataset();
+            dataset.add(Trellis.PreferAudit, identifier, RDFS.label, rdf.createLiteral("Event " + i));
+            assertDoesNotThrow(() -> svc.add(identifier, dataset).toCompletableFuture().join());
+        }
+        assertDoesNotThrow(() -> svc.create(builder(identifier).interactionModel(LDP.RDFSource).container(root)
+                    .build(), rdf.createDataset()).toCompletableFuture().join());
+        svc.get(identifier).thenAccept(res -> assertEquals(
+                    asList("Event 0", "Event 1", "Event 2", "Event 3", "Event 4"),
+                    res.stream(Trellis.PreferAudit).map(quad -> ((Literal) quad.getObject()).getLexicalForm())
+                        .collect(toList()))).toCompletableFuture().join();
+    }
+
+    private static long getResourceId(final IRI identifier) {
+        return Jdbi.create(ds).withHandle(handle -> handle.select("SELECT id FROM resource WHERE subject = ?",
+                    identifier.getIRIString()).mapTo(Long.class).one());
     }
 
     @Test

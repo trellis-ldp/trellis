@@ -28,7 +28,6 @@ import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.vocabulary.RDF.type;
 
 import java.time.Instant;
-import java.util.AbstractMap.SimpleImmutableEntry;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -294,7 +293,8 @@ public class DBResource implements Resource {
      * Fetch a stream of the audit-related quads.
      */
     private Stream<Quad> fetchAuditQuads() {
-        final String query = "SELECT subject, predicate, object, lang, datatype FROM log WHERE id = ?";
+        final String query
+            = "SELECT subject, predicate, object, lang, datatype FROM log WHERE resource = ? ORDER BY id";
         return jdbi.withHandle(handle -> handle.select(query, getIdentifier().getIRIString())
                 .map((rs, ctx) -> rdf.createQuad(Trellis.PreferAudit, rdf.createIRI(rs.getString(SUBJECT)),
                         rdf.createIRI(rs.getString(PREDICATE)),
@@ -425,26 +425,15 @@ public class DBResource implements Resource {
      */
     private boolean fetchData() {
         LOGGER.debug("Fetching data for: {}", identifier);
-        final String extraQuery = "SELECT predicate, object FROM extra WHERE resource_id = ?";
         final String query
             = "SELECT id, interaction_model, modified, is_part_of, deleted, acl, "
             + "ldp_membership_resource, ldp_has_member_relation, ldp_is_member_of_relation, "
-            + "ldp_inserted_content_relation, binary_location, binary_modified, binary_format "
+            + "ldp_inserted_content_relation, binary_location, binary_format, ldp_inbox, oa_annotation_service "
             + "FROM resource WHERE subject = ?";
         final Optional<ResourceData> rd = jdbi.withHandle(handle -> handle.select(query, identifier.getIRIString())
                 .map((rs, ctx) -> new ResourceData(rs)).findFirst());
-        if (rd.isPresent()) {
-            this.data = rd.get();
-            final Map<String, String> extras = new HashMap<>();
-            jdbi.useHandle(handle ->
-                    handle.select(extraQuery, this.data.getId())
-                          .map((rs, ctx) -> new SimpleImmutableEntry<>(rs.getString(OBJECT), rs.getString(PREDICATE)))
-                          .forEach(entry -> extras.put(entry.getKey(), entry.getValue())));
-
-            this.data.setExtra(extras);
-            return true;
-        }
-        return false;
+        rd.ifPresent(d -> this.data = d);
+        return rd.isPresent();
     }
 
     static RDFTerm getObject(final String value, final String lang, final String datatype) {
