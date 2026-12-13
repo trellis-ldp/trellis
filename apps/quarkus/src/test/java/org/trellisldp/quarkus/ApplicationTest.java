@@ -83,6 +83,19 @@ class ApplicationTest {
     }
 
     @Test
+    void timedMetrics() {
+        get("/").then().statusCode(200);
+        final String metrics = get("/q/metrics").then().statusCode(200).extract().asString();
+        assertTrue(metrics.lines().anyMatch(line -> line.startsWith("method_timed_seconds_count")
+                    && line.contains("class=\"org.trellisldp.http.TrellisHttpResource\"")
+                    && line.contains("method=\"getResource\"")),
+                "Missing timer for the HTTP resource!");
+        assertTrue(metrics.lines().anyMatch(line -> line.startsWith("method_timed_seconds_count")
+                    && line.contains("class=\"org.trellisldp.webac.WebAcFilter\"")),
+                "Missing timer for the WebAC filter!");
+    }
+
+    @Test
     void rootResourceBody() {
         final String body = get("/").getBody().asString();
         assertTrue(body.contains("ldp:BasicContainer"));

@@ -22,7 +22,6 @@
 
     <!-- platform -->
     <microprofile.version>7.1</microprofile.version>
-    <microprofile.metrics.version>5.1.0</microprofile.metrics.version>
     <jakarta.platform.version>10.0.0</jakarta.platform.version>
 
     <!-- dependencies -->
@@ -36,14 +35,17 @@
     <jakarta.xml.bind.version>4.0.6</jakarta.xml.bind.version>
     <jdbi.version>3.55.0</jdbi.version>
     <jena.version>6.3.0</jena.version>
+    <!-- keep aligned with the version used by Quarkus -->
+    <micrometer.version>1.17.1</micrometer.version>
     <!-- keep aligned with the version used by Jena -->
     <titanium.version>1.7.0</titanium.version>
     <mustache.version>0.9.14</mustache.version>
     <smallrye.config.version>3.18.3</smallrye.config.version>
     <smallrye.health.version>4.3.0</smallrye.health.version>
     <smallrye.jwt.version>4.6.4</smallrye.jwt.version>
-    <smallrye.reactive.version>4.37.1</smallrye.reactive.version>
-    <smallrye.reactive.operators.version>3.3.2</smallrye.reactive.operators.version>
+    <!-- keep aligned with the versions used by Quarkus (quarkus-messaging) -->
+    <smallrye.reactive.version>4.37.0</smallrye.reactive.version>
+    <smallrye.reactive.operators.version>3.3.0</smallrye.reactive.operators.version>
     <slf4j.version>2.0.20</slf4j.version>
     <rxjava.version>2.2.21</rxjava.version>
     <postgres.version>42.7.15</postgres.version>
@@ -113,6 +115,11 @@
         <groupId>org.apache.jena</groupId>
         <artifactId>jena-commonsrdf</artifactId>
         <version>${jena.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.micrometer</groupId>
+        <artifactId>micrometer-core</artifactId>
+        <version>${micrometer.version}</version>
       </dependency>
       <dependency>
         <groupId>com.apicatalog</groupId>
