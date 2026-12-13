@@ -39,7 +39,7 @@
     <!-- keep aligned with the version used by Quarkus -->
     <micrometer.version>1.18.0</micrometer.version>
     <!-- keep aligned with the version used by Jena -->
-    <titanium.version>1.7.0</titanium.version>
+    <titanium.version>2.0.0</titanium.version>
     <mustache.version>0.9.14</mustache.version>
     <smallrye.config.version>4.2.2</smallrye.config.version>
     <smallrye.health.version>4.3.0</smallrye.health.version>
