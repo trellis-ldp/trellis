@@ -43,8 +43,6 @@ jobs:
         distribution: 'temurin'
         java-version: 21
         cache: "maven"
-        # Not 'central': Maven scopes the credentials of that id to Maven Central (repo.maven.apache.org)
-        # and would not send them to the Central Portal.
         server-id: 'maven-central'
         server-username-env-var: CENTRAL_USERNAME
         server-password-env-var: CENTRAL_TOKEN
