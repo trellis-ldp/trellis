@@ -19,14 +19,13 @@ module org.trellisldp.notification.jackson {
     requires org.trellisldp.api;
     requires org.trellisldp.vocabulary;
 
-    requires com.fasterxml.jackson.core;
-    requires com.fasterxml.jackson.databind;
-    requires com.fasterxml.jackson.datatype.jsr310;
+    requires tools.jackson.core;
+    requires tools.jackson.databind;
     requires com.fasterxml.jackson.annotation;
     requires jakarta.cdi;
     requires org.apache.commons.rdf.api;
 
-    opens org.trellisldp.notification.jackson to com.fasterxml.jackson.databind;
+    opens org.trellisldp.notification.jackson to tools.jackson.databind;
 
     provides org.trellisldp.api.NotificationSerializationService
         with org.trellisldp.notification.jackson.DefaultNotificationSerializationService;

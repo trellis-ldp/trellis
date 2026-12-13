@@ -19,9 +19,6 @@ import static java.util.Collections.unmodifiableMap;
 import static java.util.Objects.requireNonNull;
 import static org.slf4j.LoggerFactory.getLogger;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.inject.Alternative;
 import jakarta.inject.Inject;
@@ -37,6 +34,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
 import org.trellisldp.api.NamespaceService;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Create a namespace service based on reading/writing the namespaces to a central JSON file.
@@ -96,16 +97,16 @@ public class FileNamespaceService implements NamespaceService {
         final Map<String, String> namespaces = new ConcurrentHashMap<>();
         if (file.exists()) {
             try {
-                Optional.ofNullable(MAPPER.readTree(new File(filePath)))
+                Optional.ofNullable(MAPPER.readTree(file))
                     .filter(JsonNode::isObject).map(JsonNode::properties).ifPresent(fields ->
                         fields.forEach(node -> {
                             final JsonNode value = node.getValue();
-                            if (value.isTextual()) {
-                                namespaces.put(node.getKey(), value.textValue());
+                            if (value.isString()) {
+                                namespaces.put(node.getKey(), value.stringValue());
                             }
                         }));
-            } catch (final IOException ex) {
-                throw new UncheckedIOException(ex);
+            } catch (final JacksonException ex) {
+                throw asUncheckedIOException(ex);
             }
         }
         return namespaces;
@@ -124,7 +125,19 @@ public class FileNamespaceService implements NamespaceService {
             MAPPER.writerWithDefaultPrettyPrinter().writeValue(file, data);
         } catch (final IOException ex) {
             throw new UncheckedIOException(ex);
+        } catch (final JacksonException ex) {
+            throw asUncheckedIOException(ex);
         }
+    }
+
+    /*
+     * Jackson 3 exceptions are unchecked; report them as I/O errors, as before.
+     */
+    static UncheckedIOException asUncheckedIOException(final JacksonException ex) {
+        if (ex.getCause() instanceof IOException cause) {
+            return new UncheckedIOException(ex.getMessage(), cause);
+        }
+        return new UncheckedIOException(new IOException(ex.getMessage(), ex));
     }
 
     static boolean shouldCreateDirectories(final File parent) {

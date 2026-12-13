@@ -19,8 +19,8 @@ module org.trellisldp.file {
     requires transitive org.trellisldp.api;
     requires transitive org.trellisldp.vocabulary;
 
-    requires com.fasterxml.jackson.core;
-    requires com.fasterxml.jackson.databind;
+    requires tools.jackson.core;
+    requires tools.jackson.databind;
     requires org.apache.commons.io;
     requires org.apache.commons.rdf.api;
     requires org.apache.jena.commonsrdf;

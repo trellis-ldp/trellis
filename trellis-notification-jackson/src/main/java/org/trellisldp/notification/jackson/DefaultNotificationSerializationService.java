@@ -15,17 +15,17 @@
  */
 package org.trellisldp.notification.jackson;
 
-import static com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS;
-
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
 import org.trellisldp.api.Notification;
 import org.trellisldp.api.NotificationSerializationService;
 import org.trellisldp.api.TrellisRuntimeException;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * An {@link NotificationSerializationService} that serializes an {@link Notification} object
@@ -36,18 +36,13 @@ import org.trellisldp.api.TrellisRuntimeException;
 @ApplicationScoped
 public class DefaultNotificationSerializationService implements NotificationSerializationService {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
-
-    static {
-        MAPPER.configure(WRITE_DATES_AS_TIMESTAMPS, false);
-        MAPPER.registerModule(new JavaTimeModule());
-    }
+    private static final ObjectMapper MAPPER = JsonMapper.builder().disable(WRITE_DATES_AS_TIMESTAMPS).build();
 
     @Override
     public String serialize(final Notification notification) {
         try {
             return MAPPER.writeValueAsString(ActivityStreamMessage.from(notification));
-        } catch (final JsonProcessingException ex) {
+        } catch (final JacksonException ex) {
             throw new TrellisRuntimeException("Error serializing notification", ex);
         }
     }

@@ -36,8 +36,6 @@ import static org.trellisldp.test.TestUtils.readEntityAsGraph;
 import static org.trellisldp.test.TestUtils.readEntityAsJson;
 import static org.trellisldp.vocabulary.RDF.type;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-
 import jakarta.ws.rs.ProcessingException;
 import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.MediaType;
@@ -58,6 +56,8 @@ import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.SKOS;
 import org.trellisldp.vocabulary.Trellis;
+
+import tools.jackson.core.type.TypeReference;
 
 /**
  * Test the RDF responses to LDP resources.

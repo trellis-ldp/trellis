@@ -71,8 +71,6 @@ import static org.trellisldp.vocabulary.Trellis.PreferAudit;
 import static org.trellisldp.vocabulary.Trellis.PreferServerManaged;
 import static org.trellisldp.vocabulary.Trellis.PreferUserManaged;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-
 import jakarta.ws.rs.core.Link;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -105,6 +103,8 @@ import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.Memento;
 import org.trellisldp.vocabulary.Time;
 import org.trellisldp.vocabulary.XSD;
+
+import tools.jackson.core.type.TypeReference;
 
 /**
  * @author acoburn
@@ -2384,7 +2384,6 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertEquals(SC_CONFLICT, res.getStatus(), ERR_RESPONSE_CODE);
         }
     }
-
 
     /**
      * Some other method

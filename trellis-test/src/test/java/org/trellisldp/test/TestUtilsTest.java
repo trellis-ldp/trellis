@@ -20,8 +20,6 @@ import static java.util.Collections.singletonMap;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -29,6 +27,9 @@ import java.io.UncheckedIOException;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
 
 class TestUtilsTest {
 
@@ -72,7 +73,7 @@ class TestUtilsTest {
     void testReadEntityAsJsonError() {
         final InputStream is = new ByteArrayInputStream("{\"invalid JSON\" }".getBytes(UTF_8));
         final var ref = new TypeReference<Map<String, Object>>(){};
-        assertThrows(UncheckedIOException.class, () -> TestUtils.readEntityAsJson(is, ref),
+        assertThrows(JacksonException.class, () -> TestUtils.readEntityAsJson(is, ref),
                 "Check converting malformed JSON");
     }
 }
