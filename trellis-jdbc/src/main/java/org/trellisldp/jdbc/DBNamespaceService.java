@@ -18,6 +18,8 @@ package org.trellisldp.jdbc;
 import static org.slf4j.LoggerFactory.getLogger;
 
 import jakarta.annotation.PostConstruct;
+import jakarta.annotation.Priority;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
 import jakarta.inject.Inject;
 
@@ -34,7 +36,9 @@ import org.trellisldp.api.NamespaceService;
 /**
  * A namespace service that stores data in a database.
  */
+@ApplicationScoped
 @Alternative
+@Priority(10)
 public class DBNamespaceService implements NamespaceService {
 
     private static final Logger LOGGER = getLogger(DBNamespaceService.class);

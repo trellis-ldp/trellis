@@ -9,6 +9,8 @@ updates:
     schedule:
       interval: "monthly"
   - package-ecosystem: "docker"
-    directory: "/apps/quarkus/src/main/docker"
+    directories:
+      - "/apps/triplestore/src/main/docker"
+      - "/apps/database/src/main/docker"
     schedule:
       interval: "weekly"

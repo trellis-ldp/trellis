@@ -17,12 +17,12 @@ package org.trellisldp.jdbc;
 
 import static java.time.Instant.ofEpochSecond;
 import static java.util.Objects.requireNonNull;
-import static java.util.ServiceLoader.load;
 import static java.util.concurrent.CompletableFuture.supplyAsync;
 import static org.slf4j.LoggerFactory.getLogger;
 
 import jakarta.annotation.Priority;
-import jakarta.enterprise.inject.Alternative;
+import jakarta.decorator.Decorator;
+import jakarta.decorator.Delegate;
 import jakarta.inject.Inject;
 
 import java.time.Instant;
@@ -38,7 +38,7 @@ import org.jdbi.v3.core.statement.UnableToExecuteStatementException;
 import org.slf4j.Logger;
 import org.trellisldp.api.*;
 
-@Alternative
+@Decorator
 @Priority(10)
 public class DBWrappedMementoService implements MementoService {
 
@@ -60,18 +60,10 @@ public class DBWrappedMementoService implements MementoService {
     /**
      * Create a new DB enhanced MementoService object.
      * @param ds the DataSource object
+     * @param service the memento service implementation, which this object decorates
      */
     @Inject
-    public DBWrappedMementoService(final DataSource ds) {
-        this(ds, load(MementoService.class).findFirst().orElseGet(NoopMementoService::new));
-    }
-
-    /**
-     * Create a new DB enhanced MementoService object.
-     * @param ds the DataSource object
-     * @param service the memento service implementation
-     */
-    public DBWrappedMementoService(final DataSource ds, final MementoService service) {
+    public DBWrappedMementoService(final DataSource ds, @Delegate final MementoService service) {
         this(Jdbi.create(ds), service);
     }
 

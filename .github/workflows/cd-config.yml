@@ -72,6 +72,7 @@ jobs:
       with:
         distribution: 'temurin'
         java-version: 21
+        cache: 'maven'
 
     - name: Publish Docker Containers
       run: |
@@ -91,6 +92,7 @@ jobs:
       with:
         distribution: 'temurin'
         java-version: 21
+        cache: 'maven'
 
     - name: Build API documentation
       run: |
