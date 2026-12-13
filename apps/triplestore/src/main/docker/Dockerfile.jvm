@@ -1,0 +1,38 @@
+####
+# This Dockerfile is used in order to build a container that runs the Quarkus application in JVM mode
+#
+# Before building the docker image run:
+#
+# ./mvnw package
+#
+# Then, build the image with:
+#
+# docker build -f src/main/docker/Dockerfile.jvm -t trellisldp/trellis-<name-of-image> .
+#
+# Then run the container using:
+#
+# docker run -i --rm -p 8080:8080 trellisldp/trellis-<name-of-image>
+#
+# The image uses the run-java.sh launcher from the base image, which sizes the JVM heap from the container's
+# memory limit. Add JVM options with JAVA_OPTS_APPEND (which replaces the defaults set below), or replace the
+# launcher's own options with JAVA_OPTS. Data is written to /deployments/data, which can be mounted as a volume.
+###
+FROM registry.access.redhat.com/ubi9/openjdk-25-runtime:1.24
+LABEL maintainer="Aaron Coburn <acoburn@apache.org>"
+LABEL org.opencontainers.image.source="https://github.com/trellis-ldp/trellis"
+
+ENV LANGUAGE='en_US:en'
+
+COPY --chown=185 target/quarkus-app/lib/ /deployments/lib/
+COPY --chown=185 target/quarkus-app/*.jar /deployments/
+COPY --chown=185 target/quarkus-app/app/ /deployments/app/
+COPY --chown=185 target/quarkus-app/quarkus/ /deployments/quarkus/
+
+EXPOSE 8080
+USER 185
+WORKDIR /deployments
+
+ENV JAVA_OPTS_APPEND="-Dquarkus.http.host=0.0.0.0 -Djava.util.logging.manager=org.jboss.logmanager.LogManager"
+ENV JAVA_APP_JAR="/deployments/quarkus-run.jar"
+
+ENTRYPOINT [ "/opt/jboss/container/java/run/run-java.sh" ]

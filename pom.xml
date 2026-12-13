@@ -426,7 +426,9 @@
             <waitUntil>published</waitUntil>
             <excludeArtifacts>
               <excludeArtifact>trellis-apps-parent</excludeArtifact>
-              <excludeArtifact>trellis-quarkus</excludeArtifact>
+              <excludeArtifact>trellis-quarkus-common</excludeArtifact>
+              <excludeArtifact>trellis-quarkus-triplestore</excludeArtifact>
+              <excludeArtifact>trellis-quarkus-database</excludeArtifact>
               <excludeArtifact>trellis-report</excludeArtifact>
             </excludeArtifacts>
           </configuration>
@@ -646,7 +648,7 @@
             <id>aggregate</id>
             <inherited>false</inherited>
             <configuration>
-                <skippedModules>trellis-test,trellis-quarkus</skippedModules>
+                <skippedModules>trellis-test,trellis-quarkus-common,trellis-quarkus-triplestore,trellis-quarkus-database</skippedModules>
             </configuration>
             <reports>
               <report>aggregate</report>

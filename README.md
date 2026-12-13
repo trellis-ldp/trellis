@@ -27,11 +27,28 @@ Docker containers for Trellis are published on the
 for all stable releases. More details are available on the
 [Trellis Wiki](https://github.com/trellis-ldp/trellis/wiki/Dockerized-Trellis).
 
-Docker pull command, where `VERSION` is a Trellis release
+Two images are available, where `VERSION` is a Trellis release:
 
 ```bash
+# Resources stored in an embedded or remote triplestore
 docker pull ghcr.io/trellis-ldp/trellis-triplestore:VERSION
+
+# Resources stored in a PostgreSQL database
+docker pull ghcr.io/trellis-ldp/trellis-database:VERSION
 ```
+
+The database image applies its schema at startup. Point it at a PostgreSQL database with the standard
+Quarkus datasource settings:
+
+```bash
+docker run -p 8080:8080 \
+    -e QUARKUS_DATASOURCE_JDBC_URL=jdbc:postgresql://db.example.com:5432/trellis \
+    -e QUARKUS_DATASOURCE_USERNAME=trellis \
+    -e QUARKUS_DATASOURCE_PASSWORD=... \
+    ghcr.io/trellis-ldp/trellis-database:VERSION
+```
+
+Both images store binaries and mementos as files, under `/deployments/data` by default.
 
 ## Building Trellis
 
