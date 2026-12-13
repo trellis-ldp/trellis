@@ -440,12 +440,12 @@ public class JenaIOService implements IOService {
     static boolean shouldAddNamespace(final Set<String> namespaces, final String namespace, final String base) {
         if (!namespaces.contains(namespace) && base != null) {
             try {
-                final URL url1 = new URL(namespace);
-                final URL url2 = new URL(base);
+                final URL url1 = URI.create(namespace).toURL();
+                final URL url2 = URI.create(base).toURL();
                 return !url1.getProtocol().equals(url2.getProtocol()) ||
                     !url1.getHost().equals(url2.getHost()) ||
                     url1.getPort() != url2.getPort();
-            } catch (final MalformedURLException ex) {
+            } catch (final MalformedURLException | IllegalArgumentException ex) {
                 LOGGER.debug("Skipping malformed URL: {}", ex.getMessage());
             }
         }

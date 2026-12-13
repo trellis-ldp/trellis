@@ -176,6 +176,7 @@
           <argLine>
               ${surefire.jacoco.args}
               --add-opens java.base/java.net=ALL-UNNAMED
+              -javaagent:${org.mockito:mockito-core:jar}
           </argLine>
         </configuration>
       </plugin>
