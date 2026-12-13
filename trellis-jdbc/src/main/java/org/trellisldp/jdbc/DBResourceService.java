@@ -196,7 +196,7 @@ public class DBResourceService implements ResourceService {
     @Override
     public CompletionStage<Void> add(final IRI id, final Dataset dataset) {
         final String query
-            = "INSERT INTO log (id, subject, predicate, object, lang, datatype) "
+            = "INSERT INTO log (resource, subject, predicate, object, lang, datatype) "
             + "VALUES (?, ?, ?, ?, ?, ?)";
         return runAsync(() -> {
             try {
@@ -252,15 +252,25 @@ public class DBResourceService implements ResourceService {
         }
     }
 
-    private static int updateResource(final Handle handle, final Metadata metadata, final Dataset dataset,
+    private static long updateResource(final Handle handle, final Metadata metadata, final Dataset dataset,
             final Instant time, final boolean isDelete) {
 
-        handle.execute("DELETE FROM resource WHERE subject = ?", metadata.getIdentifier().getIRIString());
+        // Update the row in place, so that the resource keeps its id
         final String query
             = "INSERT INTO resource (subject, interaction_model, modified, deleted, is_part_of, acl, "
             + "ldp_member, ldp_membership_resource, ldp_has_member_relation, ldp_is_member_of_relation, "
-            + "ldp_inserted_content_relation, binary_location, binary_format) "
-            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            + "ldp_inserted_content_relation, binary_location, binary_format, ldp_inbox, oa_annotation_service) "
+            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            + "ON CONFLICT (subject) DO UPDATE SET interaction_model = EXCLUDED.interaction_model, "
+            + "modified = EXCLUDED.modified, deleted = EXCLUDED.deleted, is_part_of = EXCLUDED.is_part_of, "
+            + "acl = EXCLUDED.acl, ldp_member = EXCLUDED.ldp_member, "
+            + "ldp_membership_resource = EXCLUDED.ldp_membership_resource, "
+            + "ldp_has_member_relation = EXCLUDED.ldp_has_member_relation, "
+            + "ldp_is_member_of_relation = EXCLUDED.ldp_is_member_of_relation, "
+            + "ldp_inserted_content_relation = EXCLUDED.ldp_inserted_content_relation, "
+            + "binary_location = EXCLUDED.binary_location, binary_format = EXCLUDED.binary_format, "
+            + "ldp_inbox = EXCLUDED.ldp_inbox, oa_annotation_service = EXCLUDED.oa_annotation_service "
+            + "RETURNING id";
         // Set ldp:insertedContentRelation only for LDP-IC and LDP-DC resources
         final String icr = asList(LDP.DirectContainer, LDP.IndirectContainer).contains(metadata.getInteractionModel())
             ? metadata.getInsertedContentRelation().orElse(LDP.MemberSubject).getIRIString() : null;
@@ -279,24 +289,37 @@ public class DBResourceService implements ResourceService {
                 .bind(9, metadata.getMemberOfRelation().map(IRI::getIRIString).orElse(null))
                 .bind(10, icr)
                 .bind(11, metadata.getBinary().map(BinaryMetadata::getIdentifier).map(IRI::getIRIString).orElse(null))
-                .bind(12, metadata.getBinary().flatMap(BinaryMetadata::getMimeType).orElse(null))) {
-            return update.executeAndReturnGeneratedKeys("id").mapTo(Integer.class).one();
+                .bind(12, metadata.getBinary().flatMap(BinaryMetadata::getMimeType).orElse(null))
+                .bind(13, getLinkTarget(dataset, metadata.getIdentifier(), LDP.inbox))
+                .bind(14, getLinkTarget(dataset, metadata.getIdentifier(), OA.annotationService))) {
+            final long id = update.executeAndReturnGeneratedKeys("id").mapTo(Long.class).one();
+            // Replace any data stored by an earlier version of the resource
+            handle.execute("DELETE FROM description WHERE resource_id = ?", id);
+            handle.execute("DELETE FROM acl WHERE resource_id = ?", id);
+            handle.execute("DELETE FROM extension WHERE resource_id = ?", id);
+            return id;
         }
     }
 
-    private static void updateDescription(final Handle handle, final int resourceId, final Dataset dataset,
+    private static String getLinkTarget(final Dataset dataset, final IRI identifier, final IRI predicate) {
+        return dataset.getGraph(PreferUserManaged).flatMap(graph -> graph.stream(identifier, predicate, null)
+                .map(Triple::getObject).filter(IRI.class::isInstance).map(IRI.class::cast)
+                .map(IRI::getIRIString).findFirst()).orElse(null);
+    }
+
+    private static void updateDescription(final Handle handle, final long resourceId, final Dataset dataset,
             final int batchSize) {
         dataset.getGraph(PreferUserManaged).ifPresent(graph ->
                 batchUpdateTriples(handle, resourceId, "description", graph, batchSize));
     }
 
-    private static void updateAcl(final Handle handle, final int resourceId, final Dataset dataset,
+    private static void updateAcl(final Handle handle, final long resourceId, final Dataset dataset,
             final int batchSize) {
         dataset.getGraph(PreferAccessControl).ifPresent(graph ->
                 batchUpdateTriples(handle, resourceId, "acl", graph, batchSize));
     }
 
-    private static void batchUpdateTriples(final Handle handle, final int resourceId, final String table,
+    private static void batchUpdateTriples(final Handle handle, final long resourceId, final String table,
             final Graph graph, final int batchSize) {
         final String query
             = "INSERT INTO " + table + " (resource_id, subject, predicate, object, lang, datatype) "
@@ -319,7 +342,7 @@ public class DBResourceService implements ResourceService {
         }
     }
 
-    private static void updateExtension(final Handle handle, final int resourceId, final String ext,
+    private static void updateExtension(final Handle handle, final long resourceId, final String ext,
             final Graph graph) {
         final String query = "INSERT INTO extension (resource_id, ext, data) VALUES (?, ?, ?)";
         final String serialized = serializeGraph(graph);
@@ -328,41 +351,14 @@ public class DBResourceService implements ResourceService {
         }
     }
 
-    private static void updateExtra(final Handle handle, final int resourceId, final IRI identifier,
-            final Dataset dataset) {
-        dataset.getGraph(PreferUserManaged).ifPresent(graph -> {
-            final String query = "INSERT INTO extra (resource_id, predicate, object) VALUES (?, ?, ?)";
-            try (final PreparedBatch batch = handle.prepareBatch(query)) {
-                graph.stream(identifier, LDP.inbox, null).map(Triple::getObject).filter(IRI.class::isInstance)
-                    .map(IRI.class::cast).map(IRI::getIRIString).findFirst().ifPresent(iri ->
-                            batch.bind(0, resourceId)
-                                 .bind(1, LDP.inbox.getIRIString())
-                                 .bind(2, iri)
-                                 .add());
-
-                graph.stream(identifier, OA.annotationService, null).map(Triple::getObject)
-                    .filter(IRI.class::isInstance).map(IRI.class::cast).map(IRI::getIRIString).findFirst()
-                    .ifPresent(iri ->
-                            batch.bind(0, resourceId)
-                                 .bind(1, OA.annotationService.getIRIString())
-                                 .bind(2, iri).add());
-
-                if (batch.size() > 0) {
-                    batch.execute();
-                }
-            }
-        });
-    }
-
     private void storeResource(final Metadata metadata, final Dataset dataset, final Instant time,
             final OperationType opType) {
         try {
             jdbi.useTransaction(handle -> {
-                final int resourceId = updateResource(handle, metadata, dataset, time,
+                final long resourceId = updateResource(handle, metadata, dataset, time,
                         opType == OperationType.DELETE);
                 updateDescription(handle, resourceId, dataset, batchSize);
                 updateAcl(handle, resourceId, dataset, batchSize);
-                updateExtra(handle, resourceId, metadata.getIdentifier(), dataset);
                 extensions.forEach((ext, graph) ->
                         dataset.getGraph(graph).filter(g -> !"acl".equals(ext)).ifPresent(g ->
                             updateExtension(handle, resourceId, ext, g)));
