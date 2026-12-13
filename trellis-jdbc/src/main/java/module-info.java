@@ -39,7 +39,6 @@ module org.trellisldp.jdbc {
         with org.trellisldp.jdbc.DBResourceService;
 
     uses org.trellisldp.api.IdentifierService;
-    uses org.trellisldp.api.MementoService;
 
     opens org.trellisldp.jdbc;
 }

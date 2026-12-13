@@ -27,6 +27,7 @@ import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Priority;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
 import jakarta.inject.Inject;
 
@@ -48,6 +49,7 @@ import org.trellisldp.api.Resource;
 /**
  * A file-based versioning system.
  */
+@ApplicationScoped
 @Alternative
 @Priority(1)
 public class FileMementoService implements MementoService {

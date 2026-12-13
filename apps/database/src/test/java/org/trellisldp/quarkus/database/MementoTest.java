@@ -13,9 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.trellisldp.quarkus;
+package org.trellisldp.quarkus.database;
 
 import static jakarta.ws.rs.client.ClientBuilder.newBuilder;
+import static org.junit.jupiter.api.condition.OS.WINDOWS;
 
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -24,10 +25,12 @@ import jakarta.ws.rs.client.Client;
 
 import java.net.URL;
 
-import org.trellisldp.test.AbstractApplicationLdpTests;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.trellisldp.test.AbstractApplicationMementoTests;
 
+@DisabledOnOs(value = WINDOWS, disabledReason = "Dev Services needs Linux containers")
 @QuarkusTest
-class LdpTest extends AbstractApplicationLdpTests {
+class MementoTest extends AbstractApplicationMementoTests {
 
     private static final Client client = newBuilder().build();
 
@@ -44,5 +47,3 @@ class LdpTest extends AbstractApplicationLdpTests {
         return url.toString();
     }
 }
-
-
