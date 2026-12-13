@@ -102,6 +102,8 @@ import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.vocabulary.ACL;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.LDP;
+import org.trellisldp.vocabulary.Memento;
+import org.trellisldp.vocabulary.Time;
 import org.trellisldp.vocabulary.XSD;
 
 /**
@@ -145,11 +147,13 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     private static final String DESCRIBES = "describes";
     private static final String DESCRIBEDBY = "describedby";
     private static final String HUB_PARAM = "hub";
-    private static final String CREATED = "created";
-    private static final String CONTEXT = "@context";
+    // The IOService used in these tests defines no namespace prefixes, so compacted JSON-LD uses full IRIs
+    private static final String CREATED = DC.created.getIRIString();
     private static final String ID = "@id";
-    private static final String TITLE = "title";
-    private static final String MODE = "mode";
+    private static final String TITLE = DC.title.getIRIString();
+    private static final String MODE = ACL.mode.getIRIString();
+    private static final String CONTAINS = LDP.contains.getIRIString();
+    private static final String MEMBER = LDP.member.getIRIString();
     private static final String SELF = "self";
 
     private static final String VAL_VERSION = "version";
@@ -191,7 +195,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             final Map<String, Object> obj = MAPPER.readValue(entity, new TypeReference<Map<String, Object>>(){});
 
             assertAll(CHECK_JSONLD_STRUCTURE,
-                    checkJsonStructure(obj, asList(CONTEXT, TITLE), asList(MODE, CREATED)));
+                    checkJsonStructure(obj, asList(TITLE), asList(MODE, CREATED)));
         }
     }
 
@@ -531,7 +535,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             final Map<String, Object> obj = MAPPER.readValue(entity, new TypeReference<Map<String, Object>>(){});
 
             assertAll(CHECK_JSONLD_STRUCTURE,
-                    checkJsonStructure(obj, asList(CONTEXT, TITLE), asList(MODE, CREATED)));
+                    checkJsonStructure(obj, asList(TITLE), asList(MODE, CREATED)));
             assertEquals(TITLE_VALUE, obj.get(TITLE), ERR_TITLE_VALUE);
         }
     }
@@ -548,8 +552,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
             final Map<String, Object> obj = MAPPER.readValue(entity, new TypeReference<Map<String, Object>>(){});
 
-            assertAll(CHECK_JSONLD_STRUCTURE, checkJsonStructure(obj, asList(CONTEXT, TITLE),
-                        asList(MODE, CREATED, "contains", "member")));
+            assertAll(CHECK_JSONLD_STRUCTURE, checkJsonStructure(obj, asList(TITLE),
+                        asList(MODE, CREATED, CONTAINS, MEMBER)));
             assertEquals(TITLE_VALUE, obj.get(TITLE), ERR_TITLE_VALUE);
         }
     }
@@ -566,7 +570,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
             final Map<String, Object> obj = MAPPER.readValue(entity, new TypeReference<Map<String, Object>>(){});
 
-            assertAll(CHECK_JSONLD_STRUCTURE, checkJsonStructure(obj, asList(CONTEXT, "contains", "member"),
+            assertAll(CHECK_JSONLD_STRUCTURE, checkJsonStructure(obj, asList(CONTAINS, MEMBER),
                         asList(TITLE, MODE, CREATED)));
         }
     }
@@ -584,7 +588,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             final Map<String, Object> obj = MAPPER.readValue(entity, new TypeReference<Map<String, Object>>(){});
 
             assertAll(CHECK_JSONLD_STRUCTURE, checkJsonStructure(obj,
-                        asList(CONTEXT, TITLE, "contains", "member"), asList(MODE, CREATED)));
+                        asList(TITLE, CONTAINS, MEMBER), asList(MODE, CREATED)));
             assertEquals(TITLE_VALUE, obj.get(TITLE), ERR_TITLE_VALUE);
         }
     }
@@ -601,7 +605,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
             assertEquals(TITLE_VALUE, obj.get(TITLE), "Incorrect title property in JSON!");
             assertAll(CHECK_JSONLD_STRUCTURE,
-                    checkJsonStructure(obj, asList(CONTEXT, TITLE), asList(MODE, CREATED)));
+                    checkJsonStructure(obj, asList(TITLE), asList(MODE, CREATED)));
         }
     }
 
@@ -683,22 +687,27 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertEquals(5L, graph.size(), "Incorrect @graph size!");
             assertTrue(graph.stream().anyMatch(x -> x.containsKey(ID) &&
                         x.get(ID).equals(getBaseUrl() + RESOURCE_PATH) &&
-                        x.containsKey("timegate") && x.containsKey("timemap") && x.containsKey("memento")),
+                        x.containsKey(Memento.timegate.getIRIString())
+                        && x.containsKey(Memento.timemap.getIRIString())
+                        && x.containsKey(Memento.memento.getIRIString())),
                     "Missing memento-related properties in graph for given @id");
             assertTrue(graph.stream().anyMatch(x -> x.containsKey(ID) &&
                         x.get(ID).equals(getBaseUrl() + RESOURCE_PATH + "?ext=timemap") &&
-                        x.containsKey("hasBeginning") &&
-                        x.containsKey("hasEnd")),
+                        x.containsKey(Time.hasBeginning.getIRIString()) &&
+                        x.containsKey(Time.hasEnd.getIRIString())),
                     "Missing hasBeginning/hasEnd properties in timemap graph!");
             assertTrue(graph.stream().anyMatch(x -> x.containsKey(ID) &&
                         x.get(ID).equals(getBaseUrl() + RESOURCE_PATH + "?version=1496260729") &&
-                        x.containsKey("hasTime")), "Missing hasTime property in timemap graph for version 1!");
+                        x.containsKey(Time.hasTime.getIRIString())),
+                    "Missing hasTime property in timemap graph for version 1!");
             assertTrue(graph.stream().anyMatch(x -> x.containsKey(ID) &&
                         x.get(ID).equals(getBaseUrl() + RESOURCE_PATH + "?version=1496261729") &&
-                        x.containsKey("hasTime")), "Missing hasTime property in timemap graph for version 2!");
+                        x.containsKey(Time.hasTime.getIRIString())),
+                    "Missing hasTime property in timemap graph for version 2!");
             assertTrue(graph.stream().anyMatch(x -> x.containsKey(ID) &&
                         x.get(ID).equals(getBaseUrl() + RESOURCE_PATH + VERSION_PARAM) &&
-                        x.containsKey("hasTime")), "Missign hasTime property in timemap graph for version 3!");
+                        x.containsKey(Time.hasTime.getIRIString())),
+                    "Missign hasTime property in timemap graph for version 3!");
         }
     }
 
@@ -847,12 +856,13 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
             final Map<String, Object> obj = MAPPER.readValue(entity, new TypeReference<Map<String, Object>>(){});
 
-            assertEquals(ACL.Control.getIRIString(), obj.get(MODE), "Incorrect ACL mode property!");
+            assertEquals(ACL.Control.getIRIString(), ((Map<?, ?>) obj.get(MODE)).get(ID),
+                    "Incorrect ACL mode property!");
             assertAll(CHECK_JSONLD_SIMPLE, checkSimpleJsonLdResponse(res, LDP.RDFSource));
             assertAll(CHECK_ALLOWED_METHODS, checkAllowedMethods(res, asList(PATCH, GET, HEAD, OPTIONS)));
             assertAll(CHECK_VARY_HEADERS, checkVary(res, singletonList(ACCEPT_DATETIME)));
             assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, asList(ACCEPT_POST, ACCEPT_RANGES)));
-            assertAll(CHECK_JSONLD_STRUCTURE, checkJsonStructure(obj, asList(CONTEXT, MODE),
+            assertAll(CHECK_JSONLD_STRUCTURE, checkJsonStructure(obj, asList(MODE),
                         singletonList(TITLE)));
         }
     }
@@ -2183,7 +2193,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             final Map<String, Object> obj = MAPPER.readValue(entity, new TypeReference<Map<String, Object>>(){});
 
             assertAll(CHECK_JSONLD_STRUCTURE,
-                    checkJsonStructure(obj, asList(CONTEXT, TITLE), asList(MODE, CREATED)));
+                    checkJsonStructure(obj, asList(TITLE), asList(MODE, CREATED)));
             assertEquals("A new title", obj.get(TITLE), ERR_TITLE_VALUE);
         }
     }
