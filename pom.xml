@@ -33,7 +33,7 @@
     <jar.plugin.version>3.5.1</jar.plugin.version>
     <javadoc.plugin.version>3.12.0</javadoc.plugin.version>
     <license.plugin.version>5.1.2</license.plugin.version>
-    <nexus.plugin.version>1.7.0</nexus.plugin.version>
+    <central.plugin.version>0.12.0</central.plugin.version>
     <projectinfo.plugin.version>3.9.0</projectinfo.plugin.version>
     <pmd.plugin.version>3.28.0</pmd.plugin.version>
     <site.plugin.version>3.22.0</site.plugin.version>
@@ -84,16 +84,6 @@
   </modules>
 
   <distributionManagement>
-    <snapshotRepository>
-      <name>Snapshot Repository</name>
-      <id>ossrh</id>
-      <url>https://oss.sonatype.org/content/repositories/snapshots</url>
-    </snapshotRepository>
-    <repository>
-      <name>Staging Repository</name>
-      <id>ossrh</id>
-      <url>https://oss.sonatype.org/service/local/staging/deploy/maven2</url>
-    </repository>
     <site child.site.url.inherit.append.path="false">
       <id>${project.artifactId}</id>
       <url>${project.baseUri}</url>
@@ -418,14 +408,18 @@
           <version>${sonar.plugin.version}</version>
         </plugin>
         <plugin>
-          <groupId>org.sonatype.plugins</groupId>
-          <artifactId>nexus-staging-maven-plugin</artifactId>
-          <version>${nexus.plugin.version}</version>
-          <extensions>true</extensions>
+          <groupId>org.sonatype.central</groupId>
+          <artifactId>central-publishing-maven-plugin</artifactId>
+          <version>${central.plugin.version}</version>
           <configuration>
-            <serverId>ossrh</serverId>
-            <nexusUrl>https://s01.oss.sonatype.org/</nexusUrl>
-            <autoReleaseAfterClose>true</autoReleaseAfterClose>
+            <publishingServerId>central</publishingServerId>
+            <autoPublish>true</autoPublish>
+            <waitUntil>published</waitUntil>
+            <excludeArtifacts>
+              <excludeArtifact>trellis-apps-parent</excludeArtifact>
+              <excludeArtifact>trellis-quarkus</excludeArtifact>
+              <excludeArtifact>trellis-report</excludeArtifact>
+            </excludeArtifacts>
           </configuration>
         </plugin>
         <plugin>
@@ -656,6 +650,29 @@
         <jacoco.skip>true</jacoco.skip>
         <checkstyle.skip>true</checkstyle.skip>
       </properties>
+      <!-- Publish to Maven Central through the Sonatype Central Portal, with the sources, javadocs and
+           signatures that it requires. Credentials come from the "central" server in settings.xml. -->
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-source-plugin</artifactId>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-javadoc-plugin</artifactId>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-gpg-plugin</artifactId>
+          </plugin>
+          <plugin>
+            <groupId>org.sonatype.central</groupId>
+            <artifactId>central-publishing-maven-plugin</artifactId>
+            <extensions>true</extensions>
+          </plugin>
+        </plugins>
+      </build>
     </profile>
   </profiles>
 
@@ -669,6 +686,7 @@
   <licenses>
     <license>
       <name>Apache License, Version 2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0</url>
     </license>
   </licenses>
 

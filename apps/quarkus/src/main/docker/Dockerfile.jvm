@@ -16,6 +16,7 @@
 ###
 FROM eclipse-temurin:21-jre-alpine
 LABEL maintainer="Aaron Coburn <acoburn@apache.org>"
+LABEL org.opencontainers.image.source="https://github.com/trellis-ldp/trellis"
 
 ENV JAVA_OPTIONS="-Dquarkus.http.host=0.0.0.0 -Djava.util.logging.manager=org.jboss.logmanager.LogManager -XX:+ExitOnOutOfMemoryError -Dcom.github.jsonldjava.disallowRemoteContextLoading=true"
 
