@@ -211,6 +211,8 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
+          <!-- This module does not use Mockito, so it does not load the Mockito agent -->
+          <argLine>@{argLine} ${surefire.jacoco.args}</argLine>
           <systemPropertyVariables>
             <com.arjuna.ats.arjuna.objectstore.objectStoreDir>${project.build.directory}</com.arjuna.ats.arjuna.objectstore.objectStoreDir>
             <trellis.file.binary-path>${project.build.directory}/data/binaries</trellis.file.binary-path>

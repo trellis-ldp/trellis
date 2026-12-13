@@ -114,6 +114,13 @@
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-dependency-plugin</artifactId>
           <version>${dependency.plugin.version}</version>
+          <executions>
+            <execution>
+              <goals>
+                <goal>properties</goal>
+              </goals>
+            </execution>
+          </executions>
         </plugin>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
@@ -249,7 +256,7 @@
           <artifactId>maven-surefire-plugin</artifactId>
           <version>${surefire.plugin.version}</version>
           <configuration>
-            <argLine>@{argLine} ${surefire.jacoco.args} -XX:+EnableDynamicAgentLoading</argLine>
+            <argLine>@{argLine} ${surefire.jacoco.args} -javaagent:${org.mockito:mockito-core:jar}</argLine>
             <systemPropertyVariables>
               <maven.home>${maven.home}</maven.home>
             </systemPropertyVariables>
@@ -269,7 +276,7 @@
             </execution>
           </executions>
           <configuration>
-            <argLine>@{argLine} ${failsafe.jacoco.args} -XX:+EnableDynamicAgentLoading</argLine>
+            <argLine>@{argLine} ${failsafe.jacoco.args}</argLine>
             <systemPropertyVariables>
               <maven.home>${maven.home}</maven.home>
             </systemPropertyVariables>
@@ -446,6 +453,10 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
