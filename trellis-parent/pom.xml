@@ -64,7 +64,7 @@
     <mockito.version>5.25.0</mockito.version>
     <restassured.version>7.0.0</restassured.version>
     <testcontainers.version>2.0.5</testcontainers.version>
-    <yasson.version>3.0.5</yasson.version>
+    <yasson.version>3.0.7</yasson.version>
     <weld.junit.version>6.0.0.Final</weld.junit.version>
 
   </properties>
