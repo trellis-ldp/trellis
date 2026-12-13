@@ -38,6 +38,7 @@ class TrellisHttpResourceAdminTest extends AbstractTrellisHttpResourceTest {
     protected Application configure() {
 
         openMocks(this);
+        useFreePort();
 
         final String baseUri = getBaseUri().toString();
         System.setProperty(WebSubHeaderFilter.CONFIG_HTTP_WEB_SUB_HUB, HUB);

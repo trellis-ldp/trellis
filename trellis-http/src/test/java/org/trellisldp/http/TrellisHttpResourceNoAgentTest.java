@@ -39,6 +39,7 @@ class TrellisHttpResourceNoAgentTest extends AbstractTrellisHttpResourceTest {
 
         // Junit runner doesn't seem to work very well with JerseyTest
         openMocks(this);
+        useFreePort();
 
         final String baseUri = getBaseUri().toString();
 

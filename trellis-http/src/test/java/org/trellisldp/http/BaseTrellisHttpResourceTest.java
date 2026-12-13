@@ -38,7 +38,10 @@ import static org.trellisldp.vocabulary.Trellis.PreferAudit;
 import static org.trellisldp.vocabulary.Trellis.PreferUserManaged;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.net.ServerSocket;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
@@ -54,6 +57,7 @@ import org.apache.commons.rdf.api.RDFTerm;
 import org.glassfish.jersey.client.ClientConfig;
 import org.glassfish.jersey.client.HttpUrlConnectorProvider;
 import org.glassfish.jersey.test.JerseyTest;
+import org.glassfish.jersey.test.TestProperties;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -145,6 +149,20 @@ abstract class BaseTrellisHttpResourceTest extends JerseyTest {
 
     String getBaseUrl() {
         return BASE_URL;
+    }
+
+    /**
+     * Run the test container on a free port that is chosen now.
+     *
+     * <p>Call this from {@code configure()} when the configuration needs the container's base URI, which is not
+     * known before the container starts when it listens on any free port.
+     */
+    protected void useFreePort() {
+        try (final ServerSocket socket = new ServerSocket(0)) {
+            forceSet(TestProperties.CONTAINER_PORT, Integer.toString(socket.getLocalPort()));
+        } catch (final IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
     }
 
     @BeforeAll
