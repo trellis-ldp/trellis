@@ -5,12 +5,12 @@
   <parent>
     <groupId>org.trellisldp</groupId>
     <artifactId>trellis-apps-parent</artifactId>
-    <version>0.20.0</version>
+    <version>0.20.1-SNAPSHOT</version>
   </parent>
 
   <groupId>org.trellisldp</groupId>
   <artifactId>trellis-quarkus-common</artifactId>
-  <version>0.20.0</version>
+  <version>0.20.1-SNAPSHOT</version>
   <name>Trellis Quarkus Common</name>
   <url>https://www.trellisldp.org</url>
   <description>

@@ -5,13 +5,13 @@
   <parent>
     <groupId>org.trellisldp</groupId>
     <artifactId>trellis-parent</artifactId>
-    <version>0.20.0</version>
+    <version>0.20.1-SNAPSHOT</version>
     <relativePath>../trellis-parent</relativePath>
   </parent>
 
   <groupId>org.trellisldp</groupId>
   <artifactId>trellis-app</artifactId>
-  <version>0.20.0</version>
+  <version>0.20.1-SNAPSHOT</version>
   <name>Trellis Application</name>
   <url>https://www.trellisldp.org</url>
   <description>

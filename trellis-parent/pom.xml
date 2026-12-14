@@ -5,12 +5,12 @@
   <parent>
     <groupId>org.trellisldp</groupId>
     <artifactId>trellis</artifactId>
-    <version>0.20.0</version>
+    <version>0.20.1-SNAPSHOT</version>
   </parent>
 
   <groupId>org.trellisldp</groupId>
   <artifactId>trellis-parent</artifactId>
-  <version>0.20.0</version>
+  <version>0.20.1-SNAPSHOT</version>
   <name>Trellis LDP - Parent POM</name>
   <packaging>pom</packaging>
 
