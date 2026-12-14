@@ -15,6 +15,7 @@
  */
 package org.trellisldp.http.impl;
 
+import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 import static jakarta.ws.rs.core.Response.Status.PRECONDITION_FAILED;
 import static jakarta.ws.rs.core.Response.notModified;
 import static jakarta.ws.rs.core.Response.status;
@@ -24,6 +25,7 @@ import static java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME;
 import static java.time.temporal.ChronoUnit.SECONDS;
 import static java.util.Arrays.stream;
 import static java.util.function.Predicate.isEqual;
+import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toSet;
 import static org.apache.commons.lang3.StringUtils.strip;
 import static org.apache.commons.rdf.api.RDFSyntax.RDFA;
@@ -40,6 +42,7 @@ import jakarta.ws.rs.NotAcceptableException;
 import jakarta.ws.rs.RedirectionException;
 import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response.ResponseBuilder;
 import jakarta.ws.rs.ext.RuntimeDelegate;
 
 import java.time.DateTimeException;
@@ -58,6 +61,7 @@ import org.apache.commons.rdf.api.RDF;
 import org.apache.commons.rdf.api.RDFSyntax;
 import org.apache.commons.rdf.api.Triple;
 import org.slf4j.Logger;
+import org.trellisldp.api.ConstraintViolation;
 import org.trellisldp.api.IOService;
 import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
@@ -402,5 +406,26 @@ public final class HttpUtils {
 
     private HttpUtils() {
         // prevent instantiation
+    }
+
+    /**
+     * Create an error for a set of constraint violations.
+     *
+     * @param violations the constraint violations
+     * @param ioService the I/O service, used to describe the violations
+     * @param syntax the RDF syntax of the description
+     * @param identifier the identifier of the resource, used for relative IRIs
+     * @return the error
+     */
+    static ConstraintViolationException constraintViolation(final List<ConstraintViolation> violations,
+            final IOService ioService, final RDFSyntax syntax, final String identifier) {
+        final ResponseBuilder builder = status(CONFLICT);
+        violations.stream().map(v -> v.getConstraint().getIRIString()).distinct()
+            .forEach(constraint -> builder.link(constraint, LDP.constrainedBy.getIRIString()));
+        final String message = violations.stream().map(v -> v.getConstraint().getIRIString()).distinct()
+            .collect(joining(", ", "Constraint violation: ", ""));
+        return new ConstraintViolationException(message, builder.build(), out ->
+                ioService.write(violations.stream().flatMap(v -> v.getTriples().stream()), out, syntax, identifier),
+                MediaType.valueOf(syntax.mediaType()));
     }
 }

@@ -43,6 +43,11 @@
         <scope>import</scope>
       </dependency>
       <dependency>
+        <groupId>io.quarkiverse.httpproblem</groupId>
+        <artifactId>quarkus-http-problem</artifactId>
+        <version>${http-problem.version}</version>
+      </dependency>
+      <dependency>
         <groupId>org.trellisldp</groupId>
         <artifactId>trellis-quarkus-common</artifactId>
         <version>${project.version}</version>

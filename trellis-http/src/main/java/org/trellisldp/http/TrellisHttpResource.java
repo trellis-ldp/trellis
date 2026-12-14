@@ -15,6 +15,7 @@
  */
 package org.trellisldp.http;
 
+import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 import static java.util.concurrent.CompletableFuture.completedFuture;
 import static java.util.concurrent.CompletableFuture.supplyAsync;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
@@ -34,6 +35,7 @@ import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HEAD;
+import jakarta.ws.rs.InternalServerErrorException;
 import jakarta.ws.rs.NotAcceptableException;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.OPTIONS;
@@ -54,6 +56,7 @@ import jakarta.ws.rs.core.UriInfo;
 import java.io.InputStream;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 
 import org.apache.commons.rdf.api.Dataset;
@@ -441,24 +444,32 @@ public class TrellisHttpResource {
         return services.getResourceService().generateIdentifier();
     }
 
+    /**
+     * Handle an error from an asynchronous request.
+     *
+     * <p>A redirection, such as a {@code 304 Not Modified} response, is returned as a response. An error is
+     * thrown, so that the JAX-RS runtime passes it to an {@link jakarta.ws.rs.ext.ExceptionMapper}: this lets an
+     * application render errors in a format of its choosing.
+     *
+     * @param err the error
+     * @return the response for a redirection
+     */
     private Response handleException(final Throwable err) {
-        final Throwable cause = err.getCause();
-        if (cause instanceof StorageConflictException) {
-            LOGGER.debug("Storage conflict error: {}", err.getMessage());
-            LOGGER.trace("Storage conflict error: ", err);
-            return Response.status(Response.Status.CONFLICT).build();
-        } else if (cause instanceof ClientErrorException) {
-            LOGGER.debug("Client error: {}", err.getMessage());
-            LOGGER.trace("Client error: ", err);
-        } else if (cause instanceof RedirectionException) {
-            LOGGER.debug("Redirection: {}", err.getMessage());
-            LOGGER.trace("Redirection: ", err);
-        } else {
-            LOGGER.debug("Error: {}", err.getMessage());
-            LOGGER.trace("Error: ", err);
+        final Throwable cause = err instanceof CompletionException && err.getCause() != null ? err.getCause() : err;
+        if (cause instanceof RedirectionException redirection) {
+            LOGGER.debug("Redirection: {}", cause.getMessage());
+            LOGGER.trace("Redirection: ", cause);
+            return redirection.getResponse();
+        } else if (cause instanceof StorageConflictException) {
+            LOGGER.debug("Storage conflict error: {}", cause.getMessage());
+            LOGGER.trace("Storage conflict error: ", cause);
+            throw new ClientErrorException("The resource was modified by another request", CONFLICT, cause);
+        } else if (cause instanceof WebApplicationException webAppException) {
+            LOGGER.debug("Client error: {}", cause.getMessage());
+            LOGGER.trace("Client error: ", cause);
+            throw webAppException;
         }
-        return cause instanceof WebApplicationException
-                        ? ((WebApplicationException) cause).getResponse()
-                        : new WebApplicationException(err).getResponse();
+        LOGGER.error("Error handling request: {}", cause.getMessage(), cause);
+        throw new InternalServerErrorException(cause);
     }
 }

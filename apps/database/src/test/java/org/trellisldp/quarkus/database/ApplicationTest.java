@@ -20,9 +20,13 @@ import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.condition.OS.WINDOWS;
 
+import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
+import io.restassured.path.json.JsonPath;
+import io.restassured.response.Response;
 
+import java.net.URL;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,23 +36,40 @@ import org.junit.jupiter.api.condition.DisabledOnOs;
 @QuarkusTest
 class ApplicationTest {
 
+    private static final String PROBLEM_JSON = "application/problem+json";
+
+    @TestHTTPResource(value = "/health", management = true)
+    URL healthUrl;
+
+    @TestHTTPResource(value = "/health/ready", management = true)
+    URL readyUrl;
+
+    @TestHTTPResource(value = "/health/live", management = true)
+    URL liveUrl;
+
+    @TestHTTPResource(value = "/metrics", management = true)
+    URL metricsUrl;
+
+    @TestHTTPResource(value = "/openapi", management = true)
+    URL openapiUrl;
+
     @Test
     void healthCheckTest() {
-        given().when().get("/q/health").then().assertThat()
+        given().when().get(healthUrl).then().assertThat()
             .contentType(ContentType.JSON)
             .statusCode(200);
     }
 
     @Test
     void readinessCheckTest() {
-        given().when().get("/q/health/ready").then().assertThat()
+        given().when().get(readyUrl).then().assertThat()
             .contentType(ContentType.JSON)
             .statusCode(200);
     }
 
     @Test
     void livenessCheckTest() {
-        given().when().get("/q/health/live").then().assertThat()
+        given().when().get(liveUrl).then().assertThat()
             .contentType(ContentType.JSON)
             .statusCode(200);
     }
@@ -88,7 +109,7 @@ class ApplicationTest {
     @Test
     void timedMetrics() {
         get("/").then().statusCode(200);
-        final String metrics = get("/q/metrics").then().statusCode(200).extract().asString();
+        final String metrics = get(metricsUrl).then().statusCode(200).extract().asString();
         assertTrue(metrics.lines().anyMatch(line -> line.startsWith("method_timed_seconds_count")
                     && line.contains("class=\"org.trellisldp.http.TrellisHttpResource\"")
                     && line.contains("method=\"getResource\"")),
@@ -102,5 +123,67 @@ class ApplicationTest {
     void rootResourceBody() {
         final String body = get("/").getBody().asString();
         assertTrue(body.contains("ldp:BasicContainer"));
+    }
+
+    @Test
+    void openApiOnManagementInterface() {
+        given().when().get(openapiUrl).then().assertThat().statusCode(200);
+    }
+
+    @Test
+    void managementEndpointsNotOnMainPort() {
+        given().when().get("/q/health").then().assertThat().statusCode(404).contentType(PROBLEM_JSON);
+    }
+
+    @Test
+    void missingResourceProblem() {
+        final JsonPath problem = given().when().get("/no-such-resource").then().assertThat()
+            .statusCode(404).contentType(PROBLEM_JSON).extract().jsonPath();
+        assertEquals(404, problem.getInt("status"));
+        assertEquals("Not Found", problem.getString("title"));
+        assertEquals("/no-such-resource", problem.getString("instance"));
+    }
+
+    @Test
+    void invalidHeaderProblem() {
+        final JsonPath problem = given().header("Accept-Datetime", "not a date").when().get("/").then().assertThat()
+            .statusCode(400).contentType(PROBLEM_JSON).extract().jsonPath();
+        assertEquals("Invalid Accept-Datetime header", problem.getString("detail"));
+    }
+
+    @Test
+    void constraintViolationProblem() {
+        final Response res = given().contentType("text/turtle")
+            .body("<> <http://www.w3.org/ns/ldp#membershipResource> \"not an IRI\" .")
+            .when().put("/constraint-violation");
+        res.then().assertThat().statusCode(409).contentType(PROBLEM_JSON);
+        final List<String> links = res.getHeaders().getValues("Link");
+        assertTrue(links.contains("<http://www.trellisldp.org/ns/trellis#InvalidRange>; "
+                    + "rel=\"http://www.w3.org/ns/ldp#constrainedBy\""), "Missing InvalidRange constraint!");
+        assertTrue(links.contains("<http://www.trellisldp.org/ns/trellis#InvalidProperty>; "
+                    + "rel=\"http://www.w3.org/ns/ldp#constrainedBy\""), "Missing InvalidProperty constraint!");
+        assertTrue(res.jsonPath().getString("detail").contains("http://www.trellisldp.org/ns/trellis#InvalidRange"));
+    }
+
+    @Test
+    void methodNotAllowedProblem() {
+        final Response res = given().when().post("/?ext=timemap");
+        res.then().assertThat().statusCode(405).contentType(PROBLEM_JSON);
+        assertTrue(res.getHeader("Allow").contains("GET"), "Missing Allow header!");
+    }
+
+    @Test
+    void requestBodyTooLargeProblem() {
+        final JsonPath problem = given().contentType("text/plain").body(new byte[10 * 1024 * 1024 + 1])
+            .when().post("/").then().assertThat().statusCode(413).contentType(PROBLEM_JSON).extract().jsonPath();
+        assertEquals(413, problem.getInt("status"));
+    }
+
+    @Test
+    void notModifiedHasNoBody() {
+        final String etag = get("/").getHeader("ETag");
+        final Response res = given().header("If-None-Match", etag).when().get("/");
+        res.then().assertThat().statusCode(304);
+        assertTrue(res.getBody().asString().isEmpty(), "Unexpected body for a 304 response!");
     }
 }

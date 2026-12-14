@@ -18,7 +18,6 @@ package org.trellisldp.http.impl;
 import static jakarta.ws.rs.HttpMethod.*;
 import static jakarta.ws.rs.core.MediaType.TEXT_PLAIN_TYPE;
 import static jakarta.ws.rs.core.Response.Status.BAD_REQUEST;
-import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 import static jakarta.ws.rs.core.Response.Status.CREATED;
 import static jakarta.ws.rs.core.Response.Status.GONE;
 import static jakarta.ws.rs.core.Response.Status.NO_CONTENT;
@@ -31,6 +30,7 @@ import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.common.HttpConstants.PREFERENCE_APPLIED;
 import static org.trellisldp.common.Prefer.PREFER_REPRESENTATION;
 import static org.trellisldp.http.impl.HttpUtils.closeDataset;
+import static org.trellisldp.http.impl.HttpUtils.constraintViolation;
 import static org.trellisldp.http.impl.HttpUtils.exists;
 import static org.trellisldp.http.impl.HttpUtils.getDefaultProfile;
 import static org.trellisldp.http.impl.HttpUtils.getProfile;
@@ -251,11 +251,7 @@ public class PatchHandler extends MutatingLdpHandler {
 
         // Short-ciruit if there is a constraint violation
         if (!violations.isEmpty()) {
-            final ResponseBuilder err = status(CONFLICT);
-            violations.forEach(v -> err.link(v.getConstraint().getIRIString(), LDP.constrainedBy.getIRIString()));
-            throw new ClientErrorException(err.entity((StreamingOutput) out ->
-                    getServices().getIOService().write(violations.stream().flatMap(v2 -> v2.getTriples().stream()),
-                            out, RDFSyntax.TURTLE, getIdentifier())).type(RDFSyntax.TURTLE.mediaType()).build());
+            throw constraintViolation(violations, getServices().getIOService(), RDFSyntax.TURTLE, getIdentifier());
         }
 
         // When updating one particular graph, be sure to add the other category to the dataset

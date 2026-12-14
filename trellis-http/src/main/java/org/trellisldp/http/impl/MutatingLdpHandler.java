@@ -15,8 +15,6 @@
  */
 package org.trellisldp.http.impl;
 
-import static jakarta.ws.rs.core.Response.Status.CONFLICT;
-import static jakarta.ws.rs.core.Response.status;
 import static java.util.concurrent.CompletableFuture.allOf;
 import static java.util.concurrent.CompletableFuture.completedFuture;
 import static java.util.function.Predicate.isEqual;
@@ -28,9 +26,7 @@ import static org.trellisldp.common.HttpConstants.CONFIG_HTTP_VERSIONING;
 import static org.trellisldp.http.impl.HttpUtils.*;
 
 import jakarta.ws.rs.BadRequestException;
-import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.core.Response.ResponseBuilder;
-import jakarta.ws.rs.core.StreamingOutput;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -246,11 +242,7 @@ class MutatingLdpHandler extends BaseLdpHandler {
         getServices().getConstraintServices().forEach(svc -> svc.constrainedBy(getInternalId(), type, graph)
                 .forEach(violations::add));
         if (!violations.isEmpty()) {
-            final ResponseBuilder err = status(CONFLICT);
-            violations.forEach(v -> err.link(v.getConstraint().getIRIString(), LDP.constrainedBy.getIRIString()));
-            throw new ClientErrorException(err.entity((StreamingOutput) out ->
-                    getServices().getIOService().write(violations.stream().flatMap(v2 -> v2.getTriples().stream()),
-                            out, syntax, getIdentifier())).type(syntax.mediaType()).build());
+            throw constraintViolation(violations, getServices().getIOService(), syntax, getIdentifier());
         }
     }
 
