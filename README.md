@@ -52,6 +52,14 @@ docker run -p 8080:8080 \
     ghcr.io/trellis-ldp/trellis-database:VERSION
 ```
 
+Both images serve linked data on port 8080. Health checks, Prometheus metrics and the OpenAPI document are served
+separately, on the management port 9000: `/q/health` (with `/q/health/live` and `/q/health/ready`), `/q/metrics`
+and `/q/openapi`. Expose port 9000 only to your infrastructure, for instance to Kubernetes probes and a metrics
+scraper. Set `QUARKUS_MANAGEMENT_PORT` to use a different port.
+
+Errors are returned as [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details, with the
+`application/problem+json` media type. LDP headers, such as `Link` headers for violated constraints, are kept.
+
 Both images store binaries and mementos as files, under `/deployments/data` by default; mount a volume there
 to keep them. The triplestore image also keeps its RDF data there, unless `TRELLIS_TRIPLESTORE_RDF_LOCATION`
 points it at a remote triplestore's URL.

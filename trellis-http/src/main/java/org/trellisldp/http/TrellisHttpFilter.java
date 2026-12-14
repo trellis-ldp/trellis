@@ -17,14 +17,13 @@ package org.trellisldp.http;
 
 import static jakarta.ws.rs.HttpMethod.DELETE;
 import static jakarta.ws.rs.HttpMethod.GET;
+import static jakarta.ws.rs.HttpMethod.HEAD;
+import static jakarta.ws.rs.HttpMethod.OPTIONS;
 import static jakarta.ws.rs.HttpMethod.PATCH;
 import static jakarta.ws.rs.HttpMethod.POST;
 import static jakarta.ws.rs.HttpMethod.PUT;
 import static jakarta.ws.rs.Priorities.AUTHORIZATION;
 import static jakarta.ws.rs.core.HttpHeaders.LINK;
-import static jakarta.ws.rs.core.Response.Status.BAD_REQUEST;
-import static jakarta.ws.rs.core.Response.Status.METHOD_NOT_ALLOWED;
-import static jakarta.ws.rs.core.Response.status;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
@@ -36,6 +35,8 @@ import static org.trellisldp.vocabulary.Trellis.PreferServerManaged;
 import static org.trellisldp.vocabulary.Trellis.PreferUserManaged;
 
 import jakarta.annotation.Priority;
+import jakarta.ws.rs.BadRequestException;
+import jakarta.ws.rs.NotAllowedException;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
 import jakarta.ws.rs.core.Link;
@@ -115,21 +116,21 @@ public class TrellisHttpFilter implements ContainerRequestFilter {
     private void validatePath(final ContainerRequestContext ctx) {
         final String path = ctx.getUriInfo().getPath();
         if (StringUtils.containsAny(path, invalidChars)) {
-            ctx.abortWith(status(BAD_REQUEST).build());
+            throw new BadRequestException("Invalid character in request path");
         }
     }
 
     private void validateAcceptDatetime(final ContainerRequestContext ctx) {
         final String acceptDatetime = ctx.getHeaderString(ACCEPT_DATETIME);
         if (acceptDatetime != null && AcceptDatetime.valueOf(acceptDatetime) == null) {
-            ctx.abortWith(status(BAD_REQUEST).build());
+            throw new BadRequestException("Invalid Accept-Datetime header");
         }
     }
 
     private void validateRange(final ContainerRequestContext ctx) {
         final String range = ctx.getHeaderString(RANGE);
         if (range != null && Range.valueOf(range) == null) {
-            ctx.abortWith(status(BAD_REQUEST).build());
+            throw new BadRequestException("Invalid Range header");
         }
     }
 
@@ -139,7 +140,7 @@ public class TrellisHttpFilter implements ContainerRequestFilter {
             try {
                 Link.valueOf(link);
             } catch (final IllegalArgumentException ex) {
-                ctx.abortWith(status(BAD_REQUEST).build());
+                throw new BadRequestException("Invalid Link header", ex);
             }
         }
     }
@@ -149,10 +150,11 @@ public class TrellisHttpFilter implements ContainerRequestFilter {
         if (version != null) {
             // Check well-formedness
             if (Version.valueOf(version) == null) {
-                ctx.abortWith(status(BAD_REQUEST).build());
+                throw new BadRequestException("Invalid version parameter");
             // Do not allow mutating versioned resources
             } else if (mutatingMethods.contains(ctx.getMethod())) {
-                ctx.abortWith(status(METHOD_NOT_ALLOWED).build());
+                throw new NotAllowedException("A versioned resource cannot be modified", GET,
+                        new String[] {HEAD, OPTIONS});
             }
         }
     }
@@ -161,7 +163,7 @@ public class TrellisHttpFilter implements ContainerRequestFilter {
         final List<String> exts = ctx.getUriInfo().getQueryParameters().get(EXT);
         // Do not allow direct manipulation of timemaps
         if (exts != null && exts.contains(TIMEMAP) && mutatingMethods.contains(ctx.getMethod())) {
-            ctx.abortWith(status(METHOD_NOT_ALLOWED).build());
+            throw new NotAllowedException("A TimeMap cannot be modified", GET, new String[] {HEAD, OPTIONS});
         }
     }
 }

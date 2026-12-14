@@ -63,9 +63,11 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.InternalServerErrorException;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.RedirectionException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
@@ -82,6 +84,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -101,6 +104,7 @@ import org.trellisldp.api.Metadata;
 import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.Session;
+import org.trellisldp.api.StorageConflictException;
 import org.trellisldp.common.HttpSession;
 import org.trellisldp.common.LdpResource;
 import org.trellisldp.common.ServiceBundler;
@@ -335,12 +339,28 @@ public class TrellisWebDAV {
         return res;
     }
 
+    /**
+     * Handle an error from an asynchronous request.
+     *
+     * <p>A redirection is returned as a response. An error is thrown, so that the JAX-RS runtime passes it to an
+     * {@link jakarta.ws.rs.ext.ExceptionMapper}: this lets an application render errors in a format of its choosing.
+     *
+     * @param err the error
+     * @return the response for a redirection
+     */
     private Response handleException(final Throwable err) {
-        final Throwable cause = err.getCause();
-        if (cause instanceof WebApplicationException) return ((WebApplicationException) cause).getResponse();
-        LOGGER.debug("WebDAV error: {}", err.getMessage());
-        LOGGER.trace("WebDAV error", err);
-        return new WebApplicationException(err).getResponse();
+        final Throwable cause = err instanceof CompletionException && err.getCause() != null ? err.getCause() : err;
+        if (cause instanceof RedirectionException redirection) {
+            return redirection.getResponse();
+        } else if (cause instanceof StorageConflictException) {
+            LOGGER.debug("WebDAV storage conflict: {}", cause.getMessage());
+            throw new ClientErrorException("The resource was modified by another request", CONFLICT, cause);
+        } else if (cause instanceof WebApplicationException webAppException) {
+            LOGGER.debug("WebDAV client error: {}", cause.getMessage());
+            throw webAppException;
+        }
+        LOGGER.error("Error handling WebDAV request: {}", cause.getMessage(), cause);
+        throw new InternalServerErrorException(cause);
     }
 
     private Function<Resource, CompletionStage<DavMultiStatus>> resourceToMultiStatus(final Document doc,

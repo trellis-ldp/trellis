@@ -22,10 +22,6 @@
     <!-- Quarkus -->
     <dependency>
       <groupId>io.quarkus</groupId>
-      <artifactId>quarkus-jsonb</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>io.quarkus</groupId>
       <artifactId>quarkus-rest</artifactId>
     </dependency>
     <dependency>
@@ -52,6 +48,15 @@
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-smallrye-openapi</artifactId>
     </dependency>
+    <!-- serializes problem details as JSON -->
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-rest-jackson</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkiverse.httpproblem</groupId>
+      <artifactId>quarkus-http-problem</artifactId>
+    </dependency>
 
     <!-- Trellis -->
     <dependency>
@@ -76,7 +81,7 @@
     </dependency>
     <dependency>
       <groupId>org.trellisldp</groupId>
-      <artifactId>trellis-notification-jsonb</artifactId>
+      <artifactId>trellis-notification-jackson</artifactId>
       <version>${project.version}</version>
     </dependency>
     <dependency>
