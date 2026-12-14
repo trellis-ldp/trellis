@@ -21,7 +21,6 @@ import static jakarta.ws.rs.HttpMethod.PUT;
 import static jakarta.ws.rs.core.HttpHeaders.LINK;
 import static jakarta.ws.rs.core.Link.TYPE;
 import static jakarta.ws.rs.core.Response.Status.CONFLICT;
-import static jakarta.ws.rs.core.Response.status;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
@@ -33,6 +32,7 @@ import static org.trellisldp.webdav.impl.WebDAVUtils.getLastSegment;
 import static org.trellisldp.webdav.impl.WebDAVUtils.recursiveDelete;
 
 import jakarta.inject.Inject;
+import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
 import jakarta.ws.rs.container.PreMatching;
@@ -89,7 +89,7 @@ public class TrellisWebDAVRequestFilter implements ContainerRequestFilter {
             final String slug = getLastSegment(segments);
             if (slug.isEmpty()) {
                 // cannot POST a new root resource
-                ctx.abortWith(status(CONFLICT).build());
+                throw new ClientErrorException("Cannot create a new root resource with MKCOL", CONFLICT);
             } else {
                 ctx.setRequestUri(ctx.getUriInfo().getBaseUriBuilder().path(getAllButLastSegment(segments)).build());
                 ctx.setMethod(POST);

@@ -17,6 +17,7 @@ package org.trellisldp.quarkus.triplestore;
 
 import static io.restassured.RestAssured.get;
 import static io.restassured.RestAssured.given;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.*;
 
 import io.quarkus.test.common.http.TestHTTPResource;
@@ -182,5 +183,20 @@ class ApplicationTest {
         final Response res = given().header("If-None-Match", etag).when().get("/");
         res.then().assertThat().statusCode(304);
         assertTrue(res.getBody().asString().isEmpty(), "Unexpected body for a 304 response!");
+    }
+
+    @Test
+    void invalidRdfProblemHidesParserDetails() {
+        final JsonPath problem = given().contentType("text/turtle").body("<> <http://example.com/p").when()
+            .post("/").then().assertThat().statusCode(400).contentType(PROBLEM_JSON).extract().jsonPath();
+        assertEquals("The request body is not valid RDF 1.1 Turtle", problem.getString("detail"));
+    }
+
+    @Test
+    void invalidUpdateProblemHidesParserDetails() {
+        final JsonPath problem = given().contentType("application/sparql-update")
+            .body("NOT AN UPDATE".getBytes(UTF_8)).when().patch("/").then().assertThat()
+            .statusCode(400).contentType(PROBLEM_JSON).extract().jsonPath();
+        assertEquals("The request body is not a valid SPARQL 1.1 Update", problem.getString("detail"));
     }
 }

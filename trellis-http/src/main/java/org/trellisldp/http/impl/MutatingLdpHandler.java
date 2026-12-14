@@ -178,9 +178,12 @@ class MutatingLdpHandler extends BaseLdpHandler {
                         rdf.createQuad(graphName, triple.getSubject(), triple.getPredicate(), triple.getObject()))
                 .forEachOrdered(dataset::add);
         } catch (final IOException ex) {
-            throw new BadRequestException("Error handling input stream: " + ex.getMessage(), ex);
+            // The parser's message may describe its implementation, so it is logged rather than returned
+            LOGGER.debug("Error reading the request body: {}", ex.getMessage());
+            throw new BadRequestException("Unable to read the request body", ex);
         } catch (final TrellisRuntimeException ex) {
-            throw new BadRequestException("Invalid RDF content: " + ex.getMessage(), ex);
+            LOGGER.debug("Invalid RDF in the request body: {}", ex.getMessage());
+            throw new BadRequestException("The request body is not valid " + syntax.title(), ex);
         }
     }
 

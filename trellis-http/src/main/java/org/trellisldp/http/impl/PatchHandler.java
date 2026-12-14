@@ -236,7 +236,9 @@ public class PatchHandler extends MutatingLdpHandler {
         try {
             triples = updateGraph(syntax, graphName);
         } catch (final TrellisRuntimeException ex) {
-            throw new BadRequestException("Invalid RDF: " + ex.getMessage(), ex);
+            // The parser's message may describe its implementation, so it is logged rather than returned
+            LOGGER.debug("Invalid update in the request body: {}", ex.getMessage());
+            throw new BadRequestException("The request body is not a valid " + syntax.title(), ex);
         }
 
         triples.stream().map(skolemizeTriples(getServices().getResourceService(), getBaseUrl()))

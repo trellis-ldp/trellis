@@ -315,7 +315,7 @@ public final class HttpUtils {
                     throw new ClientErrorException(status(PRECONDITION_FAILED).build());
             }
         } catch (final IllegalArgumentException ex) {
-            throw new BadRequestException(ex);
+            throw new BadRequestException("Invalid If-Match header", ex);
         }
     }
 
