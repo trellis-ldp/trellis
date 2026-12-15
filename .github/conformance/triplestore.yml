@@ -1,0 +1,8 @@
+services:
+  trellis:
+    image: ${TRELLIS_IMAGE:?}
+    environment:
+      TRELLIS_HTTP_MEMENTO_HEADER_DATES: "false"
+      TRELLIS_HTTP_PRECONDITION_REQUIRED: "true"
+    ports:
+      - 127.0.0.1:${TRELLIS_PORT:-8080}:8080

@@ -1,0 +1,132 @@
+name: LDP Conformance
+
+# Runs the LDP test suite (https://github.com/trellis-ldp/ldp-testsuite) against the Trellis containers.
+#
+# Commits: tests an image built from the commit. This is informational and never fails the build. Reports for the
+#   main branch are published to /ldp/snapshot/<app>/.
+# Releases: tests the published image. GitHub CD calls this after it publishes a release, and it can be run manually
+#   for an existing release. Reports are published to /ldp/releases/<version>/<app>/ and, for the latest release,
+#   to the locations that the website links to.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_call:
+    inputs:
+      tag:
+        description: The tag of the release to test
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag of the release to test, such as trellis-0.20.0
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: conformance-${{ inputs.tag || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  conformance:
+    name: LDP conformance (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Only a release needs to have a report
+    continue-on-error: ${{ !inputs.tag }}
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [triplestore, database]
+        include:
+          - app: triplestore
+            report: report-mp-ts
+          - app: database
+            report: report-mp-pg
+            # The website links to this copy
+            alias: report
+    env:
+      APP: ${{ matrix.app }}
+      TAG: ${{ inputs.tag }}
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Set up JDK 21
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: 'temurin'
+        java-version: 21
+        cache: 'maven'
+
+    - name: Select the release image
+      if: ${{ inputs.tag }}
+      run: |
+        if [[ ! $TAG =~ ^trellis-[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::error::Not a release tag"
+          exit 1
+        fi
+        VERSION=${TAG#trellis-}
+        echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+        echo "IMAGE=ghcr.io/trellis-ldp/trellis-$APP:$VERSION" >> "$GITHUB_ENV"
+        echo "LABEL=$VERSION" >> "$GITHUB_ENV"
+
+    - name: Build an image from this commit
+      if: ${{ !inputs.tag }}
+      run: |
+        ./mvnw -B -ntp package -DskipTests -pl "apps/$APP" -am
+        docker build -f "apps/$APP/src/main/docker/Dockerfile.jvm" -t "trellis-$APP:conformance" "apps/$APP"
+        echo "IMAGE=trellis-$APP:conformance" >> "$GITHUB_ENV"
+        echo "LABEL=${GITHUB_SHA::8}" >> "$GITHUB_ENV"
+
+    - name: Run the LDP test suite
+      run: .github/conformance/run.sh "$APP" "$IMAGE" "$LABEL" "reports/$APP"
+
+    - name: Summarize the results
+      run: |
+        python3 .github/conformance/summarize.py "Trellis $APP $LABEL" "reports/$APP" \
+          "https://www.trellisldp.org/ldp/$REPORT" >> "$GITHUB_STEP_SUMMARY"
+      env:
+        REPORT: ${{ matrix.report }}
+
+    - name: Attach the reports to this run
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ldp-conformance-${{ matrix.app }}
+        path: reports/${{ matrix.app }}
+
+    - name: Publish the reports
+      if: ${{ inputs.tag || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+      run: |
+        if [[ -n ${VERSION:-} ]]; then
+          TARGETS="releases/$VERSION/$APP"
+          NEWEST=$(git ls-remote --tags --refs origin 'trellis-*' | sed -n 's|.*/trellis-\([0-9.]*\)$|\1|p' \
+            | sort -V | tail -n 1)
+          if [[ $VERSION == "$NEWEST" ]]; then
+            TARGETS="$TARGETS $LATEST"
+          fi
+        else
+          TARGETS="snapshot/$APP"
+        fi
+        for TARGET in $TARGETS; do
+          DEST="s3://$AWS_S3_BUCKET/ldp/$TARGET"
+          aws s3 cp "reports/$APP" "$DEST" --recursive --acl public-read --exclude "*" --include "*.html"
+          aws s3 cp "reports/$APP" "$DEST" --recursive --acl public-read --exclude "*" --include "*.ttl" \
+            --content-type text/turtle
+          aws s3 cp "reports/$APP" "$DEST" --recursive --acl public-read --exclude "*" --include "*.jsonld" \
+            --content-type application/ld+json
+          echo "- https://www.trellisldp.org/ldp/$TARGET/basic.html" >> "$GITHUB_STEP_SUMMARY"
+        done
+      env:
+        LATEST: ${{ matrix.report }} ${{ matrix.alias }}
+        AWS_S3_BUCKET: ${{ secrets.AWS_BUCKET }}
+        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY }}
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_KEY }}
+        AWS_DEFAULT_REGION: ${{ secrets.AWS_REGION }}
