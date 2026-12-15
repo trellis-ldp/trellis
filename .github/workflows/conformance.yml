@@ -115,12 +115,14 @@ jobs:
         else
           TARGETS="snapshot/$APP"
         fi
+        # CloudFront otherwise caches each file for a day, which would hide updated reports
+        OPTIONS=(--recursive --acl public-read --cache-control max-age=300 --exclude "*")
         for TARGET in $TARGETS; do
           DEST="s3://$AWS_S3_BUCKET/ldp/$TARGET"
-          aws s3 cp "reports/$APP" "$DEST" --recursive --acl public-read --exclude "*" --include "*.html"
-          aws s3 cp "reports/$APP" "$DEST" --recursive --acl public-read --exclude "*" --include "*.ttl" \
+          aws s3 cp "reports/$APP" "$DEST" "${OPTIONS[@]}" --include "*.html"
+          aws s3 cp "reports/$APP" "$DEST" "${OPTIONS[@]}" --include "*.ttl" \
             --content-type text/turtle
-          aws s3 cp "reports/$APP" "$DEST" --recursive --acl public-read --exclude "*" --include "*.jsonld" \
+          aws s3 cp "reports/$APP" "$DEST" "${OPTIONS[@]}" --include "*.jsonld" \
             --content-type application/ld+json
           echo "- https://www.trellisldp.org/ldp/$TARGET/basic.html" >> "$GITHUB_STEP_SUMMARY"
         done
