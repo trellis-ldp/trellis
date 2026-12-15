@@ -34,7 +34,6 @@ import static java.lang.String.join;
 import static java.util.Date.from;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toList;
-import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Stream.concat;
 import static java.util.stream.Stream.of;
 import static org.slf4j.LoggerFactory.getLogger;
@@ -191,9 +190,6 @@ public class GetHandler extends BaseLdpHandler {
         if (getRequest().getExt() == null || DESCRIPTION.equals(getRequest().getExt())) {
             model = getResource().getBinaryMetadata().isPresent() && syntax != null
                 ? LDP.RDFSource : getResource().getInteractionModel();
-            // Link headers from User data
-            getResource().getExtraLinkRelations().collect(toMap(Map.Entry::getKey, Map.Entry::getValue))
-                    .forEach((key, value) -> builder.link(key, join(" ", value)));
         } else {
             model = LDP.RDFSource;
         }

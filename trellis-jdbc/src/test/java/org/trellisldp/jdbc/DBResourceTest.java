@@ -261,8 +261,7 @@ class DBResourceTest {
                         rdf.createLiteral("Second"))), res.stream(Trellis.PreferUserManaged).findFirst()),
             () -> assertEquals(1L, res.stream(Trellis.PreferUserManaged).count()),
             () -> assertEquals(0L, res.stream(Trellis.PreferAccessControl).count()),
-            () -> assertFalse(res.hasMetadata(Trellis.PreferAccessControl)),
-            () -> assertEquals(0L, res.getExtraLinkRelations().count()));
+            () -> assertFalse(res.hasMetadata(Trellis.PreferAccessControl)));
     }
 
     @Test
@@ -390,7 +389,7 @@ class DBResourceTest {
     }
 
     @Test
-    void getExtraLinkRelations() {
+    void testLinkPredicatesAreUserData() {
         final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + "extras");
         final String inbox = "http://example.com/inbox";
         final String annotations = "http://example.com/annotations";
@@ -402,14 +401,10 @@ class DBResourceTest {
         assertTrue(svc.get(identifier).stream(Trellis.PreferUserManaged).anyMatch(triple ->
                     triple.getSubject().equals(identifier) && triple.getPredicate().equals(LDP.inbox) &&
                     triple.getObject().equals(rdf.createIRI(inbox))));
+        // ldp:inbox and oa:annotationService are stored as ordinary user data, with no server-managed copy
         final var res = DBResource.findResource(ds, identifier, extensions, true);
         assertEquals(2L, res.stream(Trellis.PreferUserManaged).count());
         assertEquals(1L, res.stream(Trellis.PreferServerManaged).count());
-        assertEquals(2L, res.getExtraLinkRelations().count());
-        assertTrue(res.getExtraLinkRelations().anyMatch(rel -> rel.getKey().equals(annotations)
-                    && rel.getValue().equals(OA.annotationService.getIRIString())));
-        assertTrue(res.getExtraLinkRelations().anyMatch(rel -> rel.getKey().equals(inbox)
-                    && rel.getValue().equals(LDP.inbox.getIRIString())));
     }
 
     @Test

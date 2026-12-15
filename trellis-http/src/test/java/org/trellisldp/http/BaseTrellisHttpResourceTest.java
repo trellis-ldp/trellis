@@ -285,7 +285,6 @@ abstract class BaseTrellisHttpResourceTest extends JerseyTest {
         when(mockVersionedResource.getModified()).thenReturn(time);
         when(mockVersionedResource.getBinaryMetadata()).thenReturn(empty());
         when(mockVersionedResource.getIdentifier()).thenReturn(identifier);
-        when(mockVersionedResource.getExtraLinkRelations()).thenAnswer(inv -> Stream.empty());
         doCallRealMethod().when(mockVersionedResource).getRevision();
         doCallRealMethod().when(mockVersionedResource).hasMetadata(any());
 
@@ -293,7 +292,6 @@ abstract class BaseTrellisHttpResourceTest extends JerseyTest {
         when(mockBinaryVersionedResource.getModified()).thenReturn(time);
         when(mockBinaryVersionedResource.getBinaryMetadata()).thenReturn(of(testBinary));
         when(mockBinaryVersionedResource.getIdentifier()).thenReturn(binaryIdentifier);
-        when(mockBinaryVersionedResource.getExtraLinkRelations()).thenAnswer(inv -> Stream.empty());
         doCallRealMethod().when(mockBinaryVersionedResource).getRevision();
         doCallRealMethod().when(mockBinaryVersionedResource).hasMetadata(any());
 
@@ -301,7 +299,6 @@ abstract class BaseTrellisHttpResourceTest extends JerseyTest {
         when(mockBinaryResource.getModified()).thenReturn(time);
         when(mockBinaryResource.getBinaryMetadata()).thenReturn(of(testBinary));
         when(mockBinaryResource.getIdentifier()).thenReturn(binaryIdentifier);
-        when(mockBinaryResource.getExtraLinkRelations()).thenAnswer(inv -> Stream.empty());
         doCallRealMethod().when(mockBinaryResource).getRevision();
         doCallRealMethod().when(mockBinaryResource).hasMetadata(any());
 
@@ -310,7 +307,6 @@ abstract class BaseTrellisHttpResourceTest extends JerseyTest {
         when(mockResourceWithSpace.getModified()).thenReturn(time);
         when(mockResourceWithSpace.getBinaryMetadata()).thenReturn(empty());
         when(mockResourceWithSpace.getIdentifier()).thenReturn(identifierWithSpace);
-        when(mockResourceWithSpace.getExtraLinkRelations()).thenAnswer(inv -> Stream.empty());
         doCallRealMethod().when(mockResourceWithSpace).getRevision();
         doCallRealMethod().when(mockResourceWithSpace).hasMetadata(any());
 
@@ -319,7 +315,6 @@ abstract class BaseTrellisHttpResourceTest extends JerseyTest {
         when(mockResource.getModified()).thenReturn(time);
         when(mockResource.getBinaryMetadata()).thenReturn(empty());
         when(mockResource.getIdentifier()).thenReturn(identifier);
-        when(mockResource.getExtraLinkRelations()).thenAnswer(inv -> Stream.empty());
         doCallRealMethod().when(mockResource).getRevision();
         doCallRealMethod().when(mockResource).hasMetadata(any());
 
@@ -327,7 +322,6 @@ abstract class BaseTrellisHttpResourceTest extends JerseyTest {
         when(mockRootResource.getModified()).thenReturn(time);
         when(mockRootResource.getBinaryMetadata()).thenReturn(empty());
         when(mockRootResource.getIdentifier()).thenReturn(root);
-        when(mockRootResource.getExtraLinkRelations()).thenAnswer(inv -> Stream.empty());
         when(mockRootResource.getMetadataGraphNames()).thenReturn(singleton(PreferAccessControl));
         doCallRealMethod().when(mockRootResource).hasMetadata(any());
         doCallRealMethod().when(mockRootResource).getRevision();

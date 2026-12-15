@@ -52,7 +52,6 @@ import org.apache.commons.rdf.api.Dataset;
 import org.apache.commons.rdf.api.Graph;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.api.Triple;
 import org.apache.jena.riot.RDFDataMgr;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jdbi.v3.core.Handle;
@@ -70,7 +69,6 @@ import org.trellisldp.api.StorageConflictException;
 import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.api.TrellisUtils;
 import org.trellisldp.vocabulary.LDP;
-import org.trellisldp.vocabulary.OA;
 
 /**
  * A Database-backed implementation of the Trellis ResourceService API.
@@ -254,8 +252,8 @@ public class DBResourceService implements ResourceService {
         final String query
             = "INSERT INTO resource (subject, interaction_model, modified, deleted, is_part_of, acl, "
             + "ldp_member, ldp_membership_resource, ldp_has_member_relation, ldp_is_member_of_relation, "
-            + "ldp_inserted_content_relation, binary_location, binary_format, ldp_inbox, oa_annotation_service) "
-            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            + "ldp_inserted_content_relation, binary_location, binary_format) "
+            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
             + "ON CONFLICT (subject) DO UPDATE SET interaction_model = EXCLUDED.interaction_model, "
             + "modified = EXCLUDED.modified, deleted = EXCLUDED.deleted, is_part_of = EXCLUDED.is_part_of, "
             + "acl = EXCLUDED.acl, ldp_member = EXCLUDED.ldp_member, "
@@ -263,8 +261,7 @@ public class DBResourceService implements ResourceService {
             + "ldp_has_member_relation = EXCLUDED.ldp_has_member_relation, "
             + "ldp_is_member_of_relation = EXCLUDED.ldp_is_member_of_relation, "
             + "ldp_inserted_content_relation = EXCLUDED.ldp_inserted_content_relation, "
-            + "binary_location = EXCLUDED.binary_location, binary_format = EXCLUDED.binary_format, "
-            + "ldp_inbox = EXCLUDED.ldp_inbox, oa_annotation_service = EXCLUDED.oa_annotation_service "
+            + "binary_location = EXCLUDED.binary_location, binary_format = EXCLUDED.binary_format "
             + "RETURNING id";
         // Set ldp:insertedContentRelation only for LDP-IC and LDP-DC resources
         final String icr = asList(LDP.DirectContainer, LDP.IndirectContainer).contains(metadata.getInteractionModel())
@@ -284,9 +281,7 @@ public class DBResourceService implements ResourceService {
                 .bind(9, metadata.getMemberOfRelation().map(IRI::getIRIString).orElse(null))
                 .bind(10, icr)
                 .bind(11, metadata.getBinary().map(BinaryMetadata::getIdentifier).map(IRI::getIRIString).orElse(null))
-                .bind(12, metadata.getBinary().flatMap(BinaryMetadata::getMimeType).orElse(null))
-                .bind(13, getLinkTarget(dataset, metadata.getIdentifier(), LDP.inbox))
-                .bind(14, getLinkTarget(dataset, metadata.getIdentifier(), OA.annotationService))) {
+                .bind(12, metadata.getBinary().flatMap(BinaryMetadata::getMimeType).orElse(null))) {
             final long id = update.executeAndReturnGeneratedKeys("id").mapTo(Long.class).one();
             // Replace any data stored by an earlier version of the resource
             handle.execute("DELETE FROM description WHERE resource_id = ?", id);
@@ -294,12 +289,6 @@ public class DBResourceService implements ResourceService {
             handle.execute("DELETE FROM extension WHERE resource_id = ?", id);
             return id;
         }
-    }
-
-    private static String getLinkTarget(final Dataset dataset, final IRI identifier, final IRI predicate) {
-        return dataset.getGraph(PreferUserManaged).flatMap(graph -> graph.stream(identifier, predicate, null)
-                .map(Triple::getObject).filter(IRI.class::isInstance).map(IRI.class::cast)
-                .map(IRI::getIRIString).findFirst()).orElse(null);
     }
 
     private static void updateDescription(final Handle handle, final long resourceId, final Dataset dataset,

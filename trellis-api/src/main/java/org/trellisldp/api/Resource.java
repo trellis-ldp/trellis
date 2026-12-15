@@ -21,7 +21,6 @@ import static java.util.Optional.empty;
 
 import java.time.Instant;
 import java.util.Collection;
-import java.util.Map.Entry;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -279,18 +278,5 @@ public interface Resource {
      */
     default Set<IRI> getMetadataGraphNames() {
         return emptySet();
-    }
-
-    /**
-     * Get any extra implementation-defined link relations for this resource.
-     *
-     * @apiNote Each entry will be used to create a link header, such that the key refers
-     *          to the URI and the value is the "rel" portion. For example, an item with
-     *          {@code key="http://example.com/author001"} and {@code value="author"} will result
-     *          in the header {@code Link: <http://example.com/author001>; rel="author"}.
-     * @return a stream of relation types
-     */
-    default Stream<Entry<String, String>> getExtraLinkRelations() {
-        return Stream.empty();
     }
 }

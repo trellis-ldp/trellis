@@ -899,7 +899,6 @@ abstract class AbstractWebDAVTest extends JerseyTest {
         when(mockResource.getModified()).thenReturn(time);
         when(mockResource.getBinaryMetadata()).thenReturn(empty());
         when(mockResource.getIdentifier()).thenReturn(identifier);
-        when(mockResource.getExtraLinkRelations()).thenAnswer(inv -> Stream.empty());
         when(mockResource.stream(PreferUserManaged)).thenAnswer(inf -> Stream.of(
                 rdf.createQuad(PreferUserManaged, identifier, DC.relation, rdf.createBlankNode()),
                 rdf.createQuad(PreferUserManaged, identifier, DC.created,
@@ -920,7 +919,6 @@ abstract class AbstractWebDAVTest extends JerseyTest {
         when(mockRootResource.getModified()).thenReturn(time);
         when(mockRootResource.getBinaryMetadata()).thenReturn(empty());
         when(mockRootResource.getIdentifier()).thenReturn(root);
-        when(mockRootResource.getExtraLinkRelations()).thenAnswer(inv -> Stream.empty());
         when(mockRootResource.getMetadataGraphNames()).thenReturn(singleton(PreferAccessControl));
         doCallRealMethod().when(mockRootResource).getRevision();
         doCallRealMethod().when(mockRootResource).hasMetadata(any());
@@ -929,7 +927,6 @@ abstract class AbstractWebDAVTest extends JerseyTest {
         when(mockBinaryResource.getModified()).thenReturn(time);
         when(mockBinaryResource.getBinaryMetadata()).thenReturn(of(testBinary));
         when(mockBinaryResource.getIdentifier()).thenReturn(binaryIdentifier);
-        when(mockBinaryResource.getExtraLinkRelations()).thenAnswer(inv -> Stream.empty());
         doCallRealMethod().when(mockBinaryResource).getRevision();
 
         when(mockOtherResource.getInteractionModel()).thenReturn(LDP.BasicContainer);
@@ -937,7 +934,6 @@ abstract class AbstractWebDAVTest extends JerseyTest {
         when(mockOtherResource.getBinaryMetadata()).thenReturn(empty());
         when(mockOtherResource.getContainer()).thenReturn(of(identifier));
         when(mockOtherResource.getIdentifier()).thenReturn(otherIdentifier);
-        when(mockOtherResource.getExtraLinkRelations()).thenAnswer(inv -> Stream.empty());
         doCallRealMethod().when(mockOtherResource).hasMetadata(any());
         doCallRealMethod().when(mockOtherResource).getMetadataGraphNames();
         doCallRealMethod().when(mockOtherResource).getRevision();

@@ -73,7 +73,6 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 import java.time.Instant;
-import java.util.AbstractMap.SimpleEntry;
 import java.util.List;
 import java.util.SortedSet;
 import java.util.TreeSet;
@@ -85,8 +84,6 @@ import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.common.Prefer;
 import org.trellisldp.vocabulary.ACL;
 import org.trellisldp.vocabulary.LDP;
-import org.trellisldp.vocabulary.OA;
-import org.trellisldp.vocabulary.SKOS;
 import org.trellisldp.vocabulary.Trellis;
 
 /**
@@ -190,29 +187,6 @@ class GetHandlerTest extends BaseTestHandler {
             assertTrue(varies.contains(PREFER), "Missing Vary: prefer header!");
             assertFalse(varies.contains(RANGE), ERR_VARY_RANGE);
             assertFalse(varies.contains(ACCEPT_DATETIME), ERR_VARY_ACCEPT_DATETIME);
-        }
-    }
-
-    @Test
-    void testExtraLinks() {
-        final String inbox = "http://ldn.example.com/inbox";
-        final String annService = "http://annotation.example.com/resource";
-
-        when(mockResource.getExtraLinkRelations()).thenAnswer(inv -> Stream.of(
-                new SimpleEntry<>(annService, OA.annotationService.getIRIString()),
-                new SimpleEntry<>(SKOS.Concept.getIRIString(), "type"),
-                new SimpleEntry<>(inbox, "inbox")));
-
-        final GetConfiguration config = new GetConfiguration(false, true, true, null, baseUrl);
-        final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
-        try (final Response res = handler.getRepresentation(handler.standardHeaders(handler.initialize(mockResource)))
-                .build()) {
-            assertEquals(OK, res.getStatusInfo(), ERR_RESPONSE_CODE);
-            assertTrue(res.getLinks().stream().anyMatch(hasType(SKOS.Concept)), "Missing extra type link header!");
-            assertTrue(res.getLinks().stream().anyMatch(hasLink(rdf.createIRI(inbox), "inbox")),
-                    "No ldp:inbox header!");
-            assertTrue(res.getLinks().stream().anyMatch(hasLink(rdf.createIRI(annService),
-                            OA.annotationService.getIRIString())), "Missing extra annotationService link header!");
         }
     }
 

@@ -247,11 +247,6 @@ public class DBResource implements Resource {
         return unmodifiableSet(graphs);
     }
 
-    @Override
-    public Stream<Map.Entry<String,String>> getExtraLinkRelations() {
-        return data.getExtra().entrySet().stream();
-    }
-
     /**
      * Combine the various membership-related quad streams.
      */
@@ -424,7 +419,7 @@ public class DBResource implements Resource {
         final String query
             = "SELECT id, interaction_model, modified, is_part_of, deleted, acl, "
             + "ldp_membership_resource, ldp_has_member_relation, ldp_is_member_of_relation, "
-            + "ldp_inserted_content_relation, binary_location, binary_format, ldp_inbox, oa_annotation_service "
+            + "ldp_inserted_content_relation, binary_location, binary_format "
             + "FROM resource WHERE subject = ?";
         final Optional<ResourceData> rd = jdbi.withHandle(handle -> handle.select(query, identifier.getIRIString())
                 .map((rs, ctx) -> new ResourceData(rs)).findFirst());

@@ -248,7 +248,6 @@ class BaseTestHandler {
         when(mockResource.getIdentifier()).thenReturn(identifier);
         when(mockResource.getBinaryMetadata()).thenReturn(empty());
         when(mockResource.getModified()).thenReturn(time);
-        when(mockResource.getExtraLinkRelations()).thenAnswer(inv -> Stream.empty());
         doCallRealMethod().when(mockResource).getRevision();
 
         when(mockParent.getInteractionModel()).thenReturn(LDP.Container);
