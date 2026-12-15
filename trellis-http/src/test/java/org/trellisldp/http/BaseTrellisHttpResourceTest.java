@@ -24,7 +24,6 @@ import static java.util.Collections.singleton;
 import static java.util.Collections.singletonList;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
-import static java.util.concurrent.CompletableFuture.completedFuture;
 import static org.apache.commons.io.IOUtils.readLines;
 import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import static org.mockito.Mockito.*;
@@ -49,7 +48,6 @@ import java.util.TreeSet;
 import java.util.stream.Stream;
 
 import org.apache.commons.rdf.api.BlankNode;
-import org.apache.commons.rdf.api.Dataset;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.Literal;
 import org.apache.commons.rdf.api.RDF;
@@ -69,7 +67,6 @@ import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.BinaryService;
 import org.trellisldp.api.IOService;
 import org.trellisldp.api.MementoService;
-import org.trellisldp.api.Metadata;
 import org.trellisldp.api.NoopAuditService;
 import org.trellisldp.api.NotificationService;
 import org.trellisldp.api.RDFFactory;
@@ -207,35 +204,30 @@ abstract class BaseTrellisHttpResourceTest extends JerseyTest {
     }
 
     private void setUpResourceService() {
-        when(mockResourceService.get(eq(identifier))).thenAnswer(inv -> completedFuture(mockResource));
+        when(mockResourceService.get(eq(identifier))).thenAnswer(inv -> mockResource);
         when(mockResourceService.get(eq(identifierWithSpace))).thenAnswer(inv ->
-                completedFuture(mockResourceWithSpace));
+                mockResourceWithSpace);
         when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_WITH_SPACE_PATH + "/"
-                            + RANDOM_VALUE)))).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+                            + RANDOM_VALUE)))).thenAnswer(inv -> MISSING_RESOURCE);
         when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + "resource"))))
-            .thenAnswer(inv -> completedFuture(mockResource));
-        when(mockResourceService.get(eq(root))).thenAnswer(inv -> completedFuture(mockRootResource));
-        when(mockResourceService.get(eq(childIdentifier))).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> mockResource);
+        when(mockResourceService.get(eq(root))).thenAnswer(inv -> mockRootResource);
+        when(mockResourceService.get(eq(childIdentifier))).thenAnswer(inv -> MISSING_RESOURCE);
         when(mockResourceService.supportedInteractionModels()).thenReturn(allInteractionModels);
-        when(mockResourceService.get(eq(newresourceIdentifier))).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
-        when(mockResourceService.get(eq(binaryIdentifier))).thenAnswer(inv -> completedFuture(mockBinaryResource));
-        when(mockResourceService.get(eq(nonexistentIdentifier))).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
-        when(mockResourceService.get(eq(deletedIdentifier))).thenAnswer(inv -> completedFuture(DELETED_RESOURCE));
-        when(mockResourceService.get(eq(userDeletedIdentifier))).thenAnswer(inv -> completedFuture(DELETED_RESOURCE));
+        when(mockResourceService.get(eq(newresourceIdentifier))).thenAnswer(inv -> MISSING_RESOURCE);
+        when(mockResourceService.get(eq(binaryIdentifier))).thenAnswer(inv -> mockBinaryResource);
+        when(mockResourceService.get(eq(nonexistentIdentifier))).thenAnswer(inv -> MISSING_RESOURCE);
+        when(mockResourceService.get(eq(deletedIdentifier))).thenAnswer(inv -> DELETED_RESOURCE);
+        when(mockResourceService.get(eq(userDeletedIdentifier))).thenAnswer(inv -> DELETED_RESOURCE);
         when(mockResourceService.generateIdentifier()).thenReturn(RANDOM_VALUE);
         when(mockResourceService.unskolemize(any(IRI.class))).thenCallRealMethod();
         when(mockResourceService.toInternal(any(RDFTerm.class), any())).thenCallRealMethod();
         when(mockResourceService.toExternal(any(RDFTerm.class), any())).thenCallRealMethod();
-        when(mockResourceService.add(any(IRI.class), any(Dataset.class))).thenReturn(completedFuture(null));
-        when(mockResourceService.delete(any(Metadata.class))).thenReturn(completedFuture(null));
-        when(mockResourceService.replace(any(Metadata.class), any(Dataset.class))).thenReturn(completedFuture(null));
-        when(mockResourceService.create(any(Metadata.class), any(Dataset.class))).thenReturn(completedFuture(null));
         when(mockResourceService.unskolemize(any(Literal.class))).then(returnsFirstArg());
         when(mockResourceService.skolemize(any(Literal.class))).then(returnsFirstArg());
         when(mockResourceService.skolemize(any(IRI.class))).then(returnsFirstArg());
         when(mockResourceService.skolemize(any(BlankNode.class))).thenAnswer(inv ->
                 rdf.createIRI(TRELLIS_BNODE_PREFIX + ((BlankNode) inv.getArgument(0)).uniqueReference()));
-        when(mockResourceService.touch(any(IRI.class))).thenReturn(completedFuture(null));
         when(mockResource.stream()).thenAnswer(inv -> Stream.of(
                 rdf.createQuad(PreferUserManaged, identifier, DC.title, rdf.createLiteral("A title")),
                 rdf.createQuad(PreferAudit, identifier, DC.created,
@@ -248,46 +240,43 @@ abstract class BaseTrellisHttpResourceTest extends JerseyTest {
 
     private void setUpMementoService() {
         when(mockMementoService.get(any(IRI.class), any(Instant.class)))
-            .thenAnswer(inv -> completedFuture(mockVersionedResource));
+            .thenAnswer(inv -> mockVersionedResource);
         when(mockMementoService.get(eq(identifierWithSpace), any(Instant.class)))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         when(mockMementoService.get(eq(childIdentifier), any(Instant.class)))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         when(mockMementoService.get(eq(nonexistentIdentifier), any(Instant.class)))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         when(mockMementoService.get(eq(deletedIdentifier), any(Instant.class)))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         when(mockMementoService.get(eq(userDeletedIdentifier), any(Instant.class)))
-            .thenAnswer(inv -> completedFuture(DELETED_RESOURCE));
+            .thenAnswer(inv -> DELETED_RESOURCE);
         when(mockMementoService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RANDOM_VALUE), MAX))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         when(mockMementoService.get(eq(binaryIdentifier), any(Instant.class)))
-            .thenReturn(completedFuture(mockBinaryVersionedResource));
+            .thenReturn(mockBinaryVersionedResource);
 
-        when(mockMementoService.mementos(any(IRI.class))).thenReturn(completedFuture(emptySortedSet()));
+        when(mockMementoService.mementos(any(IRI.class))).thenReturn(emptySortedSet());
         when(mockMementoService.mementos(identifier))
-                .thenReturn(completedFuture(new TreeSet<>(asList(
-                    ofEpochSecond(timestamp - 2000), ofEpochSecond(timestamp - 1000), time))));
-        when(mockMementoService.mementos(binaryIdentifier)).thenReturn(completedFuture(new TreeSet<>(asList(
-                ofEpochSecond(timestamp - 2000), ofEpochSecond(timestamp - 1000), time))));
-        when(mockMementoService.mementos(deletedIdentifier)).thenReturn(completedFuture(emptySortedSet()));
-        when(mockMementoService.mementos(userDeletedIdentifier)).thenReturn(completedFuture(emptySortedSet()));
-        when(mockMementoService.put(any())).thenReturn(completedFuture(null));
+                .thenReturn(new TreeSet<>(asList(
+                    ofEpochSecond(timestamp - 2000), ofEpochSecond(timestamp - 1000), time)));
+        when(mockMementoService.mementos(binaryIdentifier)).thenReturn(new TreeSet<>(asList(
+                ofEpochSecond(timestamp - 2000), ofEpochSecond(timestamp - 1000), time)));
+        when(mockMementoService.mementos(deletedIdentifier)).thenReturn(emptySortedSet());
+        when(mockMementoService.mementos(userDeletedIdentifier)).thenReturn(emptySortedSet());
         doCallRealMethod().when(mockMementoService).put(any(ResourceService.class), any(IRI.class));
     }
 
     private void setUpBinaryService() {
-        when(mockBinaryService.get(binaryInternalIdentifier)).thenAnswer(inv -> completedFuture(mockBinary));
+        when(mockBinaryService.get(binaryInternalIdentifier)).thenAnswer(inv -> mockBinary);
         when(mockBinary.getContent(3, 10))
                         .thenReturn(new ByteArrayInputStream("e input".getBytes(UTF_8)));
         when(mockBinary.getContent())
                         .thenReturn(new ByteArrayInputStream("Some input stream".getBytes(UTF_8)));
-        when(mockBinaryService.setContent(any(BinaryMetadata.class), any(InputStream.class)))
-        .thenAnswer(inv -> {
+        doAnswer(inv -> {
             readLines((InputStream) inv.getArguments()[1], UTF_8);
-            return completedFuture(null);
-        });
-        when(mockBinaryService.purgeContent(any(IRI.class))).thenReturn(completedFuture(null));
+            return null;
+        }).when(mockBinaryService).setContent(any(BinaryMetadata.class), any(InputStream.class));
         when(mockBinaryService.generateIdentifier(any(IRI.class))).thenReturn(RANDOM_VALUE);
     }
 

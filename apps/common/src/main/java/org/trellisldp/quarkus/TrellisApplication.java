@@ -17,8 +17,6 @@ package org.trellisldp.quarkus;
 
 import static org.trellisldp.app.AppUtils.printBanner;
 
-import io.smallrye.common.annotation.Blocking;
-
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.ApplicationPath;
@@ -26,11 +24,7 @@ import jakarta.ws.rs.core.Application;
 
 /**
  * Web Application wrapper.
- *
- * <p>The Trellis resources return a {@link java.util.concurrent.CompletionStage}, which Quarkus REST would
- * otherwise run on an I/O thread. They perform blocking I/O, so they are run on a worker thread.
  */
-@Blocking
 @ApplicationPath("/")
 @ApplicationScoped
 public class TrellisApplication extends Application {

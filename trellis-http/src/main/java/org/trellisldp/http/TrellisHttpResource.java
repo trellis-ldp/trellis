@@ -16,8 +16,6 @@
 package org.trellisldp.http;
 
 import static jakarta.ws.rs.core.Response.Status.CONFLICT;
-import static java.util.concurrent.CompletableFuture.completedFuture;
-import static java.util.concurrent.CompletableFuture.supplyAsync;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.Resource.SpecialResources.*;
@@ -56,8 +54,6 @@ import jakarta.ws.rs.core.UriInfo;
 import java.io.InputStream;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.CompletionStage;
 
 import org.apache.commons.rdf.api.Dataset;
 import org.apache.commons.rdf.api.IRI;
@@ -167,24 +163,23 @@ public class TrellisHttpResource {
         final IRI root = rdf.createIRI(TRELLIS_DATA_PREFIX);
         try (final Dataset dataset = rdf.createDataset()) {
             LOGGER.debug("Preparing to initialize Trellis at {}", root);
-            services.getResourceService().get(root).thenCompose(res -> initialize(root, res, dataset))
-                .exceptionally(err -> {
-                    LOGGER.warn("Unable to auto-initialize Trellis: {}. See DEBUG log for more info", err.getMessage());
-                    LOGGER.debug("Error auto-initializing Trellis", err);
-                    return null;
-                }).toCompletableFuture().join();
+            try {
+                initialize(root, services.getResourceService().get(root), dataset);
+            } catch (final RuntimeException err) {
+                LOGGER.warn("Unable to auto-initialize Trellis: {}. See DEBUG log for more info", err.getMessage());
+                LOGGER.debug("Error auto-initializing Trellis", err);
+            }
         } catch (final Exception ex) {
             throw new TrellisRuntimeException("Error initializing Trellis HTTP layer", ex);
         }
     }
 
-    private CompletionStage<Void> initialize(final IRI id, final Resource res, final Dataset dataset) {
+    private void initialize(final IRI id, final Resource res, final Dataset dataset) {
         if (MISSING_RESOURCE.equals(res) || DELETED_RESOURCE.equals(res)) {
             LOGGER.info("Initializing root container: {}", id);
-            return services.getResourceService().create(Metadata.builder(id).interactionModel(LDP.BasicContainer)
+            services.getResourceService().create(Metadata.builder(id).interactionModel(LDP.BasicContainer)
                     .build(), dataset);
         }
-        return completedFuture(null);
     }
 
     /**
@@ -192,7 +187,7 @@ public class TrellisHttpResource {
      *
      * @implNote The Memento implemenation pattern exactly follows
      *           <a href="https://tools.ietf.org/html/rfc7089#section-4.2.1">section 4.2.1 of RFC 7089</a>.
-     * @return the async response
+     * @return the response
      */
     @GET
     @Timed
@@ -209,9 +204,12 @@ public class TrellisHttpResource {
                      schema = @Schema(implementation = LinkedDataResource.class)),
             @Content(mediaType = "application/n-triples",
                      schema = @Schema(implementation = LinkedDataResource.class))})
-    public CompletionStage<Response> getResource() {
-        return fetchResource(new TrellisRequest(request, uriInfo, headers))
-            .thenApply(ResponseBuilder::build).exceptionally(this::handleException);
+    public Response getResource() {
+        try {
+            return fetchResource(new TrellisRequest(request, uriInfo, headers)).build();
+        } catch (final RuntimeException ex) {
+            return handleException(ex);
+        }
     }
 
     /**
@@ -219,7 +217,7 @@ public class TrellisHttpResource {
      *
      * @implNote The Memento implemenation pattern exactly follows
      *           <a href="https://tools.ietf.org/html/rfc7089#section-4.2.1">section 4.2.1 of RFC 7089</a>.
-     * @return the async response
+     * @return the response
      */
     @HEAD
     @Timed
@@ -228,15 +226,18 @@ public class TrellisHttpResource {
         responseCode = "200",
         description = "The linked data resource",
         content = {})
-    public CompletionStage<Response> getResourceHeaders() {
-        return fetchResource(new TrellisRequest(request, uriInfo, headers))
-            .thenApply(ResponseBuilder::build).exceptionally(this::handleException);
+    public Response getResourceHeaders() {
+        try {
+            return fetchResource(new TrellisRequest(request, uriInfo, headers)).build();
+        } catch (final RuntimeException ex) {
+            return handleException(ex);
+        }
     }
 
     /**
      * Perform an OPTIONS operation on an LDP Resource.
      *
-     * @return the async response
+     * @return the response
      */
     @OPTIONS
     @Timed
@@ -245,18 +246,21 @@ public class TrellisHttpResource {
         responseCode = "204",
         description = "The options available to the linked data resource",
         content = {})
-    public CompletionStage<Response> options() {
+    public Response options() {
         final TrellisRequest req = new TrellisRequest(request, uriInfo, headers);
         final OptionsHandler optionsHandler = new OptionsHandler(req, services, extensions);
-        return supplyAsync(optionsHandler::ldpOptions).thenApply(ResponseBuilder::build)
-            .exceptionally(this::handleException);
+        try {
+            return optionsHandler.ldpOptions().build();
+        } catch (final RuntimeException ex) {
+            return handleException(ex);
+        }
     }
 
     /**
      * Perform a PATCH operation on an LDP Resource.
      *
      * @param body the body
-     * @return the async response
+     * @return the response
      */
     @PATCH
     @Timed
@@ -271,7 +275,7 @@ public class TrellisHttpResource {
                 responseCode = "204",
                 description = "The linked data resource was successfully updated",
                 content = {})})
-    public CompletionStage<Response> updateResource(
+    public Response updateResource(
             @RequestBody(description = "The update request for RDF resources, typically as SPARQL-Update",
                          required = true,
                          content = @Content(mediaType = "application/sparql-update")) final String body) {
@@ -281,16 +285,19 @@ public class TrellisHttpResource {
         final PatchHandler patchHandler = new PatchHandler(req, body, services, extensions, supportsCreateOnPatch,
                 defaultJsonLdProfile, urlBase);
 
-        return getParent(identifier)
-            .thenCombine(services.getResourceService().get(identifier), patchHandler::initialize)
-            .thenCompose(patchHandler::updateResource).thenCompose(patchHandler::updateMemento)
-            .thenApply(ResponseBuilder::build).exceptionally(this::handleException);
+        try {
+            final ResponseBuilder builder = patchHandler.initialize(getParent(identifier),
+                    services.getResourceService().get(identifier));
+            return patchHandler.updateMemento(patchHandler.updateResource(builder)).build();
+        } catch (final RuntimeException ex) {
+            return handleException(ex);
+        }
     }
 
     /**
      * Perform a DELETE operation on an LDP Resource.
      *
-     * @return the async response
+     * @return the response
      */
     @DELETE
     @Timed
@@ -299,23 +306,26 @@ public class TrellisHttpResource {
         responseCode = "204",
         description = "The linked data resource was successfully deleted",
         content = {})
-    public CompletionStage<Response> deleteResource() {
+    public Response deleteResource() {
         final TrellisRequest req = new TrellisRequest(request, uriInfo, headers, security);
         final String urlBase = getBaseUrl(req);
         final IRI identifier = services.getResourceService().getResourceIdentifier(urlBase, req.getPath());
         final DeleteHandler deleteHandler = new DeleteHandler(req, services, extensions, urlBase);
 
-        return getParent(identifier)
-            .thenCombine(services.getResourceService().get(identifier), deleteHandler::initialize)
-            .thenCompose(deleteHandler::deleteResource).thenApply(ResponseBuilder::build)
-            .exceptionally(this::handleException);
+        try {
+            final ResponseBuilder builder = deleteHandler.initialize(getParent(identifier),
+                    services.getResourceService().get(identifier));
+            return deleteHandler.deleteResource(builder).build();
+        } catch (final RuntimeException ex) {
+            return handleException(ex);
+        }
     }
 
     /**
      * Perform a POST operation on a LDP Resource.
      *
      * @param body the body
-     * @return the async response
+     * @return the response
      */
     @POST
     @Timed
@@ -324,7 +334,7 @@ public class TrellisHttpResource {
         responseCode = "201",
         description = "The linked data resource was successfully created",
         content = {})
-    public CompletionStage<Response> createResource(
+    public Response createResource(
             @RequestBody(description = "The new resource",
                          content = @Content(mediaType = "*/*",
                                             schema = @Schema(implementation = LinkedDataResource.class)))
@@ -339,17 +349,20 @@ public class TrellisHttpResource {
         final IRI child = services.getResourceService().getResourceIdentifier(urlBase, path + separator + identifier);
         final PostHandler postHandler = new PostHandler(req, parent, identifier, body, services, extensions, urlBase);
 
-        return services.getResourceService().get(parent)
-            .thenCombine(services.getResourceService().get(child), postHandler::initialize)
-            .thenCompose(postHandler::createResource).thenCompose(postHandler::updateMemento)
-            .thenApply(ResponseBuilder::build).exceptionally(this::handleException);
+        try {
+            final ResponseBuilder builder = postHandler.initialize(services.getResourceService().get(parent),
+                    services.getResourceService().get(child));
+            return postHandler.updateMemento(postHandler.createResource(builder)).build();
+        } catch (final RuntimeException ex) {
+            return handleException(ex);
+        }
     }
 
     /**
      * Perform a PUT operation on a LDP Resource.
      *
      * @param body the body
-     * @return the async response
+     * @return the response
      */
     @PUT
     @Timed
@@ -364,7 +377,7 @@ public class TrellisHttpResource {
                 responseCode = "204",
                 description = "The linked data resource was successfully updated",
                 content = {})})
-    public CompletionStage<Response> setResource(
+    public Response setResource(
             @RequestBody(description = "The updated resource",
                          content = @Content(mediaType = "*/*",
                                             schema = @Schema(implementation = LinkedDataResource.class)))
@@ -375,21 +388,24 @@ public class TrellisHttpResource {
         final PutHandler putHandler = new PutHandler(req, body, services, extensions, preconditionRequired,
                 createUncontained, urlBase);
 
-        return getParent(identifier).thenCombine(services.getResourceService().get(identifier), putHandler::initialize)
-            .thenCompose(putHandler::setResource).thenCompose(putHandler::updateMemento)
-            .thenApply(ResponseBuilder::build).exceptionally(this::handleException);
+        try {
+            final ResponseBuilder builder = putHandler.initialize(getParent(identifier),
+                    services.getResourceService().get(identifier));
+            return putHandler.updateMemento(putHandler.setResource(builder)).build();
+        } catch (final RuntimeException ex) {
+            return handleException(ex);
+        }
     }
 
-    private CompletionStage<? extends Resource> getParent(final IRI identifier) {
-        return getContainer(identifier).map(services.getResourceService()::get)
-            .orElseGet(() -> completedFuture(MISSING_RESOURCE));
+    private Resource getParent(final IRI identifier) {
+        return getContainer(identifier).map(services.getResourceService()::get).orElse(MISSING_RESOURCE);
     }
 
     private String getBaseUrl(final TrellisRequest req) {
         return baseUrl.orElseGet(req::getBaseUrl);
     }
 
-    private CompletionStage<ResponseBuilder> fetchResource(final TrellisRequest req) {
+    private ResponseBuilder fetchResource(final TrellisRequest req) {
         final String urlBase = getBaseUrl(req);
         final IRI identifier = services.getResourceService().getResourceIdentifier(urlBase, req.getPath());
         final GetConfiguration config = new GetConfiguration(req.getVersion() != null,
@@ -399,41 +415,36 @@ public class TrellisHttpResource {
         // Fetch a memento
         if (req.getVersion() != null) {
             LOGGER.debug("Getting versioned resource: {}", req.getVersion());
-            return services.getMementoService().get(identifier, req.getVersion().getInstant())
-                .thenApply(getHandler::initialize).thenApply(getHandler::standardHeaders)
-                .thenCombine(services.getMementoService().mementos(identifier), getHandler::addMementoHeaders)
-                .thenCompose(getHandler::getRepresentation);
+            final ResponseBuilder builder = getHandler.standardHeaders(getHandler.initialize(
+                        services.getMementoService().get(identifier, req.getVersion().getInstant())));
+            return getHandler.getRepresentation(getHandler.addMementoHeaders(builder,
+                        services.getMementoService().mementos(identifier)));
 
         // Fetch a timemap
         } else if (TIMEMAP.equals(req.getExt())) {
             LOGGER.debug("Getting timemap resource: {}", req.getPath());
-            return services.getResourceService().get(identifier)
-                .thenCombine(services.getMementoService().mementos(identifier), (res, mementos) -> {
-                    if (MISSING_RESOURCE.equals(res)) {
-                        throw new NotFoundException();
-                    }
-                    return new MementoResource(services, includeMementoDates).getTimeMapBuilder(mementos, req, urlBase);
-                });
+            if (MISSING_RESOURCE.equals(services.getResourceService().get(identifier))) {
+                throw new NotFoundException();
+            }
+            return new MementoResource(services, includeMementoDates)
+                .getTimeMapBuilder(services.getMementoService().mementos(identifier), req, urlBase);
 
         // Fetch a timegate
         } else if (req.getDatetime() != null) {
             LOGGER.debug("Getting timegate resource: {}", req.getDatetime().getInstant());
-            return services.getMementoService().get(identifier, req.getDatetime().getInstant())
-                .thenCombine(services.getMementoService().mementos(identifier), (res, mementos) -> {
-                    if (MISSING_RESOURCE.equals(res)) {
-                        throw new NotAcceptableException();
-                    }
-                    return new MementoResource(services, includeMementoDates)
-                        .getTimeGateBuilder(mementos, req, urlBase);
-                });
+            if (MISSING_RESOURCE.equals(services.getMementoService().get(identifier, req.getDatetime().getInstant()))) {
+                throw new NotAcceptableException();
+            }
+            return new MementoResource(services, includeMementoDates)
+                .getTimeGateBuilder(services.getMementoService().mementos(identifier), req, urlBase);
         }
 
         // Fetch the current state of the resource
         LOGGER.debug("Getting resource at: {}", identifier);
-        return services.getResourceService().get(identifier).thenApply(getHandler::initialize)
-            .thenApply(getHandler::standardHeaders)
-            .thenCombine(services.getMementoService().mementos(identifier), getHandler::addMementoHeaders)
-            .thenCompose(getHandler::getRepresentation);
+        final ResponseBuilder builder = getHandler.standardHeaders(getHandler.initialize(
+                    services.getResourceService().get(identifier)));
+        return getHandler.getRepresentation(getHandler.addMementoHeaders(builder,
+                    services.getMementoService().mementos(identifier)));
     }
 
     private String getIdentifier(final TrellisRequest req) {
@@ -454,8 +465,7 @@ public class TrellisHttpResource {
      * @param err the error
      * @return the response for a redirection
      */
-    private Response handleException(final Throwable err) {
-        final Throwable cause = err instanceof CompletionException && err.getCause() != null ? err.getCause() : err;
+    private Response handleException(final RuntimeException cause) {
         if (cause instanceof RedirectionException redirection) {
             LOGGER.debug("Redirection: {}", cause.getMessage());
             LOGGER.trace("Redirection: ", cause);

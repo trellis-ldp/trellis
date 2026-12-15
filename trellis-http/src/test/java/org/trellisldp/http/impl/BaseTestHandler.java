@@ -31,8 +31,6 @@ import static java.util.Collections.singletonList;
 import static java.util.Collections.singletonMap;
 import static java.util.Optional.empty;
 import static java.util.UUID.randomUUID;
-import static java.util.concurrent.CompletableFuture.completedFuture;
-import static java.util.concurrent.CompletableFuture.runAsync;
 import static java.util.stream.Collectors.toSet;
 import static java.util.stream.Stream.concat;
 import static java.util.stream.Stream.of;
@@ -50,7 +48,6 @@ import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 import static org.trellisldp.common.HttpConstants.ACL;
 import static org.trellisldp.common.RdfMediaType.TEXT_TURTLE_TYPE;
 
-import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Link;
 import jakarta.ws.rs.core.MultivaluedHashMap;
 import jakarta.ws.rs.core.Response;
@@ -63,13 +60,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.CompletionStage;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import org.apache.commons.rdf.api.BlankNode;
-import org.apache.commons.rdf.api.Dataset;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.Literal;
 import org.apache.commons.rdf.api.RDF;
@@ -85,14 +79,12 @@ import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.BinaryService;
 import org.trellisldp.api.IOService;
 import org.trellisldp.api.MementoService;
-import org.trellisldp.api.Metadata;
 import org.trellisldp.api.NoopAuditService;
 import org.trellisldp.api.NoopMementoService;
 import org.trellisldp.api.NotificationService;
 import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
-import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.common.DefaultTimemapGenerator;
 import org.trellisldp.common.ServiceBundler;
 import org.trellisldp.common.TrellisRequest;
@@ -197,17 +189,6 @@ class BaseTestHandler {
                 + (expectation ? "present" : "absent"));
     }
 
-    void unwrapAsyncError(final CompletionStage async) {
-        try {
-            async.toCompletableFuture().join();
-        } catch (final CompletionException ex) {
-            if (ex.getCause() instanceof WebApplicationException) {
-                throw (WebApplicationException) ex.getCause();
-            }
-            throw ex;
-        }
-    }
-
     static Predicate<Link> hasLink(final IRI iri, final String rel) {
         return link -> rel.equals(link.getRel()) && iri.getIRIString().equals(link.getUri().toString());
     }
@@ -216,19 +197,9 @@ class BaseTestHandler {
         return hasLink(iri, TYPE);
     }
 
-    static CompletionStage<Void> asyncException() {
-        return runAsync(() -> {
-            throw new TrellisRuntimeException("Expected exception");
-        });
-    }
-
     private void setUpResourceService() {
         when(mockResourceService.supportedInteractionModels()).thenReturn(allInteractionModels);
-        when(mockResourceService.get(any(IRI.class))).thenAnswer(inv -> completedFuture(mockResource));
-        when(mockResourceService.create(any(Metadata.class), any(Dataset.class))).thenReturn(completedFuture(null));
-        when(mockResourceService.replace(any(Metadata.class), any(Dataset.class))).thenReturn(completedFuture(null));
-        when(mockResourceService.delete(any(Metadata.class))).thenReturn(completedFuture(null));
-        when(mockResourceService.add(any(IRI.class), any(Dataset.class))).thenReturn(completedFuture(null));
+        when(mockResourceService.get(any(IRI.class))).thenAnswer(inv -> mockResource);
         when(mockResourceService.unskolemize(any(Literal.class))).then(returnsFirstArg());
         when(mockResourceService.unskolemize(any(IRI.class))).thenCallRealMethod();
         when(mockResourceService.skolemize(any(Literal.class))).then(returnsFirstArg());
@@ -237,7 +208,6 @@ class BaseTestHandler {
                 rdf.createIRI(TRELLIS_BNODE_PREFIX + ((BlankNode) inv.getArgument(0)).uniqueReference()));
         when(mockResourceService.toInternal(any(RDFTerm.class), any())).thenCallRealMethod();
         when(mockResourceService.toExternal(any(RDFTerm.class), any())).thenCallRealMethod();
-        when(mockResourceService.touch(any(IRI.class))).thenReturn(completedFuture(null));
 
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
     }
@@ -248,13 +218,11 @@ class BaseTestHandler {
         when(mockBinary.getContent())
                         .thenReturn(new ByteArrayInputStream("Some input stream".getBytes(UTF_8)));
         when(mockBinaryService.generateIdentifier(any(IRI.class))).thenReturn("file:///" + randomUUID());
-        when(mockBinaryService.get(any(IRI.class))).thenAnswer(inv -> completedFuture(mockBinary));
-        when(mockBinaryService.purgeContent(any(IRI.class))).thenReturn(completedFuture(null));
-        when(mockBinaryService.setContent(any(BinaryMetadata.class), any(InputStream.class)))
-        .thenAnswer(inv -> {
+        when(mockBinaryService.get(any(IRI.class))).thenAnswer(inv -> mockBinary);
+        doAnswer(inv -> {
             readLines((InputStream) inv.getArguments()[1], UTF_8);
-            return completedFuture(null);
-        });
+            return null;
+        }).when(mockBinaryService).setContent(any(BinaryMetadata.class), any(InputStream.class));
     }
 
     private void setUpBundler() {

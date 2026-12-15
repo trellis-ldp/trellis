@@ -16,7 +16,6 @@
 package org.trellisldp.api;
 
 import java.io.InputStream;
-import java.util.concurrent.CompletionStage;
 
 import org.apache.commons.rdf.api.IRI;
 
@@ -34,20 +33,17 @@ public interface BinaryService extends RetrievalService<Binary> {
      *
      * @param metadata the binary metadata
      * @param stream the content
-     * @return the new completion stage
+     * @throws TrellisRuntimeException if the content could not be stored
      */
-    CompletionStage<Void> setContent(BinaryMetadata metadata, InputStream stream);
+    void setContent(BinaryMetadata metadata, InputStream stream);
 
     /**
      * Purge the content from its corresponding datastore.
      *
      * @param identifier the binary object identifier
-     * @return a new completion stage that, when the stage completes normally, indicates that the binary data
-     *         were successfully deleted from the corresponding persistence layer. In the case of an unsuccessful
-     *         operation, the {@link CompletionStage} will complete exceptionally and can be handled with
-     *         {@link CompletionStage#handle}, {@link CompletionStage#exceptionally} or similar methods.
+     * @throws TrellisRuntimeException if the content could not be deleted
      */
-    CompletionStage<Void> purgeContent(IRI identifier);
+    void purgeContent(IRI identifier);
 
     /**
      * Get a new identifier.

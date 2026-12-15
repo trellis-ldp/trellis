@@ -15,8 +15,6 @@
  */
 package org.trellisldp.api;
 
-import java.util.concurrent.CompletionStage;
-
 import org.apache.commons.rdf.api.IRI;
 
 /**
@@ -33,6 +31,7 @@ public interface RetrievalService<T> {
      *
      * @param identifier the resource identifier
      * @return the resource
+     * @throws TrellisRuntimeException if the resource could not be retrieved
      */
-    CompletionStage<? extends T> get(IRI identifier);
+    T get(IRI identifier);
 }

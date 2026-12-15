@@ -16,14 +16,12 @@
 package org.trellisldp.api;
 
 import static java.time.Instant.now;
-import static java.util.concurrent.CompletableFuture.completedFuture;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.vocabulary.RDF.type;
 
 import java.time.Instant;
-import java.util.SortedSet;
 
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.Quad;
@@ -56,33 +54,32 @@ class NoopMementoServiceTest {
     @Test
     void testPutDefaultMethod() {
         doCallRealMethod().when(mockMementoService).put(any(ResourceService.class), any(IRI.class));
-        when(mockResourceService.get(any(IRI.class))).thenAnswer(inv -> completedFuture(mockResource));
-        when(mockMementoService.put(any(Resource.class))).thenReturn(completedFuture(null));
+        when(mockResourceService.get(any(IRI.class))).thenAnswer(inv -> mockResource);
 
-        mockMementoService.put(mockResourceService, identifier).toCompletableFuture().join();
+        mockMementoService.put(mockResourceService, identifier);
         verify(mockResourceService).get(identifier);
         verify(mockMementoService).put(mockResource);
     }
 
     @Test
     void testPutResourceServiceNoop() {
-        testService.put(mockResourceService, identifier).toCompletableFuture().join();
+        testService.put(mockResourceService, identifier);
         verifyNoInteractions(mockResourceService);
     }
 
     @Test
     void testPutResourceNoop() {
-        testService.put(mockResource).toCompletableFuture().join();
+        testService.put(mockResource);
         verifyNoInteractions(mockResource);
     }
 
     @Test
     void testGetResource() {
-        assertEquals(MISSING_RESOURCE, testService.get(identifier, time).toCompletableFuture().join());
+        assertEquals(MISSING_RESOURCE, testService.get(identifier, time));
     }
 
     @Test
     void testMementos() {
-        assertTrue(testService.mementos(identifier).thenApply(SortedSet::isEmpty).toCompletableFuture().join());
+        assertTrue(testService.mementos(identifier).isEmpty());
     }
 }

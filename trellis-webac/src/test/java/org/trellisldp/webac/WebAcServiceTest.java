@@ -18,7 +18,6 @@ package org.trellisldp.webac;
 import static java.util.Collections.singleton;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
-import static java.util.concurrent.CompletableFuture.completedFuture;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -177,7 +176,9 @@ class WebAcServiceTest {
     void testInitializeError() {
         when(mockResourceService.get(any(IRI.class))).thenThrow(new RuntimeException("Expected"));
         testService.initializeRoot = true;
-        assertThrows(TrellisRuntimeException.class, testService::initialize);
+        // A storage error during root ACL initialization is logged, not fatal
+        assertDoesNotThrow(testService::initialize);
+        verify(mockResourceService, never()).replace(any(Metadata.class), any(Dataset.class));
     }
 
     @Test
@@ -220,7 +221,7 @@ class WebAcServiceTest {
 
     @Test
     void testMissingRootResource() {
-        when(mockResourceService.get(rootIRI)).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+        when(mockResourceService.get(rootIRI)).thenAnswer(inv -> MISSING_RESOURCE);
         when(mockSession.getAgent()).thenReturn(acoburnIRI);
 
         assertAll("Check readability for " + acoburnIRI,
@@ -244,7 +245,7 @@ class WebAcServiceTest {
 
     @Test
     void testCanRead1() {
-        when(mockResourceService.get(nonexistentIRI)).thenAnswer(inv -> completedFuture(DELETED_RESOURCE));
+        when(mockResourceService.get(nonexistentIRI)).thenAnswer(inv -> DELETED_RESOURCE);
         when(mockSession.getAgent()).thenReturn(acoburnIRI);
         assertAll("Check readability for " + acoburnIRI,
                 checkCannotRead(nonexistentIRI),
@@ -898,7 +899,7 @@ class WebAcServiceTest {
 
     @Test
     void testDisconnectedHierarchy() throws Exception {
-        when(mockResourceService.get(parentIRI)).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+        when(mockResourceService.get(parentIRI)).thenAnswer(inv -> MISSING_RESOURCE);
         when(mockChildResource.hasMetadata(PreferAccessControl)).thenReturn(false);
         when(mockResource.hasMetadata(PreferAccessControl)).thenReturn(false);
         when(mockSession.getAgent()).thenReturn(agentIRI);
@@ -1020,16 +1021,14 @@ class WebAcServiceTest {
     }
 
     private void setUpResourceService() {
-        when(mockResourceService.get(nonexistentIRI)).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+        when(mockResourceService.get(nonexistentIRI)).thenAnswer(inv -> MISSING_RESOURCE);
         when(mockResourceService.supportedInteractionModels()).thenReturn(allModels);
-        when(mockResourceService.get(resourceIRI)).thenAnswer(inv -> completedFuture(mockResource));
-        when(mockResourceService.get(childIRI)).thenAnswer(inv -> completedFuture(mockChildResource));
-        when(mockResourceService.get(parentIRI)).thenAnswer(inv -> completedFuture(mockParentResource));
-        when(mockResourceService.get(rootIRI)).thenAnswer(inv -> completedFuture(mockRootResource));
-        when(mockResourceService.get(groupIRI)).thenAnswer(inv -> completedFuture(mockGroupResource));
-        when(mockResourceService.get(memberIRI)).thenAnswer(inv -> completedFuture(mockMemberResource));
-        when(mockResourceService.replace(any(Metadata.class), any(Dataset.class)))
-            .thenAnswer(inv -> completedFuture(null));
+        when(mockResourceService.get(resourceIRI)).thenAnswer(inv -> mockResource);
+        when(mockResourceService.get(childIRI)).thenAnswer(inv -> mockChildResource);
+        when(mockResourceService.get(parentIRI)).thenAnswer(inv -> mockParentResource);
+        when(mockResourceService.get(rootIRI)).thenAnswer(inv -> mockRootResource);
+        when(mockResourceService.get(groupIRI)).thenAnswer(inv -> mockGroupResource);
+        when(mockResourceService.get(memberIRI)).thenAnswer(inv -> mockMemberResource);
     }
 
     private Executable checkCannotRead(final IRI id) {

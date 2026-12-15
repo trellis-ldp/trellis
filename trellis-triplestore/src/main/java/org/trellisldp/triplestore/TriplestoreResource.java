@@ -17,7 +17,6 @@ package org.trellisldp.triplestore;
 
 import static java.util.Collections.unmodifiableSet;
 import static java.util.Optional.ofNullable;
-import static java.util.concurrent.CompletableFuture.supplyAsync;
 import static java.util.function.Predicate.isEqual;
 import static java.util.stream.Collectors.toSet;
 import static java.util.stream.Stream.builder;
@@ -39,7 +38,6 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -119,19 +117,17 @@ public class TriplestoreResource implements Resource {
      * @param includeLdpType whether to include the LDP type in the body of the RDF
      * @return a new completion stage with a {@link Resource}, if one exists
      */
-    public static CompletableFuture<Resource> findResource(final RDFConnection rdfConnection, final IRI identifier,
+    public static Resource findResource(final RDFConnection rdfConnection, final IRI identifier,
             final Map<String, IRI> extensions, final boolean includeLdpType) {
-        return supplyAsync(() -> {
-            final TriplestoreResource res = new TriplestoreResource(rdfConnection, normalizeIdentifier(identifier),
-                    extensions, includeLdpType);
-            res.fetchData();
-            if (!res.exists()) {
-                return MISSING_RESOURCE;
-            } else if (res.isDeleted()) {
-                return DELETED_RESOURCE;
-            }
-            return res;
-        });
+        final TriplestoreResource res = new TriplestoreResource(rdfConnection, normalizeIdentifier(identifier),
+                extensions, includeLdpType);
+        res.fetchData();
+        if (!res.exists()) {
+            return MISSING_RESOURCE;
+        } else if (res.isDeleted()) {
+            return DELETED_RESOURCE;
+        }
+        return res;
     }
 
     /**

@@ -17,7 +17,6 @@ package org.trellisldp.test;
 
 import static java.time.Instant.now;
 import static java.util.Collections.emptySet;
-import static java.util.concurrent.CompletableFuture.completedFuture;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.vocabulary.LDP.PreferContainment;
 import static org.trellisldp.vocabulary.LDP.contains;
@@ -26,8 +25,6 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
@@ -55,7 +52,6 @@ public class InMemoryResourceService implements ResourceService {
 
     private static final RDF rdfFactory = RDFFactory.getInstance();
 
-    private static final CompletableFuture<Void> DONE = completedFuture(null);
 
     private static final AtomicLong serviceCounter = new AtomicLong();
 
@@ -75,7 +71,7 @@ public class InMemoryResourceService implements ResourceService {
             LDP.Container, LDP.BasicContainer);
 
     @Override
-    public CompletionStage<? extends Resource> get(final IRI identifier) {
+    public Resource get(final IRI identifier) {
         final IRI normalized = TrellisUtils.normalizeIdentifier(identifier);
         if (resources.containsKey(normalized)) {
             LOG.debug("Retrieving resource: {}", normalized);
@@ -84,10 +80,10 @@ public class InMemoryResourceService implements ResourceService {
                 .forEach(resource.dataset()::add);
             final Set<IRI> contained = containment.getOrDefault(normalized, emptySet());
             contained.stream().map(c -> containmentQuad(c, identifier)).forEach(resource.dataset()::add);
-            return completedFuture(resource);
+            return resource;
         }
         LOG.debug("Resource: {} not found.", normalized);
-        return completedFuture(MISSING_RESOURCE);
+        return MISSING_RESOURCE;
     }
 
     private static Quad containmentQuad(final IRI container, final IRI identifier) {
@@ -97,7 +93,7 @@ public class InMemoryResourceService implements ResourceService {
     }
 
     @Override
-    public CompletionStage<Void> replace(final Metadata metadata, final Dataset data) {
+    public void replace(final Metadata metadata, final Dataset data) {
         final IRI identifier = TrellisUtils.normalizeIdentifier(metadata.getIdentifier());
         final IRI ixnModel = metadata.getInteractionModel();
         final IRI container = metadata.getContainer().map(TrellisUtils::normalizeIdentifier).orElse(null);
@@ -105,15 +101,13 @@ public class InMemoryResourceService implements ResourceService {
         final InMemoryResource newResource = new InMemoryResource(identifier, ixnModel, container, now(), data, binary);
         resources.put(identifier, newResource);
         metadata.getContainer().map(this::getContained).ifPresent(contained -> contained.add(identifier));
-        return DONE;
     }
 
     @Override
-    public CompletionStage<Void> delete(final Metadata metadata) {
+    public void delete(final Metadata metadata) {
         final IRI identifier = TrellisUtils.normalizeIdentifier(metadata.getIdentifier());
         resources.remove(identifier);
         metadata.getContainer().map(this::getContained).ifPresent(contained -> contained.remove(identifier));
-        return DONE;
     }
 
     private Set<IRI> getContained(final IRI container) {
@@ -129,16 +123,14 @@ public class InMemoryResourceService implements ResourceService {
     }
 
     @Override
-    public CompletionStage<Void> add(final IRI identifier, final Dataset newData) {
+    public void add(final IRI identifier, final Dataset newData) {
         newData.stream().peek(q -> LOG.debug("Received audit tuple: {}", q))
             .forEach(getAudit(TrellisUtils.normalizeIdentifier(identifier))::add);
-        return DONE;
     }
 
     @Override
-    public CompletionStage<Void> touch(final IRI identifier) {
+    public void touch(final IRI identifier) {
         resources.get(TrellisUtils.normalizeIdentifier(identifier)).modified = now();
-        return DONE;
     }
 
     @Override

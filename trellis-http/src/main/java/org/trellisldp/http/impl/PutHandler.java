@@ -47,7 +47,6 @@ import java.io.InputStream;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletionStage;
 import java.util.stream.Stream;
 
 import org.apache.commons.rdf.api.Dataset;
@@ -146,7 +145,7 @@ public class PutHandler extends MutatingLdpHandler {
      * @param builder the response builder
      * @return the response builder
      */
-    public CompletionStage<ResponseBuilder> setResource(final ResponseBuilder builder) {
+    public ResponseBuilder setResource(final ResponseBuilder builder) {
         LOGGER.debug("Setting resource as {}", getIdentifier());
 
         final IRI ldpType = getLdpType();
@@ -169,9 +168,12 @@ public class PutHandler extends MutatingLdpHandler {
         final Dataset immutable = rdf.createDataset();
         LOGGER.trace("Persisting {} with mutable data:\n{}\n and immutable data:\n{}", getIdentifier(), mutable,
                         immutable);
-        return handleResourceUpdate(mutable, immutable, builder, ldpType)
-            .whenComplete((a, b) -> closeDataset(mutable))
-            .whenComplete((a, b) -> closeDataset(immutable));
+        try {
+            return handleResourceUpdate(mutable, immutable, builder, ldpType);
+        } finally {
+            closeDataset(mutable);
+            closeDataset(immutable);
+        }
     }
 
     @Override
@@ -220,7 +222,7 @@ public class PutHandler extends MutatingLdpHandler {
         return heuristicType;
     }
 
-    private CompletionStage<ResponseBuilder> handleResourceUpdate(final Dataset mutable,
+    private ResponseBuilder handleResourceUpdate(final Dataset mutable,
             final Dataset immutable, final ResponseBuilder builder, final IRI ldpType) {
 
         final Metadata.Builder metadata;
@@ -275,10 +277,10 @@ public class PutHandler extends MutatingLdpHandler {
         LOGGER.trace("Persisting mutable data for {} with data: {}", internalId, mutable);
         final Metadata m = metadata.build();
 
-        return createOrReplace(m, mutable, immutable)
-            .thenCompose(future -> persistBinaryContent(binary))
-            .thenCompose(future -> handleUpdateNotification(ldpType, m.getRevision().orElse(null)))
-            .thenApply(future -> decorateResponse(builder));
+        createOrReplace(m, mutable, immutable);
+        persistBinaryContent(binary);
+        handleUpdateNotification(ldpType, m.getRevision().orElse(null));
+        return decorateResponse(builder);
     }
 
     private void checkConstraints(final Dataset dataset, final IRI ldpType, final RDFSyntax syntax) {
@@ -299,8 +301,8 @@ public class PutHandler extends MutatingLdpHandler {
         return builder;
     }
 
-    private CompletionStage<Void> handleUpdateNotification(final IRI ldpType, final String revision) {
-        return emitNotification(getInternalId(), getResource() == null ? AS.Create : AS.Update, ldpType, revision);
+    private void handleUpdateNotification(final IRI ldpType, final String revision) {
+        emitNotification(getInternalId(), getResource() == null ? AS.Create : AS.Update, ldpType, revision);
     }
 
     private IRI effectiveLdpType(final IRI ldpType) {

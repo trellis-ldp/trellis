@@ -48,8 +48,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -100,7 +98,6 @@ public class WebAcService {
     public static final String DEFAULT_ACL_LOCATION = "org/trellisldp/webac/defaultAcl.ttl";
 
     private static final Logger LOGGER = getLogger(WebAcService.class);
-    private static final CompletionStage<Void> DONE = CompletableFuture.completedFuture(null);
     private static final RDF rdf = RDFFactory.getInstance();
     private static final IRI root = rdf.createIRI(TRELLIS_DATA_PREFIX);
     private static final IRI rootAuth = rdf.createIRI(TRELLIS_DATA_PREFIX + "#auth");
@@ -146,20 +143,20 @@ public class WebAcService {
         defaultRootAuthorizations = unmodifiableList(getDefaultRootAuthorizations(defaultAuthResourceLocation));
         if (initializeRoot) {
             try (final Dataset dataset = generateDefaultRootAuthorizationsDataset(defaultAuthResourceLocation)) {
-                this.resourceService.get(root).thenCompose(res -> initialize(res, dataset))
-                    .exceptionally(err -> {
-                        LOGGER.warn("Unable to auto-initialize Trellis: {}. See DEBUG log for more info",
-                                err.getMessage());
-                        LOGGER.debug("Error auto-initializing Trellis", err);
-                        return null;
-                    }).toCompletableFuture().join();
+                try {
+                    initialize(this.resourceService.get(root), dataset);
+                } catch (final RuntimeException err) {
+                    LOGGER.warn("Unable to auto-initialize Trellis: {}. See DEBUG log for more info",
+                            err.getMessage());
+                    LOGGER.debug("Error auto-initializing Trellis", err);
+                }
             } catch (final Exception ex) {
                 throw new TrellisRuntimeException("Error initializing Trellis ACL", ex);
             }
         }
     }
 
-    private CompletionStage<Void> initialize(final Resource res, final Dataset dataset) {
+    private void initialize(final Resource res, final Dataset dataset) {
         if (!res.hasMetadata(Trellis.PreferAccessControl)) {
             LOGGER.info("Initializing root ACL: {}", res.getIdentifier());
             try (final Stream<Quad> quads = res.stream(Trellis.PreferUserManaged)) {
@@ -167,10 +164,9 @@ public class WebAcService {
             }
             final Set<IRI> metadata = new HashSet<>(res.getMetadataGraphNames());
             metadata.add(Trellis.PreferAccessControl);
-            return this.resourceService.replace(Metadata.builder(res).metadataGraphNames(metadata).build(), dataset);
+            this.resourceService.replace(Metadata.builder(res).metadataGraphNames(metadata).build(), dataset);
         } else {
             LOGGER.info("Root ACL is present, not initializing: {}", res.getIdentifier());
-            return DONE;
         }
     }
 
@@ -228,8 +224,7 @@ public class WebAcService {
         final Set<IRI> modes = new HashSet<>(authModes.getAccessModes());
         // consider membership resources, if relevant
         if (checkMembershipResources && hasWritableMode(modes)) {
-            getContainer(identifier).map(resourceService::get).map(CompletionStage::toCompletableFuture)
-                .map(CompletableFuture::join).flatMap(Resource::getMembershipResource)
+            getContainer(identifier).map(resourceService::get).flatMap(Resource::getMembershipResource)
                 .map(TrellisUtils::normalizeIdentifier).map(member -> getModesFor(member, agent))
                 .ifPresent(memberModes -> {
                     if (!memberModes.getAccessModes().contains(ACL.Write)) {
@@ -254,7 +249,7 @@ public class WebAcService {
     }
 
     private Optional<Resource> getNearestResource(final IRI identifier) {
-        final Resource res = resourceService.get(identifier).toCompletableFuture().join();
+        final Resource res = resourceService.get(identifier);
         if (resourceExists(res)) {
             return Optional.of(res);
         }
@@ -268,13 +263,14 @@ public class WebAcService {
     }
 
     private Predicate<IRI> isAgentInGroup(final IRI agent) {
-        return group -> resourceService.get(TrellisUtils.normalizeIdentifier(group)).thenApply(res -> {
+        return group -> {
+            final Resource res = resourceService.get(TrellisUtils.normalizeIdentifier(group));
             try (final Stream<RDFTerm> triples = res.stream(Trellis.PreferUserManaged)
                     .filter(t -> t.getSubject().equals(group) && t.getPredicate().equals(VCARD.hasMember))
                     .map(Quad::getObject)) {
                 return triples.anyMatch(agent::equals);
             }
-        }).toCompletableFuture().join();
+        };
     }
 
     private Authorizations getAllAuthorizationsFor(final Resource resource, final boolean inherited) {

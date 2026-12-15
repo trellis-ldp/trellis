@@ -19,7 +19,6 @@ import static org.trellisldp.api.TrellisUtils.TRELLIS_BNODE_PREFIX;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 
 import java.util.Set;
-import java.util.concurrent.CompletionStage;
 
 import org.apache.commons.rdf.api.BlankNode;
 import org.apache.commons.rdf.api.Dataset;
@@ -41,13 +40,10 @@ public interface ResourceService extends RetrievalService<Resource> {
      * @implSpec the default implementation of this method is to proxy create requests to the {@link #replace} method.
      * @param metadata metadata for the new resource
      * @param dataset the dataset to be persisted
-     * @return a new completion stage that, when the stage completes normally, indicates that the supplied data were
-     * successfully created in the corresponding persistence layer. In the case of an unsuccessful write operation,
-     * the {@link CompletionStage} will complete exceptionally and can be handled with
-     * {@link CompletionStage#handle}, {@link CompletionStage#exceptionally} or similar methods.
+     * @throws TrellisRuntimeException if the data could not be stored
      */
-    default CompletionStage<Void> create(final Metadata metadata, final Dataset dataset) {
-        return replace(metadata, dataset);
+    default void create(final Metadata metadata, final Dataset dataset) {
+        replace(metadata, dataset);
     }
 
     /**
@@ -55,33 +51,24 @@ public interface ResourceService extends RetrievalService<Resource> {
      *
      * @param metadata metadata for the resource
      * @param dataset the dataset to be persisted
-     * @return a new completion stage that, when the stage completes normally, indicates that the supplied data
-     * were successfully stored in the corresponding persistence layer. In the case of an unsuccessful write operation,
-     * the {@link CompletionStage} will complete exceptionally and can be handled with
-     * {@link CompletionStage#handle}, {@link CompletionStage#exceptionally} or similar methods.
+     * @throws TrellisRuntimeException if the data could not be stored
      */
-    CompletionStage<Void> replace(Metadata metadata, Dataset dataset);
+    void replace(Metadata metadata, Dataset dataset);
 
     /**
      * Delete a resource from the server.
      *
      * @param metadata metadata for the resource
-     * @return a new completion stage that, when the stage completes normally, indicates that the resource
-     * was successfully deleted from the corresponding persistence layer. In the case of an unsuccessful delete
-     * operation, the {@link CompletionStage} will complete exceptionally and can be handled with
-     * {@link CompletionStage#handle}, {@link CompletionStage#exceptionally} or similar methods.
+     * @throws TrellisRuntimeException if the resource could not be deleted
      */
-    CompletionStage<Void> delete(Metadata metadata);
+    void delete(Metadata metadata);
 
     /**
      * @param identifier the identifier under which to persist a dataset
      * @param dataset a dataset to persist
-     * @return a new completion stage that, when the stage completes normally, indicates that the supplied data
-     * were successfully stored in the corresponding persistence layer. In the case of an unsuccessful write operation,
-     * the {@link CompletionStage} will complete exceptionally and can be handled with
-     * {@link CompletionStage#handle}, {@link CompletionStage#exceptionally} or similar methods.
+     * @throws TrellisRuntimeException if the data could not be stored
      */
-    CompletionStage<Void> add(IRI identifier, Dataset dataset);
+    void add(IRI identifier, Dataset dataset);
 
     /**
      * Skolemize a blank node.
@@ -173,10 +160,8 @@ public interface ResourceService extends RetrievalService<Resource> {
      *          will already exist. In cases where that resource does not already exist, an implementation
      *          may choose to throw an exception, log an error or simply do nothing.
      * @param identifier the identifier of the resource
-     * @return a new completion stage that, when the stage completes normally, indicates that the
-     *         identified resource has been updated with a new modification date.
      */
-    CompletionStage<Void> touch(IRI identifier);
+    void touch(IRI identifier);
 
     /**
      * Return a collection of interaction models supported by this Resource Service.

@@ -16,7 +16,6 @@
 package org.trellisldp.test;
 
 import static java.util.Arrays.copyOfRange;
-import static java.util.concurrent.CompletableFuture.completedFuture;
 import static org.apache.commons.io.IOUtils.toByteArray;
 
 import java.io.ByteArrayInputStream;
@@ -24,8 +23,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -39,7 +36,6 @@ import org.trellisldp.api.BinaryService;
  */
 public class InMemoryBinaryService implements BinaryService {
 
-    private static final CompletableFuture<Void> DONE = completedFuture(null);
 
     private static final AtomicLong serviceCounter = new AtomicLong();
 
@@ -52,25 +48,23 @@ public class InMemoryBinaryService implements BinaryService {
     private final Map<IRI, Binary> data = new ConcurrentHashMap<>();
 
     @Override
-    public CompletionStage<? extends Binary> get(final IRI identifier) {
-        return completedFuture(data.get(identifier));
+    public Binary get(final IRI identifier) {
+        return data.get(identifier);
     }
 
     @Override
-    public CompletionStage<Void> setContent(final BinaryMetadata meta, final InputStream bytes) {
+    public void setContent(final BinaryMetadata meta, final InputStream bytes) {
         try {
             final InMemoryBinary binary = new InMemoryBinary(bytes);
             data.put(meta.getIdentifier(), binary);
-            return DONE;
         } catch (final IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
     @Override
-    public CompletionStage<Void> purgeContent(final IRI identifier) {
+    public void purgeContent(final IRI identifier) {
         data.remove(identifier);
-        return DONE;
     }
 
     @Override

@@ -18,8 +18,6 @@ package org.trellisldp.http;
 import static jakarta.ws.rs.core.MediaType.WILDCARD_TYPE;
 import static java.util.Collections.singletonList;
 import static java.util.Collections.singletonMap;
-import static java.util.concurrent.CompletableFuture.completedFuture;
-import static java.util.concurrent.CompletableFuture.runAsync;
 import static java.util.stream.Stream.of;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -113,7 +111,7 @@ class TrellisHttpResourceTest extends AbstractTrellisHttpResourceTest {
         when(mockHttpHeaders.getRequestHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockTrellisRequest.getAcceptableMediaTypes()).thenReturn(singletonList(WILDCARD_TYPE));
 
-        try (final Response res = matcher.getResourceHeaders().toCompletableFuture().join()) {
+        try (final Response res = matcher.getResourceHeaders()) {
             assertTrue(getLinks(res).stream().anyMatch(l ->
                         l.getRel().equals("self") && l.getUri().toString().startsWith("http://my.example.com/")),
                     "Missing rel=self header with correct prefix!");
@@ -124,9 +122,7 @@ class TrellisHttpResourceTest extends AbstractTrellisHttpResourceTest {
     void testInitializeExistingLdpResourceWithFailure() throws Exception {
         final ResourceService mockService = mock(ResourceService.class);
         when(mockBundler.getResourceService()).thenReturn(mockService);
-        when(mockService.get(root)).thenAnswer(inv -> runAsync(() -> {
-            throw new TrellisRuntimeException("Expected exception");
-        }));
+        when(mockService.get(root)).thenThrow(new TrellisRuntimeException("Expected exception"));
 
         final TrellisHttpResource matcher = new TrellisHttpResource();
         matcher.services = mockBundler;
@@ -138,7 +134,7 @@ class TrellisHttpResourceTest extends AbstractTrellisHttpResourceTest {
     void testInitializeExistingLdpResource() throws Exception {
         final ResourceService mockService = mock(ResourceService.class);
         when(mockBundler.getResourceService()).thenReturn(mockService);
-        when(mockService.get(root)).thenAnswer(inv -> completedFuture(mockRootResource));
+        when(mockService.get(root)).thenAnswer(inv -> mockRootResource);
 
         final TrellisHttpResource matcher = new TrellisHttpResource();
         matcher.services = mockBundler;
@@ -150,8 +146,7 @@ class TrellisHttpResourceTest extends AbstractTrellisHttpResourceTest {
     void testInitializeoNoLdpResource() throws Exception {
         final ResourceService mockService = mock(ResourceService.class);
         when(mockBundler.getResourceService()).thenReturn(mockService);
-        when(mockService.get(root)).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
-        when(mockService.create(any(Metadata.class), any(Dataset.class))).thenReturn(completedFuture(null));
+        when(mockService.get(root)).thenAnswer(inv -> MISSING_RESOURCE);
 
         final TrellisHttpResource matcher = new TrellisHttpResource();
         matcher.services = mockBundler;
@@ -168,8 +163,7 @@ class TrellisHttpResourceTest extends AbstractTrellisHttpResourceTest {
     void testInitializeoDeletedLdpResource() throws Exception {
         final ResourceService mockService = mock(ResourceService.class);
         when(mockBundler.getResourceService()).thenReturn(mockService);
-        when(mockService.get(root)).thenAnswer(inv -> completedFuture(DELETED_RESOURCE));
-        when(mockService.create(any(Metadata.class), any(Dataset.class))).thenReturn(completedFuture(null));
+        when(mockService.get(root)).thenAnswer(inv -> DELETED_RESOURCE);
 
         final TrellisHttpResource matcher = new TrellisHttpResource();
         matcher.services = mockBundler;

@@ -20,7 +20,6 @@ import static java.util.Arrays.asList;
 import static java.util.Arrays.stream;
 import static java.util.Collections.singletonList;
 import static java.util.Collections.synchronizedList;
-import static java.util.concurrent.CompletableFuture.runAsync;
 import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Stream.builder;
 import static org.apache.jena.commonsrdf.JenaCommonsRDF.toJena;
@@ -53,7 +52,6 @@ import java.util.ArrayList;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletionStage;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -132,30 +130,28 @@ public class TriplestoreResourceService implements ResourceService {
     IdentifierService idService;
 
     @Override
-    public CompletionStage<Void> delete(final Metadata metadata) {
+    public void delete(final Metadata metadata) {
         LOGGER.debug("Deleting: {}", metadata.getIdentifier());
-        return runAsync(() -> {
-            try (final Dataset dataset = rdf.createDataset()) {
-                final Instant eventTime = now();
-                dataset.add(PreferServerManaged, metadata.getIdentifier(), DC.type, DeletedResource);
-                dataset.add(PreferServerManaged, metadata.getIdentifier(), type, LDP.Resource);
-                storeResource(metadata.getIdentifier(), dataset, eventTime, OperationType.DELETE);
-            } catch (final Exception ex) {
-                throw new TrellisRuntimeException("Error deleting resource: " + metadata.getIdentifier(), ex);
-            }
-        });
+        try (final Dataset dataset = rdf.createDataset()) {
+            final Instant eventTime = now();
+            dataset.add(PreferServerManaged, metadata.getIdentifier(), DC.type, DeletedResource);
+            dataset.add(PreferServerManaged, metadata.getIdentifier(), type, LDP.Resource);
+            storeResource(metadata.getIdentifier(), dataset, eventTime, OperationType.DELETE);
+        } catch (final Exception ex) {
+            throw new TrellisRuntimeException("Error deleting resource: " + metadata.getIdentifier(), ex);
+        }
     }
 
     @Override
-    public CompletionStage<Void> create(final Metadata metadata, final Dataset dataset) {
+    public void create(final Metadata metadata, final Dataset dataset) {
         LOGGER.debug("Creating: {}", metadata.getIdentifier());
-        return runAsync(() -> createOrReplace(metadata, dataset, OperationType.CREATE));
+        createOrReplace(metadata, dataset, OperationType.CREATE);
     }
 
     @Override
-    public CompletionStage<Void> replace(final Metadata metadata, final Dataset dataset) {
+    public void replace(final Metadata metadata, final Dataset dataset) {
         LOGGER.debug("Persisting: {}", metadata.getIdentifier());
-        return runAsync(() -> createOrReplace(metadata, dataset, OperationType.REPLACE));
+        createOrReplace(metadata, dataset, OperationType.REPLACE);
     }
 
     private void createOrReplace(final Metadata metadata, final Dataset dataset, final OperationType operation) {
@@ -378,7 +374,7 @@ public class TriplestoreResourceService implements ResourceService {
     }
 
     @Override
-    public CompletionStage<Resource> get(final IRI identifier) {
+    public Resource get(final IRI identifier) {
         return TriplestoreResource.findResource(rdfConnection, identifier, extensions, includeLdpType);
     }
 
@@ -388,29 +384,25 @@ public class TriplestoreResourceService implements ResourceService {
     }
 
     @Override
-    public CompletionStage<Void> add(final IRI id, final Dataset dataset) {
-        return runAsync(() -> {
-            final IRI graphName = rdf.createIRI(id.getIRIString() + "?ext=audit");
-            try (final Dataset data = rdf.createDataset()) {
-                dataset.getGraph(PreferAudit).ifPresent(g ->
-                        g.stream().forEach(t -> data.add(graphName, t.getSubject(), t.getPredicate(), t.getObject())));
-                executeWrite(rdfConnection, () -> rdfConnection.loadDataset(wrap(toJena(data))));
-            } catch (final Exception ex) {
-                throw new TrellisRuntimeException("Error storing audit dataset for " + id, ex);
-            }
-        });
+    public void add(final IRI id, final Dataset dataset) {
+        final IRI graphName = rdf.createIRI(id.getIRIString() + "?ext=audit");
+        try (final Dataset data = rdf.createDataset()) {
+            dataset.getGraph(PreferAudit).ifPresent(g ->
+                    g.stream().forEach(t -> data.add(graphName, t.getSubject(), t.getPredicate(), t.getObject())));
+            executeWrite(rdfConnection, () -> rdfConnection.loadDataset(wrap(toJena(data))));
+        } catch (final Exception ex) {
+            throw new TrellisRuntimeException("Error storing audit dataset for " + id, ex);
+        }
     }
 
     @Override
-    public CompletionStage<Void> touch(final IRI identifier) {
+    public void touch(final IRI identifier) {
         final Literal time = rdf.createLiteral(now().toString(), XSD.dateTime);
-        return runAsync(() -> {
-            try {
-                rdfConnection.update(buildUpdateModificationRequest(identifier, time));
-            } catch (final Exception ex) {
-                throw new TrellisRuntimeException("Could not update data for " + identifier, ex);
-            }
-        });
+        try {
+            rdfConnection.update(buildUpdateModificationRequest(identifier, time));
+        } catch (final Exception ex) {
+            throw new TrellisRuntimeException("Could not update data for " + identifier, ex);
+        }
     }
 
     @Override

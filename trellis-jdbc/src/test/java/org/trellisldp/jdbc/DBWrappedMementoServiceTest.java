@@ -17,7 +17,6 @@ package org.trellisldp.jdbc;
 
 import static java.time.Instant.now;
 import static java.time.temporal.ChronoUnit.SECONDS;
-import static java.util.concurrent.CompletableFuture.completedFuture;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.condition.OS.WINDOWS;
 import static org.mockito.ArgumentMatchers.*;
@@ -56,10 +55,8 @@ class DBWrappedMementoServiceTest {
     @Test
     void testMementoService() {
         final Resource mockResource = mock(Resource.class);
-
-        when(mockMementoService.put(any(Resource.class))).thenAnswer(inv -> completedFuture(null));
         when(mockMementoService.get(any(IRI.class), any(Instant.class))).thenAnswer(inv ->
-                completedFuture(mockResource));
+                mockResource);
         final MementoService svc = new DBWrappedMementoService(ds, mockMementoService);
 
         final Instant time = now();
@@ -68,22 +65,22 @@ class DBWrappedMementoServiceTest {
         when(mockResource.getIdentifier()).thenReturn(identifier);
         when(mockResource.getModified()).thenReturn(time);
 
-        assertDoesNotThrow(svc.put(mockResource).toCompletableFuture()::join);
-        assertDoesNotThrow(svc.put(mockResource).toCompletableFuture()::join);
+        assertDoesNotThrow(() -> svc.put(mockResource));
+        assertDoesNotThrow(() -> svc.put(mockResource));
 
         when(mockResource.getModified()).thenReturn(time.plusSeconds(2L));
-        assertDoesNotThrow(svc.put(mockResource).toCompletableFuture()::join);
+        assertDoesNotThrow(() -> svc.put(mockResource));
 
         when(mockResource.getModified()).thenReturn(time.plusSeconds(4L));
-        assertDoesNotThrow(svc.put(mockResource).toCompletableFuture()::join);
+        assertDoesNotThrow(() -> svc.put(mockResource));
 
-        final SortedSet<Instant> mementos = svc.mementos(identifier).toCompletableFuture().join();
+        final SortedSet<Instant> mementos = svc.mementos(identifier);
         assertTrue(mementos.contains(time.truncatedTo(SECONDS)));
         assertTrue(mementos.contains(time.plusSeconds(2L).truncatedTo(SECONDS)));
         assertTrue(mementos.contains(time.plusSeconds(4L).truncatedTo(SECONDS)));
 
         when(mockResource.getModified()).thenReturn(time);
-        final Resource res = svc.get(identifier, time).toCompletableFuture().join();
+        final Resource res = svc.get(identifier, time);
         assertEquals(time, res.getModified());
     }
 
@@ -101,25 +98,23 @@ class DBWrappedMementoServiceTest {
 
         final Resource mockResource = mock(Resource.class);
 
-        assertDoesNotThrow(svc.put(mockResource).toCompletableFuture()::join);
-        assertDoesNotThrow(svc.put(mockResource).toCompletableFuture()::join);
-        assertDoesNotThrow(svc.put(mockResource).toCompletableFuture()::join);
-        assertDoesNotThrow(svc.put(mockResource).toCompletableFuture()::join);
+        assertDoesNotThrow(() -> svc.put(mockResource));
+        assertDoesNotThrow(() -> svc.put(mockResource));
+        assertDoesNotThrow(() -> svc.put(mockResource));
+        assertDoesNotThrow(() -> svc.put(mockResource));
 
-        assertTrue(svc.mementos(identifier).toCompletableFuture().join().isEmpty());
+        assertTrue(svc.mementos(identifier).isEmpty());
 
         assertEquals(Resource.SpecialResources.MISSING_RESOURCE,
-                svc.get(identifier, time).toCompletableFuture().join());
+                svc.get(identifier, time));
     }
 
 
     @Test
     void testMementoUtils() {
         final Resource mockResource = mock(Resource.class);
-
-        when(mockMementoService.put(any(Resource.class))).thenAnswer(inv -> completedFuture(null));
         when(mockMementoService.get(any(IRI.class), any(Instant.class))).thenAnswer(inv ->
-                completedFuture(mockResource));
+                mockResource);
         final MementoService svc = new DBWrappedMementoService(ds, mockMementoService);
 
         final Instant time = now();
@@ -128,22 +123,22 @@ class DBWrappedMementoServiceTest {
         when(mockResource.getIdentifier()).thenReturn(identifier);
         when(mockResource.getModified()).thenReturn(time);
 
-        assertDoesNotThrow(svc.put(mockResource).toCompletableFuture()::join);
-        assertDoesNotThrow(svc.put(mockResource).toCompletableFuture()::join);
+        assertDoesNotThrow(() -> svc.put(mockResource));
+        assertDoesNotThrow(() -> svc.put(mockResource));
 
         when(mockResource.getModified()).thenReturn(time.plusSeconds(2L));
-        assertDoesNotThrow(svc.put(mockResource).toCompletableFuture()::join);
+        assertDoesNotThrow(() -> svc.put(mockResource));
 
         when(mockResource.getModified()).thenReturn(time.plusSeconds(4L));
-        assertDoesNotThrow(svc.put(mockResource).toCompletableFuture()::join);
+        assertDoesNotThrow(() -> svc.put(mockResource));
 
-        final SortedSet<Instant> mementos = svc.mementos(identifier).toCompletableFuture().join();
+        final SortedSet<Instant> mementos = svc.mementos(identifier);
         assertTrue(mementos.contains(time.truncatedTo(SECONDS)));
         assertTrue(mementos.contains(time.plusSeconds(2L).truncatedTo(SECONDS)));
         assertTrue(mementos.contains(time.plusSeconds(4L).truncatedTo(SECONDS)));
 
         when(mockResource.getModified()).thenReturn(time);
-        final Resource res = svc.get(identifier, time).toCompletableFuture().join();
+        final Resource res = svc.get(identifier, time);
         assertEquals(time, res.getModified());
     }
 }

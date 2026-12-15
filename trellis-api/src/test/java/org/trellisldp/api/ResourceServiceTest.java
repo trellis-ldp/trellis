@@ -15,11 +15,9 @@
  */
 package org.trellisldp.api;
 
-import static java.util.concurrent.CompletableFuture.completedFuture;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import java.util.concurrent.CompletionStage;
 
 import org.apache.commons.rdf.api.BlankNode;
 import org.apache.commons.rdf.api.Dataset;
@@ -52,22 +50,22 @@ class ResourceServiceTest {
 
     static class MyRetrievalService implements RetrievalService<Resource> {
         @Override
-        public CompletionStage<Resource> get(final IRI id) {
-            return completedFuture(mockResource);
+        public Resource get(final IRI id) {
+            return mockResource;
         }
     }
 
     @Test
     void testRetrievalService2() {
         final RetrievalService<Resource> svc = new MyRetrievalService();
-        assertEquals(mockResource, svc.get(existing).toCompletableFuture().join(),
+        assertEquals(mockResource, svc.get(existing),
                 "Incorrect resource returned by retrieval service!");
     }
 
     @Test
     void testRetrievalService() {
-        when(mockRetrievalService.get(existing)).thenAnswer(inv -> completedFuture(mockResource));
-        assertEquals(mockResource, mockRetrievalService.get(existing).toCompletableFuture().join(),
+        when(mockRetrievalService.get(existing)).thenAnswer(inv -> mockResource);
+        assertEquals(mockResource, mockRetrievalService.get(existing),
                 "Incorrect resource found by retrieval service!");
     }
 
@@ -77,10 +75,9 @@ class ResourceServiceTest {
         final Metadata metadata = Metadata.builder(existing).container(root).interactionModel(LDP.RDFSource).build();
 
         try (final Dataset dataset = rdf.createDataset()) {
-            when(mockResourceService.replace(metadata, dataset)).thenReturn(completedFuture(null));
             doCallRealMethod().when(mockResourceService).create(any(), any());
 
-            assertDoesNotThrow(() -> mockResourceService.create(metadata, dataset).toCompletableFuture().join());
+            assertDoesNotThrow(() -> mockResourceService.create(metadata, dataset));
             verify(mockResourceService).replace(metadata, dataset);
         }
     }

@@ -17,7 +17,6 @@ package org.trellisldp.jdbc;
 
 import static java.time.Instant.ofEpochSecond;
 import static java.util.Objects.requireNonNull;
-import static java.util.concurrent.CompletableFuture.supplyAsync;
 import static org.slf4j.LoggerFactory.getLogger;
 
 import jakarta.annotation.Priority;
@@ -28,7 +27,6 @@ import jakarta.inject.Inject;
 import java.time.Instant;
 import java.util.SortedSet;
 import java.util.TreeSet;
-import java.util.concurrent.CompletionStage;
 
 import javax.sql.DataSource;
 
@@ -78,32 +76,30 @@ public class DBWrappedMementoService implements MementoService {
     }
 
     @Override
-    public CompletionStage<Resource> get(final IRI identifier, final Instant time) {
+    public Resource get(final IRI identifier, final Instant time) {
         return svc.get(identifier, getTime(identifier, time));
     }
 
     @Override
-    public CompletionStage<Void> put(final Resource resource) {
-        if (svc instanceof NoopMementoService) {
-            return svc.put(resource);
+    public void put(final Resource resource) {
+        svc.put(resource);
+        if (!(svc instanceof NoopMementoService)) {
+            putTime(resource.getIdentifier(), resource.getModified());
         }
-        return svc.put(resource).thenRun(() -> putTime(resource.getIdentifier(), resource.getModified()));
     }
 
     @Override
-    public CompletionStage<SortedSet<Instant>> mementos(final IRI identifier) {
+    public SortedSet<Instant> mementos(final IRI identifier) {
         if (svc instanceof NoopMementoService) {
             return svc.mementos(identifier);
         }
-        return supplyAsync(() -> {
-            final SortedSet<Instant> instants = new TreeSet<>();
-            jdbi.useHandle(handle -> handle
-                    .select("SELECT moment FROM memento WHERE subject = ?")
-                    .bind(0, identifier.getIRIString())
-                    .mapTo(Long.class)
-                    .forEach(moment -> instants.add(ofEpochSecond(moment))));
-            return instants;
-        });
+        final SortedSet<Instant> instants = new TreeSet<>();
+        jdbi.useHandle(handle -> handle
+                .select("SELECT moment FROM memento WHERE subject = ?")
+                .bind(0, identifier.getIRIString())
+                .mapTo(Long.class)
+                .forEach(moment -> instants.add(ofEpochSecond(moment))));
+        return instants;
     }
 
     private Instant getTime(final IRI identifier, final Instant instant) {
