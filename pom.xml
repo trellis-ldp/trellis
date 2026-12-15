@@ -4,7 +4,7 @@
 
   <groupId>org.trellisldp</groupId>
   <artifactId>trellis</artifactId>
-  <version>0.20.0-SNAPSHOT</version>
+  <version>0.20.1-SNAPSHOT</version>
   <name>Trellis LDP</name>
   <url>https://www.trellisldp.org</url>
 
@@ -47,7 +47,7 @@
     <checkstyle.tool.version>14.5.0</checkstyle.tool.version>
 
     <!-- set by plugins such as Quarkus; referenced as @{argLine} by surefire and failsafe -->
-    <argLine></argLine>
+    <argLine />
 
     <!-- sonar -->
     <sonar.coverage.jacoco.xmlReportPaths>${maven.multiModuleProjectDirectory}/report/target/site/jacoco-merged/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
@@ -198,9 +198,9 @@
               <id>enforce</id>
               <configuration>
                 <rules>
-                  <banDuplicatePomDependencyVersions/>
-                  <requirePluginVersions/>
-                  <banCircularDependencies/>
+                  <banDuplicatePomDependencyVersions />
+                  <requirePluginVersions />
+                  <banCircularDependencies />
                 </rules>
               </configuration>
               <goals>
@@ -431,7 +431,7 @@
           <configuration>
             <publishingServerId>maven-central</publishingServerId>
             <autoPublish>true</autoPublish>
-            <waitUntil>published</waitUntil>
+            <waitUntil>validated</waitUntil>
             <excludeArtifacts>
               <excludeArtifact>trellis-apps-parent</excludeArtifact>
               <excludeArtifact>trellis-quarkus-common</excludeArtifact>
