@@ -37,10 +37,6 @@ docker pull ghcr.io/trellis-ldp/trellis-triplestore:VERSION
 docker pull ghcr.io/trellis-ldp/trellis-database:VERSION
 ```
 
-Releases up to 0.19.0 are published as `ghcr.io/trellis-ldp/trellis/trellis-triplestore` and
-`ghcr.io/trellis-ldp/trellis/trellis-postgresql`, and on Docker Hub as `trellisldp/trellis-triplestore` and
-`trellisldp/trellis-postgresql`.
-
 The database image applies its schema at startup. Point it at a PostgreSQL database with the standard
 Quarkus datasource settings:
 
