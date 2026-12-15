@@ -431,7 +431,7 @@
           <configuration>
             <publishingServerId>maven-central</publishingServerId>
             <autoPublish>true</autoPublish>
-            <waitUntil>published</waitUntil>
+            <waitUntil>validated</waitUntil>
             <excludeArtifacts>
               <excludeArtifact>trellis-apps-parent</excludeArtifact>
               <excludeArtifact>trellis-quarkus-common</excludeArtifact>
