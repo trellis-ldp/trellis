@@ -62,7 +62,6 @@
       <module>trellis-audit</module>
       <module>trellis-bom</module>
       <module>trellis-cache</module>
-      <module>trellis-cdi</module>
       <module>trellis-common</module>
       <module>trellis-constraint</module>
       <module>trellis-file</module>
