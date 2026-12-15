@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.trellisldp.cdi;
+package org.trellisldp.quarkus;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
@@ -25,14 +25,13 @@ import org.trellisldp.api.ConstraintService;
 import org.trellisldp.app.ConstraintServices;
 
 /**
- * A CDI-based implementation of the {@link ConstraintServices} interface, suitable
- * for any CDI or MicroProfile-based application.
+ * A {@link ConstraintServices} implementation that applies every {@link ConstraintService} bean.
  */
 @ApplicationScoped
-public class CDIConstraintServices implements ConstraintServices {
+class CDIConstraintServices implements ConstraintServices {
 
     @Inject
-    protected Instance<ConstraintService> constraintServices;
+    Instance<ConstraintService> constraintServices;
 
     @Override
     public Iterator<ConstraintService> iterator() {
