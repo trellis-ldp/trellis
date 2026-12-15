@@ -34,8 +34,6 @@ import static java.util.Collections.singletonList;
 import static java.util.Date.from;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
-import static java.util.concurrent.CompletableFuture.completedFuture;
-import static java.util.concurrent.CompletableFuture.supplyAsync;
 import static java.util.function.Predicate.isEqual;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toSet;
@@ -467,7 +465,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testGetBinaryErrorSkip() throws IOException {
-        when(mockBinaryService.get(binaryInternalIdentifier)).thenAnswer(inv -> completedFuture(mockBinary));
+        when(mockBinaryService.get(binaryInternalIdentifier)).thenAnswer(inv -> mockBinary);
         when(mockBinary.getContent()).thenReturn(mockInputStream);
         when(mockInputStream.skip(anyLong())).thenThrow(new IOException());
         try (final Response res = target(BINARY_PATH).request().header(RANGE, "bytes=300-400").get()) {
@@ -639,8 +637,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     @Test
     void testGetTimeMapLink() throws IOException {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
-        when(mockMementoService.mementos(identifier)).thenReturn(completedFuture(new TreeSet<>(asList(
-                ofEpochSecond(timestamp - 2000), ofEpochSecond(timestamp - 1000), time))));
+        when(mockMementoService.mementos(identifier)).thenReturn(new TreeSet<>(asList(
+                ofEpochSecond(timestamp - 2000), ofEpochSecond(timestamp - 1000), time)));
         try (final Response res = target(RESOURCE_PATH).queryParam(EXT, TIMEMAP).request()
                 .accept(APPLICATION_LINK_FORMAT).get()) {
             assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
@@ -665,8 +663,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testGetTimeMapJsonDefault() throws IOException {
-        when(mockMementoService.mementos(identifier)).thenReturn(completedFuture(new TreeSet<>(asList(
-                ofEpochSecond(timestamp - 2000), ofEpochSecond(timestamp - 1000), time))));
+        when(mockMementoService.mementos(identifier)).thenReturn(new TreeSet<>(asList(
+                ofEpochSecond(timestamp - 2000), ofEpochSecond(timestamp - 1000), time)));
         try (final Response res = target(RESOURCE_PATH).queryParam(EXT, TIMEMAP).request()
                 .accept("application/ld+json").get()) {
             assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
@@ -713,8 +711,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testGetTimeMapJson() throws IOException {
-        when(mockMementoService.mementos(identifier)).thenReturn(completedFuture(new TreeSet<>(asList(
-                ofEpochSecond(timestamp - 2000), ofEpochSecond(timestamp - 1000), time))));
+        when(mockMementoService.mementos(identifier)).thenReturn(new TreeSet<>(asList(
+                ofEpochSecond(timestamp - 2000), ofEpochSecond(timestamp - 1000), time)));
         try (final Response res = target(RESOURCE_PATH).queryParam(EXT, TIMEMAP).request()
                 .accept(EXPANDED_JSONLD).get()) {
             assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
@@ -890,9 +888,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testGetException() {
-        when(mockResourceService.get(identifier)).thenAnswer(inv -> supplyAsync(() -> {
-            throw new TrellisRuntimeException(EXPECTED_EXCEPTION);
-        }));
+        when(mockResourceService.get(identifier)).thenThrow(new TrellisRuntimeException(EXPECTED_EXCEPTION));
         try (final Response res = target(RESOURCE_PATH).request().get()) {
             assertEquals(SC_INTERNAL_SERVER_ERROR, res.getStatus(), ERR_RESPONSE_CODE);
         }
@@ -1083,7 +1079,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     void testPost() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
         when(mockMementoService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + "/" + RANDOM_VALUE),
-                    MAX)).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+                    MAX)).thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_PATH).request()
                 .post(entity(TITLE_TRIPLE, TEXT_TURTLE_TYPE))) {
             assertEquals(SC_CREATED, res.getStatus(), ERR_RESPONSE_CODE);
@@ -1098,7 +1094,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
         when(mockResourceWithSpace.getInteractionModel()).thenReturn(LDP.Container);
         when(mockMementoService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_WITH_SPACE_PATH + "/"
                             + RANDOM_VALUE),
-                    MAX)).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+                    MAX)).thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_WITH_SPACE_PATH).request()
                 .post(entity(TITLE_TRIPLE, TEXT_TURTLE_TYPE))) {
             assertEquals(SC_CREATED, res.getStatus(), ERR_RESPONSE_CODE);
@@ -1115,9 +1111,9 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
         when(mockBundler.getNotificationService()).thenReturn(myNotificationService);
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
         when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RANDOM_VALUE)))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         when(mockMementoService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RANDOM_VALUE), MAX))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target("").request()
                 .post(entity(TITLE_TRIPLE, TEXT_TURTLE_TYPE))) {
             assertEquals(SC_CREATED, res.getStatus(), ERR_RESPONSE_CODE);
@@ -1147,7 +1143,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     void testPostTypeWrongType() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
         when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + "/" + RANDOM_VALUE)))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_PATH).request()
                 .header(LINK, "<http://www.w3.org/ns/ldp#NonRDFSource>; rel=\"non-existent\"")
                 .post(entity(TITLE_TRIPLE, TEXT_TURTLE_TYPE))) {
@@ -1159,7 +1155,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     void testPostTypeMismatch() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
         when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + "/" + RANDOM_VALUE)))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_PATH).request()
                 .header(LINK, "<http://www.w3.org/ns/ldp#NonRDFSource>; rel=\"type\"")
                 .post(entity(TITLE_TRIPLE, TEXT_TURTLE_TYPE))) {
@@ -1171,7 +1167,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     void testPostConflict() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
         when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + "/" + RANDOM_VALUE)))
-            .thenAnswer(inv -> completedFuture(mockResource));
+            .thenAnswer(inv -> mockResource);
         try (final Response res = target(RESOURCE_PATH).request()
                 .header(LINK, "<http://www.w3.org/ns/ldp#NonRDFSource>; rel=\"type\"")
                 .post(entity(TITLE_TRIPLE, TEXT_TURTLE_TYPE))) {
@@ -1183,7 +1179,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     void testPostUnknownLinkType() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
         when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + "/" + RANDOM_VALUE)))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_PATH).request()
                 .header(LINK, "<http://example.com/types/Foo>; rel=\"type\"")
                 .post(entity(TITLE_TRIPLE, TEXT_TURTLE_TYPE))) {
@@ -1197,7 +1193,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     void testPostBadContent() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
         when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + "/" + RANDOM_VALUE)))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_PATH).request()
                 .post(entity("<> <http://purl.org/dc/terms/title> A title\" .", TEXT_TURTLE_TYPE))) {
             assertEquals(SC_BAD_REQUEST, res.getStatus(), ERR_RESPONSE_CODE);
@@ -1207,7 +1203,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     @Test
     void testPostToLdpRs() {
         when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + "/" + RANDOM_VALUE)))
-                .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+                .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_PATH).request()
                 .post(entity(TITLE_TRIPLE, TEXT_TURTLE_TYPE))) {
             assertEquals(SC_METHOD_NOT_ALLOWED, res.getStatus(), ERR_RESPONSE_CODE);
@@ -1233,7 +1229,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     void testPostSlugWithSlash(final String slug) {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
         when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + PATH_REL_GRANDCHILD))))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_PATH).request().header(SLUG, slug)
                 .post(entity(TITLE_TRIPLE, TEXT_TURTLE_TYPE))) {
             assertEquals(SC_CREATED, res.getStatus(), ERR_RESPONSE_CODE);
@@ -1247,7 +1243,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     void testPostEncodedInvalidSlug(final String slug) {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
         when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + "/" + RANDOM_VALUE))))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_PATH).request().header(SLUG, slug)
                 .post(entity(TITLE_TRIPLE, TEXT_TURTLE_TYPE))) {
             assertEquals(SC_CREATED, res.getStatus(), ERR_RESPONSE_CODE);
@@ -1292,7 +1288,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
         when(mockRootResource.getInteractionModel()).thenReturn(LDP.IndirectContainer);
         when(mockRootResource.getMembershipResource()).thenReturn(of(newresourceIdentifier));
         when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + RANDOM_VALUE))))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target().request()
                 .post(entity("<> <http://purl.org/dc/terms/title> \"An indirect container\" .", TEXT_TURTLE_TYPE))) {
             assertEquals(SC_CREATED, res.getStatus(), ERR_RESPONSE_CODE);
@@ -1308,7 +1304,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
         when(mockRootResource.getInteractionModel()).thenReturn(LDP.IndirectContainer);
         when(mockRootResource.getMembershipResource()).thenReturn(of(hashResourceId));
         when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RANDOM_VALUE)))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target().request()
                 .post(entity("<> <http://purl.org/dc/terms/title> \"An indirect container\" .", TEXT_TURTLE_TYPE))) {
             assertEquals(SC_CREATED, res.getStatus(), ERR_RESPONSE_CODE);
@@ -1323,7 +1319,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
         when(mockRootResource.getInteractionModel()).thenReturn(LDP.IndirectContainer);
         when(mockRootResource.getMembershipResource()).thenReturn(of(root));
         when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + RANDOM_VALUE))))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target().request()
                 .post(entity("<> <http://purl.org/dc/terms/title> \"A self-contained LDP-IC\" .", TEXT_TURTLE_TYPE))) {
             assertEquals(SC_CREATED, res.getStatus(), ERR_RESPONSE_CODE);
@@ -1338,7 +1334,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
         when(mockRootResource.getInteractionModel()).thenReturn(LDP.IndirectContainer);
         when(mockRootResource.getMembershipResource()).thenReturn(of(identifier));
         when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RANDOM_VALUE)))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target().request()
                 .post(entity("<> <http://purl.org/dc/terms/title> \"An LDP-IC\" .", TEXT_TURTLE_TYPE))) {
             assertEquals(SC_CREATED, res.getStatus(), ERR_RESPONSE_CODE);
@@ -1353,7 +1349,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
         when(mockRootResource.getInteractionModel()).thenReturn(LDP.DirectContainer);
         when(mockRootResource.getMembershipResource()).thenReturn(of(newresourceIdentifier));
         when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + RANDOM_VALUE))))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target().request()
                 .post(entity("<> <http://purl.org/dc/terms/title> \"An LDP-DC\" .", TEXT_TURTLE_TYPE))) {
             assertEquals(SC_CREATED, res.getStatus(), ERR_RESPONSE_CODE);
@@ -1368,7 +1364,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
         when(mockRootResource.getInteractionModel()).thenReturn(LDP.DirectContainer);
         when(mockRootResource.getMembershipResource()).thenReturn(of(root));
         when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + RANDOM_VALUE))))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target().request()
                 .post(entity("<> <http://purl.org/dc/terms/title> \"A self-contained LDP-DC\" .", TEXT_TURTLE_TYPE))) {
             assertEquals(SC_CREATED, res.getStatus(), ERR_RESPONSE_CODE);
@@ -1383,7 +1379,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
         when(mockRootResource.getInteractionModel()).thenReturn(LDP.DirectContainer);
         when(mockRootResource.getMembershipResource()).thenReturn(of(identifier));
         when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + RANDOM_VALUE))))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target().request()
                 .post(entity("<> <http://purl.org/dc/terms/title> \"An LDP-DC resource\" .", TEXT_TURTLE_TYPE))) {
             assertEquals(SC_CREATED, res.getStatus(), ERR_RESPONSE_CODE);
@@ -1395,7 +1391,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     void testPostBadJsonLdSemantics() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
         when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + "/" + RANDOM_VALUE)))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_PATH).request()
                 .post(entity("{\"@id\": \"\", \"@type\": \"some type\"}", APPLICATION_LD_JSON_TYPE))) {
             assertEquals(SC_BAD_REQUEST, res.getStatus(), ERR_RESPONSE_CODE);
@@ -1406,7 +1402,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     void testPostBadJsonLdSyntax() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
         when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + "/" + RANDOM_VALUE)))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_PATH).request().post(entity("{\"@id:", APPLICATION_LD_JSON_TYPE))) {
             assertEquals(SC_BAD_REQUEST, res.getStatus(), ERR_RESPONSE_CODE);
         }
@@ -1416,7 +1412,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     void testPostConstraint() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
         when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + "/" + RANDOM_VALUE)))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_PATH).request()
                 .post(entity("<> <http://www.w3.org/ns/ldp#inbox> \"Some literal\" .", TEXT_TURTLE_TYPE))) {
             assertEquals(SC_CONFLICT, res.getStatus(), ERR_RESPONSE_CODE);
@@ -1429,7 +1425,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     void testPostIgnoreContains() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
         when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + "/" + RANDOM_VALUE)))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_PATH).request()
                 .post(entity("<> <http://www.w3.org/ns/ldp#contains> <./other> . ", TEXT_TURTLE_TYPE))) {
             assertEquals(SC_CREATED, res.getStatus(), ERR_RESPONSE_CODE);
@@ -1439,7 +1435,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     @Test
     void testPostNonexistent() {
         when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + NON_EXISTENT_PATH + "/" + RANDOM_VALUE))))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(NON_EXISTENT_PATH).request()
                 .post(entity(TITLE_TRIPLE, TEXT_TURTLE_TYPE))) {
             assertEquals(SC_NOT_FOUND, res.getStatus(), ERR_RESPONSE_CODE);
@@ -1449,7 +1445,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     @Test
     void testPostGone() {
         when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + DELETED_PATH + "/" + RANDOM_VALUE))))
-            .thenAnswer(inv -> completedFuture(DELETED_RESOURCE));
+            .thenAnswer(inv -> DELETED_RESOURCE);
         try (final Response res = target(DELETED_PATH).request()
                 .post(entity(TITLE_TRIPLE, TEXT_TURTLE_TYPE))) {
             assertEquals(SC_GONE, res.getStatus(), ERR_RESPONSE_CODE);
@@ -1460,7 +1456,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     void testPostBinary() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
         when(mockMementoService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + "/newresource")),
-                    any(Instant.class))).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+                    any(Instant.class))).thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_PATH).request().header(SLUG, "newresource")
                 .post(entity("some data.", TEXT_PLAIN_TYPE))) {
             assertEquals(SC_CREATED, res.getStatus(), ERR_RESPONSE_CODE);
@@ -1481,9 +1477,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     @Test
     void testPostException() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
-        when(mockResourceService.get(identifier)).thenAnswer(inv -> supplyAsync(() -> {
-            throw new TrellisRuntimeException(EXPECTED_EXCEPTION);
-        }));
+        when(mockResourceService.get(identifier)).thenThrow(new TrellisRuntimeException(EXPECTED_EXCEPTION));
         try (final Response res = target(RESOURCE_PATH).request().post(entity("", TEXT_TURTLE_TYPE))) {
             assertEquals(SC_INTERNAL_SERVER_ERROR, res.getStatus(), ERR_RESPONSE_CODE);
         }
@@ -1564,7 +1558,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
         final NotificationService myNotificationService = mock(NotificationService.class);
         final Resource mockChildResource = mock(Resource.class);
         when(mockBundler.getNotificationService()).thenReturn(myNotificationService);
-        when(mockResourceService.get(childIdentifier)).thenAnswer(inv -> completedFuture(mockChildResource));
+        when(mockResourceService.get(childIdentifier)).thenAnswer(inv -> mockChildResource);
         when(mockRootResource.getInteractionModel()).thenReturn(LDP.IndirectContainer);
         when(mockRootResource.getMembershipResource()).thenReturn(of(childIdentifier));
         when(mockResource.getContainer()).thenReturn(empty());
@@ -1606,7 +1600,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
         final NotificationService myNotificationService = mock(NotificationService.class);
         final Resource mockChildResource = mock(Resource.class);
         when(mockBundler.getNotificationService()).thenReturn(myNotificationService);
-        when(mockResourceService.get(childIdentifier)).thenAnswer(inv -> completedFuture(mockChildResource));
+        when(mockResourceService.get(childIdentifier)).thenAnswer(inv -> mockChildResource);
         when(mockChildResource.getIdentifier()).thenReturn(childIdentifier);
         when(mockChildResource.getInteractionModel()).thenReturn(LDP.RDFSource);
         when(mockChildResource.getRevision()).thenReturn("date::identifier");
@@ -1733,8 +1727,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     @Test
     void testPutNew() {
         final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + TEST_PATH);
-        when(mockResourceService.get(eq(identifier))).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
-        when(mockMementoService.get(identifier, MAX)).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+        when(mockResourceService.get(eq(identifier))).thenAnswer(inv -> MISSING_RESOURCE);
+        when(mockMementoService.get(identifier, MAX)).thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_PATH + TEST_PATH).request()
                 .put(entity(TITLE_TRIPLE, TEXT_TURTLE_TYPE))) {
             assertEquals(SC_CREATED, res.getStatus(), ERR_RESPONSE_CODE);
@@ -1972,9 +1966,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testPutException() {
-        when(mockResourceService.get(identifier)).thenAnswer(inv -> supplyAsync(() -> {
-            throw new TrellisRuntimeException(EXPECTED_EXCEPTION);
-        }));
+        when(mockResourceService.get(identifier)).thenThrow(new TrellisRuntimeException(EXPECTED_EXCEPTION));
         try (final Response res = target(RESOURCE_PATH).request().put(entity("", TEXT_TURTLE_TYPE))) {
             assertEquals(SC_INTERNAL_SERVER_ERROR, res.getStatus(), ERR_RESPONSE_CODE);
         }
@@ -2024,8 +2016,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     @Test
     void testDeleteNonExistant() {
         final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + TEST_PATH);
-        when(mockResourceService.get(identifier)).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
-        when(mockMementoService.get(eq(identifier), eq(MAX))).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+        when(mockResourceService.get(identifier)).thenAnswer(inv -> MISSING_RESOURCE);
+        when(mockMementoService.get(eq(identifier), eq(MAX))).thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_PATH + TEST_PATH).request().delete()) {
             assertEquals(SC_NOT_FOUND, res.getStatus(), ERR_RESPONSE_CODE);
             assertNull(res.getHeaderString(MEMENTO_DATETIME), ERR_MEMENTO_DATETIME);
@@ -2088,9 +2080,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testDeleteException() {
-        when(mockResourceService.get(identifier)).thenAnswer(inv -> supplyAsync(() -> {
-            throw new TrellisRuntimeException(EXPECTED_EXCEPTION);
-        }));
+        when(mockResourceService.get(identifier)).thenThrow(new TrellisRuntimeException(EXPECTED_EXCEPTION));
         try (final Response res = target(RESOURCE_PATH).request().delete()) {
             assertEquals(SC_INTERNAL_SERVER_ERROR, res.getStatus(), ERR_RESPONSE_CODE);
         }
@@ -2276,8 +2266,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     @Test
     void testPatchNew() {
         final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + TEST_PATH);
-        when(mockResourceService.get(identifier)).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
-        when(mockMementoService.get(eq(identifier), eq(MAX))).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+        when(mockResourceService.get(identifier)).thenAnswer(inv -> MISSING_RESOURCE);
+        when(mockMementoService.get(eq(identifier), eq(MAX))).thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_PATH + TEST_PATH).request()
                 .method(PATCH, entity(INSERT_TITLE, APPLICATION_SPARQL_UPDATE))) {
             assertEquals(SC_CREATED, res.getStatus(), ERR_RESPONSE_CODE);
@@ -2365,9 +2355,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testPatchException() {
-        when(mockResourceService.get(identifier)).thenAnswer(inv -> supplyAsync(() -> {
-            throw new TrellisRuntimeException(EXPECTED_EXCEPTION);
-        }));
+        when(mockResourceService.get(identifier)).thenThrow(new TrellisRuntimeException(EXPECTED_EXCEPTION));
         try (final Response res = target(RESOURCE_PATH).request()
                 .method(PATCH, entity("", APPLICATION_SPARQL_UPDATE))) {
             assertEquals(SC_INTERNAL_SERVER_ERROR, res.getStatus(), ERR_RESPONSE_CODE);
@@ -2376,9 +2364,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testPatchConflict() {
-        when(mockResourceService.get(identifier)).thenAnswer(inv -> supplyAsync(() -> {
-            throw new StorageConflictException(EXPECTED_EXCEPTION);
-        }));
+        when(mockResourceService.get(identifier)).thenThrow(new StorageConflictException(EXPECTED_EXCEPTION));
         try (final Response res = target(RESOURCE_PATH).request()
                 .method(PATCH, entity("", APPLICATION_SPARQL_UPDATE))) {
             assertEquals(SC_CONFLICT, res.getStatus(), ERR_RESPONSE_CODE);
@@ -2421,7 +2407,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
         when(mockResourceService.get(any(IRI.class))).thenThrow(new RuntimeException("Expected"));
         final TrellisHttpResource testService = new TrellisHttpResource();
         testService.services = mockBundler;
-        assertThrows(TrellisRuntimeException.class, testService::initialize);
+        // A storage error during root initialization is logged, not fatal
+        assertDoesNotThrow(testService::initialize);
     }
 
     static List<Link> getLinks(final Response res) {

@@ -32,8 +32,8 @@ import static jakarta.ws.rs.core.Response.Status.NO_CONTENT;
 import static jakarta.ws.rs.core.Response.ok;
 import static java.lang.String.join;
 import static java.util.Date.from;
-import static java.util.concurrent.CompletableFuture.completedFuture;
 import static java.util.stream.Collectors.joining;
+import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Stream.concat;
 import static java.util.stream.Stream.of;
@@ -82,12 +82,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.SortedSet;
-import java.util.concurrent.CompletionStage;
 import java.util.stream.Stream;
 
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.Quad;
 import org.apache.commons.rdf.api.RDFSyntax;
+import org.apache.commons.rdf.api.Triple;
 import org.slf4j.Logger;
 import org.trellisldp.api.Binary;
 import org.trellisldp.api.BinaryMetadata;
@@ -215,7 +215,7 @@ public class GetHandler extends BaseLdpHandler {
      * @param builder the response builder
      * @return the response builder
      */
-    public CompletionStage<ResponseBuilder> getRepresentation(final ResponseBuilder builder) {
+    public ResponseBuilder getRepresentation(final ResponseBuilder builder) {
         // Add NonRDFSource-related "describe*" link headers, provided this isn't an extension resource
         getResource().getBinaryMetadata().filter(ds -> getExtensionGraphName() == null).ifPresent(ds -> {
             final String base = getBaseBinaryIdentifier();
@@ -239,7 +239,7 @@ public class GetHandler extends BaseLdpHandler {
 
         // RDFSource responses
         final IRI profile = getProfile(getRequest().getAcceptableMediaTypes(), syntax);
-        return completedFuture(getLdpRs(builder.header(VARY, buildVaryHeader(true)), syntax, profile));
+        return getLdpRs(builder.header(VARY, buildVaryHeader(true)), syntax, profile);
     }
 
     /**
@@ -336,14 +336,16 @@ public class GetHandler extends BaseLdpHandler {
             return builder;
         }
 
-        // Stream the rdf content
-        return builder.entity((StreamingOutput) out -> {
-            try (final Stream<Quad> stream = getResource().stream(getPreferredGraphs(prefer))) {
-                getServices().getIOService().write(stream.map(Quad::asTriple)
-                                .map(unskolemizeTriples(getServices().getResourceService(), getBaseUrl())), out,
-                        syntax, getIdentifier(), getJsonLdProfile(profile, syntax));
-            }
-        });
+        // Read the RDF content from storage now, so that it is read within any transaction that spans this
+        // request. Only the serialization is deferred until the response body is written.
+        final List<Triple> triples;
+        try (final Stream<Quad> stream = getResource().stream(getPreferredGraphs(prefer))) {
+            triples = stream.map(Quad::asTriple)
+                .map(unskolemizeTriples(getServices().getResourceService(), getBaseUrl())).collect(toList());
+        }
+        final IRI jsonLdProfile = getJsonLdProfile(profile, syntax);
+        return builder.entity((StreamingOutput) out ->
+                getServices().getIOService().write(triples.stream(), out, syntax, getIdentifier(), jsonLdProfile));
     }
 
     // Don't allow triples from other graphs
@@ -361,7 +363,7 @@ public class GetHandler extends BaseLdpHandler {
         return getDefaultProfile(syntax, getIdentifier(), defaultJsonLdProfile);
     }
 
-    private CompletionStage<ResponseBuilder> getLdpNr(final ResponseBuilder builder) {
+    private ResponseBuilder getLdpNr(final ResponseBuilder builder) {
 
         final EntityTag etag = generateEtag(getResource().getRevision());
         checkCache(getResource().getModified(), etag);
@@ -374,13 +376,14 @@ public class GetHandler extends BaseLdpHandler {
 
         // Short circuit HEAD requests
         if (HEAD.equals(getRequest().getMethod())) {
-            return completedFuture(builder);
+            return builder;
         }
 
-        // Stream the binary content
-        return getBinaryStream(dsid, getRequest())
-                        .thenApply(in -> (StreamingOutput) out -> copy(in, out))
-                        .thenApply(builder::entity);
+        // Open the binary content now, so that any storage error is reported with a proper error response.
+        // The content itself is streamed when the response body is written: binary storage does not
+        // take part in a transaction, and binaries may be too large to hold in memory.
+        final InputStream in = getBinaryStream(dsid, getRequest());
+        return builder.entity((StreamingOutput) out -> copy(in, out));
     }
 
     private static void copy(final InputStream from, final OutputStream to) throws IOException {
@@ -392,12 +395,12 @@ public class GetHandler extends BaseLdpHandler {
         }
     }
 
-    private CompletionStage<InputStream> getBinaryStream(final IRI dsid, final TrellisRequest req) {
+    private InputStream getBinaryStream(final IRI dsid, final TrellisRequest req) {
+        final Binary binary = getServices().getBinaryService().get(dsid);
         if (req.getRange() == null) {
-            return getServices().getBinaryService().get(dsid).thenApply(Binary::getContent);
+            return binary.getContent();
         }
-        return getServices().getBinaryService().get(dsid)
-                        .thenApply(b -> b.getContent(req.getRange().getFrom(), req.getRange().getTo()));
+        return binary.getContent(req.getRange().getFrom(), req.getRange().getTo());
     }
 
     private String buildVaryHeader(final boolean isLdpRs) {

@@ -23,10 +23,9 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.math.BigInteger;
 import java.security.SecureRandom;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.rdf.api.IRI;
@@ -71,13 +70,13 @@ class FileBinaryServiceTest {
     void testFilePurge() {
         final IRI fileIRI = rdf.createIRI("file:///" + randomFilename());
         final InputStream inputStream = new ByteArrayInputStream("Some data".getBytes(UTF_8));
-        assertNull(service.setContent(BinaryMetadata.builder(fileIRI).build(), inputStream)
-                .toCompletableFuture().join(), "setContent didn't complete cleanly!");
-        assertEquals("Some data", uncheckedToString(service.get(fileIRI).thenApply(Binary::getContent)
-                .toCompletableFuture().join()), "incorrect value for getContent!");
-        assertNull(service.purgeContent(fileIRI).toCompletableFuture().join(),
+        assertDoesNotThrow(() -> service.setContent(BinaryMetadata.builder(fileIRI).build(), inputStream),
+                "setContent didn't complete cleanly!");
+        assertEquals("Some data", uncheckedToString(service.get(fileIRI).getContent()),
+                "incorrect value for getContent!");
+        assertDoesNotThrow(() -> service.purgeContent(fileIRI),
                 "purgeContent didn't complete cleanly!");
-        assertNull(service.purgeContent(fileIRI).toCompletableFuture().join(),
+        assertDoesNotThrow(() -> service.purgeContent(fileIRI),
                 "purgeContent (2) didn't complete cleanly!");
     }
 
@@ -94,26 +93,22 @@ class FileBinaryServiceTest {
         try (final InputStream input = FileBinaryService.class.getResourceAsStream("/test.txt")) {
             final String doc = uncheckedToString(input);
             assertNotNull(doc);
-            assertEquals(doc, service.get(file).thenApply(Binary::getContent)
-                    .thenApply(FileBinaryServiceTest::uncheckedToString).toCompletableFuture().join(),
+            assertEquals(doc, FileBinaryServiceTest.uncheckedToString(service.get(file).getContent()),
                             "Incorrect content when fetching from a file!");
         }
     }
 
     @Test
     void testFileContentSegment() {
-        assertEquals(" tes", service.get(file).thenApply(b -> b.getContent(1, 5))
-                        .thenApply(FileBinaryServiceTest::uncheckedToString)
-                        .toCompletableFuture().join(), "Incorrect segment when fetching from a file!");
-        assertEquals("oc", service.get(file).thenApply(b -> b.getContent(8, 10))
-                        .thenApply(FileBinaryServiceTest::uncheckedToString)
-                        .toCompletableFuture().join(), "Incorrect segment when fetching from a file!");
+        assertEquals(" tes", FileBinaryServiceTest.uncheckedToString(service.get(file).getContent(1, 5)),
+                "Incorrect segment when fetching from a file!");
+        assertEquals("oc", FileBinaryServiceTest.uncheckedToString(service.get(file).getContent(8, 10)),
+                "Incorrect segment when fetching from a file!");
     }
 
     @Test
     void testFileContentSegmentBeyond() {
-        assertEquals("", service.get(file).thenApply(b -> b.getContent(1000, 1005))
-                .thenApply(FileBinaryServiceTest::uncheckedToString).toCompletableFuture().join(),
+        assertEquals("", FileBinaryServiceTest.uncheckedToString(service.get(file).getContent(1000, 1005)),
                 "Incorrect out-of-range segment when fetching from a file!");
     }
 
@@ -122,20 +117,18 @@ class FileBinaryServiceTest {
         final String contents = "A new file";
         final IRI fileIRI = rdf.createIRI("file:///" + randomFilename());
         final InputStream inputStream = new ByteArrayInputStream(contents.getBytes(UTF_8));
-        assertNull(service.setContent(BinaryMetadata.builder(fileIRI).build(), inputStream)
-                .toCompletableFuture().join(), "Setting content didn't complete cleanly!");
-        assertEquals(contents, service.get(fileIRI).thenApply(Binary::getContent)
-                        .thenApply(FileBinaryServiceTest::uncheckedToString)
-                        .toCompletableFuture().join(), "Fetching new content returned incorrect value!");
+        assertDoesNotThrow(() -> service.setContent(BinaryMetadata.builder(fileIRI).build(), inputStream),
+                "Setting content didn't complete cleanly!");
+        assertEquals(contents, FileBinaryServiceTest.uncheckedToString(service.get(fileIRI).getContent()),
+                "Fetching new content returned incorrect value!");
     }
 
     @Test
     void testGetFileContentError() {
         final IRI fileIRI = rdf.createIRI("file:///" + randomFilename());
 
-        final CompletableFuture<InputStream> future = service.get(fileIRI).thenApply(Binary::getContent)
-            .toCompletableFuture();
-        assertThrows(CompletionException.class, () -> future.join(),
+        final Binary binary = service.get(fileIRI);
+        assertThrows(UncheckedIOException.class, binary::getContent,
                 "Fetching from invalid file should have thrown an exception!");
     }
 
@@ -143,9 +136,8 @@ class FileBinaryServiceTest {
     void testGetFileSegmentError() {
         final IRI fileIRI = rdf.createIRI("file:///" + randomFilename());
 
-        final CompletableFuture<InputStream> future = service.get(fileIRI).thenApply(b -> b.getContent(0, 4))
-            .toCompletableFuture();
-        assertThrows(CompletionException.class, () -> future.join(),
+        final Binary binary = service.get(fileIRI);
+        assertThrows(UncheckedIOException.class, () -> binary.getContent(0, 4),
                 "Fetching binary segment from invalid file should have thrown an exception!");
     }
 
@@ -155,33 +147,24 @@ class FileBinaryServiceTest {
                 throw new IOException("Expected error");
         });
         final IRI fileIRI = rdf.createIRI("file:///" + randomFilename());
-        assertAll(() -> service.setContent(BinaryMetadata.builder(fileIRI).build(), throwingMockInputStream)
-            .handle((val, err) -> {
-                assertNotNull(err, "There should have been an error with the input stream!");
-                return null;
-            }).toCompletableFuture().join());
+        final BinaryMetadata metadata = BinaryMetadata.builder(fileIRI).build();
+        assertThrows(UncheckedIOException.class, () -> service.setContent(metadata, throwingMockInputStream),
+                "There should have been an error with the input stream!");
     }
 
     @Test
     void testGetFileSkipContentError() {
         final IRI fileIRI = rdf.createIRI("file:///" + randomFilename());
-        assertAll(() -> service.get(fileIRI).thenApply(binary -> binary.getContent(10, 20)).handle((val, err) -> {
-                assertNotNull(err, "There should have been an error with the input stream!");
-                return null;
-            }).toCompletableFuture().join());
+        final Binary binary = service.get(fileIRI);
+        assertThrows(UncheckedIOException.class, () -> binary.getContent(10, 20),
+                "There should have been an error with the input stream!");
     }
 
     @Test
     void testBadIdentifier() {
-        assertFalse(service.get(rdf.createIRI("http://example.com/")).thenApply(Binary::getContent)
-                        .handle(FileBinaryServiceTest::checkError).toCompletableFuture().join(),
-                        "Shouldn't be able to fetch content from a bad IRI!");
-    }
-
-    static boolean checkError(final Object asyncValue, final Throwable err) {
-        assertNull(asyncValue, "The async value should be null!");
-        assertNotNull(err, "There should be an async error!");
-        return false;
+        final IRI badIRI = rdf.createIRI("http://example.com/");
+        assertThrows(IllegalArgumentException.class, () -> service.get(badIRI),
+                "Shouldn't be able to fetch content from a bad IRI!");
     }
 
     static String uncheckedToString(final InputStream is) {

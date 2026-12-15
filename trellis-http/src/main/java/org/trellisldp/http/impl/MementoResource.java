@@ -64,6 +64,7 @@ import java.util.stream.Stream;
 
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.RDFSyntax;
+import org.apache.commons.rdf.api.Triple;
 import org.trellisldp.common.ServiceBundler;
 import org.trellisldp.common.TrellisRequest;
 
@@ -119,9 +120,10 @@ public final class MementoResource {
             final IRI profile = getProfile(acceptableTypes, syntax);
             final IRI jsonldProfile = profile != null ? profile : compacted;
 
+            // Prepare the TimeMap now; only the serialization is deferred until the response body is written
+            final List<Triple> timemap = trellis.getTimemapGenerator().asRdf(identifier, allLinks).collect(toList());
             return builder.type(syntax.mediaType()).entity((StreamingOutput) out ->
-                trellis.getIOService().write(trellis.getTimemapGenerator()
-                        .asRdf(identifier, allLinks), out, syntax, baseUrl, jsonldProfile));
+                trellis.getIOService().write(timemap.stream(), out, syntax, baseUrl, jsonldProfile));
         }
 
         return builder.type(APPLICATION_LINK_FORMAT)

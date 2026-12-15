@@ -33,33 +33,33 @@ class NoopResourceServiceTest {
 
     @Test
     void testGetResource() {
-        assertEquals(MISSING_RESOURCE, testService.get(identifier).toCompletableFuture().join());
+        assertEquals(MISSING_RESOURCE, testService.get(identifier));
     }
 
     @Test
     void testReplaceResource() throws Exception {
         final Metadata metadata = Metadata.builder(identifier).interactionModel(LDP.RDFSource).build();
         try (final Dataset dataset = rdf.createDataset()) {
-            assertDoesNotThrow(() -> testService.replace(metadata, dataset).toCompletableFuture().join());
+            assertDoesNotThrow(() -> testService.replace(metadata, dataset));
         }
     }
 
     @Test
     void testDeleteResource() {
         final Metadata metadata = Metadata.builder(identifier).interactionModel(LDP.RDFSource).build();
-        assertDoesNotThrow(() -> testService.delete(metadata).toCompletableFuture().join());
+        assertDoesNotThrow(() -> testService.delete(metadata));
     }
 
     @Test
     void testAddResource() throws Exception {
         try (final Dataset dataset = rdf.createDataset()) {
-            assertDoesNotThrow(() -> testService.add(identifier, dataset).toCompletableFuture().join());
+            assertDoesNotThrow(() -> testService.add(identifier, dataset));
         }
     }
 
     @Test
     void testTouchResource() {
-        assertDoesNotThrow(() -> testService.touch(identifier).toCompletableFuture().join());
+        assertDoesNotThrow(() -> testService.touch(identifier));
     }
 
     @Test

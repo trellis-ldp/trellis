@@ -36,8 +36,6 @@ import static java.util.Collections.emptyList;
 import static java.util.Collections.singleton;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
-import static java.util.concurrent.CompletableFuture.completedFuture;
-import static java.util.concurrent.CompletableFuture.supplyAsync;
 import static java.util.function.Predicate.isEqual;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.IntStream.range;
@@ -69,7 +67,6 @@ import java.util.stream.Stream;
 
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.rdf.api.BlankNode;
-import org.apache.commons.rdf.api.Dataset;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.Literal;
 import org.apache.commons.rdf.api.RDF;
@@ -89,7 +86,6 @@ import org.slf4j.Logger;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.BinaryService;
 import org.trellisldp.api.IOService;
-import org.trellisldp.api.Metadata;
 import org.trellisldp.api.NoopMementoService;
 import org.trellisldp.api.NoopNotificationService;
 import org.trellisldp.api.RDFFactory;
@@ -327,7 +323,7 @@ abstract class AbstractWebDAVTest extends JerseyTest {
             when(childResource.stream(PreferUserManaged)).thenAnswer(inf -> Stream.of(
                     rdf.createQuad(PreferUserManaged, child, DC.title,
                         rdf.createLiteral("Title " + child.getIRIString()))));
-            when(mockResourceService.get(child)).thenAnswer(inv -> supplyAsync(() -> childResource));
+            when(mockResourceService.get(child)).thenAnswer(inv -> childResource);
         }
 
         final Response res = target().request()
@@ -527,7 +523,7 @@ abstract class AbstractWebDAVTest extends JerseyTest {
 
     @Test
     void testPutPreviouslyDeleted() {
-        when(mockResourceService.get(childIdentifier)).thenAnswer(inv -> completedFuture(DELETED_RESOURCE));
+        when(mockResourceService.get(childIdentifier)).thenAnswer(inv -> DELETED_RESOURCE);
         when(mockResource.getInteractionModel()).thenReturn(LDP.BasicContainer);
         final Response res = target(CHILD_PATH).request().put(entity("another text document.", TEXT_PLAIN_TYPE));
 
@@ -540,7 +536,7 @@ abstract class AbstractWebDAVTest extends JerseyTest {
 
     @Test
     void testPutRoot() {
-        when(mockResourceService.get(root)).thenAnswer(inv -> completedFuture(DELETED_RESOURCE));
+        when(mockResourceService.get(root)).thenAnswer(inv -> DELETED_RESOURCE);
         final Response res = target().request().put(entity("another text document.", TEXT_PLAIN_TYPE));
 
         assertEquals(SC_CREATED, res.getStatus(), "Unexpected response code!");
@@ -564,7 +560,7 @@ abstract class AbstractWebDAVTest extends JerseyTest {
     void testDeleteRecursive() {
 
         when(mockResource.getInteractionModel()).thenReturn(LDP.BasicContainer);
-        when(mockResourceService.get(otherIdentifier)).thenAnswer(inv -> completedFuture(mockOtherResource));
+        when(mockResourceService.get(otherIdentifier)).thenAnswer(inv -> mockOtherResource);
         when(mockResource.stream(LDP.PreferContainment)).thenAnswer(inf -> Stream.of(
                 rdf.createQuad(LDP.PreferContainment, identifier, LDP.contains, otherIdentifier)));
 
@@ -625,9 +621,7 @@ abstract class AbstractWebDAVTest extends JerseyTest {
 
     @Test
     void testMoveError() {
-        when(mockResourceService.get(root)).thenAnswer(inv -> supplyAsync(() -> {
-            throw new TrellisRuntimeException("Expected");
-        }));
+        when(mockResourceService.get(root)).thenThrow(new TrellisRuntimeException("Expected"));
         final Response res = target(RESOURCE_PATH).request().header("Destination", getBaseUri() + NON_EXISTENT_PATH)
             .method("MOVE");
 
@@ -637,8 +631,8 @@ abstract class AbstractWebDAVTest extends JerseyTest {
     @Test
     void testMoveToRoot() {
 
-        when(mockResourceService.get(otherIdentifier)).thenAnswer(inv -> completedFuture(mockOtherResource));
-        when(mockResourceService.get(identifier)).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+        when(mockResourceService.get(otherIdentifier)).thenAnswer(inv -> mockOtherResource);
+        when(mockResourceService.get(identifier)).thenAnswer(inv -> MISSING_RESOURCE);
 
         final Response res = target(RESOURCE_PATH).request().header("Destination", getBaseUri())
             .method("MOVE");
@@ -649,8 +643,8 @@ abstract class AbstractWebDAVTest extends JerseyTest {
     @Test
     void testMoveToDeletedParent() {
 
-        when(mockResourceService.get(otherIdentifier)).thenAnswer(inv -> completedFuture(mockOtherResource));
-        when(mockResourceService.get(identifier)).thenAnswer(inv -> completedFuture(DELETED_RESOURCE));
+        when(mockResourceService.get(otherIdentifier)).thenAnswer(inv -> mockOtherResource);
+        when(mockResourceService.get(identifier)).thenAnswer(inv -> DELETED_RESOURCE);
 
         final Response res = target(OTHER_PATH).request().header("Destination", getBaseUri() + RESOURCE_PATH + "/other")
             .method("MOVE");
@@ -661,8 +655,8 @@ abstract class AbstractWebDAVTest extends JerseyTest {
     @Test
     void testMoveToMissingParent() {
 
-        when(mockResourceService.get(otherIdentifier)).thenAnswer(inv -> completedFuture(mockOtherResource));
-        when(mockResourceService.get(identifier)).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+        when(mockResourceService.get(otherIdentifier)).thenAnswer(inv -> mockOtherResource);
+        when(mockResourceService.get(identifier)).thenAnswer(inv -> MISSING_RESOURCE);
 
         final Response res = target(OTHER_PATH).request().header("Destination", getBaseUri() + RESOURCE_PATH + "/other")
             .method("MOVE");
@@ -739,7 +733,7 @@ abstract class AbstractWebDAVTest extends JerseyTest {
 
     @Test
     void testCopyMissingResource() {
-        when(mockResourceService.get(identifier)).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+        when(mockResourceService.get(identifier)).thenAnswer(inv -> MISSING_RESOURCE);
         final Response res = target(RESOURCE_PATH).request().header("Destination", getBaseUri() + NON_EXISTENT_PATH)
             .method("COPY");
 
@@ -749,7 +743,7 @@ abstract class AbstractWebDAVTest extends JerseyTest {
     @Test
     void testCopyRecursive() {
 
-        when(mockResourceService.get(otherIdentifier)).thenAnswer(inv -> completedFuture(mockOtherResource));
+        when(mockResourceService.get(otherIdentifier)).thenAnswer(inv -> mockOtherResource);
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
         when(mockResource.stream(LDP.PreferContainment)).thenAnswer(inf -> Stream.of(
                 rdf.createQuad(LDP.PreferContainment, identifier, LDP.contains, otherIdentifier)));
@@ -763,7 +757,7 @@ abstract class AbstractWebDAVTest extends JerseyTest {
     @Test
     void testCopyRecursiveDepth0() {
 
-        when(mockResourceService.get(otherIdentifier)).thenAnswer(inv -> completedFuture(mockOtherResource));
+        when(mockResourceService.get(otherIdentifier)).thenAnswer(inv -> mockOtherResource);
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
         when(mockResource.stream(LDP.PreferContainment)).thenAnswer(inf -> Stream.of(
                 rdf.createQuad(LDP.PreferContainment, identifier, LDP.contains, otherIdentifier)));
@@ -777,7 +771,7 @@ abstract class AbstractWebDAVTest extends JerseyTest {
     @Test
     void testCopyRecursiveDepth1() {
 
-        when(mockResourceService.get(otherIdentifier)).thenAnswer(inv -> completedFuture(mockOtherResource));
+        when(mockResourceService.get(otherIdentifier)).thenAnswer(inv -> mockOtherResource);
         when(mockResource.getInteractionModel()).thenReturn(LDP.BasicContainer);
         when(mockResource.stream(LDP.PreferContainment)).thenAnswer(inf -> Stream.of(
                 rdf.createQuad(LDP.PreferContainment, identifier, LDP.contains, otherIdentifier)));
@@ -791,8 +785,8 @@ abstract class AbstractWebDAVTest extends JerseyTest {
     @Test
     void testCopyToRoot() {
 
-        when(mockResourceService.get(otherIdentifier)).thenAnswer(inv -> completedFuture(mockOtherResource));
-        when(mockResourceService.get(identifier)).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+        when(mockResourceService.get(otherIdentifier)).thenAnswer(inv -> mockOtherResource);
+        when(mockResourceService.get(identifier)).thenAnswer(inv -> MISSING_RESOURCE);
 
         final Response res = target(RESOURCE_PATH).request().header("Destination", getBaseUri())
             .method("COPY");
@@ -803,8 +797,8 @@ abstract class AbstractWebDAVTest extends JerseyTest {
     @Test
     void testCopyToDeletedParent() {
 
-        when(mockResourceService.get(otherIdentifier)).thenAnswer(inv -> completedFuture(mockOtherResource));
-        when(mockResourceService.get(identifier)).thenAnswer(inv -> completedFuture(DELETED_RESOURCE));
+        when(mockResourceService.get(otherIdentifier)).thenAnswer(inv -> mockOtherResource);
+        when(mockResourceService.get(identifier)).thenAnswer(inv -> DELETED_RESOURCE);
 
         final Response res = target(OTHER_PATH).request().header("Destination", getBaseUri() + RESOURCE_PATH + "/other")
             .method("COPY");
@@ -815,8 +809,8 @@ abstract class AbstractWebDAVTest extends JerseyTest {
     @Test
     void testCopyToMissingParent() {
 
-        when(mockResourceService.get(otherIdentifier)).thenAnswer(inv -> completedFuture(mockOtherResource));
-        when(mockResourceService.get(identifier)).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+        when(mockResourceService.get(otherIdentifier)).thenAnswer(inv -> mockOtherResource);
+        when(mockResourceService.get(identifier)).thenAnswer(inv -> MISSING_RESOURCE);
 
         final Response res = target(OTHER_PATH).request().header("Destination", getBaseUri() + RESOURCE_PATH + "/other")
             .method("COPY");
@@ -870,27 +864,23 @@ abstract class AbstractWebDAVTest extends JerseyTest {
 
     private void setUpBinaryService() {
         when(mockBinaryService.generateIdentifier(any(IRI.class))).thenReturn("file://some/binary/location");
-        when(mockBinaryService.setContent(any(BinaryMetadata.class), any(InputStream.class)))
-            .thenAnswer(inv -> {
-                readLines((InputStream) inv.getArguments()[1], UTF_8);
-                return completedFuture(null);
-            });
+        doAnswer(inv -> {
+            readLines((InputStream) inv.getArguments()[1], UTF_8);
+            return null;
+        }).when(mockBinaryService).setContent(any(BinaryMetadata.class), any(InputStream.class));
     }
 
     private void setUpResourceService() {
-        when(mockResourceService.add(any(IRI.class), any(Dataset.class))).thenReturn(completedFuture(null));
-        when(mockResourceService.create(any(Metadata.class), any(Dataset.class))).thenReturn(completedFuture(null));
-        when(mockResourceService.delete(any(Metadata.class))).thenReturn(completedFuture(null));
         when(mockResourceService.generateIdentifier()).thenReturn(RANDOM_VALUE);
-        when(mockResourceService.get(identifier)).thenAnswer(inv -> completedFuture(mockResource));
+        when(mockResourceService.get(identifier)).thenAnswer(inv -> mockResource);
         when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + "resource")))
-            .thenAnswer(inv -> completedFuture(mockResource));
-        when(mockResourceService.get(binaryIdentifier)).thenAnswer(inv -> completedFuture(mockBinaryResource));
-        when(mockResourceService.get(childIdentifier)).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
-        when(mockResourceService.get(deletedIdentifier)).thenAnswer(inv -> completedFuture(DELETED_RESOURCE));
-        when(mockResourceService.get(nonexistentIdentifier)).thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
-        when(mockResourceService.get(root)).thenAnswer(inv -> completedFuture(mockRootResource));
-        when(mockResourceService.replace(any(Metadata.class), any(Dataset.class))).thenReturn(completedFuture(null));
+            .thenAnswer(inv -> mockResource);
+        when(mockResourceService.get(binaryIdentifier)).thenAnswer(inv -> mockBinaryResource);
+        when(mockResourceService.get(childIdentifier)).thenAnswer(inv -> MISSING_RESOURCE);
+        when(mockResourceService.get(deletedIdentifier)).thenAnswer(inv -> DELETED_RESOURCE);
+        when(mockResourceService.get(nonexistentIdentifier)).thenAnswer(inv -> MISSING_RESOURCE);
+        // doAnswer, so that a throwing stub left by an earlier test is not invoked here
+        doAnswer(inv -> mockRootResource).when(mockResourceService).get(root);
         when(mockResourceService.skolemize(any(BlankNode.class))).thenAnswer(inv ->
                 rdf.createIRI(TRELLIS_BNODE_PREFIX + ((BlankNode) inv.getArgument(0)).uniqueReference()));
         when(mockResourceService.skolemize(any(IRI.class))).then(returnsFirstArg());
@@ -898,7 +888,6 @@ abstract class AbstractWebDAVTest extends JerseyTest {
         when(mockResourceService.supportedInteractionModels()).thenReturn(allInteractionModels);
         when(mockResourceService.toExternal(any(RDFTerm.class), any())).thenCallRealMethod();
         when(mockResourceService.toInternal(any(RDFTerm.class), any())).thenCallRealMethod();
-        when(mockResourceService.touch(any(IRI.class))).thenReturn(completedFuture(null));
         when(mockResourceService.unskolemize(any(Literal.class))).then(returnsFirstArg());
         when(mockResourceService.unskolemize(any(IRI.class))).thenCallRealMethod();
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());

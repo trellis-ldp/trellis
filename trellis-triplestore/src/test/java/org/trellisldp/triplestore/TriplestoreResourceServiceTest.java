@@ -17,7 +17,6 @@ package org.trellisldp.triplestore;
 
 import static java.time.Instant.now;
 import static java.util.Optional.of;
-import static java.util.concurrent.CompletableFuture.allOf;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.function.Predicate.isEqual;
 import static org.apache.jena.commonsrdf.JenaCommonsRDF.toJena;
@@ -35,7 +34,6 @@ import static org.trellisldp.vocabulary.RDF.type;
 import java.io.File;
 import java.time.Instant;
 import java.util.Map;
-import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
@@ -59,6 +57,7 @@ import org.trellisldp.api.DefaultIdentifierService;
 import org.trellisldp.api.IdentifierService;
 import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
+import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.vocabulary.AS;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.LDP;
@@ -108,8 +107,8 @@ class TriplestoreResourceServiceTest {
         svc.rdfConnection = memRdfConnection;
         svc.idService = idService;
         svc.initialize();
-        assertEquals(MISSING_RESOURCE, svc.get(rdf.createIRI(TRELLIS_DATA_PREFIX + "missing")).toCompletableFuture()
-                .join(), "Not a missing resource!");
+        assertEquals(MISSING_RESOURCE, svc.get(rdf.createIRI(TRELLIS_DATA_PREFIX + "missing")),
+                "Not a missing resource!");
     }
 
     @Test
@@ -120,7 +119,7 @@ class TriplestoreResourceServiceTest {
         svc.idService = idService;
         svc.initialize();
 
-        final Resource res = svc.get(root).toCompletableFuture().join();
+        final Resource res = svc.get(root);
         assertAll("Check resource", checkResource(res, root, LDP.BasicContainer, early));
         assertAll("Check resource stream", checkResourceStream(res, 0L, 5L, 0L, 0L, 0L));
     }
@@ -138,7 +137,7 @@ class TriplestoreResourceServiceTest {
         svc.idService = idService;
         svc.initialize();
 
-        final Resource res = svc.get(root).toCompletableFuture().join();
+        final Resource res = svc.get(root);
         assertAll("Check resource", checkResource(res, root, LDP.BasicContainer, early));
         assertAll("Check resource stream", checkResourceStream(res, 0L, 0L, 0L, 0L, 0L));
     }
@@ -151,15 +150,14 @@ class TriplestoreResourceServiceTest {
         svc.idService = idService;
         svc.initialize();
 
-        final Resource res1 = svc.get(root).toCompletableFuture().join();
+        final Resource res1 = svc.get(root);
         assertAll("Check resource", checkResource(res1, root, LDP.BasicContainer, early));
         assertAll("Check resource stream", checkResourceStream(res1, 0L, 5L, 0L, 0L, 0L));
 
         final Dataset data = rdf.createDataset();
-        svc.get(root).thenAccept(res ->
-                res.stream().filter(q -> !q.getGraphName().filter(Trellis.PreferServerManaged::equals).isPresent())
+        svc.get(root).stream().filter(q -> !q.getGraphName().filter(Trellis.PreferServerManaged::equals).isPresent())
                         .filter(q -> !q.getPredicate().equals(type) && !q.getObject().equals(LDP.BasicContainer))
-                        .forEach(data::add)).toCompletableFuture().join();
+                        .forEach(data::add);
         data.add(Trellis.PreferUserManaged, root, RDFS.label, rdf.createLiteral("Resource Label"));
         data.add(Trellis.PreferUserManaged, root, RDFS.seeAlso, rdf.createIRI("http://example.com"));
         data.add(Trellis.PreferUserManaged, root, LDP.inbox, rdf.createIRI("http://ldn.example.com/"));
@@ -168,9 +166,9 @@ class TriplestoreResourceServiceTest {
 
         final Instant later = meanwhile();
 
-        assertDoesNotThrow(() -> svc.replace(builder(root).interactionModel(LDP.BasicContainer).build(), data)
-                .toCompletableFuture().join(), "Unsuccessful replace operation!");
-        final Resource res2 = svc.get(root).toCompletableFuture().join();
+        assertDoesNotThrow(() -> svc.replace(builder(root).interactionModel(LDP.BasicContainer).build(), data),
+                "Unsuccessful replace operation!");
+        final Resource res2 = svc.get(root);
         assertAll("Check resource", checkResource(res2, root, LDP.BasicContainer, later));
         assertAll("Check resource stream", checkResourceStream(res2, 4L, 5L, 1L, 0L, 0L));
     }
@@ -185,17 +183,16 @@ class TriplestoreResourceServiceTest {
         doThrow(new RuntimeException("Expected exception")).when(mockRdfConnection)
             .loadDataset(any(org.apache.jena.query.Dataset.class));
 
-        assertThrows(ExecutionException.class, () ->
+        assertThrows(TrellisRuntimeException.class, () ->
                 svc.create(builder(resource).interactionModel(LDP.RDFSource).container(root).build(),
-                    rdf.createDataset()).toCompletableFuture().get(),
+                    rdf.createDataset()),
                 "No (create) exception with dropped backend connection!");
-        assertThrows(ExecutionException.class, () -> svc.add(resource, rdf.createDataset()).toCompletableFuture().get(),
+        assertThrows(TrellisRuntimeException.class, () -> svc.add(resource, rdf.createDataset()),
                 "No (add) exception with dropped backend connection!");
-        assertThrows(ExecutionException.class, () ->
-                svc.delete(builder(resource).interactionModel(LDP.RDFSource).container(root).build())
-                .toCompletableFuture().get(),
+        assertThrows(TrellisRuntimeException.class, () ->
+                svc.delete(builder(resource).interactionModel(LDP.RDFSource).container(root).build()),
                 "No (delete) exception with dropped backend connection!");
-        assertThrows(ExecutionException.class, () -> svc.touch(resource).toCompletableFuture().get(),
+        assertThrows(TrellisRuntimeException.class, () -> svc.touch(resource),
                 "No (touch) exception with dropped backend connection!");
     }
 
@@ -215,14 +212,13 @@ class TriplestoreResourceServiceTest {
 
         final Instant later = meanwhile();
 
-        assertDoesNotThrow(() -> allOf(
-            svc.create(builder(resource).interactionModel(LDP.RDFSource).container(root).build(), dataset)
-                .toCompletableFuture(),
-            svc.touch(root).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(resource).interactionModel(LDP.RDFSource).container(root).build(), dataset);
+            svc.touch(root);
+        }, "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(resource).thenAccept(checkResource(later, LDP.RDFSource, 1L, 3L, 0L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture()).join();
+        checkResource(later, LDP.RDFSource, 1L, 3L, 0L).accept(svc.get(resource));
+        checkRoot(later, 1L).accept(svc.get(root));
     }
 
     @Test
@@ -238,14 +234,13 @@ class TriplestoreResourceServiceTest {
 
         final Instant later = meanwhile();
 
-        assertDoesNotThrow(() -> allOf(
-            svc.create(builder(resource).interactionModel(LDP.RDFSource).container(root).build(), dataset)
-                .toCompletableFuture(),
-            svc.touch(root).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(resource).interactionModel(LDP.RDFSource).container(root).build(), dataset);
+            svc.touch(root);
+        }, "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(resource).thenAccept(checkResource(later, LDP.RDFSource, 1L, 1L, 0L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture()).join();
+        checkResource(later, LDP.RDFSource, 1L, 1L, 0L).accept(svc.get(resource));
+        checkRoot(later, 1L).accept(svc.get(root));
     }
 
     @Test
@@ -263,16 +258,15 @@ class TriplestoreResourceServiceTest {
 
         final Instant later = meanwhile();
 
-        assertDoesNotThrow(() -> allOf(
-              svc.create(builder(resource).interactionModel(LDP.NonRDFSource).container(root).binary(binary).build(),
-                  dataset).toCompletableFuture(),
-              svc.touch(root).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(resource).interactionModel(LDP.NonRDFSource).container(root).binary(binary).build(),
+                    dataset);
+            svc.touch(root);
+        }, "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(resource).thenAccept(checkResource(later, LDP.NonRDFSource, 1L, 1L, 0L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(res ->
-                assertAll("Check binary", checkBinary(res, binaryIdentifier, "text/plain"))).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture()).join();
+        checkResource(later, LDP.NonRDFSource, 1L, 1L, 0L).accept(svc.get(resource));
+        assertAll("Check binary", checkBinary(svc.get(resource), binaryIdentifier, "text/plain"));
+        checkRoot(later, 1L).accept(svc.get(root));
 
         final IRI resource3 = rdf.createIRI(TRELLIS_DATA_PREFIX + "resource/notachild");
         dataset.clear();
@@ -282,21 +276,18 @@ class TriplestoreResourceServiceTest {
         final Instant evenLater = meanwhile();
 
         assertDoesNotThrow(() ->
-                svc.create(builder(resource3).interactionModel(LDP.RDFSource).build(), dataset).toCompletableFuture()
-                .join(), "Unsuccessful create operation!");
+                svc.create(builder(resource3).interactionModel(LDP.RDFSource).build(), dataset),
+                        "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(resource3).thenAccept(res -> {
-                assertAll("Check resource", checkResource(res, resource3, LDP.RDFSource, evenLater));
-                assertAll("Check resource stream", checkResourceStream(res, 1L, 0L, 1L, 0L, 0L));
-                assertFalse(res.getBinaryMetadata().isPresent(), "Unexpected binary metadata!");
-            }).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkPredates(evenLater)).toCompletableFuture(),
-            svc.get(root).thenAccept(res ->
-                assertFalse(res.getBinaryMetadata().isPresent(), "unexpected binary metadata!")).toCompletableFuture(),
-            svc.get(resource).thenAccept(checkResource(later, LDP.NonRDFSource, 1L, 1L, 0L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(checkPredates(evenLater)).toCompletableFuture()).join();
+        final var res = svc.get(resource3);
+        assertAll("Check resource", checkResource(res, resource3, LDP.RDFSource, evenLater));
+        assertAll("Check resource stream", checkResourceStream(res, 1L, 0L, 1L, 0L, 0L));
+        assertFalse(res.getBinaryMetadata().isPresent(), "Unexpected binary metadata!");
+        checkRoot(later, 1L).accept(svc.get(root));
+        checkPredates(evenLater).accept(svc.get(root));
+        assertFalse(svc.get(root).getBinaryMetadata().isPresent(), "unexpected binary metadata!");
+        checkResource(later, LDP.NonRDFSource, 1L, 1L, 0L).accept(svc.get(resource));
+        checkPredates(evenLater).accept(svc.get(resource));
     }
 
     @Test
@@ -317,14 +308,13 @@ class TriplestoreResourceServiceTest {
 
         final Instant later = meanwhile();
 
-        assertDoesNotThrow(() -> allOf(
-                svc.create(builder(resource).interactionModel(LDP.Container).container(root).build(), dataset)
-                    .toCompletableFuture(),
-                svc.touch(root).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(resource).interactionModel(LDP.Container).container(root).build(), dataset);
+            svc.touch(root);
+        }, "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(resource).thenAccept(checkResource(later, LDP.Container, 3L, 3L, 0L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture()).join();
+        checkResource(later, LDP.Container, 3L, 3L, 0L).accept(svc.get(resource));
+        checkRoot(later, 1L).accept(svc.get(root));
 
         // Now add a child resource
         dataset.clear();
@@ -333,16 +323,15 @@ class TriplestoreResourceServiceTest {
 
         final Instant evenLater = meanwhile();
 
-        assertDoesNotThrow(() -> allOf(
-            svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource).build(), dataset)
-                .toCompletableFuture(),
-            svc.touch(resource).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource).build(), dataset);
+            svc.touch(resource);
+        }, "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(child).thenAccept(checkChild(evenLater, 1L, 1L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(checkResource(evenLater, LDP.Container, 3L, 3L, 1L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkPredates(evenLater)).toCompletableFuture()).join();
+        checkChild(evenLater, 1L, 1L).accept(svc.get(child));
+        checkResource(evenLater, LDP.Container, 3L, 3L, 1L).accept(svc.get(resource));
+        checkRoot(later, 1L).accept(svc.get(root));
+        checkPredates(evenLater).accept(svc.get(root));
 
         // Now update that child resource
         dataset.clear();
@@ -354,14 +343,13 @@ class TriplestoreResourceServiceTest {
         final Instant evenLater2 = meanwhile();
 
         assertDoesNotThrow(() -> svc.replace(builder(child).interactionModel(LDP.RDFSource).container(resource).build(),
-                    dataset).toCompletableFuture().join(),
+                    dataset),
                 "Unsuccessful create operation!");
-        allOf(
-            svc.get(child).thenAccept(checkChild(evenLater2, 3L, 2L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(checkResource(evenLater, LDP.Container, 3L, 3L, 1L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkPredates(evenLater2)).toCompletableFuture(),
-            svc.get(resource).thenAccept(checkPredates(evenLater2)).toCompletableFuture()).join();
+        checkChild(evenLater2, 3L, 2L).accept(svc.get(child));
+        checkResource(evenLater, LDP.Container, 3L, 3L, 1L).accept(svc.get(resource));
+        checkRoot(later, 1L).accept(svc.get(root));
+        checkPredates(evenLater2).accept(svc.get(root));
+        checkPredates(evenLater2).accept(svc.get(resource));
     }
 
     @Test
@@ -381,15 +369,14 @@ class TriplestoreResourceServiceTest {
 
         final Instant later = meanwhile();
 
-        assertDoesNotThrow(() -> allOf(
-              svc.create(builder(resource).interactionModel(LDP.Container).container(root).build(), dataset1)
-                .toCompletableFuture(),
-              svc.add(resource, dataset2).toCompletableFuture(),
-              svc.touch(root).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(resource).interactionModel(LDP.Container).container(root).build(), dataset1);
+            svc.add(resource, dataset2);
+            svc.touch(root);
+        }, "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(resource).thenAccept(checkResource(later, LDP.Container, 2L, 2L, 0L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture()).join();
+        checkResource(later, LDP.Container, 2L, 2L, 0L).accept(svc.get(resource));
+        checkRoot(later, 1L).accept(svc.get(root));
     }
 
     @Test
@@ -406,14 +393,13 @@ class TriplestoreResourceServiceTest {
 
         final Instant later = meanwhile();
 
-        assertDoesNotThrow(() -> allOf(
-              svc.create(builder(resource).interactionModel(LDP.Container).container(root).build(), dataset)
-                  .toCompletableFuture(),
-              svc.touch(root).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(resource).interactionModel(LDP.Container).container(root).build(), dataset);
+            svc.touch(root);
+        }, "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(resource).thenAccept(checkResource(later, LDP.Container, 2L, 1L, 0L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture()).join();
+        checkResource(later, LDP.Container, 2L, 1L, 0L).accept(svc.get(resource));
+        checkRoot(later, 1L).accept(svc.get(root));
 
         // Now add a child resource
         dataset.clear();
@@ -423,16 +409,15 @@ class TriplestoreResourceServiceTest {
 
         final Instant evenLater = meanwhile();
 
-        assertDoesNotThrow(() -> allOf(
-              svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource).build(), dataset)
-                .toCompletableFuture(),
-              svc.touch(resource).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource).build(), dataset);
+            svc.touch(resource);
+        }, "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(child).thenAccept(checkChild(evenLater, 2L, 1L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(checkResource(evenLater, LDP.Container, 2L, 1L, 1L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkPredates(evenLater)).toCompletableFuture()).join();
+        checkChild(evenLater, 2L, 1L).accept(svc.get(child));
+        checkResource(evenLater, LDP.Container, 2L, 1L, 1L).accept(svc.get(resource));
+        checkRoot(later, 1L).accept(svc.get(root));
+        checkPredates(evenLater).accept(svc.get(root));
 
         // Now delete the child resource
         final BlankNode bnode = rdf.createBlankNode();
@@ -443,17 +428,15 @@ class TriplestoreResourceServiceTest {
 
         final Instant preDelete = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.delete(builder(child).interactionModel(LDP.RDFSource).container(resource).build())
-                        .toCompletableFuture(),
-                      svc.touch(resource).toCompletableFuture()).join(), "Unsuccessful delete operation!");
+        assertDoesNotThrow(() -> {
+            svc.delete(builder(child).interactionModel(LDP.RDFSource).container(resource).build());
+            svc.touch(resource);
+        }, "Unsuccessful delete operation!");
 
-        allOf(
-            svc.get(child).thenAccept(res -> assertEquals(DELETED_RESOURCE, res, "Incorrect resource object!"))
-                .toCompletableFuture(),
-            svc.get(resource).thenAccept(checkResource(preDelete, LDP.Container, 2L, 1L, 0L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkPredates(preDelete)).toCompletableFuture()).join();
+        assertEquals(DELETED_RESOURCE, svc.get(child), "Incorrect resource object!");
+        checkResource(preDelete, LDP.Container, 2L, 1L, 0L).accept(svc.get(resource));
+        checkRoot(later, 1L).accept(svc.get(root));
+        checkPredates(preDelete).accept(svc.get(root));
     }
 
     @Test
@@ -470,14 +453,13 @@ class TriplestoreResourceServiceTest {
 
         final Instant later = meanwhile();
 
-        assertDoesNotThrow(() -> allOf(
-              svc.create(builder(resource).interactionModel(LDP.BasicContainer).container(root).build(), dataset)
-                .toCompletableFuture(),
-                      svc.touch(root).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(resource).interactionModel(LDP.BasicContainer).container(root).build(), dataset);
+            svc.touch(root);
+        }, "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(resource).thenAccept(checkResource(later, LDP.BasicContainer, 3L, 0L, 0L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture()).join();
+        checkResource(later, LDP.BasicContainer, 3L, 0L, 0L).accept(svc.get(resource));
+        checkRoot(later, 1L).accept(svc.get(root));
 
         // Now add a child resource
         dataset.clear();
@@ -487,16 +469,17 @@ class TriplestoreResourceServiceTest {
 
         final Instant later2 = meanwhile();
 
-        assertDoesNotThrow(() -> allOf(svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource)
-                        .build(), dataset).toCompletableFuture(), svc.touch(resource).toCompletableFuture()).join(),
+        assertDoesNotThrow(() -> {
+            svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource)
+                    .build(), dataset);
+            svc.touch(resource);
+        },
                 "Unsuccessful create operation (basic containment)!");
 
-        allOf(
-            svc.get(child).thenAccept(checkChild(later2, 2L, 1L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(checkResource(later2, LDP.BasicContainer, 3L, 0L, 1L))
-                .toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkPredates(later2)).toCompletableFuture()).join();
+        checkChild(later2, 2L, 1L).accept(svc.get(child));
+        checkResource(later2, LDP.BasicContainer, 3L, 0L, 1L).accept(svc.get(resource));
+        checkRoot(later, 1L).accept(svc.get(root));
+        checkPredates(later2).accept(svc.get(root));
 
         // Now update the child resource
         dataset.clear();
@@ -507,16 +490,14 @@ class TriplestoreResourceServiceTest {
         final Instant later3 = meanwhile();
 
         assertDoesNotThrow(() -> svc.replace(builder(child).interactionModel(LDP.RDFSource).container(resource).build(),
-                    dataset).toCompletableFuture().join(),
+                    dataset),
                 "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(child).thenAccept(checkChild(later3, 2L, 2L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(checkResource(later2, LDP.BasicContainer, 3L, 0L, 1L))
-                .toCompletableFuture(),
-            svc.get(resource).thenAccept(checkPredates(later3)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkPredates(later3)).toCompletableFuture()).join();
+        checkChild(later3, 2L, 2L).accept(svc.get(child));
+        checkResource(later2, LDP.BasicContainer, 3L, 0L, 1L).accept(svc.get(resource));
+        checkPredates(later3).accept(svc.get(resource));
+        checkRoot(later, 1L).accept(svc.get(root));
+        checkPredates(later3).accept(svc.get(root));
     }
 
     @Test
@@ -536,14 +517,15 @@ class TriplestoreResourceServiceTest {
 
         final Instant later = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(resource).interactionModel(LDP.DirectContainer).membershipResource(container)
-                        .memberRelation(DC.relation).container(root).build(), dataset).toCompletableFuture(),
-                      svc.touch(root).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(resource).interactionModel(LDP.DirectContainer).membershipResource(container)
+                    .memberRelation(DC.relation).container(root).build(), dataset);
+            svc.touch(root);
+        },
+                                "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(resource).thenAccept(checkResource(later, LDP.DirectContainer, 5L, 0L, 0L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture()).join();
+        checkResource(later, LDP.DirectContainer, 5L, 0L, 0L).accept(svc.get(resource));
+        checkRoot(later, 1L).accept(svc.get(root));
 
         // Now add the child resources to the ldp-dc
         dataset.clear();
@@ -551,23 +533,22 @@ class TriplestoreResourceServiceTest {
 
         final Instant evenLater = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource).build(), dataset)
-                        .toCompletableFuture(),
-                      svc.touch(resource).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource).build(),
+                    dataset);
+            svc.touch(resource);
+        }, "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(child).thenAccept(checkChild(evenLater, 1L, 0L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(res -> {
-                assertAll("Check resource", checkResource(res, resource, LDP.DirectContainer, evenLater));
-                assertAll("Check resource stream", checkResourceStream(res, 5L, 0L, 0L, 1L, 1L));
-                assertTrue(res.stream(LDP.PreferContainment).anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment,
-                                    container, LDP.contains, child))), "Missing contains triple!");
-                assertTrue(res.stream(LDP.PreferMembership).anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
-                                    container, DC.relation, child))), "Missing membership triple!");
-            }).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkPredates(evenLater)).toCompletableFuture()).join();
+        checkChild(evenLater, 1L, 0L).accept(svc.get(child));
+        final var res = svc.get(resource);
+        assertAll("Check resource", checkResource(res, resource, LDP.DirectContainer, evenLater));
+        assertAll("Check resource stream", checkResourceStream(res, 5L, 0L, 0L, 1L, 1L));
+        assertTrue(res.stream(LDP.PreferContainment).anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment,
+                            container, LDP.contains, child))), "Missing contains triple!");
+        assertTrue(res.stream(LDP.PreferMembership).anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
+                            container, DC.relation, child))), "Missing membership triple!");
+        checkRoot(later, 1L).accept(svc.get(root));
+        checkPredates(evenLater).accept(svc.get(root));
     }
 
     @Test
@@ -585,14 +566,15 @@ class TriplestoreResourceServiceTest {
 
         final Instant later = meanwhile();
 
-        assertDoesNotThrow(() -> allOf(
-                svc.create(builder(resource).interactionModel(LDP.DirectContainer).container(root)
-                    .memberRelation(DC.relation).membershipResource(members).build(), dataset).toCompletableFuture(),
-                svc.touch(root).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(resource).interactionModel(LDP.DirectContainer).container(root)
+                    .memberRelation(DC.relation).membershipResource(members).build(), dataset);
+            svc.touch(root);
+        },
+                            "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(resource).thenAccept(checkResource(later, LDP.DirectContainer, 4L, 0L, 0L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture()).join();
+        checkResource(later, LDP.DirectContainer, 4L, 0L, 0L).accept(svc.get(resource));
+        checkRoot(later, 1L).accept(svc.get(root));
 
         // Now add a membership resource
         dataset.clear();
@@ -600,18 +582,18 @@ class TriplestoreResourceServiceTest {
 
         final Instant evenLater = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(members).interactionModel(LDP.RDFSource).container(root).build(), dataset)
-                        .toCompletableFuture(),
-                      svc.touch(root).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(members).interactionModel(LDP.RDFSource).container(root).build(),
+                    dataset);
+            svc.touch(root);
+        }, "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(members).thenAccept(checkMember(evenLater, 1L, 0L, 0L)).toCompletableFuture(),
-            svc.get(members).thenAccept(res -> assertFalse(res.getBinaryMetadata().isPresent(),
-                    "Unexpected binary metadata!")).toCompletableFuture(),
-            svc.get(resource).thenAccept(checkResource(later, LDP.DirectContainer, 4L, 0L, 0L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(checkPredates(evenLater)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(evenLater, 2L)).toCompletableFuture()).join();
+        checkMember(evenLater, 1L, 0L, 0L).accept(svc.get(members));
+        assertFalse(svc.get(members).getBinaryMetadata().isPresent(),
+            "Unexpected binary metadata!");
+        checkResource(later, LDP.DirectContainer, 4L, 0L, 0L).accept(svc.get(resource));
+        checkPredates(evenLater).accept(svc.get(resource));
+        checkRoot(evenLater, 2L).accept(svc.get(root));
 
         // Now add the child resources to the ldp-dc
         dataset.clear();
@@ -619,27 +601,27 @@ class TriplestoreResourceServiceTest {
 
         final Instant evenLater2 = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource).build(), dataset)
-                        .toCompletableFuture(),
-                      svc.touch(members).toCompletableFuture(), svc.touch(resource).toCompletableFuture()).join(),
+        assertDoesNotThrow(() -> {
+            svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource).build(),
+                    dataset);
+            svc.touch(members);
+            svc.touch(resource);
+        },
                 "Unsuccessful create operation!");
 
         final IRI container = rdf.createIRI(resource.getIRIString() + "/");
 
-        allOf(
-            svc.get(child).thenAccept(checkChild(evenLater2, 1L, 0L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(checkResource(evenLater2, LDP.DirectContainer, 4L, 0L, 1L))
-                .toCompletableFuture(),
-            svc.get(resource).thenAccept(res -> assertTrue(res.stream(LDP.PreferContainment)
-                    .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment, container, LDP.contains, child))),
-                    "Missing contains triple!")).toCompletableFuture(),
-            svc.get(members).thenAccept(checkMember(evenLater2, 1L, 0L, 1L)).toCompletableFuture(),
-            svc.get(members).thenAccept(res -> assertTrue(res.stream(LDP.PreferMembership)
-                    .anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership, members, DC.relation, child))),
-                    "Missing membership triple!")).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(evenLater, 2L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkPredates(evenLater2)).toCompletableFuture()).join();
+        checkChild(evenLater2, 1L, 0L).accept(svc.get(child));
+        checkResource(evenLater2, LDP.DirectContainer, 4L, 0L, 1L).accept(svc.get(resource));
+        assertTrue(svc.get(resource).stream(LDP.PreferContainment)
+            .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment, container, LDP.contains, child))),
+            "Missing contains triple!");
+        checkMember(evenLater2, 1L, 0L, 1L).accept(svc.get(members));
+        assertTrue(svc.get(members).stream(LDP.PreferMembership)
+            .anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership, members, DC.relation, child))),
+            "Missing membership triple!");
+        checkRoot(evenLater, 2L).accept(svc.get(root));
+        checkPredates(evenLater2).accept(svc.get(root));
     }
 
     @Test
@@ -658,14 +640,15 @@ class TriplestoreResourceServiceTest {
 
         final Instant later = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(resource).interactionModel(LDP.DirectContainer).container(root)
-                    .membershipResource(members).memberRelation(DC.relation).build(), dataset).toCompletableFuture(),
-                      svc.touch(root).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(resource).interactionModel(LDP.DirectContainer).container(root)
+                    .membershipResource(members).memberRelation(DC.relation).build(), dataset);
+            svc.touch(root);
+        },
+                            "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(resource).thenAccept(checkResource(later, LDP.DirectContainer, 4L, 1L, 0L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture()).join();
+        checkResource(later, LDP.DirectContainer, 4L, 1L, 0L).accept(svc.get(resource));
+        checkRoot(later, 1L).accept(svc.get(root));
 
         dataset.clear();
         dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
@@ -678,17 +661,18 @@ class TriplestoreResourceServiceTest {
 
         final Instant later2 = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(resource2).interactionModel(LDP.DirectContainer).container(root)
-                        .membershipResource(members).memberRelation(DC.subject).build(), dataset).toCompletableFuture(),
-                      svc.touch(root).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(resource2).interactionModel(LDP.DirectContainer).container(root)
+                    .membershipResource(members).memberRelation(DC.subject).build(), dataset);
+            svc.touch(root);
+        },
+                                "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(resource2).thenAccept(res ->
-                assertAll("Check resource",
-                    () -> checkResource(res, resource2, LDP.DirectContainer, later2),
-                    () -> checkResourceStream(res, 6L, 0L, 1L, 0L, 0L))).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later2, 2L)).toCompletableFuture()).join();
+        final var res = svc.get(resource2);
+        assertAll("Check resource",
+            () -> checkResource(res, resource2, LDP.DirectContainer, later2),
+            () -> checkResourceStream(res, 6L, 0L, 1L, 0L, 0L));
+        checkRoot(later2, 2L).accept(svc.get(root));
 
         // Now add a membership resource
         dataset.clear();
@@ -698,20 +682,22 @@ class TriplestoreResourceServiceTest {
 
         final Instant later3 = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(members).interactionModel(LDP.RDFSource).container(root).build(), dataset)
-                        .toCompletableFuture(),
-                      svc.touch(root).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(members).interactionModel(LDP.RDFSource).container(root).build(),
+                    dataset);
+            svc.touch(root);
+        }, "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(members).thenAccept(checkMember(later3, 2L, 1L, 0L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(res -> assertAll("Check resource",
-                    () -> checkResource(later, LDP.DirectContainer, 4L, 1L, 0L).accept(res),
-                    () -> checkPredates(later3).accept(res))).toCompletableFuture(),
-            svc.get(resource2).thenAccept(res -> assertAll("Check second resource",
-                    () -> checkPredates(later3).accept(res),
-                    () -> checkResourceStream(res, 6L, 0L, 1L, 0L, 0L))).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later3, 3L)).toCompletableFuture()).join();
+        checkMember(later3, 2L, 1L, 0L).accept(svc.get(members));
+        final var res2 = svc.get(resource);
+        assertAll("Check resource",
+            () -> checkResource(later, LDP.DirectContainer, 4L, 1L, 0L).accept(res2),
+            () -> checkPredates(later3).accept(res2));
+        final var res3 = svc.get(resource2);
+        assertAll("Check second resource",
+            () -> checkPredates(later3).accept(res3),
+            () -> checkResourceStream(res3, 6L, 0L, 1L, 0L, 0L));
+        checkRoot(later3, 3L).accept(svc.get(root));
 
         // Now add the child resources to the ldp-dc
         dataset.clear();
@@ -720,31 +706,33 @@ class TriplestoreResourceServiceTest {
 
         final Instant later4 = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource).build(), dataset)
-                        .toCompletableFuture(),
-                      svc.touch(resource).toCompletableFuture(), svc.touch(members).toCompletableFuture()).join(),
+        assertDoesNotThrow(() -> {
+            svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource).build(),
+                    dataset);
+            svc.touch(resource);
+            svc.touch(members);
+        },
                 "Unsuccessful create operation (multiple/primary direct containment)!");
 
         final IRI container = rdf.createIRI(resource.getIRIString() + "/");
 
-        allOf(
-            svc.get(child).thenAccept(checkChild(later4, 1L, 1L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(res -> assertAll("Check resource",
-                    () -> checkResource(later2, LDP.DirectContainer, 4L, 1L, 1L).accept(res),
-                    () -> assertTrue(res.stream(LDP.PreferContainment)
-                                     .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment,
-                                                 container, LDP.contains, child))))))
-                    .toCompletableFuture(),
-            svc.get(members).thenAccept(res -> assertAll("Check member resource",
-                    () -> checkMember(later4, 2L, 1L, 1L).accept(res),
-                    () -> assertTrue(res.stream(LDP.PreferMembership)
-                                     .anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
-                                                 members, DC.relation, child))))))
-                    .toCompletableFuture(),
-            svc.get(root).thenAccept(res -> assertAll("Check root resource",
-                    () -> checkRoot(later3, 3L).accept(res),
-                    () -> checkPredates(later4).accept(res))).toCompletableFuture()).join();
+        checkChild(later4, 1L, 1L).accept(svc.get(child));
+        final var res4 = svc.get(resource);
+        assertAll("Check resource",
+            () -> checkResource(later2, LDP.DirectContainer, 4L, 1L, 1L).accept(res4),
+            () -> assertTrue(res4.stream(LDP.PreferContainment)
+                             .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment,
+                                         container, LDP.contains, child)))));
+        final var res5 = svc.get(members);
+        assertAll("Check member resource",
+            () -> checkMember(later4, 2L, 1L, 1L).accept(res5),
+            () -> assertTrue(res5.stream(LDP.PreferMembership)
+                             .anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
+                                         members, DC.relation, child)))));
+        final var res6 = svc.get(root);
+        assertAll("Check root resource",
+            () -> checkRoot(later3, 3L).accept(res6),
+            () -> checkPredates(later4).accept(res6));
 
         // Now add a child resources to the other ldp-dc
         dataset.clear();
@@ -754,30 +742,35 @@ class TriplestoreResourceServiceTest {
         final Instant later5 = meanwhile();
         final IRI container2 = rdf.createIRI(resource2.getIRIString() + "/");
 
-        assertDoesNotThrow(() -> allOf(svc.create(builder(child2).interactionModel(LDP.RDFSource).container(resource2)
-                        .build(), dataset).toCompletableFuture(),
-                      svc.touch(members).toCompletableFuture(), svc.touch(resource2).toCompletableFuture()).join(),
+        assertDoesNotThrow(() -> {
+            svc.create(builder(child2).interactionModel(LDP.RDFSource).container(resource2)
+                    .build(), dataset);
+            svc.touch(members);
+            svc.touch(resource2);
+        },
                 "Unsuccessful create operation (Multiple/secondary direct containment)!");
 
-        allOf(
-            svc.get(child2).thenAccept(res -> assertAll("Check resource",
-                    () -> checkResource(res, child2, LDP.RDFSource, later5),
-                    () -> checkResourceStream(res, 1L, 0L, 1L, 0L, 0L))).toCompletableFuture(),
-            svc.get(resource2).thenAccept(res -> assertAll("Check resource",
-                    () -> checkResource(res, resource2, LDP.DirectContainer, later5),
-                    () -> checkResourceStream(res, 6L, 0L, 1L, 0L, 1L),
-                    () -> assertTrue(res.stream(LDP.PreferContainment)
-                                     .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment,
-                                                 container2, LDP.contains, child2))), "Missing contains triple!")))
-                .toCompletableFuture(),
-            svc.get(members).thenAccept(res -> assertAll("Check member resource",
-                    () -> checkMember(later5, 2L, 1L, 2L).accept(res),
-                    () -> assertTrue(res.stream(LDP.PreferMembership)
-                                     .anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
-                                                 members, DC.subject, child2)))))).toCompletableFuture(),
-            svc.get(root).thenAccept(res -> assertAll("Check root resource",
-                    () -> checkRoot(later3, 3L).accept(res),
-                    () -> checkPredates(later5).accept(res))).toCompletableFuture()).join();
+        final var res7 = svc.get(child2);
+        assertAll("Check resource",
+            () -> checkResource(res7, child2, LDP.RDFSource, later5),
+            () -> checkResourceStream(res7, 1L, 0L, 1L, 0L, 0L));
+        final var res8 = svc.get(resource2);
+        assertAll("Check resource",
+            () -> checkResource(res8, resource2, LDP.DirectContainer, later5),
+            () -> checkResourceStream(res8, 6L, 0L, 1L, 0L, 1L),
+            () -> assertTrue(res8.stream(LDP.PreferContainment)
+                             .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment,
+                                         container2, LDP.contains, child2))), "Missing contains triple!"));
+        final var res9 = svc.get(members);
+        assertAll("Check member resource",
+            () -> checkMember(later5, 2L, 1L, 2L).accept(res9),
+            () -> assertTrue(res9.stream(LDP.PreferMembership)
+                             .anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
+                                         members, DC.subject, child2)))));
+        final var res10 = svc.get(root);
+        assertAll("Check root resource",
+            () -> checkRoot(later3, 3L).accept(res10),
+            () -> checkPredates(later5).accept(res10));
     }
 
     @Test
@@ -799,15 +792,15 @@ class TriplestoreResourceServiceTest {
 
         final Instant later = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(resource).interactionModel(LDP.DirectContainer).container(root)
-                        .membershipResource(members).memberOfRelation(DC.relation).build(), dataset)
-                        .toCompletableFuture(),
-                      svc.touch(root).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(resource).interactionModel(LDP.DirectContainer).container(root)
+                    .membershipResource(members).memberOfRelation(DC.relation).build(),
+                    dataset);
+            svc.touch(root);
+        }, "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(resource).thenAccept(checkResource(later, LDP.DirectContainer, 5L, 1L, 0L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture()).join();
+        checkResource(later, LDP.DirectContainer, 5L, 1L, 0L).accept(svc.get(resource));
+        checkRoot(later, 1L).accept(svc.get(root));
 
         dataset.clear();
         dataset.add(Trellis.PreferUserManaged, resource2, DC.title, rdf.createLiteral("Second LDP-DC"));
@@ -817,17 +810,18 @@ class TriplestoreResourceServiceTest {
 
         final Instant evenLater = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(resource2).interactionModel(LDP.DirectContainer).container(root)
-                        .membershipResource(members).memberOfRelation(DC.subject).build(), dataset)
-                        .toCompletableFuture(),
-                      svc.touch(root).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(resource2).interactionModel(LDP.DirectContainer).container(root)
+                    .membershipResource(members).memberOfRelation(DC.subject).build(), dataset);
+            svc.touch(root);
+        },
+                                "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(resource2).thenAccept(res -> assertAll("Check resource",
-                    () -> checkResource(res, resource2, LDP.DirectContainer, evenLater),
-                    () -> checkResourceStream(res, 3L, 0L, 1L, 0L, 0L))).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(evenLater, 2L)).toCompletableFuture()).join();
+        final var res = svc.get(resource2);
+        assertAll("Check resource",
+            () -> checkResource(res, resource2, LDP.DirectContainer, evenLater),
+            () -> checkResourceStream(res, 3L, 0L, 1L, 0L, 0L));
+        checkRoot(evenLater, 2L).accept(svc.get(root));
 
         // Now add a membership resource
         dataset.clear();
@@ -836,20 +830,21 @@ class TriplestoreResourceServiceTest {
 
         final Instant evenLater2 = meanwhile();
 
-        assertDoesNotThrow(() -> allOf(
-                svc.create(builder(members).interactionModel(LDP.RDFSource).container(root).build(), dataset)
-                    .toCompletableFuture(),
-                svc.touch(root).toCompletableFuture()).join(), "Unsuccessful membership resource create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(members).interactionModel(LDP.RDFSource).container(root).build(), dataset);
+            svc.touch(root);
+        }, "Unsuccessful membership resource create operation!");
 
-        allOf(
-            svc.get(members).thenAccept(checkMember(evenLater2, 1L, 1L, 0L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(res -> assertAll("Check resource",
-                    () -> checkResource(later, LDP.DirectContainer, 5L, 1L, 0L).accept(res),
-                    () -> checkPredates(evenLater2).accept(res))).toCompletableFuture(),
-            svc.get(resource2).thenAccept(res -> assertAll("Check second resource",
-                    () -> checkPredates(evenLater2).accept(res),
-                    () -> checkResourceStream(res, 3L, 0L, 1L, 0L, 0L))).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(evenLater2, 3L)).toCompletableFuture()).join();
+        checkMember(evenLater2, 1L, 1L, 0L).accept(svc.get(members));
+        final var res2 = svc.get(resource);
+        assertAll("Check resource",
+            () -> checkResource(later, LDP.DirectContainer, 5L, 1L, 0L).accept(res2),
+            () -> checkPredates(evenLater2).accept(res2));
+        final var res3 = svc.get(resource2);
+        assertAll("Check second resource",
+            () -> checkPredates(evenLater2).accept(res3),
+            () -> checkResourceStream(res3, 3L, 0L, 1L, 0L, 0L));
+        checkRoot(evenLater2, 3L).accept(svc.get(root));
 
         // Now add the child resources to the ldp-dc
         dataset.clear();
@@ -858,27 +853,30 @@ class TriplestoreResourceServiceTest {
 
         final Instant evenLater3 = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource).build(), dataset)
-                        .toCompletableFuture(),
-                      svc.touch(resource).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource).build(),
+                    dataset);
+            svc.touch(resource);
+        }, "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(child).thenAccept(res -> assertAll("Check resource",
-                    () -> checkResource(res, child, LDP.RDFSource, evenLater3),
-                    () -> checkResourceStream(res, 1L, 0L, 1L, 1L, 0L))).toCompletableFuture(),
-            svc.get(resource).thenAccept(res -> assertAll("Check resource",
-                    () -> checkResource(evenLater3, LDP.DirectContainer, 5L, 1L, 1L).accept(res),
-                    () -> assertTrue(res.stream(LDP.PreferContainment)
-                                     .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment,
-                                                 container, LDP.contains, child))), "Missing contains triple!")))
-                .toCompletableFuture(),
-            svc.get(members).thenAccept(res -> assertAll("Check member resource",
-                    () -> checkMember(evenLater2, 1L, 1L, 0L).accept(res),
-                    () -> checkPredates(evenLater3).accept(res))).toCompletableFuture(),
-            svc.get(root).thenAccept(res -> assertAll("Check root resource",
-                    () -> checkRoot(evenLater2, 3L).accept(res),
-                    () -> checkPredates(evenLater3).accept(res))).toCompletableFuture()).join();
+        final var res4 = svc.get(child);
+        assertAll("Check resource",
+            () -> checkResource(res4, child, LDP.RDFSource, evenLater3),
+            () -> checkResourceStream(res4, 1L, 0L, 1L, 1L, 0L));
+        final var res5 = svc.get(resource);
+        assertAll("Check resource",
+            () -> checkResource(evenLater3, LDP.DirectContainer, 5L, 1L, 1L).accept(res5),
+            () -> assertTrue(res5.stream(LDP.PreferContainment)
+                             .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment,
+                                         container, LDP.contains, child))), "Missing contains triple!"));
+        final var res6 = svc.get(members);
+        assertAll("Check member resource",
+            () -> checkMember(evenLater2, 1L, 1L, 0L).accept(res6),
+            () -> checkPredates(evenLater3).accept(res6));
+        final var res7 = svc.get(root);
+        assertAll("Check root resource",
+            () -> checkRoot(evenLater2, 3L).accept(res7),
+            () -> checkPredates(evenLater3).accept(res7));
 
         // Now add a child resources to the other ldp-dc
         dataset.clear();
@@ -887,28 +885,31 @@ class TriplestoreResourceServiceTest {
 
         final Instant evenLater4 = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(child2).interactionModel(LDP.RDFSource).container(resource2).build(), dataset)
-                        .toCompletableFuture(),
-                      svc.touch(resource2).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(child2).interactionModel(LDP.RDFSource).container(resource2).build(),
+                    dataset);
+            svc.touch(resource2);
+        }, "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(child2).thenAccept(res -> assertAll("Check child resource",
-                    () -> checkResource(res, child2, LDP.RDFSource, evenLater4),
-                    () -> checkResourceStream(res, 1L, 0L, 1L, 1L, 0L))).toCompletableFuture(),
-            svc.get(resource2).thenAccept(res -> assertAll("Check resource",
-                    () -> checkResource(res, resource2, LDP.DirectContainer, evenLater4),
-                    () -> checkResourceStream(res, 3L, 0L, 1L, 0L, 1L),
-                    () -> assertTrue(res.stream(LDP.PreferContainment)
-                                     .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment,
-                                                 container2, LDP.contains, child2))), "Missing contains triple!")))
-                .toCompletableFuture(),
-            svc.get(members).thenAccept(res -> assertAll("Check member resource",
-                    () -> checkMember(evenLater2, 1L, 1L, 0L).accept(res),
-                    () -> checkPredates(evenLater4).accept(res))).toCompletableFuture(),
-            svc.get(root).thenAccept(res -> assertAll("Check root resource",
-                    () -> checkRoot(evenLater2, 3L).accept(res),
-                    () -> checkPredates(evenLater4).accept(res))).toCompletableFuture()).join();
+        final var res8 = svc.get(child2);
+        assertAll("Check child resource",
+            () -> checkResource(res8, child2, LDP.RDFSource, evenLater4),
+            () -> checkResourceStream(res8, 1L, 0L, 1L, 1L, 0L));
+        final var res9 = svc.get(resource2);
+        assertAll("Check resource",
+            () -> checkResource(res9, resource2, LDP.DirectContainer, evenLater4),
+            () -> checkResourceStream(res9, 3L, 0L, 1L, 0L, 1L),
+            () -> assertTrue(res9.stream(LDP.PreferContainment)
+                             .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment,
+                                         container2, LDP.contains, child2))), "Missing contains triple!"));
+        final var res10 = svc.get(members);
+        assertAll("Check member resource",
+            () -> checkMember(evenLater2, 1L, 1L, 0L).accept(res10),
+            () -> checkPredates(evenLater4).accept(res10));
+        final var res11 = svc.get(root);
+        assertAll("Check root resource",
+            () -> checkRoot(evenLater2, 3L).accept(res11),
+            () -> checkPredates(evenLater4).accept(res11));
     }
 
     @Test
@@ -935,14 +936,16 @@ class TriplestoreResourceServiceTest {
 
         final Instant later = meanwhile();
 
-        assertDoesNotThrow(() -> allOf(svc.create(builder(resource).interactionModel(LDP.IndirectContainer)
-                .container(root).memberRelation(RDFS.label).membershipResource(members)
-                .insertedContentRelation(SKOS.prefLabel).build(), dataset).toCompletableFuture(),
-            svc.touch(root).toCompletableFuture()).join(), "Unsuccessful create operation (indirect containment)!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(resource).interactionModel(LDP.IndirectContainer)
+                    .container(root).memberRelation(RDFS.label).membershipResource(members)
+                    .insertedContentRelation(SKOS.prefLabel).build(), dataset);
+            svc.touch(root);
+        },
+                        "Unsuccessful create operation (indirect containment)!");
 
-        allOf(svc.get(resource).thenAccept(checkResource(later, LDP.IndirectContainer, 7L, 4L, 0L))
-                .toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture()).join();
+        checkResource(later, LDP.IndirectContainer, 7L, 4L, 0L).accept(svc.get(resource));
+        checkRoot(later, 1L).accept(svc.get(root));
 
         // Now add a membership resource
         final BlankNode bnode1 = rdf.createBlankNode();
@@ -955,17 +958,19 @@ class TriplestoreResourceServiceTest {
 
         final Instant evenLater = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(members).interactionModel(LDP.RDFSource).container(root).build(), dataset)
-                        .toCompletableFuture(), svc.touch(root).toCompletableFuture()).join(),
+        assertDoesNotThrow(() -> {
+            svc.create(builder(members).interactionModel(LDP.RDFSource).container(root).build(),
+                    dataset);
+            svc.touch(root);
+        },
                 "Unsuccessful create operation (indirect containment)!");
 
-        allOf(
-            svc.get(members).thenAccept(checkMember(evenLater, 1L, 4L, 0L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(res -> assertAll("Check resource",
-                    () -> checkResource(later, LDP.IndirectContainer, 7L, 4L, 0L).accept(res),
-                    () -> checkPredates(evenLater).accept(res))).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(evenLater, 2L)).toCompletableFuture()).join();
+        checkMember(evenLater, 1L, 4L, 0L).accept(svc.get(members));
+        final var res = svc.get(resource);
+        assertAll("Check resource",
+            () -> checkResource(later, LDP.IndirectContainer, 7L, 4L, 0L).accept(res),
+            () -> checkPredates(evenLater).accept(res));
+        checkRoot(evenLater, 2L).accept(svc.get(root));
 
         // Now add the child resources to the ldp-dc
         final BlankNode bnode2 = rdf.createBlankNode();
@@ -978,29 +983,31 @@ class TriplestoreResourceServiceTest {
 
         final Instant evenLater2 = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource).build(), dataset)
-                        .toCompletableFuture(),
-                      svc.touch(members).toCompletableFuture(), svc.touch(resource).toCompletableFuture()).join(),
+        assertDoesNotThrow(() -> {
+            svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource).build(),
+                    dataset);
+            svc.touch(members);
+            svc.touch(resource);
+        },
                 "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(child).thenAccept(checkChild(evenLater2, 1L, 3L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(res -> assertAll("Check resource",
-                    () -> checkResource(evenLater2, LDP.IndirectContainer, 7L, 4L, 1L).accept(res),
-                    () -> assertTrue(res.stream(LDP.PreferContainment)
-                                     .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment,
-                                                 container, LDP.contains, child))), "Missing contains triple!")))
-                .toCompletableFuture(),
-            svc.get(members).thenAccept(res -> assertAll("Check member resource",
-                    () -> checkMember(evenLater2, 1L, 4L, 1L).accept(res),
-                    () -> assertTrue(res.stream(LDP.PreferMembership)
-                                     .anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
-                                                 members, RDFS.label, label))), "Missing member triple!")))
-                .toCompletableFuture(),
-            svc.get(root).thenAccept(res -> assertAll("Check root resource",
-                    () -> checkRoot(evenLater, 2L).accept(res),
-                    () -> checkPredates(evenLater2).accept(res))).toCompletableFuture()).join();
+        checkChild(evenLater2, 1L, 3L).accept(svc.get(child));
+        final var res2 = svc.get(resource);
+        assertAll("Check resource",
+            () -> checkResource(evenLater2, LDP.IndirectContainer, 7L, 4L, 1L).accept(res2),
+            () -> assertTrue(res2.stream(LDP.PreferContainment)
+                             .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment,
+                                         container, LDP.contains, child))), "Missing contains triple!"));
+        final var res3 = svc.get(members);
+        assertAll("Check member resource",
+            () -> checkMember(evenLater2, 1L, 4L, 1L).accept(res3),
+            () -> assertTrue(res3.stream(LDP.PreferMembership)
+                             .anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
+                                         members, RDFS.label, label))), "Missing member triple!"));
+        final var res4 = svc.get(root);
+        assertAll("Check root resource",
+            () -> checkRoot(evenLater, 2L).accept(res4),
+            () -> checkPredates(evenLater2).accept(res4));
     }
 
     @Test
@@ -1022,15 +1029,16 @@ class TriplestoreResourceServiceTest {
 
         final Instant later = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(resource).interactionModel(LDP.IndirectContainer).container(root)
-                        .membershipResource(members).memberRelation(RDFS.label)
-                        .insertedContentRelation(LDP.MemberSubject).build(), dataset).toCompletableFuture(),
-                      svc.touch(root).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(resource).interactionModel(LDP.IndirectContainer).container(root)
+                    .membershipResource(members).memberRelation(RDFS.label)
+                    .insertedContentRelation(LDP.MemberSubject).build(), dataset);
+            svc.touch(root);
+        },
+                                "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(resource).thenAccept(checkResource(later, LDP.IndirectContainer, 5L, 1L, 0L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture()).join();
+        checkResource(later, LDP.IndirectContainer, 5L, 1L, 0L).accept(svc.get(resource));
+        checkRoot(later, 1L).accept(svc.get(root));
 
         // Now add a membership resource
         final BlankNode bnode = rdf.createBlankNode();
@@ -1041,16 +1049,16 @@ class TriplestoreResourceServiceTest {
 
         final Instant evenLater = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(members).interactionModel(LDP.RDFSource).container(root).build(), dataset)
-                        .toCompletableFuture(),
-                      svc.touch(root).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(members).interactionModel(LDP.RDFSource).container(root).build(),
+                    dataset);
+            svc.touch(root);
+        }, "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(resource).thenAccept(checkResource(later, LDP.IndirectContainer, 5L, 1L, 0L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(checkPredates(evenLater)).toCompletableFuture(),
-            svc.get(members).thenAccept(checkMember(evenLater, 1L, 2L, 0L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(evenLater, 2L)).toCompletableFuture()).join();
+        checkResource(later, LDP.IndirectContainer, 5L, 1L, 0L).accept(svc.get(resource));
+        checkPredates(evenLater).accept(svc.get(resource));
+        checkMember(evenLater, 1L, 2L, 0L).accept(svc.get(members));
+        checkRoot(evenLater, 2L).accept(svc.get(root));
 
         // Now add the child resources to the ldp-dc
         final Literal label = rdf.createLiteral("label1");
@@ -1060,25 +1068,25 @@ class TriplestoreResourceServiceTest {
 
         final Instant evenLater2 = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource).build(), dataset)
-                        .toCompletableFuture(),
-                      svc.touch(members).toCompletableFuture(), svc.touch(resource).toCompletableFuture()).join(),
+        assertDoesNotThrow(() -> {
+            svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource).build(),
+                    dataset);
+            svc.touch(members);
+            svc.touch(resource);
+        },
                 "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(child).thenAccept(checkChild(evenLater2, 1L, 1L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(checkResource(evenLater2, LDP.IndirectContainer, 5L, 1L, 1L))
-                .toCompletableFuture(),
-            svc.get(resource).thenAccept(res -> assertTrue(res.stream(LDP.PreferContainment)
-                    .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment, container, LDP.contains, child))),
-                    "Missing contains triple!")).toCompletableFuture(),
-            svc.get(members).thenAccept(checkMember(evenLater2, 1L, 2L, 1L)).toCompletableFuture(),
-            svc.get(members).thenAccept(res -> assertTrue(res.stream(LDP.PreferMembership)
-                    .anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership, members, RDFS.label, child))),
-                    "Missing membership triple!")).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(evenLater, 2L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkPredates(evenLater2)).toCompletableFuture()).join();
+        checkChild(evenLater2, 1L, 1L).accept(svc.get(child));
+        checkResource(evenLater2, LDP.IndirectContainer, 5L, 1L, 1L).accept(svc.get(resource));
+        assertTrue(svc.get(resource).stream(LDP.PreferContainment)
+            .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment, container, LDP.contains, child))),
+            "Missing contains triple!");
+        checkMember(evenLater2, 1L, 2L, 1L).accept(svc.get(members));
+        assertTrue(svc.get(members).stream(LDP.PreferMembership)
+            .anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership, members, RDFS.label, child))),
+            "Missing membership triple!");
+        checkRoot(evenLater, 2L).accept(svc.get(root));
+        checkPredates(evenLater2).accept(svc.get(root));
     }
 
     @Test
@@ -1100,16 +1108,16 @@ class TriplestoreResourceServiceTest {
 
         final Instant later = meanwhile();
 
-        assertDoesNotThrow(() -> allOf(
-                svc.create(builder(resource).interactionModel(LDP.IndirectContainer).container(root)
+        assertDoesNotThrow(() -> {
+            svc.create(builder(resource).interactionModel(LDP.IndirectContainer).container(root)
                     .membershipResource(members).memberRelation(RDFS.label)
-                    .insertedContentRelation(SKOS.prefLabel).build(), dataset).toCompletableFuture(),
-                svc.touch(root).toCompletableFuture()).join(),
+                    .insertedContentRelation(SKOS.prefLabel).build(), dataset);
+            svc.touch(root);
+        },
                 "Unsuccessful create operation (multiple indirect containment)!");
 
-        allOf(
-            svc.get(resource).thenAccept(checkResource(later, LDP.IndirectContainer, 4L, 2L, 0L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture()).join();
+        checkResource(later, LDP.IndirectContainer, 4L, 2L, 0L).accept(svc.get(resource));
+        checkRoot(later, 1L).accept(svc.get(root));
 
         // Now add a membership resource
         dataset.clear();
@@ -1121,16 +1129,16 @@ class TriplestoreResourceServiceTest {
 
         final Instant evenLater = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(members).interactionModel(LDP.RDFSource).container(root).build(), dataset)
-                        .toCompletableFuture(),
-                      svc.touch(root).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(members).interactionModel(LDP.RDFSource).container(root).build(),
+                    dataset);
+            svc.touch(root);
+        }, "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(members).thenAccept(checkMember(evenLater, 1L, 3L, 0L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(checkResource(later, LDP.IndirectContainer, 4L, 2L, 0L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(checkPredates(evenLater)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(evenLater, 2L)).toCompletableFuture()).join();
+        checkMember(evenLater, 1L, 3L, 0L).accept(svc.get(members));
+        checkResource(later, LDP.IndirectContainer, 4L, 2L, 0L).accept(svc.get(resource));
+        checkPredates(evenLater).accept(svc.get(resource));
+        checkRoot(evenLater, 2L).accept(svc.get(root));
 
         // Now add the child resources to the ldp-dc
         final Literal label1 = rdf.createLiteral("Label", "en");
@@ -1142,28 +1150,27 @@ class TriplestoreResourceServiceTest {
 
         final Instant evenLater2 = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource).build(), dataset)
-                        .toCompletableFuture(),
-                      svc.touch(members).toCompletableFuture(), svc.touch(resource).toCompletableFuture()).join(),
+        assertDoesNotThrow(() -> {
+            svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource).build(),
+                    dataset);
+            svc.touch(members);
+            svc.touch(resource);
+        },
                 "Unsuccessful create operation (indirect container child)!");
 
-        allOf(
-            svc.get(child).thenAccept(checkChild(evenLater2, 2L, 1L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(checkResource(evenLater2, LDP.IndirectContainer, 4L, 2L, 1L))
-                    .toCompletableFuture(),
-            svc.get(resource).thenAccept(res -> assertTrue(res.stream(LDP.PreferContainment)
-                    .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment, container, LDP.contains, child))),
-                    "Missing contains triple!")).toCompletableFuture(),
-            svc.get(members).thenAccept(checkMember(evenLater2, 1L, 3L, 2L)).toCompletableFuture(),
-            svc.get(members).thenAccept(res -> {
-                assertTrue(res.stream(LDP.PreferMembership).anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
-                                    members, RDFS.label, label2))), "Missing member triple (1)!");
-                assertTrue(res.stream(LDP.PreferMembership).anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
-                                    members, RDFS.label, label1))), "Missing member triple (2)!");
-            }).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(evenLater, 2L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkPredates(evenLater2)).toCompletableFuture()).join();
+        checkChild(evenLater2, 2L, 1L).accept(svc.get(child));
+        checkResource(evenLater2, LDP.IndirectContainer, 4L, 2L, 1L).accept(svc.get(resource));
+        assertTrue(svc.get(resource).stream(LDP.PreferContainment)
+            .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment, container, LDP.contains, child))),
+            "Missing contains triple!");
+        checkMember(evenLater2, 1L, 3L, 2L).accept(svc.get(members));
+        final var res = svc.get(members);
+        assertTrue(res.stream(LDP.PreferMembership).anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
+                            members, RDFS.label, label2))), "Missing member triple (1)!");
+        assertTrue(res.stream(LDP.PreferMembership).anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
+                            members, RDFS.label, label1))), "Missing member triple (2)!");
+        checkRoot(evenLater, 2L).accept(svc.get(root));
+        checkPredates(evenLater2).accept(svc.get(root));
     }
 
     @Test
@@ -1188,15 +1195,16 @@ class TriplestoreResourceServiceTest {
 
         final Instant later = meanwhile();
 
-        assertDoesNotThrow(() -> allOf(svc.create(builder(resource).interactionModel(LDP.IndirectContainer)
-                        .container(root).membershipResource(members).memberRelation(RDFS.label)
-                        .insertedContentRelation(SKOS.prefLabel).build(), dataset).toCompletableFuture(),
-                      svc.touch(root).toCompletableFuture()).join(),
+        assertDoesNotThrow(() -> {
+            svc.create(builder(resource).interactionModel(LDP.IndirectContainer)
+                    .container(root).membershipResource(members).memberRelation(RDFS.label)
+                    .insertedContentRelation(SKOS.prefLabel).build(), dataset);
+            svc.touch(root);
+        },
                 "Unsuccessful create operation (multiple indirect containment 2)!");
 
-        allOf(
-            svc.get(resource).thenAccept(checkResource(later, LDP.IndirectContainer, 5L, 3L, 0L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(later, 1L)).toCompletableFuture()).join();
+        checkResource(later, LDP.IndirectContainer, 5L, 3L, 0L).accept(svc.get(resource));
+        checkRoot(later, 1L).accept(svc.get(root));
 
         dataset.clear();
         dataset.add(Trellis.PreferUserManaged, resource2, DC.title, rdf.createLiteral("Second LDP-IC"));
@@ -1207,18 +1215,18 @@ class TriplestoreResourceServiceTest {
 
         final Instant evenLater = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(resource2).interactionModel(LDP.IndirectContainer).container(root)
-                        .membershipResource(members).memberRelation(RDFS.label)
-                        .insertedContentRelation(SKOS.prefLabel).build(), dataset).toCompletableFuture(),
-                      svc.touch(root).toCompletableFuture()).join(), "Unsuccessful create operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(resource2).interactionModel(LDP.IndirectContainer).container(root)
+                    .membershipResource(members).memberRelation(RDFS.label)
+                    .insertedContentRelation(SKOS.prefLabel).build(), dataset);
+            svc.touch(root);
+        },
+                                "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(resource2).thenAccept(res -> {
-                assertAll("Check resource", checkResource(res, resource2, LDP.IndirectContainer, evenLater));
-                assertAll("Check resource stream", checkResourceStream(res, 4L, 0L, 1L, 0L, 0L));
-            }).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(evenLater, 2L)).toCompletableFuture()).join();
+        final var res = svc.get(resource2);
+        assertAll("Check resource", checkResource(res, resource2, LDP.IndirectContainer, evenLater));
+        assertAll("Check resource stream", checkResourceStream(res, 4L, 0L, 1L, 0L, 0L));
+        checkRoot(evenLater, 2L).accept(svc.get(root));
 
         // Now add a membership resource
         dataset.clear();
@@ -1227,19 +1235,18 @@ class TriplestoreResourceServiceTest {
 
         final Instant evenLater2 = meanwhile();
 
-        assertDoesNotThrow(() ->
-            allOf(svc.create(builder(members).interactionModel(LDP.RDFSource).container(root).build(), dataset)
-                    .toCompletableFuture(),
-                  svc.touch(root).toCompletableFuture()).join(), "Unsuccessful member resource creation operation!");
+        assertDoesNotThrow(() -> {
+            svc.create(builder(members).interactionModel(LDP.RDFSource).container(root).build(),
+                    dataset);
+            svc.touch(root);
+        }, "Unsuccessful member resource creation operation!");
 
-        allOf(
-            svc.get(members).thenAccept(checkMember(evenLater2, 1L, 1L, 0L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(checkResource(later, LDP.IndirectContainer, 5L, 3L, 0L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(checkPredates(evenLater2)).toCompletableFuture(),
-            svc.get(resource2).thenAccept(checkPredates(evenLater2)).toCompletableFuture(),
-            svc.get(resource2).thenAccept(res ->
-                assertAll("Check resource stream", checkResourceStream(res, 4L, 0L, 1L, 0L, 0L))).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(evenLater, 3L)).toCompletableFuture()).join();
+        checkMember(evenLater2, 1L, 1L, 0L).accept(svc.get(members));
+        checkResource(later, LDP.IndirectContainer, 5L, 3L, 0L).accept(svc.get(resource));
+        checkPredates(evenLater2).accept(svc.get(resource));
+        checkPredates(evenLater2).accept(svc.get(resource2));
+        assertAll("Check resource stream", checkResourceStream(svc.get(resource2), 4L, 0L, 1L, 0L, 0L));
+        checkRoot(evenLater, 3L).accept(svc.get(root));
 
         // Now add the child resources to the ldp-ic
         final Literal label = rdf.createLiteral("first label");
@@ -1249,25 +1256,25 @@ class TriplestoreResourceServiceTest {
 
         final Instant evenLater3 = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource).build(), dataset)
-                        .toCompletableFuture(),
-                      svc.touch(members).toCompletableFuture(), svc.touch(resource).toCompletableFuture()).join(),
+        assertDoesNotThrow(() -> {
+            svc.create(builder(child).interactionModel(LDP.RDFSource).container(resource).build(),
+                    dataset);
+            svc.touch(members);
+            svc.touch(resource);
+        },
                 "Unsuccessful child creation operation!");
 
-        allOf(
-            svc.get(child).thenAccept(checkChild(evenLater3, 1L, 1L)).toCompletableFuture(),
-            svc.get(resource).thenAccept(checkResource(evenLater3, LDP.IndirectContainer, 5L, 3L, 1L))
-                    .toCompletableFuture(),
-            svc.get(resource).thenAccept(res -> assertTrue(res.stream(LDP.PreferContainment)
-                    .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment, container, LDP.contains, child))),
-                    "Missing contains triple!")).toCompletableFuture(),
-            svc.get(members).thenAccept(checkMember(evenLater3, 1L, 1L, 1L)).toCompletableFuture(),
-            svc.get(members).thenAccept(res -> assertTrue(res.stream(LDP.PreferMembership)
-                    .anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership, members, RDFS.label, label))),
-                    "Missing membership triple!")).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(evenLater, 3L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkPredates(evenLater3)).toCompletableFuture()).join();
+        checkChild(evenLater3, 1L, 1L).accept(svc.get(child));
+        checkResource(evenLater3, LDP.IndirectContainer, 5L, 3L, 1L).accept(svc.get(resource));
+        assertTrue(svc.get(resource).stream(LDP.PreferContainment)
+            .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment, container, LDP.contains, child))),
+            "Missing contains triple!");
+        checkMember(evenLater3, 1L, 1L, 1L).accept(svc.get(members));
+        assertTrue(svc.get(members).stream(LDP.PreferMembership)
+            .anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership, members, RDFS.label, label))),
+            "Missing membership triple!");
+        checkRoot(evenLater, 3L).accept(svc.get(root));
+        checkPredates(evenLater3).accept(svc.get(root));
 
         // Now add the child resources to the ldp-ic
         final Literal label2 = rdf.createLiteral("second label");
@@ -1280,38 +1287,35 @@ class TriplestoreResourceServiceTest {
 
         final Instant evenLater4 = meanwhile();
 
-        assertDoesNotThrow(() ->
-                allOf(svc.create(builder(child2).interactionModel(LDP.RDFSource).container(resource2).build(), dataset)
-                        .toCompletableFuture(),
-                      svc.touch(members).toCompletableFuture(), svc.touch(resource2).toCompletableFuture()).join(),
+        assertDoesNotThrow(() -> {
+            svc.create(builder(child2).interactionModel(LDP.RDFSource).container(resource2).build(),
+                    dataset);
+            svc.touch(members);
+            svc.touch(resource2);
+        },
                 "Unsuccessful create operation!");
 
-        allOf(
-            svc.get(child2).thenAccept(res -> {
-                assertAll("Check resource", checkResource(res, child2, LDP.RDFSource, evenLater4));
-                assertAll("Check resource stream", checkResourceStream(res, 1L, 0L, 3L, 0L, 0L));
-            }).toCompletableFuture(),
-            svc.get(resource).thenAccept(checkResource(evenLater3, LDP.IndirectContainer, 5L, 3L, 1L))
-                .toCompletableFuture(),
-            svc.get(resource).thenAccept(checkPredates(evenLater4)).toCompletableFuture(),
-            svc.get(resource).thenAccept(res -> assertTrue(res.stream(LDP.PreferContainment)
-                .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment, container, LDP.contains, child))),
-                "Missing containment triple!")).toCompletableFuture(),
-            svc.get(resource2).thenAccept(res -> {
-                assertAll("Check resource", checkResource(res, resource2, LDP.IndirectContainer, evenLater4));
-                assertAll("Check resource stream", checkResourceStream(res, 4L, 0L, 1L, 0L, 1L));
-                assertTrue(res.stream(LDP.PreferContainment).anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment,
-                                    container2, LDP.contains, child2))), "Missing containment triple!");
-            }).toCompletableFuture(),
-            svc.get(members).thenAccept(checkMember(evenLater4, 1L, 1L, 2L)).toCompletableFuture(),
-            svc.get(members).thenAccept(res -> {
-                assertTrue(res.stream(LDP.PreferMembership).anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
-                                    members, RDFS.label, label))), "Missing member triple (1)!");
-                assertTrue(res.stream(LDP.PreferMembership).anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
-                                    members, RDFS.label, label2))), "Missing member triple (2)!");
-            }).toCompletableFuture(),
-            svc.get(root).thenAccept(checkRoot(evenLater, 3L)).toCompletableFuture(),
-            svc.get(root).thenAccept(checkPredates(evenLater4)).toCompletableFuture()).join();
+        final var res2 = svc.get(child2);
+        assertAll("Check resource", checkResource(res2, child2, LDP.RDFSource, evenLater4));
+        assertAll("Check resource stream", checkResourceStream(res2, 1L, 0L, 3L, 0L, 0L));
+        checkResource(evenLater3, LDP.IndirectContainer, 5L, 3L, 1L).accept(svc.get(resource));
+        checkPredates(evenLater4).accept(svc.get(resource));
+        assertTrue(svc.get(resource).stream(LDP.PreferContainment)
+            .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment, container, LDP.contains, child))),
+            "Missing containment triple!");
+        final var res3 = svc.get(resource2);
+        assertAll("Check resource", checkResource(res3, resource2, LDP.IndirectContainer, evenLater4));
+        assertAll("Check resource stream", checkResourceStream(res3, 4L, 0L, 1L, 0L, 1L));
+        assertTrue(res3.stream(LDP.PreferContainment).anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment,
+                            container2, LDP.contains, child2))), "Missing containment triple!");
+        checkMember(evenLater4, 1L, 1L, 2L).accept(svc.get(members));
+        final var res4 = svc.get(members);
+        assertTrue(res4.stream(LDP.PreferMembership).anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
+                            members, RDFS.label, label))), "Missing member triple (1)!");
+        assertTrue(res4.stream(LDP.PreferMembership).anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
+                            members, RDFS.label, label2))), "Missing member triple (2)!");
+        checkRoot(evenLater, 3L).accept(svc.get(root));
+        checkPredates(evenLater4).accept(svc.get(root));
     }
 
     @Test

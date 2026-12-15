@@ -19,7 +19,6 @@ import static java.nio.file.Files.copy;
 import static java.nio.file.Files.delete;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static java.util.Objects.requireNonNull;
-import static java.util.concurrent.CompletableFuture.supplyAsync;
 import static org.slf4j.LoggerFactory.getLogger;
 
 import jakarta.annotation.PostConstruct;
@@ -31,7 +30,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URI;
-import java.util.concurrent.CompletionStage;
 import java.util.function.Supplier;
 
 import org.apache.commons.rdf.api.IRI;
@@ -86,37 +84,31 @@ public class FileBinaryService implements BinaryService {
     }
 
     @Override
-    public CompletionStage<Binary> get(final IRI identifier) {
-        return supplyAsync(() -> new FileBinary(getFileFromIdentifier(identifier)));
+    public Binary get(final IRI identifier) {
+        return new FileBinary(getFileFromIdentifier(identifier));
     }
 
     @Override
-    public CompletionStage<Void> purgeContent(final IRI identifier) {
-        return supplyAsync(() -> {
-            try {
-                delete(getFileFromIdentifier(identifier).toPath());
-            } catch (final IOException ex) {
-                LOGGER.warn("File could not deleted {}: {}", identifier, ex.getMessage());
-            }
-            return null;
-        });
+    public void purgeContent(final IRI identifier) {
+        try {
+            delete(getFileFromIdentifier(identifier).toPath());
+        } catch (final IOException ex) {
+            LOGGER.warn("File could not deleted {}: {}", identifier, ex.getMessage());
+        }
     }
 
     @Override
-    public CompletionStage<Void> setContent(final BinaryMetadata metadata, final InputStream stream) {
+    public void setContent(final BinaryMetadata metadata, final InputStream stream) {
         requireNonNull(stream, "InputStream may not be null!");
-        return supplyAsync(() -> {
-            final File file = getFileFromIdentifier(metadata.getIdentifier());
-            LOGGER.debug("Setting binary content for {} at {}", metadata.getIdentifier(), file.getAbsolutePath());
-            try (final InputStream input = stream) {
-                final File parent = file.getParentFile();
-                parent.mkdirs();
-                copy(stream, file.toPath(), REPLACE_EXISTING);
-            } catch (final IOException ex) {
-                throw new UncheckedIOException("Error while setting content for " + metadata.getIdentifier(), ex);
-            }
-            return null;
-        });
+        final File file = getFileFromIdentifier(metadata.getIdentifier());
+        LOGGER.debug("Setting binary content for {} at {}", metadata.getIdentifier(), file.getAbsolutePath());
+        try (final InputStream input = stream) {
+            final File parent = file.getParentFile();
+            parent.mkdirs();
+            copy(stream, file.toPath(), REPLACE_EXISTING);
+        } catch (final IOException ex) {
+            throw new UncheckedIOException("Error while setting content for " + metadata.getIdentifier(), ex);
+        }
     }
 
     @Override

@@ -16,7 +16,6 @@
 package org.trellisldp.jdbc;
 
 import static java.util.Collections.unmodifiableSet;
-import static java.util.concurrent.CompletableFuture.supplyAsync;
 import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Collectors.toSet;
 import static org.apache.jena.commonsrdf.JenaCommonsRDF.fromJena;
@@ -34,7 +33,6 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletionStage;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -124,7 +122,7 @@ public class DBResource implements Resource {
      * @param includeLdpType whether to include the LDP type in the RDF body
      * @return a Resource, if one exists
      */
-    public static CompletionStage<Resource> findResource(final DataSource ds, final IRI identifier,
+    public static Resource findResource(final DataSource ds, final IRI identifier,
             final Map<String, IRI> extensions, final boolean includeLdpType) {
         return findResource(Jdbi.create(ds), identifier, extensions, includeLdpType);
     }
@@ -137,7 +135,7 @@ public class DBResource implements Resource {
      * @param includeLdpType whether to include the LDP type in the RDF body
      * @return a Resource, if one exists
      */
-    public static CompletionStage<Resource> findResource(final Jdbi jdbi, final IRI identifier,
+    public static Resource findResource(final Jdbi jdbi, final IRI identifier,
             final Map<String, IRI> extensions, final boolean includeLdpType) {
         return findResource(jdbi, identifier, extensions, includeLdpType, true, true);
     }
@@ -152,20 +150,18 @@ public class DBResource implements Resource {
      * @param supportIndirectContainment whether to support indirect containment
      * @return a Resource, if one exists
      */
-    public static CompletionStage<Resource> findResource(final Jdbi jdbi, final IRI identifier,
+    public static Resource findResource(final Jdbi jdbi, final IRI identifier,
             final Map<String, IRI> extensions, final boolean includeLdpType, final boolean supportDirectContainment,
             final boolean supportIndirectContainment) {
-        return supplyAsync(() -> {
-            final DBResource res = new DBResource(jdbi, identifier, extensions, includeLdpType,
-                    supportDirectContainment, supportIndirectContainment);
-            if (!res.fetchData()) {
-                return MISSING_RESOURCE;
-            }
-            if (res.isDeleted()) {
-                return DELETED_RESOURCE;
-            }
-            return res;
-        });
+        final DBResource res = new DBResource(jdbi, identifier, extensions, includeLdpType,
+                supportDirectContainment, supportIndirectContainment);
+        if (!res.fetchData()) {
+            return MISSING_RESOURCE;
+        }
+        if (res.isDeleted()) {
+            return DELETED_RESOURCE;
+        }
+        return res;
     }
 
     /**

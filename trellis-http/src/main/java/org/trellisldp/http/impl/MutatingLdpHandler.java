@@ -15,8 +15,6 @@
  */
 package org.trellisldp.http.impl;
 
-import static java.util.concurrent.CompletableFuture.allOf;
-import static java.util.concurrent.CompletableFuture.completedFuture;
 import static java.util.function.Predicate.isEqual;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toSet;
@@ -35,7 +33,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CompletionStage;
 import java.util.stream.Stream;
 
 import org.apache.commons.rdf.api.Dataset;
@@ -132,18 +129,17 @@ class MutatingLdpHandler extends BaseLdpHandler {
      * Update the memento resource.
      *
      * @param builder the Trellis response builder
-     * @return a response builder promise
+     * @return the response builder
      */
-    public CompletionStage<ResponseBuilder> updateMemento(final ResponseBuilder builder) {
+    public ResponseBuilder updateMemento(final ResponseBuilder builder) {
         if (versioningEnabled) {
-            return getServices().getMementoService().put(getServices().getResourceService(), getInternalId())
-                .exceptionally(ex -> {
-                        LOGGER.warn("Unable to store memento for {}: {}", getInternalId(), ex.getMessage());
-                        return null;
-                    })
-                .thenApply(stage -> builder);
+            try {
+                getServices().getMementoService().put(getServices().getResourceService(), getInternalId());
+            } catch (final RuntimeException ex) {
+                LOGGER.warn("Unable to store memento for {}: {}", getInternalId(), ex.getMessage());
+            }
         }
-        return completedFuture(builder);
+        return builder;
     }
 
     /**
@@ -193,9 +189,8 @@ class MutatingLdpHandler extends BaseLdpHandler {
      * @param activityType the activity type
      * @param resourceType the resource type
      * @param revision the resource revision
-     * @return the next completion stage
      */
-    protected CompletionStage<Void> emitNotification(final IRI identifier, final IRI activityType,
+    protected void emitNotification(final IRI identifier, final IRI activityType,
             final IRI resourceType, final String revision) {
         // Always notify about updates for the resource in question
         final IRI notificationResourceType = getExtensionGraphName() != null ? LDP.RDFSource : resourceType;
@@ -209,7 +204,7 @@ class MutatingLdpHandler extends BaseLdpHandler {
             // If this was an update and the parent is an ldp:IndirectContainer,
             // notify about the member resource (if it exists)
             if (AS.Update.equals(activityType) && LDP.IndirectContainer.equals(getParentModel())) {
-                return emitMembershipUpdateNotification();
+                emitMembershipUpdateNotification();
             // If this was a creation or deletion, and the parent is some form of container,
             // notify about the parent resource, too
             } else if (AS.Create.equals(activityType) || AS.Delete.equals(activityType)) {
@@ -220,18 +215,16 @@ class MutatingLdpHandler extends BaseLdpHandler {
                                     getSession().getAgent(), List.of(PROV.Activity, AS.Update),
                                     ldpResourceTypes(model).collect(toList()),
                                     generateEtag(parent.getRevision()).getValue()));
+                    getServices().getResourceService().touch(id);
                     // If the parent's membership resource is different than the parent itself,
                     // notify about that membership resource, too (if it exists)
                     if (!parent.getMembershipResource().map(TrellisUtils::normalizeIdentifier).filter(isEqual(id))
                             .isPresent()) {
-                        return allOf(getServices().getResourceService().touch(id).toCompletableFuture(),
-                                emitMembershipUpdateNotification().toCompletableFuture());
+                        emitMembershipUpdateNotification();
                     }
-                    return getServices().getResourceService().touch(id);
                 }
             }
         }
-        return completedFuture(null);
     }
 
     /**
@@ -249,11 +242,10 @@ class MutatingLdpHandler extends BaseLdpHandler {
         }
     }
 
-    protected CompletionStage<Void> persistBinaryContent(final BinaryMetadata metadata) {
+    protected void persistBinaryContent(final BinaryMetadata metadata) {
         if (metadata != null) {
-            return getServices().getBinaryService().setContent(metadata, entity);
+            getServices().getBinaryService().setContent(metadata, entity);
         }
-        return completedFuture(null);
     }
 
     protected Metadata.Builder metadataBuilder(final IRI identifier, final IRI ixnModel, final Dataset mutable) {
@@ -278,29 +270,25 @@ class MutatingLdpHandler extends BaseLdpHandler {
         return builder;
     }
 
-    protected CompletionStage<Void> createOrReplace(final Metadata metadata, final Dataset mutable,
-            final Dataset immutable) {
+    protected void createOrReplace(final Metadata metadata, final Dataset mutable, final Dataset immutable) {
         if (getResource() == null) {
             LOGGER.debug("Creating new resource {}", metadata.getIdentifier());
-            return handleResourceCreation(metadata, mutable, immutable);
+            handleResourceCreation(metadata, mutable, immutable);
         } else {
             LOGGER.debug("Replacing old resource {}", metadata.getIdentifier());
-            return handleResourceReplacement(metadata, mutable, immutable);
+            handleResourceReplacement(metadata, mutable, immutable);
         }
     }
 
-    protected CompletionStage<Void> handleResourceCreation(final Metadata metadata, final Dataset mutable,
-            final Dataset immutable) {
-        return allOf(
-            getServices().getResourceService().create(metadata, mutable).toCompletableFuture(),
-            getServices().getResourceService().add(metadata.getIdentifier(), immutable).toCompletableFuture());
+    protected void handleResourceCreation(final Metadata metadata, final Dataset mutable, final Dataset immutable) {
+        getServices().getResourceService().create(metadata, mutable);
+        getServices().getResourceService().add(metadata.getIdentifier(), immutable);
     }
 
-    protected CompletionStage<Void> handleResourceReplacement(final Metadata metadata, final Dataset mutable,
+    protected void handleResourceReplacement(final Metadata metadata, final Dataset mutable,
             final Dataset immutable) {
-        return allOf(
-            getServices().getResourceService().replace(metadata, mutable).toCompletableFuture(),
-            getServices().getResourceService().add(metadata.getIdentifier(), immutable).toCompletableFuture());
+        getServices().getResourceService().replace(metadata, mutable);
+        getServices().getResourceService().add(metadata.getIdentifier(), immutable);
     }
 
     private List<Quad> auditQuads() {
@@ -318,22 +306,20 @@ class MutatingLdpHandler extends BaseLdpHandler {
     /*
      * Emit update notifications for the membership resource, if it exists.
      */
-    private CompletionStage<Void> emitMembershipUpdateNotification() {
+    private void emitMembershipUpdateNotification() {
         final IRI membershipResource = parent.getMembershipResource().map(TrellisUtils::normalizeIdentifier)
             .orElse(null);
         if (membershipResource != null) {
-            return allOf(getServices().getResourceService().touch(membershipResource).toCompletableFuture(),
-                getServices().getResourceService().get(membershipResource).thenAccept(res -> {
-                    if (res.getIdentifier() != null) {
-                        getServices().getNotificationService()
-                            .emit(new SimpleNotification(getUrl(res.getIdentifier(), res.getInteractionModel()),
-                                    getSession().getAgent(), List.of(PROV.Activity, AS.Update),
-                                    ldpResourceTypes(res.getInteractionModel()).collect(toList()),
-                                    generateEtag(res.getRevision()).getValue()));
-                    }
-                }).toCompletableFuture());
+            getServices().getResourceService().touch(membershipResource);
+            final Resource res = getServices().getResourceService().get(membershipResource);
+            if (res.getIdentifier() != null) {
+                getServices().getNotificationService()
+                    .emit(new SimpleNotification(getUrl(res.getIdentifier(), res.getInteractionModel()),
+                            getSession().getAgent(), List.of(PROV.Activity, AS.Update),
+                            ldpResourceTypes(res.getInteractionModel()).collect(toList()),
+                            generateEtag(res.getRevision()).getValue()));
+            }
         }
-        return completedFuture(null);
     }
 
     /*

@@ -117,7 +117,7 @@ class GetHandlerTest extends BaseTestHandler {
         final GetConfiguration config = new GetConfiguration(false, true, true, null, null);
         final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
         try (final Response res = handler.getRepresentation(handler.standardHeaders(handler.initialize(mockResource)))
-                .toCompletableFuture().join().build()) {
+                .build()) {
             assertEquals(OK, res.getStatusInfo(), ERR_RESPONSE_CODE);
             assertEquals(APPLICATION_SPARQL_UPDATE, res.getHeaderString(ACCEPT_PATCH), ERR_ACCEPT_PATCH);
             assertEquals(from(time), res.getLastModified(), ERR_LAST_MODIFIED);
@@ -149,7 +149,7 @@ class GetHandlerTest extends BaseTestHandler {
         final GetConfiguration config = new GetConfiguration(false, true, true, null, null);
         final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
         try (final Response res = handler.getRepresentation(handler.standardHeaders(handler.initialize(mockResource)))
-                        .toCompletableFuture().join().build()) {
+                .build()) {
             assertEquals(OK, res.getStatusInfo(), ERR_RESPONSE_CODE);
             assertEquals("text/ldpatch", res.getHeaderString(ACCEPT_PATCH), ERR_ACCEPT_PATCH);
             assertEquals("return=representation", res.getHeaderString(PREFERENCE_APPLIED),
@@ -168,7 +168,7 @@ class GetHandlerTest extends BaseTestHandler {
         final GetConfiguration config = new GetConfiguration(true, true, true, null, null);
         final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
         try (final Response res = handler.getRepresentation(handler.standardHeaders(handler.initialize(mockResource)))
-                        .toCompletableFuture().join().build()) {
+                .build()) {
             assertEquals(OK, res.getStatusInfo(), ERR_RESPONSE_CODE);
             assertEquals(from(time), res.getLastModified(), ERR_LAST_MODIFIED);
             assertEquals(ofInstant(time, UTC).format(RFC_1123_DATE_TIME), res.getHeaderString(MEMENTO_DATETIME),
@@ -206,7 +206,7 @@ class GetHandlerTest extends BaseTestHandler {
         final GetConfiguration config = new GetConfiguration(false, true, true, null, baseUrl);
         final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
         try (final Response res = handler.getRepresentation(handler.standardHeaders(handler.initialize(mockResource)))
-                        .toCompletableFuture().join().build()) {
+                .build()) {
             assertEquals(OK, res.getStatusInfo(), ERR_RESPONSE_CODE);
             assertTrue(res.getLinks().stream().anyMatch(hasType(SKOS.Concept)), "Missing extra type link header!");
             assertTrue(res.getLinks().stream().anyMatch(hasLink(rdf.createIRI(inbox), "inbox")),
@@ -237,7 +237,7 @@ class GetHandlerTest extends BaseTestHandler {
         final GetConfiguration config = new GetConfiguration(false, true, true, null, baseUrl);
         final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
         try (final Response res = handler.getRepresentation(handler.standardHeaders(handler.initialize(mockResource)))
-                        .toCompletableFuture().join().build()) {
+                .build()) {
             assertEquals(NO_CONTENT, res.getStatusInfo(), ERR_RESPONSE_CODE);
             assertEquals(from(time), res.getLastModified(), ERR_LAST_MODIFIED);
             assertEquals(APPLICATION_SPARQL_UPDATE, res.getHeaderString(ACCEPT_PATCH), ERR_ACCEPT_PATCH);
@@ -272,7 +272,7 @@ class GetHandlerTest extends BaseTestHandler {
         final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
 
         try (final Response res = handler.getRepresentation(handler.standardHeaders(handler.initialize(mockResource)))
-                        .toCompletableFuture().join().build()) {
+                .build()) {
             assertEquals(OK, res.getStatusInfo(), ERR_RESPONSE_CODE);
             assertEquals(APPLICATION_SPARQL_UPDATE, res.getHeaderString(ACCEPT_PATCH), ERR_ACCEPT_PATCH);
             assertEquals(from(time), res.getLastModified(), ERR_LAST_MODIFIED);
@@ -315,7 +315,7 @@ class GetHandlerTest extends BaseTestHandler {
         final GetConfiguration config = new GetConfiguration(false, true, true, null, null);
         final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
         try (final Response res = handler.getRepresentation(handler.standardHeaders(handler.initialize(mockResource)))
-                        .toCompletableFuture().join().build()) {
+                .build()) {
             assertEquals(OK, res.getStatusInfo(), ERR_RESPONSE_CODE);
             assertEquals(APPLICATION_SPARQL_UPDATE, res.getHeaderString(ACCEPT_PATCH), ERR_ACCEPT_PATCH);
             assertTrue(TEXT_HTML_TYPE.isCompatible(res.getMediaType()), ERR_CONTENT_TYPE);
@@ -335,7 +335,7 @@ class GetHandlerTest extends BaseTestHandler {
         final GetConfiguration config = new GetConfiguration(false, true, true, null, null);
         final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
         try (final Response res = handler.getRepresentation(handler.standardHeaders(handler.initialize(mockResource)))
-                        .toCompletableFuture().join().build()) {
+                .build()) {
             assertAll("Check binary description", checkBinaryDescription(res));
         }
     }
@@ -364,7 +364,7 @@ class GetHandlerTest extends BaseTestHandler {
         final GetConfiguration config = new GetConfiguration(false, true, true, null, baseUrl);
         final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
         try (final Response res = handler.getRepresentation(handler.standardHeaders(handler.initialize(mockResource)))
-                        .toCompletableFuture().join().build()) {
+                .build()) {
             assertEquals(OK, res.getStatusInfo(), ERR_RESPONSE_CODE);
             assertEquals(-1, res.getLength(), "Incorrect response length!");
             assertEquals(from(time), res.getLastModified(), "Incorrect content-type header!");
@@ -387,7 +387,7 @@ class GetHandlerTest extends BaseTestHandler {
         final GetConfiguration config = new GetConfiguration(false, true, true, null, baseUrl);
         final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
         try (final Response res = handler.getRepresentation(handler.standardHeaders(handler.initialize(mockResource)))
-                        .toCompletableFuture().join().build()) {
+                .build()) {
             assertEquals(OK, res.getStatusInfo(), ERR_RESPONSE_CODE);
             assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.RDFSource));
             assertAll(CHECK_ALLOW, checkAllowHeader(res, asList(GET, HEAD, OPTIONS, PATCH)));

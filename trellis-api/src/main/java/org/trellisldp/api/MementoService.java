@@ -17,7 +17,6 @@ package org.trellisldp.api;
 
 import java.time.Instant;
 import java.util.SortedSet;
-import java.util.concurrent.CompletionStage;
 
 import org.apache.commons.rdf.api.IRI;
 
@@ -38,38 +37,36 @@ public interface MementoService {
      * external to the Memento service.
      * @implNote In the case that the two services are managed by the same persistence layer, it may not be
      * necessary to fetch a {@link Resource} from the persistence layer, in which case this method can be
-     * overridden as a no-op method, e.g. {@code return completedFuture(null);}.
+     * overridden as a no-op method.
      * @implSpec An implementation may choose to store a new Memento only when this method is called,
      * or at other times as well, e.g. when {@link ResourceService#replace} is called.
-     * @return a new completion stage that, when the stage completes normally, indicates that the Memento resource was
-     * successfully created in the corresponding persistence layer.
+     * @throws TrellisRuntimeException if the Memento could not be stored
      */
-    default CompletionStage<Void> put(final ResourceService resourceService, final IRI identifier) {
-        return resourceService.get(identifier).thenCompose(this::put);
+    default void put(final ResourceService resourceService, final IRI identifier) {
+        put(resourceService.get(identifier));
     }
 
     /**
      * Create a new Memento for a resource.
      * @param resource the resource
-     * @return a new completion stage that, when the stage completes normally, indicates that the Memento resource was
-     * successfully created in the corresponding persistence layer. In the case of an unsuccessful write operation,
-     * the {@link CompletionStage} will complete exceptionally and can be handled with
-     * {@link CompletionStage#handle}, {@link CompletionStage#exceptionally} or similar methods.
+     * @throws TrellisRuntimeException if the Memento could not be stored
      */
-    CompletionStage<Void> put(Resource resource);
+    void put(Resource resource);
 
     /**
      * Fetch a Memento resource for the given time.
      * @param identifier the resource identifier
      * @param time the requested time
-     * @return the new completion stage, containing the fetched resource
+     * @return the fetched resource
+     * @throws TrellisRuntimeException if the Memento could not be retrieved
      */
-    CompletionStage<Resource> get(IRI identifier, Instant time);
+    Resource get(IRI identifier, Instant time);
 
     /**
      * Get the times for all of the Mementos of the given resource.
      * @param identifier the resource identifier
-     * @return the new completion stage containing a collection of Memento dateTimes
+     * @return a collection of Memento dateTimes
+     * @throws TrellisRuntimeException if the Mementos could not be listed
      */
-    CompletionStage<SortedSet<Instant>> mementos(IRI identifier);
+    SortedSet<Instant> mementos(IRI identifier);
 }

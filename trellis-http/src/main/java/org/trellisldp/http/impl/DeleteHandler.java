@@ -20,8 +20,6 @@ import static jakarta.ws.rs.core.Response.Status.BAD_REQUEST;
 import static jakarta.ws.rs.core.Response.Status.GONE;
 import static jakarta.ws.rs.core.Response.noContent;
 import static jakarta.ws.rs.core.Response.status;
-import static java.util.concurrent.CompletableFuture.allOf;
-import static java.util.concurrent.CompletableFuture.completedFuture;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
@@ -37,7 +35,6 @@ import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.core.Response.ResponseBuilder;
 
 import java.util.Map;
-import java.util.concurrent.CompletionStage;
 import java.util.stream.Stream;
 
 import org.apache.commons.rdf.api.Dataset;
@@ -116,33 +113,31 @@ public class DeleteHandler extends MutatingLdpHandler {
      * Delete the resource in the persistence layer.
      *
      * @param builder the Trellis response builder
-     * @return a response builder promise
+     * @return the response builder
      */
-    public CompletionStage<ResponseBuilder> deleteResource(final ResponseBuilder builder) {
+    public ResponseBuilder deleteResource(final ResponseBuilder builder) {
 
         LOGGER.debug("Deleting {}", getIdentifier());
 
         final Dataset mutable = rdf.createDataset();
         final Dataset immutable = rdf.createDataset();
 
-        return handleDeletion(mutable, immutable)
-            .thenApply(future -> builder)
-            .whenComplete((a, b) -> closeDataset(immutable))
-            .whenComplete((a, b) -> closeDataset(mutable));
-    }
-
-    private CompletionStage<Void> handleDeletion(final Dataset mutable, final Dataset immutable) {
-        if (getExtensionGraphName() != null || DESCRIPTION.equals(getRequest().getExt())) {
-            return handleSubGraphDeletion(mutable, immutable).thenCompose(future ->
-                emitNotification(getInternalId(), AS.Delete, getResource().getInteractionModel(),
-                    getResource().getRevision()));
+        try {
+            if (getExtensionGraphName() != null || DESCRIPTION.equals(getRequest().getExt())) {
+                handleSubGraphDeletion(mutable, immutable);
+            } else {
+                handleResourceDeletion(immutable);
+            }
+            emitNotification(getInternalId(), AS.Delete, getResource().getInteractionModel(),
+                    getResource().getRevision());
+            return builder;
+        } finally {
+            closeDataset(immutable);
+            closeDataset(mutable);
         }
-        return handleResourceDeletion(immutable).thenCompose(future ->
-                emitNotification(getInternalId(), AS.Delete, getResource().getInteractionModel(),
-                    getResource().getRevision()));
     }
 
-    private CompletionStage<Void> handleSubGraphDeletion(final Dataset mutable, final Dataset immutable) {
+    private void handleSubGraphDeletion(final Dataset mutable, final Dataset immutable) {
 
         // When deleting just an extension graph, keep the other graphs intact
         try (final Stream<Quad> quads = getResource().stream(getNonCurrentGraphNames())) {
@@ -162,30 +157,26 @@ public class DeleteHandler extends MutatingLdpHandler {
         getResource().getBinaryMetadata().ifPresent(metadata::binary);
         metadata.revision(getResource().getRevision());
 
-        return handleResourceReplacement(metadata.build(), mutable, immutable);
+        handleResourceReplacement(metadata.build(), mutable, immutable);
     }
 
-    private CompletionStage<Void> handleResourceDeletion(final Dataset immutable) {
+    private void handleResourceDeletion(final Dataset immutable) {
         // Collect the audit data
         getServices().getAuditService().deletion(getResource().getIdentifier(), getSession()).stream()
             .map(skolemizeQuads(getServices().getResourceService(), getBaseUrl()))
             .forEachOrdered(immutable::add);
 
-
-        final CompletionStage<Void> binaryPromise = getBinaryPurgePromise();
-
-        // delete the resource
-        return allOf(
-            binaryPromise.toCompletableFuture(),
-            getServices().getResourceService().delete(Metadata.builder(getResource()).build()).toCompletableFuture(),
-            getServices().getResourceService().add(getResource().getIdentifier(), immutable).toCompletableFuture());
+        // Delete the resource and record the audit data before purging any binary content,
+        // so that a failed deletion does not leave a resource without its content
+        getServices().getResourceService().delete(Metadata.builder(getResource()).build());
+        getServices().getResourceService().add(getResource().getIdentifier(), immutable);
+        purgeBinaryContent();
     }
 
-    private CompletionStage<Void> getBinaryPurgePromise() {
+    private void purgeBinaryContent() {
         if (purgeBinaries) {
-            return getResource().getBinaryMetadata().map(BinaryMetadata::getIdentifier)
-                .map(getServices().getBinaryService()::purgeContent).orElseGet(() -> completedFuture(null));
+            getResource().getBinaryMetadata().map(BinaryMetadata::getIdentifier)
+                .ifPresent(getServices().getBinaryService()::purgeContent);
         }
-        return completedFuture(null);
     }
 }

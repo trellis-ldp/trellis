@@ -48,7 +48,6 @@ import jakarta.ws.rs.core.UriBuilder;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletionStage;
 import java.util.stream.Stream;
 
 import org.apache.commons.rdf.api.Dataset;
@@ -160,18 +159,21 @@ public class PostHandler extends MutatingLdpHandler {
      * @param builder the response builder
      * @return the response builder
      */
-    public CompletionStage<ResponseBuilder> createResource(final ResponseBuilder builder) {
+    public ResponseBuilder createResource(final ResponseBuilder builder) {
         LOGGER.debug("Creating resource as {}", getIdentifier());
 
         final Dataset mutable = rdf.createDataset();
         final Dataset immutable = rdf.createDataset();
 
-        return handleResourceCreation(mutable, immutable, builder)
-            .whenComplete((a, b) -> closeDataset(mutable))
-            .whenComplete((a, b) -> closeDataset(immutable));
+        try {
+            return handleResourceCreation(mutable, immutable, builder);
+        } finally {
+            closeDataset(mutable);
+            closeDataset(immutable);
+        }
     }
 
-    private CompletionStage<ResponseBuilder> handleResourceCreation(final Dataset mutable,
+    private ResponseBuilder handleResourceCreation(final Dataset mutable,
             final Dataset immutable, final ResponseBuilder builder) {
 
         final Metadata metadata;
@@ -201,13 +203,11 @@ public class PostHandler extends MutatingLdpHandler {
 
         getAuditQuadData().forEachOrdered(immutable::add);
 
-        return handleResourceCreation(metadata, mutable, immutable)
-            .thenCompose(future -> persistBinaryContent(binary))
-            .thenCompose(future -> emitNotification(internalId, AS.Create, ldpType, null))
-            .thenApply(future -> {
-                ldpResourceTypes(ldpType).map(IRI::getIRIString).forEach(type -> builder.link(type, Link.TYPE));
-                return builder.location(UriBuilder.fromUri(getIdentifier()).build());
-            });
+        handleResourceCreation(metadata, mutable, immutable);
+        persistBinaryContent(binary);
+        emitNotification(internalId, AS.Create, ldpType, null);
+        ldpResourceTypes(ldpType).map(IRI::getIRIString).forEach(type -> builder.link(type, Link.TYPE));
+        return builder.location(UriBuilder.fromUri(getIdentifier()).build());
     }
 
     @Override

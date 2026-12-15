@@ -26,7 +26,6 @@ import static java.time.ZonedDateTime.ofInstant;
 import static java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME;
 import static java.time.temporal.ChronoUnit.SECONDS;
 import static java.util.Collections.emptySet;
-import static java.util.concurrent.CompletableFuture.completedFuture;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toSet;
 import static javax.xml.XMLConstants.ACCESS_EXTERNAL_DTD;
@@ -83,9 +82,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.CompletionStage;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -173,61 +169,65 @@ public class TrellisWebDAV {
 
     /**
      * Copy a resource.
-     * @return the async response
+     * @return the response
      */
     @COPY
     @Timed
-    public CompletionStage<Response> copyResource() {
+    public Response copyResource() {
         final TrellisRequest req = new TrellisRequest(request, uriInfo, headers, security);
         final Session session = HttpSession.from(security);
         final IRI destination = getDestination(headers, getBaseUrl(req));
         final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + req.getPath());
         // Default is recursive copy as per RFC-4918
         final Depth.DEPTH depth = getDepth(headers.getHeaderString("Depth"));
-        return getParent(destination).thenCombine(services.getResourceService().get(destination), this::checkResources)
-            .thenCompose(parent -> services.getResourceService().touch(parent.getIdentifier()))
-            .thenCompose(future -> services.getResourceService().get(identifier))
-            .thenApply(this::checkResource)
-            .thenCompose(res -> copyTo(res, session, depth, destination, getBaseUrl(req)))
-            .thenApply(future -> status(NO_CONTENT).build())
-            .exceptionally(this::handleException);
+        try {
+            final Resource parent = checkResources(getParent(destination),
+                    services.getResourceService().get(destination));
+            services.getResourceService().touch(parent.getIdentifier());
+            final Resource res = checkResource(services.getResourceService().get(identifier));
+            copyTo(res, session, depth, destination, getBaseUrl(req));
+            return status(NO_CONTENT).build();
+        } catch (final RuntimeException ex) {
+            return handleException(ex);
+        }
     }
 
     /**
      * Move a resource.
-     * @return the async response
+     * @return the response
      */
     @MOVE
     @Timed
-    public CompletionStage<Response> moveResource() {
+    public Response moveResource() {
         final TrellisRequest req = new TrellisRequest(request, uriInfo, headers, security);
         final String baseUrl = getBaseUrl(req);
         final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + req.getPath());
         final IRI destination = getDestination(headers, baseUrl);
         final Session session = HttpSession.from(security);
 
-        return getParent(destination)
-            .thenCombine(services.getResourceService().get(destination), this::checkResources)
-            .thenCompose(parent -> services.getResourceService().touch(parent.getIdentifier()))
-            .thenCompose(future -> services.getResourceService().get(identifier))
-            .thenApply(this::checkResource)
+        try {
+            final Resource parent = checkResources(getParent(destination),
+                    services.getResourceService().get(destination));
+            services.getResourceService().touch(parent.getIdentifier());
+            final Resource res = checkResource(services.getResourceService().get(identifier));
             // Note: all MOVE operations are recursive (Depth: infinity), hence recursiveCopy
-            .thenAccept(res -> recursiveCopy(services, session, res, destination, baseUrl))
-            .thenRun(() -> recursiveDelete(services, session, identifier, baseUrl))
-            .thenCompose(future -> services.getResourceService().delete(Metadata.builder(identifier)
-                    .interactionModel(LDP.Resource).build()))
-            .thenCompose(future -> {
-                final Dataset immutable = rdf.createDataset();
+            recursiveCopy(services, session, res, destination, baseUrl);
+            recursiveDelete(services, session, identifier, baseUrl);
+            services.getResourceService().delete(Metadata.builder(identifier).interactionModel(LDP.Resource).build());
+            final Dataset immutable = rdf.createDataset();
+            try {
                 services.getAuditService().creation(identifier, session).stream()
                     .map(skolemizeQuads(services.getResourceService(), baseUrl)).forEachOrdered(immutable::add);
-                return services.getResourceService().add(identifier, immutable)
-                    .whenComplete((a, b) -> closeDataset(immutable));
-            })
-            .thenRun(() -> services.getNotificationService()
-                    .emit(new SimpleNotification(externalUrl(identifier, baseUrl), session.getAgent(),
-                            List.of(PROV.Activity, AS.Delete), List.of(LDP.Resource), null)))
-            .thenApply(future -> status(NO_CONTENT).build())
-            .exceptionally(this::handleException);
+                services.getResourceService().add(identifier, immutable);
+            } finally {
+                closeDataset(immutable);
+            }
+            services.getNotificationService().emit(new SimpleNotification(externalUrl(identifier, baseUrl),
+                        session.getAgent(), List.of(PROV.Activity, AS.Delete), List.of(LDP.Resource), null));
+            return status(NO_CONTENT).build();
+        } catch (final RuntimeException ex) {
+            return handleException(ex);
+        }
     }
 
     /**
@@ -240,30 +240,32 @@ public class TrellisWebDAV {
     @Consumes({APPLICATION_XML})
     @Produces({APPLICATION_XML})
     @Timed
-    public CompletionStage<Response> getResourceProperties(final DavPropFind propfind)
+    public Response getResourceProperties(final DavPropFind propfind)
             throws ParserConfigurationException {
         final TrellisRequest req = new TrellisRequest(request, uriInfo, headers);
         final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + req.getPath());
         final String location = fromUri(getBaseUrl(req)).path(req.getPath()).build().toString();
         final Document doc = getDocument();
-        return services.getResourceService().get(identifier)
-            .thenApply(this::checkResource)
-            .thenApply(propertiesToMultiStatus(doc, location, propfind))
-            .thenApply(multistatus -> status(MULTI_STATUS).entity(multistatus).build())
-            .exceptionally(this::handleException);
+        try {
+            final Resource res = checkResource(services.getResourceService().get(identifier));
+            final DavMultiStatus multistatus = propertiesToMultiStatus(doc, location, propfind).apply(res);
+            return status(MULTI_STATUS).entity(multistatus).build();
+        } catch (final RuntimeException ex) {
+            return handleException(ex);
+        }
     }
 
     /**
      * Update properties on a resource.
      * @param propertyUpdate the property update request
-     * @return the async response
+     * @return the response
      * @throws ParserConfigurationException if the XML parser is not properly configured
      */
     @PROPPATCH
     @Consumes({APPLICATION_XML})
     @Produces({APPLICATION_XML})
     @Timed
-    public CompletionStage<Response> updateProperties(final DavPropertyUpdate propertyUpdate)
+    public Response updateProperties(final DavPropertyUpdate propertyUpdate)
             throws ParserConfigurationException {
 
         final Document doc = getDocument();
@@ -272,11 +274,14 @@ public class TrellisWebDAV {
         final String baseUrl = getBaseUrl(req);
         final String location = fromUri(baseUrl).path(req.getPath()).build().toString();
         final Session session = HttpSession.from(security);
-        return services.getResourceService().get(identifier)
-            .thenApply(this::checkResource)
-            .thenCompose(resourceToMultiStatus(doc, identifier, location, baseUrl, session, propertyUpdate))
-            .thenApply(multistatus -> status(MULTI_STATUS).entity(multistatus).build())
-            .exceptionally(this::handleException);
+        try {
+            final Resource res = checkResource(services.getResourceService().get(identifier));
+            final DavMultiStatus multistatus = resourceToMultiStatus(doc, identifier, location, baseUrl, session,
+                    propertyUpdate).apply(res);
+            return status(MULTI_STATUS).entity(multistatus).build();
+        } catch (final RuntimeException ex) {
+            return handleException(ex);
+        }
     }
 
     static Function<Element, Stream<Quad>> elementToQuads(final IRI identifier) {
@@ -304,9 +309,8 @@ public class TrellisWebDAV {
         };
     }
 
-    private CompletionStage<? extends Resource> getParent(final IRI identifier) {
-        return getContainer(identifier).map(services.getResourceService()::get)
-            .orElseGet(() -> completedFuture(MISSING_RESOURCE));
+    private Resource getParent(final IRI identifier) {
+        return getContainer(identifier).map(services.getResourceService()::get).orElse(MISSING_RESOURCE);
     }
 
     private IRI getDestination(final HttpHeaders headers, final String baseUrl) {
@@ -348,8 +352,7 @@ public class TrellisWebDAV {
      * @param err the error
      * @return the response for a redirection
      */
-    private Response handleException(final Throwable err) {
-        final Throwable cause = err instanceof CompletionException && err.getCause() != null ? err.getCause() : err;
+    private Response handleException(final RuntimeException cause) {
         if (cause instanceof RedirectionException redirection) {
             return redirection.getResponse();
         } else if (cause instanceof StorageConflictException) {
@@ -363,7 +366,7 @@ public class TrellisWebDAV {
         throw new InternalServerErrorException(cause);
     }
 
-    private Function<Resource, CompletionStage<DavMultiStatus>> resourceToMultiStatus(final Document doc,
+    private Function<Resource, DavMultiStatus> resourceToMultiStatus(final Document doc,
             final IRI identifier, final String location, final String baseUrl, final Session session,
             final DavPropertyUpdate propertyUpdate) {
         return resource -> {
@@ -417,18 +420,17 @@ public class TrellisWebDAV {
             services.getAuditService().creation(resource.getIdentifier(), session).stream()
                 .map(skolemizeQuads(services.getResourceService(), baseUrl)).forEachOrdered(immutable::add);
 
-            return services.getResourceService()
-                .replace(Metadata.builder(resource).build(), dataset)
-                .whenComplete((a, b) -> closeDataset(dataset))
-                .thenCompose(future ->
-                        services.getResourceService().add(resource.getIdentifier(), immutable))
-                .whenComplete((a, b) -> closeDataset(immutable))
-                .thenCompose(future ->
-                        services.getMementoService().put(services.getResourceService(), resource.getIdentifier()))
-                .thenRun(() -> services.getNotificationService()
-                        .emit(new SimpleNotification(location, session.getAgent(), List.of(PROV.Activity, AS.Update),
-                                List.of(resource.getInteractionModel()), null)))
-                .thenApply(future -> multistatus);
+            try {
+                services.getResourceService().replace(Metadata.builder(resource).build(), dataset);
+                services.getResourceService().add(resource.getIdentifier(), immutable);
+            } finally {
+                closeDataset(dataset);
+                closeDataset(immutable);
+            }
+            services.getMementoService().put(services.getResourceService(), resource.getIdentifier());
+            services.getNotificationService().emit(new SimpleNotification(location, session.getAgent(),
+                        List.of(PROV.Activity, AS.Update), List.of(resource.getInteractionModel()), null));
+            return multistatus;
         };
     }
 
@@ -466,15 +468,14 @@ public class TrellisWebDAV {
             final List<DavResponse> responses = new ArrayList<>();
             responses.add(response);
 
-            // Start every child lookup before waiting on any, so that they can run concurrently. The responses
-            // are then built on this thread, in order: neither the DOM document nor the list is thread-safe.
-            final List<CompletableFuture<? extends Resource>> children;
+            // Neither the DOM document nor the list is thread-safe, so the children are fetched in order
+            final List<IRI> children;
             try (final Stream<Quad> stream = res.stream(LDP.PreferContainment)) {
                 children = stream.map(Quad::getObject).filter(IRI.class::isInstance).map(IRI.class::cast)
-                    .map(id -> services.getResourceService().get(id).toCompletableFuture()).collect(toList());
+                    .collect(toList());
             }
-            for (final CompletableFuture<? extends Resource> child : children) {
-                final Resource r = child.join();
+            for (final IRI child : children) {
+                final Resource r = services.getResourceService().get(child);
                 final DavProp childProp = new DavProp();
                 childProp.setNodes(getPropertyElements(doc, r, properties, allprops, propname));
 
@@ -496,14 +497,15 @@ public class TrellisWebDAV {
         };
     }
 
-    private CompletionStage<Void> copyTo(final Resource resource, final Session session, final Depth.DEPTH depth,
+    private void copyTo(final Resource resource, final Session session, final Depth.DEPTH depth,
             final IRI destination, final String baseUrl) {
         if (ZERO.equals(depth)) {
-            return copy(services, session, resource, destination, baseUrl);
+            copy(services, session, resource, destination, baseUrl);
         } else if (ONE.equals(depth)) {
-            return depth1Copy(services, session, resource, destination, baseUrl);
+            depth1Copy(services, session, resource, destination, baseUrl);
+        } else {
+            recursiveCopy(services, session, resource, destination, baseUrl);
         }
-        return recursiveCopy(services, session, resource, destination, baseUrl);
     }
 
     private String getBaseUrl(final TrellisRequest req) {

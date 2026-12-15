@@ -54,7 +54,6 @@ import jakarta.ws.rs.core.StreamingOutput;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletionStage;
 import java.util.stream.Stream;
 
 import org.apache.commons.rdf.api.Dataset;
@@ -166,9 +165,9 @@ public class PatchHandler extends MutatingLdpHandler {
      * Update the resource in the persistence layer.
      *
      * @param builder the Trellis response builder
-     * @return a response builder promise
+     * @return the response builder
      */
-    public CompletionStage<ResponseBuilder> updateResource(final ResponseBuilder builder) {
+    public ResponseBuilder updateResource(final ResponseBuilder builder) {
         LOGGER.debug("Updating {} via PATCH", getIdentifier());
 
         // Add the LDP link types
@@ -181,9 +180,12 @@ public class PatchHandler extends MutatingLdpHandler {
         final Dataset mutable = rdf.createDataset();
         final Dataset immutable = rdf.createDataset();
 
-        return assembleResponse(mutable, immutable, builder)
-            .whenComplete((a, b) -> closeDataset(mutable))
-            .whenComplete((a, b) -> closeDataset(immutable));
+        try {
+            return assembleResponse(mutable, immutable, builder);
+        } finally {
+            closeDataset(mutable);
+            closeDataset(immutable);
+        }
     }
 
     @Override
@@ -225,7 +227,7 @@ public class PatchHandler extends MutatingLdpHandler {
         return getResource() != null ? getResource().getInteractionModel() : LDP.RDFSource;
     }
 
-    private CompletionStage<ResponseBuilder> assembleResponse(final Dataset mutable,
+    private ResponseBuilder assembleResponse(final Dataset mutable,
             final Dataset immutable, final ResponseBuilder builder) {
 
         final IRI ext = getExtensionGraphName();
@@ -279,23 +281,23 @@ public class PatchHandler extends MutatingLdpHandler {
             metadata = mbuilder.build();
         }
 
-        return createOrReplace(metadata, mutable, immutable)
-            .thenCompose(future -> emitNotification(metadata.getIdentifier(),
-                        getResource() == null ? AS.Create : AS.Update, getLdpType(),
-                        metadata.getRevision().orElse(null)))
-            .thenApply(future -> {
-                final RDFSyntax outputSyntax = getSyntax(getServices().getIOService(),
-                        getRequest().getAcceptableMediaTypes(), null);
-                if (preference != null) {
-                    final IRI profile = getResponseProfile(outputSyntax);
-                    return builder.header(PREFERENCE_APPLIED, "return=representation")
-                        .type(outputSyntax.mediaType()).entity((StreamingOutput) out ->
-                            getServices().getIOService().write(triples.stream()
-                                        .map(unskolemizeTriples(getServices().getResourceService(), getBaseUrl())),
-                                        out, outputSyntax, getIdentifier(), profile));
-                }
-                return builder.status(getResource() == null ? CREATED : NO_CONTENT);
-            });
+        createOrReplace(metadata, mutable, immutable);
+        emitNotification(metadata.getIdentifier(), getResource() == null ? AS.Create : AS.Update, getLdpType(),
+                metadata.getRevision().orElse(null));
+
+        final RDFSyntax outputSyntax = getSyntax(getServices().getIOService(),
+                getRequest().getAcceptableMediaTypes(), null);
+        if (preference != null) {
+            final IRI profile = getResponseProfile(outputSyntax);
+            // Prepare the representation now; only the serialization is deferred until the body is written
+            final List<Triple> representation = triples.stream()
+                .map(unskolemizeTriples(getServices().getResourceService(), getBaseUrl())).collect(toList());
+            return builder.header(PREFERENCE_APPLIED, "return=representation")
+                .type(outputSyntax.mediaType()).entity((StreamingOutput) out ->
+                    getServices().getIOService().write(representation.stream(), out, outputSyntax, getIdentifier(),
+                        profile));
+        }
+        return builder.status(getResource() == null ? CREATED : NO_CONTENT);
     }
 
     private IRI getResponseProfile(final RDFSyntax outputSyntax) {

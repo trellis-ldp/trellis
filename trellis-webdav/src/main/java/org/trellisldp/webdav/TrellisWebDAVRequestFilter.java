@@ -75,7 +75,7 @@ public class TrellisWebDAVRequestFilter implements ContainerRequestFilter {
         final IRI identifier = services.getResourceService()
             .getResourceIdentifier(getBaseUrl(baseUrl, ctx.getUriInfo()), ctx.getUriInfo().getPath());
         if (PUT.equals(ctx.getMethod()) && createUncontained) {
-            final Resource res = services.getResourceService().get(identifier).toCompletableFuture().join();
+            final Resource res = services.getResourceService().get(identifier);
             final List<PathSegment> segments = ctx.getUriInfo().getPathSegments();
             if ((MISSING_RESOURCE.equals(res) || DELETED_RESOURCE.equals(res))
                     && segments.stream().map(PathSegment::getPath).anyMatch(s -> !s.isEmpty())) {

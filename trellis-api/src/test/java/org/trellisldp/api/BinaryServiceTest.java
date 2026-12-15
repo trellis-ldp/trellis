@@ -16,7 +16,6 @@
 package org.trellisldp.api;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static java.util.concurrent.CompletableFuture.completedFuture;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -50,10 +49,9 @@ class BinaryServiceTest {
     void testGetContent() throws IOException {
         final IRI identifier = rdf.createIRI("trellis:data/resource");
         final ByteArrayInputStream inputStream = new ByteArrayInputStream("FooBar".getBytes(UTF_8));
-        when(mockBinaryService.get(identifier)).thenAnswer(inv -> completedFuture(mockBinary));
+        when(mockBinaryService.get(identifier)).thenAnswer(inv -> mockBinary);
         when(mockBinary.getContent(anyInt(), anyInt())).thenReturn(inputStream);
-        try (final InputStream content = mockBinaryService.get(identifier)
-                .thenApply(b -> b.getContent(0, 6)).toCompletableFuture().join()) {
+        try (final InputStream content = mockBinaryService.get(identifier).getContent(0, 6)) {
             assertEquals("FooBar", IOUtils.toString(content, UTF_8), "Binary content did not match");
         }
     }

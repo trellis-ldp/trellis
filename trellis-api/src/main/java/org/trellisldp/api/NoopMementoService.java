@@ -16,12 +16,10 @@
 package org.trellisldp.api;
 
 import static java.util.Collections.emptySortedSet;
-import static java.util.concurrent.CompletableFuture.completedFuture;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 
 import java.time.Instant;
 import java.util.SortedSet;
-import java.util.concurrent.CompletionStage;
 
 import org.apache.commons.rdf.api.IRI;
 
@@ -32,22 +30,22 @@ import org.apache.commons.rdf.api.IRI;
 public class NoopMementoService implements MementoService {
 
     @Override
-    public CompletionStage<Void> put(final ResourceService resourceService, final IRI identifier) {
-        return completedFuture(null);
+    public void put(final ResourceService resourceService, final IRI identifier) {
+        // Intentionally left empty
     }
 
     @Override
-    public CompletionStage<Void> put(final Resource resource) {
-        return completedFuture(null);
+    public void put(final Resource resource) {
+        // Intentionally left empty
     }
 
     @Override
-    public CompletionStage<Resource> get(final IRI identifier, final Instant time) {
-        return completedFuture(MISSING_RESOURCE);
+    public Resource get(final IRI identifier, final Instant time) {
+        return MISSING_RESOURCE;
     }
 
     @Override
-    public CompletionStage<SortedSet<Instant>> mementos(final IRI identifier) {
-        return completedFuture(emptySortedSet());
+    public SortedSet<Instant> mementos(final IRI identifier) {
+        return emptySortedSet();
     }
 }

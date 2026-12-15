@@ -49,8 +49,6 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 import java.util.Optional;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.CompletionStage;
 
 import org.apache.commons.rdf.api.Dataset;
 import org.apache.commons.rdf.api.Graph;
@@ -115,8 +113,8 @@ class PatchHandlerTest extends BaseTestHandler {
 
         final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, insert, mockBundler, extensions, true,
                 null, baseUrl);
-        try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent, MISSING_RESOURCE))
-                .toCompletableFuture().join().build()) {
+        try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent,
+                MISSING_RESOURCE)).build()) {
             assertEquals(CREATED, res.getStatusInfo(), ERR_RESPONSE_CODE);
         }
     }
@@ -129,8 +127,8 @@ class PatchHandlerTest extends BaseTestHandler {
 
         final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, insert, mockBundler, extensions, true,
                 null, baseUrl);
-        try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent, DELETED_RESOURCE))
-                .toCompletableFuture().join().build()) {
+        try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent,
+                DELETED_RESOURCE)).build()) {
             assertEquals(CREATED, res.getStatusInfo(), ERR_RESPONSE_CODE);
         }
     }
@@ -142,13 +140,13 @@ class PatchHandlerTest extends BaseTestHandler {
         when(mockTrellisRequest.getContentType()).thenReturn(APPLICATION_SPARQL_UPDATE);
         when(mockBundler.getAuditService()).thenReturn(new DefaultAuditService() {});
         // will never store audit
-        when(mockResourceService.add(any(IRI.class), any(Dataset.class))).thenReturn(asyncException());
+        doThrow(new TrellisRuntimeException("Expected exception")).when(mockResourceService).add(any(IRI.class),
+                any(Dataset.class));
 
         final PatchHandler handler = new PatchHandler(mockTrellisRequest, "", mockBundler, extensions, false,
                 null, null);
-        final CompletionStage<Response.ResponseBuilder> builder = handler.updateResource(handler.initialize(mockParent,
-                    mockResource));
-        assertThrows(CompletionException.class, () -> unwrapAsyncError(builder),
+        assertThrows(TrellisRuntimeException.class, () -> handler.updateResource(handler.initialize(mockParent,
+                    mockResource)),
                 "No exception thrown when there is an error in the audit backend!");
     }
 
@@ -159,8 +157,8 @@ class PatchHandlerTest extends BaseTestHandler {
 
         final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, insert, mockBundler, extensions,
                 false, null, baseUrl);
-        try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent, mockResource))
-                .toCompletableFuture().join().build()) {
+        try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent,
+                mockResource)).build()) {
             assertEquals(NO_CONTENT, res.getStatusInfo(), ERR_RESPONSE_CODE);
         }
     }
@@ -176,8 +174,8 @@ class PatchHandlerTest extends BaseTestHandler {
 
         final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, insert, mockBundler, extensions,
                 false, null, null);
-        try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent, mockResource))
-                .toCompletableFuture().join().build()) {
+        try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent,
+                mockResource)).build()) {
             assertEquals(NO_CONTENT, res.getStatusInfo(), ERR_RESPONSE_CODE);
             verify(mockIoService).update(any(Graph.class), eq(insert), eq(SPARQL_UPDATE),
                     eq("http://localhost/resource"));
@@ -194,8 +192,8 @@ class PatchHandlerTest extends BaseTestHandler {
 
         final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, insert, mockBundler, extensions,
                 false, null, null);
-        try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent, mockResource))
-                .toCompletableFuture().join().build()) {
+        try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent,
+                mockResource)).build()) {
             assertEquals(NO_CONTENT, res.getStatusInfo(), ERR_RESPONSE_CODE);
 
             final ArgumentCaptor<Notification> notification = ArgumentCaptor.forClass(Notification.class);
@@ -216,8 +214,8 @@ class PatchHandlerTest extends BaseTestHandler {
 
         final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, insert, mockBundler, extensions,
                 false, null, null);
-        try (final Response res = patchHandler.updateResource(patchHandler.initialize(MISSING_RESOURCE, mockParent))
-                .toCompletableFuture().join().build()) {
+        try (final Response res = patchHandler.updateResource(patchHandler.initialize(MISSING_RESOURCE,
+                mockParent)).build()) {
             assertEquals(NO_CONTENT, res.getStatusInfo(), ERR_RESPONSE_CODE);
 
             final ArgumentCaptor<Notification> notification = ArgumentCaptor.forClass(Notification.class);
@@ -238,8 +236,8 @@ class PatchHandlerTest extends BaseTestHandler {
 
         final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, insert, mockBundler, extensions,
                 false, null, null);
-        try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent, mockResource))
-                .toCompletableFuture().join().build()) {
+        try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent,
+                mockResource)).build()) {
             assertEquals(OK, res.getStatusInfo(), ERR_RESPONSE_CODE);
             assertEquals(RETURN_REPRESENTATION, res.getHeaderString(PREFERENCE_APPLIED),
                     "Incorrect Preference-Applied header!");
@@ -261,8 +259,8 @@ class PatchHandlerTest extends BaseTestHandler {
 
         final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, insert, mockBundler, extensions,
                 false, null, null);
-        try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent, mockResource))
-                .toCompletableFuture().join().build()) {
+        try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent,
+                mockResource)).build()) {
             assertEquals(OK, res.getStatusInfo(), ERR_RESPONSE_CODE);
             assertEquals(RETURN_REPRESENTATION, res.getHeaderString(PREFERENCE_APPLIED),
                     "Incorrect Preference-Applied header!");
@@ -278,13 +276,13 @@ class PatchHandlerTest extends BaseTestHandler {
     void testError() {
         when(mockTrellisRequest.getContentType()).thenReturn(APPLICATION_SPARQL_UPDATE);
         when(mockTrellisRequest.getPath()).thenReturn(RESOURCE_NAME);
-        when(mockResourceService.replace(any(Metadata.class), any(Dataset.class))).thenReturn(asyncException());
+        doThrow(new TrellisRuntimeException("Expected exception"))
+            .when(mockResourceService).replace(any(Metadata.class), any(Dataset.class));
 
         final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, insert, mockBundler, extensions,
                 false, null, null);
-        final CompletionStage<Response.ResponseBuilder> builder = patchHandler.updateResource(patchHandler
-                .initialize(mockParent, mockResource));
-        assertThrows(CompletionException.class, () -> unwrapAsyncError(builder),
+        assertThrows(TrellisRuntimeException.class, () -> patchHandler.updateResource(patchHandler
+                .initialize(mockParent, mockResource)),
                 "No exception thrown when the backend triggers an exception!");
     }
 

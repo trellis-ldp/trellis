@@ -55,8 +55,7 @@ class ResourceDataTest {
     @Test
     void testTimestampOnRootIsRecent() {
         final Instant time = now().minusSeconds(10L);
-        final Resource res = DBResource.findResource(datastore, root, extensions, false)
-            .toCompletableFuture().join();
+        final Resource res = DBResource.findResource(datastore, root, extensions, false);
         assertEquals(root, res.getIdentifier());
         assertTrue(res.getModified().isAfter(time));
     }

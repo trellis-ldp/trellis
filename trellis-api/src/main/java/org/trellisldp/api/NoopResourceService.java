@@ -16,13 +16,10 @@
 package org.trellisldp.api;
 
 import static java.util.Collections.emptySet;
-import static java.util.concurrent.CompletableFuture.completedFuture;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
 
 import org.apache.commons.rdf.api.Dataset;
 import org.apache.commons.rdf.api.IRI;
@@ -33,31 +30,29 @@ import org.apache.commons.rdf.api.IRI;
 @NoopImplementation
 public class NoopResourceService implements ResourceService {
 
-    private static final CompletableFuture<Void> NO_RESULT = completedFuture(null);
-
     @Override
-    public CompletionStage<Resource> get(final IRI identifier) {
-        return completedFuture(MISSING_RESOURCE);
+    public Resource get(final IRI identifier) {
+        return MISSING_RESOURCE;
     }
 
     @Override
-    public CompletionStage<Void> replace(final Metadata metadata, final Dataset dataset) {
-        return NO_RESULT;
+    public void replace(final Metadata metadata, final Dataset dataset) {
+        // Intentionally left empty
     }
 
     @Override
-    public CompletionStage<Void> delete(final Metadata metadata) {
-        return NO_RESULT;
+    public void delete(final Metadata metadata) {
+        // Intentionally left empty
     }
 
     @Override
-    public CompletionStage<Void> add(final IRI identifier, final Dataset dataset) {
-        return NO_RESULT;
+    public void add(final IRI identifier, final Dataset dataset) {
+        // Intentionally left empty
     }
 
     @Override
-    public CompletionStage<Void> touch(final IRI identifier) {
-        return NO_RESULT;
+    public void touch(final IRI identifier) {
+        // Intentionally left empty
     }
 
     @Override

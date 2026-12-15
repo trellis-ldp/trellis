@@ -21,7 +21,6 @@ import static java.util.Arrays.stream;
 import static java.util.Collections.singletonMap;
 import static java.util.Collections.unmodifiableSet;
 import static java.util.Optional.of;
-import static java.util.concurrent.CompletableFuture.runAsync;
 import static java.util.stream.Collectors.toMap;
 import static org.apache.jena.commonsrdf.JenaCommonsRDF.toJena;
 import static org.apache.jena.riot.Lang.NTRIPLES;
@@ -45,7 +44,6 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletionStage;
 import java.util.function.Supplier;
 
 import javax.sql.DataSource;
@@ -164,26 +162,25 @@ public class DBResourceService implements ResourceService {
     }
 
     @Override
-    public CompletionStage<Void> create(final Metadata metadata, final Dataset dataset) {
+    public void create(final Metadata metadata, final Dataset dataset) {
         LOGGER.debug("Creating: {}", metadata.getIdentifier());
-        return runAsync(() -> storeResource(metadata, dataset, now(), OperationType.CREATE));
+        storeResource(metadata, dataset, now(), OperationType.CREATE);
     }
 
     @Override
-    public CompletionStage<Void> replace(final Metadata metadata, final Dataset dataset) {
+    public void replace(final Metadata metadata, final Dataset dataset) {
         LOGGER.debug("Updating: {}", metadata.getIdentifier());
-        return runAsync(() -> storeResource(metadata, dataset, now(), OperationType.REPLACE));
+        storeResource(metadata, dataset, now(), OperationType.REPLACE);
     }
 
     @Override
-    public CompletionStage<Void> touch(final IRI id) {
+    public void touch(final IRI id) {
         LOGGER.debug("Updating modification date for {}", id);
-        final Instant time = now();
-        return runAsync(() -> updateResourceModification(id, time));
+        updateResourceModification(id, now());
     }
 
     @Override
-    public CompletionStage<Resource> get(final IRI identifier) {
+    public Resource get(final IRI identifier) {
         return DBResource.findResource(jdbi, identifier, extensions, includeLdpType,
                 supportDirectContainment, supportIndirectContainment);
     }
@@ -194,30 +191,28 @@ public class DBResourceService implements ResourceService {
     }
 
     @Override
-    public CompletionStage<Void> add(final IRI id, final Dataset dataset) {
+    public void add(final IRI id, final Dataset dataset) {
         final String query
             = "INSERT INTO log (resource, subject, predicate, object, lang, datatype) "
             + "VALUES (?, ?, ?, ?, ?, ?)";
-        return runAsync(() -> {
-            try {
-                jdbi.useHandle(handle -> dataset.getGraph(PreferAudit).ifPresent(graph -> {
-                        try (final PreparedBatch batch = handle.prepareBatch(query)) {
-                            graph.stream().forEach(triple -> batch
-                                    .bind(0, id.getIRIString())
-                                    .bind(1, ((IRI) triple.getSubject()).getIRIString())
-                                    .bind(2, triple.getPredicate().getIRIString())
-                                    .bind(3, getObjectValue(triple.getObject()))
-                                    .bind(4, getObjectLang(triple.getObject()))
-                                    .bind(5, getObjectDatatype(triple.getObject())).add());
-                            if (batch.size() > 0) {
-                                batch.execute();
-                            }
+        try {
+            jdbi.useHandle(handle -> dataset.getGraph(PreferAudit).ifPresent(graph -> {
+                    try (final PreparedBatch batch = handle.prepareBatch(query)) {
+                        graph.stream().forEach(triple -> batch
+                                .bind(0, id.getIRIString())
+                                .bind(1, ((IRI) triple.getSubject()).getIRIString())
+                                .bind(2, triple.getPredicate().getIRIString())
+                                .bind(3, getObjectValue(triple.getObject()))
+                                .bind(4, getObjectLang(triple.getObject()))
+                                .bind(5, getObjectDatatype(triple.getObject())).add());
+                        if (batch.size() > 0) {
+                            batch.execute();
                         }
-                    }));
-            } catch (final Exception ex) {
-                throw new TrellisRuntimeException("Error storing audit dataset for " + id, ex);
-            }
-        });
+                    }
+                }));
+        } catch (final Exception ex) {
+            throw new TrellisRuntimeException("Error storing audit dataset for " + id, ex);
+        }
     }
 
     @Override
@@ -226,15 +221,15 @@ public class DBResourceService implements ResourceService {
     }
 
     @Override
-    public CompletionStage<Void> delete(final Metadata metadata) {
+    public void delete(final Metadata metadata) {
         LOGGER.debug("Deleting: {}", metadata.getIdentifier());
         final Metadata md = Metadata.builder(metadata.getIdentifier()).interactionModel(LDP.Resource).build();
-        return delete(md, rdf.createDataset());
-    }
-
-    private CompletionStage<Void> delete(final Metadata metadata, final Dataset dataset) {
-        return runAsync(() -> storeResource(metadata, dataset, now(), OperationType.DELETE))
-            .whenComplete((a, b) -> DBUtils.closeDataset(dataset));
+        final Dataset dataset = rdf.createDataset();
+        try {
+            storeResource(md, dataset, now(), OperationType.DELETE);
+        } finally {
+            DBUtils.closeDataset(dataset);
+        }
     }
 
     private void updateResourceModification(final IRI identifier, final Instant time) {

@@ -87,19 +87,19 @@ class FileMementoServiceTest {
         when(mockResource.stream()).thenAnswer(inv -> Stream.of(
                     rdf.createQuad(Trellis.PreferUserManaged, identifier, DC.title, rdf.createLiteral("Title"))));
 
-        svc.put(mockResource).toCompletableFuture().join();
+        svc.put(mockResource);
 
-        final Resource res = svc.get(identifier, time).toCompletableFuture().join();
+        final Resource res = svc.get(identifier, time);
         assertEquals(identifier, res.getIdentifier());
         assertEquals(time, res.getModified());
 
         // Delete a different time, memento should still be present
-        svc.delete(identifier, time.plusSeconds(100)).toCompletableFuture().join();
-        assertEquals(identifier, svc.get(identifier, time).toCompletableFuture().join().getIdentifier());
+        svc.delete(identifier, time.plusSeconds(100));
+        assertEquals(identifier, svc.get(identifier, time).getIdentifier());
 
         // Delete the actual memento, memento should now be gone
-        svc.delete(identifier, time).toCompletableFuture().join();
-        assertEquals(MISSING_RESOURCE, svc.get(identifier, time).toCompletableFuture().join());
+        svc.delete(identifier, time);
+        assertEquals(MISSING_RESOURCE, svc.get(identifier, time));
     }
 
     @Test
@@ -116,11 +116,11 @@ class FileMementoServiceTest {
 
         when(mockResource.getModified()).thenReturn(time);
 
-        svc.put(mockResource).toCompletableFuture().join();
+        svc.put(mockResource);
 
-        final Resource res = svc.get(identifier, time).toCompletableFuture().join();
+        final Resource res = svc.get(identifier, time);
         assertEquals(MISSING_RESOURCE, res);
-        assertDoesNotThrow(() -> svc.delete(identifier, time).toCompletableFuture().join());
+        assertDoesNotThrow(() -> svc.delete(identifier, time));
     }
 
     @Test
@@ -155,9 +155,9 @@ class FileMementoServiceTest {
         when(mockResource.getMembershipResource()).thenReturn(empty());
         when(mockResource.getInsertedContentRelation()).thenReturn(empty());
 
-        svc.put(mockResource).toCompletableFuture().join();
+        svc.put(mockResource);
 
-        final Resource res = svc.get(identifier, time).toCompletableFuture().join();
+        final Resource res = svc.get(identifier, time);
         assertEquals(identifier, res.getIdentifier());
         assertEquals(time, res.getModified());
         assertEquals(LDP.NonRDFSource, res.getInteractionModel());
@@ -204,9 +204,9 @@ class FileMementoServiceTest {
         when(mockResource.getMembershipResource()).thenReturn(of(member));
         when(mockResource.getInsertedContentRelation()).thenReturn(of(FOAF.primaryTopic));
 
-        svc.put(mockResource).toCompletableFuture().join();
+        svc.put(mockResource);
 
-        final Resource res = svc.get(identifier, time).toCompletableFuture().join();
+        final Resource res = svc.get(identifier, time);
         assertEquals(identifier, res.getIdentifier());
         assertEquals(time, res.getModified());
         assertEquals(LDP.IndirectContainer, res.getInteractionModel());
@@ -233,9 +233,9 @@ class FileMementoServiceTest {
 
         assertTrue(dir.exists(), "Resource directory doesn't exist!");
         assertTrue(dir.isDirectory(), "Invalid resource directory!");
-        assertTrue(svc.mementos(identifier).toCompletableFuture().join().isEmpty(),
+        assertTrue(svc.mementos(identifier).isEmpty(),
                 "Resource directory isn't empty!");
-        assertEquals(MISSING_RESOURCE, svc.get(identifier, now()).toCompletableFuture().join(),
+        assertEquals(MISSING_RESOURCE, svc.get(identifier, now()),
                 "Wrong response for missing resource!");
     }
 
@@ -254,9 +254,9 @@ class FileMementoServiceTest {
 
         assertTrue(dir.exists(), "Resource directory doesn't exist!");
         assertTrue(dir.isDirectory(), "Invalid resource directory!");
-        assertEquals(MISSING_RESOURCE, svc.get(identifier, now()).toCompletableFuture().join(),
+        assertEquals(MISSING_RESOURCE, svc.get(identifier, now()),
                 "Wrong response for missing resource!");
-        assertTrue(svc.mementos(identifier).toCompletableFuture().join().isEmpty(),
+        assertTrue(svc.mementos(identifier).isEmpty(),
                 "Memento list isn't empty!");
     }
 
@@ -276,17 +276,17 @@ class FileMementoServiceTest {
         svc.enabled = true;
         svc.init();
 
-        assertTrue(svc.mementos(identifier).toCompletableFuture().join().isEmpty(),
+        assertTrue(svc.mementos(identifier).isEmpty(),
                 "Memento list isn't empty!");
         final File file = new File(getClass().getResource("/resource.nq").getFile());
         assertTrue(file.exists(), "Memento resource doesn't exist!");
         final Resource res = new FileResource(identifier, file, true);
-        svc.put(res).toCompletableFuture().join();
+        svc.put(res);
 
-        assertEquals(1L, svc.mementos(identifier).toCompletableFuture().join().size(),
+        assertEquals(1L, svc.mementos(identifier).size(),
                 "Incorrect count of Mementos!");
-        svc.put(res, res.getModified().plusSeconds(10)).toCompletableFuture().join();
-        assertEquals(2L, svc.mementos(identifier).toCompletableFuture().join().size(),
+        svc.put(res, res.getModified().plusSeconds(10));
+        assertEquals(2L, svc.mementos(identifier).size(),
                 "Incorrect count of Mementos!");
     }
 }

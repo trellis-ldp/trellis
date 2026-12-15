@@ -19,7 +19,6 @@ import static jakarta.ws.rs.HttpMethod.POST;
 import static jakarta.ws.rs.HttpMethod.PUT;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
-import static java.util.concurrent.CompletableFuture.completedFuture;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.Mockito.*;
 import static org.mockito.MockitoAnnotations.openMocks;
@@ -83,7 +82,7 @@ class TrellisWebDAVRequestFilterTest {
 
         when(mockBundler.getResourceService()).thenReturn(mockResourceService);
         when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + PATH)))
-            .thenAnswer(inv -> completedFuture(MISSING_RESOURCE));
+            .thenAnswer(inv -> MISSING_RESOURCE);
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
         when(mockContext.getMethod()).thenReturn(PUT);
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
@@ -129,7 +128,7 @@ class TrellisWebDAVRequestFilterTest {
     void testTestPutUncontainedDeleted() {
 
         when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + PATH)))
-            .thenAnswer(inv -> completedFuture(DELETED_RESOURCE));
+            .thenAnswer(inv -> DELETED_RESOURCE);
 
         filter.filter(mockContext);
         verify(mockContext).setMethod(POST);
@@ -140,7 +139,7 @@ class TrellisWebDAVRequestFilterTest {
     void testTestPutUncontainedExisting() {
 
         when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + PATH)))
-            .thenAnswer(inv -> completedFuture(mockResource));
+            .thenAnswer(inv -> mockResource);
 
         filter.filter(mockContext);
         verify(mockContext, never()).setMethod(POST);
