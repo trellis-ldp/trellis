@@ -1,0 +1,26 @@
+services:
+  trellis:
+    image: ${TRELLIS_IMAGE:?}
+    environment:
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db/trellis
+      QUARKUS_DATASOURCE_USERNAME: trellis
+      QUARKUS_DATASOURCE_PASSWORD: trellis
+      TRELLIS_HTTP_MEMENTO_HEADER_DATES: "false"
+      TRELLIS_HTTP_PRECONDITION_REQUIRED: "true"
+      TRELLIS_JDBC_LDP_TYPE: "true"
+    ports:
+      - 127.0.0.1:${TRELLIS_PORT:-8080}:8080
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: trellis
+      POSTGRES_USER: trellis
+      POSTGRES_PASSWORD: trellis
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trellis -h 127.0.0.1"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
