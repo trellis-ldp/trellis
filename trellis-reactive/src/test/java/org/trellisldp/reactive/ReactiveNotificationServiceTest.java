@@ -15,13 +15,15 @@
  */
 package org.trellisldp.reactive;
 
+import static java.time.Duration.ofSeconds;
 import static java.time.Instant.now;
 import static java.util.Collections.singleton;
 import static java.util.Optional.of;
+import static java.util.concurrent.Executors.newFixedThreadPool;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 
 import io.smallrye.config.inject.ConfigExtension;
@@ -33,13 +35,23 @@ import io.smallrye.reactive.messaging.providers.extension.ReactiveMessagingExten
 import io.smallrye.reactive.messaging.providers.impl.InternalChannelRegistry;
 import io.smallrye.reactive.messaging.providers.wiring.Wiring;
 
+import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Flow;
+import java.util.concurrent.Future;
 
 import org.apache.commons.rdf.api.RDF;
 import org.apache.commons.rdf.simple.SimpleRDF;
 import org.eclipse.microprofile.config.ConfigProvider;
+import org.eclipse.microprofile.reactive.messaging.Message;
 import org.jboss.weld.junit.jupiter.WeldInitiator;
 import org.jboss.weld.junit.jupiter.WeldJunit5Extension;
 import org.jboss.weld.junit.jupiter.WeldSetup;
@@ -134,5 +146,102 @@ class ReactiveNotificationServiceTest {
 
         service.emit(mockNotification);
         await().atMost(5, SECONDS).until(() -> notifications.getResults().size() > 0);
+    }
+
+    @Test
+    void testConcurrentEmit() throws Exception {
+        final int threads = 8;
+        final int messages = 500;
+        final ReactiveNotificationService svc = buildService();
+        final Set<String> received = ConcurrentHashMap.newKeySet();
+        svc.publish().subscribe(new TestSubscriber(Long.MAX_VALUE, received));
+
+        final CountDownLatch start = new CountDownLatch(1);
+        final List<Future<?>> futures = new ArrayList<>();
+        try (final ExecutorService executor = newFixedThreadPool(threads)) {
+            for (int i = 0; i < threads; i++) {
+                final int thread = i;
+                futures.add(executor.submit(() -> {
+                    start.await();
+                    for (int j = 0; j < messages; j++) {
+                        svc.emit(buildNotification("urn:test:" + thread + ":" + j));
+                    }
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (final Future<?> future : futures) {
+                future.get(30, SECONDS);
+            }
+        }
+        await().atMost(15, SECONDS).until(() -> received.size() == threads * messages);
+    }
+
+    @Test
+    void testSlowConsumerDoesNotBlock() {
+        final int extra = 10;
+        final ReactiveNotificationService svc = buildService();
+        final Set<String> received = ConcurrentHashMap.newKeySet();
+        final TestSubscriber subscriber = new TestSubscriber(0, received);
+        svc.publish().subscribe(subscriber);
+
+        assertTimeoutPreemptively(ofSeconds(30), () -> {
+            for (int i = 0; i < ReactiveNotificationService.BUFFER_SIZE + extra; i++) {
+                svc.emit(buildNotification("urn:test:" + i));
+            }
+        });
+
+        await().atMost(5, SECONDS).until(() -> subscriber.subscription != null);
+        subscriber.subscription.request(Long.MAX_VALUE);
+        await().atMost(15, SECONDS).until(() -> received.size() == ReactiveNotificationService.BUFFER_SIZE);
+        assertFalse(received.contains("urn:test:" + ReactiveNotificationService.BUFFER_SIZE), "Message not dropped!");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ReactiveNotificationService buildService() {
+        final ReactiveNotificationService svc = new ReactiveNotificationService();
+        svc.serializer = notification -> notification.getIdentifier().getIRIString();
+        svc.trellisNotification = mock(Event.class, withSettings().stubOnly());
+        return svc;
+    }
+
+    private static Notification buildNotification(final String identifier) {
+        final Notification notification = mock(Notification.class, withSettings().stubOnly());
+        when(notification.getIdentifier()).thenReturn(rdf.createIRI(identifier));
+        return notification;
+    }
+
+    private static class TestSubscriber implements Flow.Subscriber<Message<String>> {
+        private final long initialRequest;
+        private final Set<String> received;
+        private volatile Flow.Subscription subscription;
+
+        TestSubscriber(final long initialRequest, final Set<String> received) {
+            this.initialRequest = initialRequest;
+            this.received = received;
+        }
+
+        @Override
+        public void onSubscribe(final Flow.Subscription subscription) {
+            this.subscription = subscription;
+            if (initialRequest > 0) {
+                subscription.request(initialRequest);
+            }
+        }
+
+        @Override
+        public void onNext(final Message<String> message) {
+            received.add(message.getPayload());
+        }
+
+        @Override
+        public void onError(final Throwable error) {
+            // not used
+        }
+
+        @Override
+        public void onComplete() {
+            // not used
+        }
     }
 }
