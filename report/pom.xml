@@ -120,5 +120,10 @@
       <artifactId>trellis-webdav</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <dependency>
+      <groupId>org.trellisldp</groupId>
+      <artifactId>trellis-quarkus-common</artifactId>
+      <version>${project.version}</version>
+    </dependency>
   </dependencies>
 </project>
