@@ -81,21 +81,23 @@ public class DBResource implements Resource {
     private final Map<IRI, String> extensions = new HashMap<>();
     private final Map<IRI, Supplier<Stream<Quad>>> graphMapper = new HashMap<>();
 
-    private ResourceData data;
+    private final ResourceData data;
 
     /**
      * Create a DB-based Resource.
      * @param jdbi the jdbi object
      * @param identifier the identifier
+     * @param data the resource data
      * @param extensions a map of extensions
      * @param includeLdpType whether to include the LDP type in the RDF body
      * @param supportDirectContainment whether to support direct containment
      * @param supportIndirectContainment whether to support indirect containment
      */
-    protected DBResource(final Jdbi jdbi, final IRI identifier, final Map<String, IRI> extensions,
-            final boolean includeLdpType, final boolean supportDirectContainment,
+    protected DBResource(final Jdbi jdbi, final IRI identifier, final ResourceData data,
+            final Map<String, IRI> extensions, final boolean includeLdpType, final boolean supportDirectContainment,
             final boolean supportIndirectContainment) {
         this.identifier = identifier;
+        this.data = data;
         this.jdbi = jdbi;
         this.includeLdpType = includeLdpType;
         this.supportDirectContainment = supportDirectContainment;
@@ -153,15 +155,15 @@ public class DBResource implements Resource {
     public static Resource findResource(final Jdbi jdbi, final IRI identifier,
             final Map<String, IRI> extensions, final boolean includeLdpType, final boolean supportDirectContainment,
             final boolean supportIndirectContainment) {
-        final DBResource res = new DBResource(jdbi, identifier, extensions, includeLdpType,
-                supportDirectContainment, supportIndirectContainment);
-        if (!res.fetchData()) {
+        final Optional<ResourceData> data = fetchData(jdbi, identifier);
+        if (data.isEmpty()) {
             return MISSING_RESOURCE;
         }
-        if (res.isDeleted()) {
+        if (data.get().isDeleted()) {
             return DELETED_RESOURCE;
         }
-        return res;
+        return new DBResource(jdbi, identifier, data.get(), extensions, includeLdpType, supportDirectContainment,
+                supportIndirectContainment);
     }
 
     /**
@@ -411,20 +413,20 @@ public class DBResource implements Resource {
     }
 
     /**
-     * Fetch data for this resource.
-     * @return true if data was found; false otherwise
+     * Fetch the data for a resource.
+     * @param jdbi the Jdbi object
+     * @param identifier the identifier
+     * @return the resource data, if the resource exists
      */
-    private boolean fetchData() {
+    private static Optional<ResourceData> fetchData(final Jdbi jdbi, final IRI identifier) {
         LOGGER.debug("Fetching data for: {}", identifier);
         final String query
             = "SELECT id, interaction_model, modified, is_part_of, deleted, acl, "
             + "ldp_membership_resource, ldp_has_member_relation, ldp_is_member_of_relation, "
             + "ldp_inserted_content_relation, binary_location, binary_format "
             + "FROM resource WHERE subject = ?";
-        final Optional<ResourceData> rd = jdbi.withHandle(handle -> handle.select(query, identifier.getIRIString())
+        return jdbi.withHandle(handle -> handle.select(query, identifier.getIRIString())
                 .map((rs, ctx) -> new ResourceData(rs)).findFirst());
-        rd.ifPresent(d -> this.data = d);
-        return rd.isPresent();
     }
 
     static RDFTerm getObject(final String value, final String lang, final String datatype) {
