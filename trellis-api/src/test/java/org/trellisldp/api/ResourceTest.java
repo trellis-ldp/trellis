@@ -53,7 +53,6 @@ class ResourceTest {
         doCallRealMethod().when(mockResource).getMembershipResource();
         doCallRealMethod().when(mockResource).getMemberRelation();
         doCallRealMethod().when(mockResource).getMemberOfRelation();
-        doCallRealMethod().when(mockResource).getExtraLinkRelations();
         doCallRealMethod().when(mockResource).hasMetadata(any(IRI.class));
         doCallRealMethod().when(mockResource).getMetadataGraphNames();
         doCallRealMethod().when(mockResource).getBinaryMetadata();
@@ -69,7 +68,6 @@ class ResourceTest {
         assertFalse(mockResource.getMemberOfRelation().isPresent(), "Member of relation unexpectedly present!");
         assertFalse(mockResource.getInsertedContentRelation().isPresent(), "Inserted content relation is present!");
         assertFalse(mockResource.getBinaryMetadata().isPresent(), "Binary is unexpectedly present!");
-        assertFalse(mockResource.getExtraLinkRelations().findFirst().isPresent(), "Extra links unexpectedly present!");
         assertFalse(mockResource.hasMetadata(Trellis.PreferAccessControl), "ACL unexpectedly present!");
     }
 

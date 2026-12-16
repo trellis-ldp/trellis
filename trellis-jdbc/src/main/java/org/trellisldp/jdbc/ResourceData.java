@@ -15,14 +15,11 @@
  */
 package org.trellisldp.jdbc;
 
-import static java.util.Collections.unmodifiableMap;
 import static java.util.Optional.ofNullable;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Optional;
 
 import org.apache.commons.rdf.api.IRI;
@@ -30,7 +27,6 @@ import org.apache.commons.rdf.api.RDF;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.RDFFactory;
 import org.trellisldp.vocabulary.LDP;
-import org.trellisldp.vocabulary.OA;
 
 /**
  * A simple Data POJO.
@@ -52,7 +48,6 @@ class ResourceData {
     private String insertedContentRelation;
 
     private BinaryMetadata binary;
-    private Map<String, String> extra;
 
     public ResourceData(final ResultSet rs) throws SQLException {
         final String ixnModel = rs.getString("interaction_model");
@@ -71,13 +66,6 @@ class ResourceData {
 
         this.binary = DBUtils.getBinaryMetadata(this.interactionModel, rs.getString("binary_location"),
                 rs.getString("binary_format"));
-
-        // Link header values, keyed by target IRI with the predicate as the rel value
-        final Map<String, String> links = new HashMap<>();
-        ofNullable(rs.getString("ldp_inbox")).ifPresent(iri -> links.put(iri, LDP.inbox.getIRIString()));
-        ofNullable(rs.getString("oa_annotation_service"))
-            .ifPresent(iri -> links.put(iri, OA.annotationService.getIRIString()));
-        this.extra = unmodifiableMap(links);
     }
 
     public long getId() {
@@ -127,7 +115,4 @@ class ResourceData {
         return ofNullable(binary);
     }
 
-    public Map<String, String> getExtra() {
-        return extra;
-    }
 }
