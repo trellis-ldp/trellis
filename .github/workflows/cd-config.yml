@@ -58,13 +58,19 @@ jobs:
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
 
   docker:
+    name: Publish the ${{ matrix.app }} image to GitHub
     needs: [build]
+    # Images are published for releases only
+    if: startsWith(github.ref, 'refs/tags/trellis-')
     runs-on: ubuntu-latest
-
-    name: Deploy Docker containers to GitHub
     permissions:
       contents: read
       packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [triplestore, database]
+
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Set up JDK 21
@@ -74,10 +80,43 @@ jobs:
         java-version: 21
         cache: 'maven'
 
-    - name: Publish Docker Containers
+    - name: Define the image tag and labels
+      id: meta
+      uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+      with:
+        images: ghcr.io/trellis-ldp/trellis-${{ matrix.app }}
+        flavor: latest=false
+        tags: type=match,pattern=trellis-(\d+\.\d+\.\d+),group=1
+
+    - name: Build the application
       run: |
-        echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u $GITHUB_ACTOR --password-stdin
-        ./buildtools/src/main/resources/docker/publishToGitHub.sh
+        ./mvnw -B -ntp package -DskipTests -pl "apps/$APP" -am
+        if [[ ! -f "apps/$APP/target/trellis-quarkus-$APP-$VERSION.jar" ]]; then
+          echo "::error::The project version does not match the release tag ($VERSION)"
+          exit 1
+        fi
+      env:
+        APP: ${{ matrix.app }}
+        VERSION: ${{ steps.meta.outputs.version }}
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+    - name: Log in to the GitHub Container Registry
+      uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Build and push the image
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: apps/${{ matrix.app }}
+        file: apps/${{ matrix.app }}/src/main/docker/Dockerfile.jvm
+        push: true
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
 
   conformance:
     name: Publish LDP conformance reports
