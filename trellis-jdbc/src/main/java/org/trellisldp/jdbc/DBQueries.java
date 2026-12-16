@@ -21,7 +21,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 import javax.sql.DataSource;
 
@@ -52,21 +51,6 @@ final class DBQueries {
     }
 
     /**
-     * Do some work with a database connection.
-     * @param <T> the type of the result
-     */
-    @FunctionalInterface
-    interface ConnectionCallback<T> {
-        /**
-         * Do the work.
-         * @param conn the connection
-         * @return the result
-         * @throws SQLException if a statement fails
-         */
-        T apply(Connection conn) throws SQLException;
-    }
-
-    /**
      * Run a query and map every row.
      * @param <T> the type of each row value
      * @param ds the data source
@@ -77,7 +61,11 @@ final class DBQueries {
      */
     static <T> List<T> query(final DataSource ds, final String sql, final RowMapper<T> mapper,
             final Object... params) {
-        return withConnection(ds, conn -> query(conn, sql, mapper, params));
+        try (final Connection conn = ds.getConnection()) {
+            return query(conn, sql, mapper, params);
+        } catch (final SQLException ex) {
+            throw new TrellisRuntimeException(ex);
+        }
     }
 
     /**
@@ -105,28 +93,6 @@ final class DBQueries {
     }
 
     /**
-     * Run a query and map the first row, if there is one.
-     * @param <T> the type of the row value
-     * @param ds the data source
-     * @param sql the query
-     * @param mapper the row mapper
-     * @param params the query parameters
-     * @return the value of the first row, if any
-     */
-    static <T> Optional<T> queryFirst(final DataSource ds, final String sql, final RowMapper<T> mapper,
-            final Object... params) {
-        return withConnection(ds, conn -> {
-            try (final PreparedStatement stmt = conn.prepareStatement(sql)) {
-                stmt.setMaxRows(1);
-                bind(stmt, params);
-                try (final ResultSet rs = stmt.executeQuery()) {
-                    return rs.next() ? Optional.of(mapper.map(rs)) : Optional.empty();
-                }
-            }
-        });
-    }
-
-    /**
      * Run an insert, update or delete statement.
      * @param ds the data source
      * @param sql the statement
@@ -134,7 +100,11 @@ final class DBQueries {
      * @return the number of rows changed
      */
     static int update(final DataSource ds, final String sql, final Object... params) {
-        return withConnection(ds, conn -> update(conn, sql, params));
+        try (final Connection conn = ds.getConnection()) {
+            return update(conn, sql, params);
+        } catch (final SQLException ex) {
+            throw new TrellisRuntimeException(ex);
+        }
     }
 
     /**
@@ -150,45 +120,6 @@ final class DBQueries {
             bind(stmt, params);
             return stmt.executeUpdate();
         }
-    }
-
-    /**
-     * Do some work with a connection borrowed from a data source.
-     * @param <T> the type of the result
-     * @param ds the data source
-     * @param callback the work
-     * @return the result
-     */
-    static <T> T withConnection(final DataSource ds, final ConnectionCallback<T> callback) {
-        try (final Connection conn = ds.getConnection()) {
-            return callback.apply(conn);
-        } catch (final SQLException ex) {
-            throw new TrellisRuntimeException(ex);
-        }
-    }
-
-    /**
-     * Do some work in a single transaction, which is committed if the work completes and rolled back if it fails.
-     * @param <T> the type of the result
-     * @param ds the data source
-     * @param callback the work
-     * @return the result
-     */
-    static <T> T inTransaction(final DataSource ds, final ConnectionCallback<T> callback) {
-        return withConnection(ds, conn -> {
-            final boolean autoCommit = conn.getAutoCommit();
-            conn.setAutoCommit(false);
-            try {
-                final T result = callback.apply(conn);
-                conn.commit();
-                return result;
-            } catch (final SQLException | RuntimeException ex) {
-                conn.rollback();
-                throw ex;
-            } finally {
-                conn.setAutoCommit(autoCommit);
-            }
-        });
     }
 
     /**

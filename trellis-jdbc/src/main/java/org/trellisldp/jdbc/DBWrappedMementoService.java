@@ -19,7 +19,6 @@ import static java.time.Instant.ofEpochSecond;
 import static java.util.Objects.requireNonNull;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.jdbc.DBQueries.query;
-import static org.trellisldp.jdbc.DBQueries.queryFirst;
 import static org.trellisldp.jdbc.DBQueries.update;
 
 import jakarta.annotation.Priority;
@@ -92,9 +91,10 @@ public class DBWrappedMementoService implements MementoService {
     }
 
     private Instant getTime(final IRI identifier, final Instant instant) {
-        return queryFirst(ds, "SELECT moment FROM memento WHERE subject = ? AND moment <= ? ORDER BY moment DESC",
+        return query(ds,
+                "SELECT moment FROM memento WHERE subject = ? AND moment <= ? ORDER BY moment DESC LIMIT 1",
                 rs -> rs.getLong(1), identifier.getIRIString(), instant.getEpochSecond())
-            .map(Instant::ofEpochSecond).orElse(instant);
+            .stream().findFirst().map(Instant::ofEpochSecond).orElse(instant);
     }
 
     private void putTime(final IRI identifier, final Instant instant) {

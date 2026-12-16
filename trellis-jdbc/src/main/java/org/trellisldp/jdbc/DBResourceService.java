@@ -25,10 +25,8 @@ import static java.util.stream.Collectors.toMap;
 import static org.apache.jena.commonsrdf.JenaCommonsRDF.toJena;
 import static org.apache.jena.riot.Lang.NTRIPLES;
 import static org.slf4j.LoggerFactory.getLogger;
-import static org.trellisldp.jdbc.DBQueries.inTransaction;
 import static org.trellisldp.jdbc.DBQueries.query;
 import static org.trellisldp.jdbc.DBQueries.update;
-import static org.trellisldp.jdbc.DBQueries.withConnection;
 import static org.trellisldp.jdbc.DBUtils.getObjectDatatype;
 import static org.trellisldp.jdbc.DBUtils.getObjectLang;
 import static org.trellisldp.jdbc.DBUtils.getObjectValue;
@@ -197,11 +195,12 @@ public class DBResourceService implements ResourceService {
         final String query
             = "INSERT INTO log (resource, subject, predicate, object, lang, datatype) "
             + "VALUES (?, ?, ?, ?, ?, ?)";
-        try {
-            dataset.getGraph(PreferAudit).ifPresent(graph -> withConnection(ds, conn -> {
-                batchInsertTriples(conn, query, id.getIRIString(), graph, batchSize);
-                return null;
-            }));
+        final Optional<? extends Graph> graph = dataset.getGraph(PreferAudit);
+        if (graph.isEmpty()) {
+            return;
+        }
+        try (final Connection conn = ds.getConnection()) {
+            batchInsertTriples(conn, query, id.getIRIString(), graph.get(), batchSize);
         } catch (final Exception ex) {
             throw new TrellisRuntimeException("Error storing audit dataset for " + id, ex);
         }
@@ -337,32 +336,43 @@ public class DBResourceService implements ResourceService {
 
     private void storeResource(final Metadata metadata, final Dataset dataset, final Instant time,
             final OperationType opType) {
-        try {
-            inTransaction(ds, conn -> {
-                final long resourceId = updateResource(conn, metadata, dataset, time,
-                        opType == OperationType.DELETE);
-                updateDescription(conn, resourceId, dataset, batchSize);
-                updateAcl(conn, resourceId, dataset, batchSize);
-                for (final Map.Entry<String, IRI> extension : extensions.entrySet()) {
-                    final Optional<? extends Graph> graph = dataset.getGraph(extension.getValue());
-                    if (!ACL_EXT.equals(extension.getKey()) && graph.isPresent()) {
-                        updateExtension(conn, resourceId, extension.getKey(), graph.get());
-                    }
-                }
-                if (opType == OperationType.DELETE) {
-                    // Verify that the container really is empty
-                    final String query = "SELECT EXISTS(SELECT 1 FROM resource WHERE is_part_of = ?)";
-                    if (Boolean.TRUE.equals(query(conn, query, rs -> rs.getBoolean(1),
-                            metadata.getIdentifier().getIRIString()).get(0))) {
-                        throw new StorageConflictException("Cannot delete non-empty containers");
-                    }
-                }
-                return null;
-            });
+        try (final Connection conn = ds.getConnection()) {
+            final boolean autoCommit = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+            try {
+                writeResource(conn, metadata, dataset, time, opType);
+                conn.commit();
+            } catch (final SQLException | RuntimeException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(autoCommit);
+            }
         } catch (final TrellisRuntimeException ex) {
             throw ex;
         } catch (final Exception ex) {
             throw new TrellisRuntimeException("Could not update data for " + metadata.getIdentifier(), ex);
+        }
+    }
+
+    private void writeResource(final Connection conn, final Metadata metadata, final Dataset dataset,
+            final Instant time, final OperationType opType) throws SQLException {
+        final long resourceId = updateResource(conn, metadata, dataset, time, opType == OperationType.DELETE);
+        updateDescription(conn, resourceId, dataset, batchSize);
+        updateAcl(conn, resourceId, dataset, batchSize);
+        for (final Map.Entry<String, IRI> extension : extensions.entrySet()) {
+            final Optional<? extends Graph> graph = dataset.getGraph(extension.getValue());
+            if (!ACL_EXT.equals(extension.getKey()) && graph.isPresent()) {
+                updateExtension(conn, resourceId, extension.getKey(), graph.get());
+            }
+        }
+        if (opType == OperationType.DELETE) {
+            // Verify that the container really is empty
+            final String query = "SELECT EXISTS(SELECT 1 FROM resource WHERE is_part_of = ?)";
+            if (Boolean.TRUE.equals(query(conn, query, rs -> rs.getBoolean(1),
+                    metadata.getIdentifier().getIRIString()).get(0))) {
+                throw new StorageConflictException("Cannot delete non-empty containers");
+            }
         }
     }
 

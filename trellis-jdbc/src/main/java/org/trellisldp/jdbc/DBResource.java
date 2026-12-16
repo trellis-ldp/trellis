@@ -25,7 +25,6 @@ import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.jdbc.DBQueries.query;
-import static org.trellisldp.jdbc.DBQueries.queryFirst;
 import static org.trellisldp.vocabulary.RDF.type;
 
 import java.time.Instant;
@@ -373,8 +372,8 @@ public class DBResource implements Resource {
     private Stream<Quad> fetchExtensionQuads(final IRI graphName) {
         final String query = "SELECT data FROM extension WHERE resource_id = ? AND ext = ?";
         final Model model = createDefaultModel();
-        queryFirst(ds, query, rs -> rs.getString("data"), data.getId(), extensions.get(graphName))
-            .ifPresent(triples -> RDFParser.fromString(triples, NTRIPLES).parse(model));
+        query(ds, query, rs -> rs.getString("data"), data.getId(), extensions.get(graphName))
+            .forEach(triples -> RDFParser.fromString(triples, NTRIPLES).parse(model));
         return fromJena(model.getGraph()).stream().map(triple -> rdf.createQuad(graphName, triple.getSubject(),
                     triple.getPredicate(), triple.getObject())).map(Quad.class::cast);
     }
@@ -401,7 +400,7 @@ public class DBResource implements Resource {
             + "ldp_membership_resource, ldp_has_member_relation, ldp_is_member_of_relation, "
             + "ldp_inserted_content_relation, binary_location, binary_format "
             + "FROM resource WHERE subject = ?";
-        return queryFirst(ds, query, ResourceData::new, identifier.getIRIString());
+        return query(ds, query, ResourceData::new, identifier.getIRIString()).stream().findFirst();
     }
 
     static RDFTerm getObject(final String value, final String lang, final String datatype) {
