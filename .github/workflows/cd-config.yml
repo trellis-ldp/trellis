@@ -11,6 +11,7 @@ jobs:
   build:
     name: Java 21 environment
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,11 +34,13 @@ jobs:
       env:
         SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
-  central:
-    name: Deploy artifacts to Maven Central
-    needs: [build]
+  # The merge queue has already tested the commits on main, so snapshots do not wait for the build
+  snapshot:
+    name: Deploy snapshots to Maven Central
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    steps:
+    timeout-minutes: 30
+    steps: &publish-steps
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Set up JDK 21
       uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -57,12 +60,21 @@ jobs:
           CENTRAL_TOKEN: ${{ secrets.CENTRAL_TOKEN }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
 
+  central:
+    name: Deploy artifacts to Maven Central
+    needs: [build]
+    if: startsWith(github.ref, 'refs/tags/trellis-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps: *publish-steps
+
   docker:
     name: Publish the ${{ matrix.app }} image to GitHub
     needs: [build]
     # Images are published for releases only
     if: startsWith(github.ref, 'refs/tags/trellis-')
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       packages: write
@@ -132,8 +144,9 @@ jobs:
   javadocs:
     name: Deploy javadocs to AWS
     needs: [build]
+    if: startsWith(github.ref, 'refs/tags/trellis-')
     runs-on: ubuntu-latest
-    if: contains(github.ref, 'trellis')
+    timeout-minutes: 20
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -145,20 +158,15 @@ jobs:
         cache: 'maven'
 
     - name: Build API documentation
-      run: |
-          ./mvnw -B -ntp clean verify site site:stage
-          mkdir -p docs/trellis/$(./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout)
-          mv target/staging/apidocs docs/trellis/$(./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout)/apidocs
+      run: ./mvnw -B -ntp clean verify site site:stage -DskipTests
 
     - name: Sync to AWS S3
-      uses: jakejarvis/s3-sync-action@be0c4ab89158cac4278689ebedd8407dd5f35a83 # v0.5.1
-      with:
-        args: --acl public-read
+      run: |
+        aws s3 sync target/staging/apidocs "s3://$AWS_S3_BUCKET/docs/trellis/${TAG#trellis-}/apidocs" \
+          --acl public-read --no-progress
       env:
-          AWS_S3_BUCKET: ${{ secrets.AWS_DOCS_BUCKET }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_KEY }}
-          AWS_REGION: ${{ secrets.AWS_REGION }}
-          SOURCE_DIR: "docs/trellis"
-          DEST_DIR: "docs/trellis"
-
+        TAG: ${{ github.ref_name }}
+        AWS_S3_BUCKET: ${{ secrets.AWS_DOCS_BUCKET }}
+        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY }}
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_KEY }}
+        AWS_DEFAULT_REGION: ${{ secrets.AWS_REGION }}
