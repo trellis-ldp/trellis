@@ -24,7 +24,6 @@ module org.trellisldp.jdbc {
     requires org.apache.jena.arq;
     requires org.apache.jena.core;
     requires org.apache.jena.commonsrdf;
-    requires org.jdbi.v3.core;
     requires org.slf4j;
 
     requires jakarta.cdi;

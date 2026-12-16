@@ -18,6 +18,9 @@ package org.trellisldp.jdbc;
 import static java.time.Instant.ofEpochSecond;
 import static java.util.Objects.requireNonNull;
 import static org.slf4j.LoggerFactory.getLogger;
+import static org.trellisldp.jdbc.DBQueries.query;
+import static org.trellisldp.jdbc.DBQueries.queryFirst;
+import static org.trellisldp.jdbc.DBQueries.update;
 
 import jakarta.annotation.Priority;
 import jakarta.decorator.Decorator;
@@ -31,8 +34,6 @@ import java.util.TreeSet;
 import javax.sql.DataSource;
 
 import org.apache.commons.rdf.api.IRI;
-import org.jdbi.v3.core.Jdbi;
-import org.jdbi.v3.core.statement.UnableToExecuteStatementException;
 import org.slf4j.Logger;
 import org.trellisldp.api.*;
 
@@ -41,7 +42,7 @@ import org.trellisldp.api.*;
 public class DBWrappedMementoService implements MementoService {
 
     private static final Logger LOGGER = getLogger(DBWrappedMementoService.class);
-    private final Jdbi jdbi;
+    private final DataSource ds;
     private final MementoService svc;
 
     /**
@@ -51,7 +52,7 @@ public class DBWrappedMementoService implements MementoService {
      * not be invoked directly.
      */
     public DBWrappedMementoService() {
-        jdbi = null;
+        ds = null;
         svc = null;
     }
 
@@ -62,16 +63,7 @@ public class DBWrappedMementoService implements MementoService {
      */
     @Inject
     public DBWrappedMementoService(final DataSource ds, @Delegate final MementoService service) {
-        this(Jdbi.create(ds), service);
-    }
-
-    /**
-     * Create a new DB enhanced MementoService object.
-     * @param jdbi the JDBI object
-     * @param service the memento service implementation
-     */
-    public DBWrappedMementoService(final Jdbi jdbi, final MementoService service) {
-        this.jdbi = requireNonNull(jdbi, "DB connection may not be null!");
+        this.ds = requireNonNull(ds, "DB connection may not be null!");
         this.svc = requireNonNull(service, "Memento service may not be null!");
     }
 
@@ -94,29 +86,22 @@ public class DBWrappedMementoService implements MementoService {
             return svc.mementos(identifier);
         }
         final SortedSet<Instant> instants = new TreeSet<>();
-        jdbi.useHandle(handle -> handle
-                .select("SELECT moment FROM memento WHERE subject = ?")
-                .bind(0, identifier.getIRIString())
-                .mapTo(Long.class)
-                .forEach(moment -> instants.add(ofEpochSecond(moment))));
+        query(ds, "SELECT moment FROM memento WHERE subject = ?", rs -> rs.getLong(1), identifier.getIRIString())
+            .forEach(moment -> instants.add(ofEpochSecond(moment)));
         return instants;
     }
 
     private Instant getTime(final IRI identifier, final Instant instant) {
-        return jdbi.withHandle(handle -> handle
-                .select("SELECT moment FROM memento WHERE subject = ? AND moment <= ? ORDER BY moment DESC")
-                .bind(0, identifier.getIRIString())
-                .bind(1, instant.getEpochSecond())
-                .mapTo(Long.class)
-                .findFirst()).map(Instant::ofEpochSecond).orElse(instant);
+        return queryFirst(ds, "SELECT moment FROM memento WHERE subject = ? AND moment <= ? ORDER BY moment DESC",
+                rs -> rs.getLong(1), identifier.getIRIString(), instant.getEpochSecond())
+            .map(Instant::ofEpochSecond).orElse(instant);
     }
 
     private void putTime(final IRI identifier, final Instant instant) {
         try {
-            jdbi.useHandle(handle ->
-                    handle.execute("INSERT INTO memento (subject, moment) VALUES (?, ?) ON CONFLICT DO NOTHING",
-                        identifier.getIRIString(), instant.getEpochSecond()));
-        } catch (final UnableToExecuteStatementException ex) {
+            update(ds, "INSERT INTO memento (subject, moment) VALUES (?, ?) ON CONFLICT DO NOTHING",
+                    identifier.getIRIString(), instant.getEpochSecond());
+        } catch (final TrellisRuntimeException ex) {
             LOGGER.debug("Unable to insert memento value: {}", ex.getMessage());
         }
     }

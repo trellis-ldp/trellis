@@ -24,6 +24,8 @@ import static org.apache.jena.riot.Lang.NTRIPLES;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
+import static org.trellisldp.jdbc.DBQueries.query;
+import static org.trellisldp.jdbc.DBQueries.queryFirst;
 import static org.trellisldp.vocabulary.RDF.type;
 
 import java.time.Instant;
@@ -44,7 +46,6 @@ import org.apache.commons.rdf.api.RDF;
 import org.apache.commons.rdf.api.RDFTerm;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.riot.RDFParser;
-import org.jdbi.v3.core.Jdbi;
 import org.slf4j.Logger;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.RDFFactory;
@@ -74,7 +75,7 @@ public class DBResource implements Resource {
             LDP.IndirectContainer);
 
     private final IRI identifier;
-    private final Jdbi jdbi;
+    private final DataSource ds;
     private final boolean includeLdpType;
     private final boolean supportDirectContainment;
     private final boolean supportIndirectContainment;
@@ -85,7 +86,7 @@ public class DBResource implements Resource {
 
     /**
      * Create a DB-based Resource.
-     * @param jdbi the jdbi object
+     * @param ds the data source
      * @param identifier the identifier
      * @param data the resource data
      * @param extensions a map of extensions
@@ -93,12 +94,12 @@ public class DBResource implements Resource {
      * @param supportDirectContainment whether to support direct containment
      * @param supportIndirectContainment whether to support indirect containment
      */
-    protected DBResource(final Jdbi jdbi, final IRI identifier, final ResourceData data,
+    protected DBResource(final DataSource ds, final IRI identifier, final ResourceData data,
             final Map<String, IRI> extensions, final boolean includeLdpType, final boolean supportDirectContainment,
             final boolean supportIndirectContainment) {
         this.identifier = identifier;
         this.data = data;
-        this.jdbi = jdbi;
+        this.ds = ds;
         this.includeLdpType = includeLdpType;
         this.supportDirectContainment = supportDirectContainment;
         this.supportIndirectContainment = supportIndirectContainment;
@@ -114,7 +115,7 @@ public class DBResource implements Resource {
                 this.extensions.put(v, k);
             }
         });
-}
+    }
 
     /**
      * Try to load a Trellis resource.
@@ -126,25 +127,12 @@ public class DBResource implements Resource {
      */
     public static Resource findResource(final DataSource ds, final IRI identifier,
             final Map<String, IRI> extensions, final boolean includeLdpType) {
-        return findResource(Jdbi.create(ds), identifier, extensions, includeLdpType);
+        return findResource(ds, identifier, extensions, includeLdpType, true, true);
     }
 
     /**
      * Try to load a Trellis resource.
-     * @param jdbi the Jdbi object
-     * @param identifier the identifier
-     * @param extensions a map of extensions
-     * @param includeLdpType whether to include the LDP type in the RDF body
-     * @return a Resource, if one exists
-     */
-    public static Resource findResource(final Jdbi jdbi, final IRI identifier,
-            final Map<String, IRI> extensions, final boolean includeLdpType) {
-        return findResource(jdbi, identifier, extensions, includeLdpType, true, true);
-    }
-
-    /**
-     * Try to load a Trellis resource.
-     * @param jdbi the Jdbi object
+     * @param ds the data source
      * @param identifier the identifier
      * @param extensions a map of extensions
      * @param includeLdpType whether to include the LDP type in the RDF body
@@ -152,17 +140,17 @@ public class DBResource implements Resource {
      * @param supportIndirectContainment whether to support indirect containment
      * @return a Resource, if one exists
      */
-    public static Resource findResource(final Jdbi jdbi, final IRI identifier,
+    public static Resource findResource(final DataSource ds, final IRI identifier,
             final Map<String, IRI> extensions, final boolean includeLdpType, final boolean supportDirectContainment,
             final boolean supportIndirectContainment) {
-        final Optional<ResourceData> data = fetchData(jdbi, identifier);
+        final Optional<ResourceData> data = fetchData(ds, identifier);
         if (data.isEmpty()) {
             return MISSING_RESOURCE;
         }
         if (data.get().isDeleted()) {
             return DELETED_RESOURCE;
         }
-        return new DBResource(jdbi, identifier, data.get(), extensions, includeLdpType, supportDirectContainment,
+        return new DBResource(ds, identifier, data.get(), extensions, includeLdpType, supportDirectContainment,
                 supportIndirectContainment);
     }
 
@@ -288,11 +276,10 @@ public class DBResource implements Resource {
     private Stream<Quad> fetchAuditQuads() {
         final String query
             = "SELECT subject, predicate, object, lang, datatype FROM log WHERE resource = ? ORDER BY id";
-        return jdbi.withHandle(handle -> handle.select(query, getIdentifier().getIRIString())
-                .map((rs, ctx) -> rdf.createQuad(Trellis.PreferAudit, rdf.createIRI(rs.getString(SUBJECT)),
+        return query(ds, query, rs -> rdf.createQuad(Trellis.PreferAudit, rdf.createIRI(rs.getString(SUBJECT)),
                         rdf.createIRI(rs.getString(PREDICATE)),
-                        getObject(rs.getString(OBJECT), rs.getString(LANG), rs.getString(DATATYPE))))
-                .list()).stream().map(Quad.class::cast);
+                        getObject(rs.getString(OBJECT), rs.getString(LANG), rs.getString(DATATYPE))),
+                getIdentifier().getIRIString()).stream();
     }
 
     /**
@@ -308,13 +295,11 @@ public class DBResource implements Resource {
                 + "   AND d.predicate = r2.ldp_inserted_content_relation "
                 + "WHERE r2.ldp_member = ? AND r2.interaction_model = ? AND r2.ldp_has_member_relation IS NOT NULL";
 
-            return jdbi.withHandle(handle -> handle.select(query,
-                        getIdentifier().getIRIString(), LDP.IndirectContainer.getIRIString())
-                    .map((rs, ctx) -> rdf.createQuad(LDP.PreferMembership,
+            return query(ds, query, rs -> rdf.createQuad(LDP.PreferMembership,
                                 rdf.createIRI(rs.getString(MEMBERSHIP_RESOURCE)),
                                 rdf.createIRI(rs.getString(HAS_MEMBER_RELATION)),
-                                getObject(rs.getString(OBJECT), rs.getString(LANG), rs.getString(DATATYPE))))
-                    .list()).stream().map(Quad.class::cast);
+                                getObject(rs.getString(OBJECT), rs.getString(LANG), rs.getString(DATATYPE))),
+                    getIdentifier().getIRIString(), LDP.IndirectContainer.getIRIString()).stream();
         }
         return Stream.empty();
     }
@@ -332,13 +317,11 @@ public class DBResource implements Resource {
                 + "WHERE r.subject = ? AND r2.ldp_inserted_content_relation = ? "
                 + "AND r2.ldp_is_member_of_relation IS NOT NULL";
 
-            return jdbi.withHandle(handle -> handle.select(query,
-                        getIdentifier().getIRIString(), LDP.MemberSubject.getIRIString())
-                    .map((rs, ctx) -> rdf.createQuad(LDP.PreferMembership,
+            return query(ds, query, rs -> rdf.createQuad(LDP.PreferMembership,
                             adjustIdentifier(getIdentifier(), getInteractionModel()),
                             rdf.createIRI(rs.getString(IS_MEMBER_OF_RELATION)),
-                            rdf.createIRI(rs.getString(MEMBERSHIP_RESOURCE))))
-                    .list()).stream().map(Quad.class::cast);
+                            rdf.createIRI(rs.getString(MEMBERSHIP_RESOURCE))),
+                    getIdentifier().getIRIString(), LDP.MemberSubject.getIRIString()).stream();
         }
         return Stream.empty();
     }
@@ -355,13 +338,11 @@ public class DBResource implements Resource {
                 + "WHERE r.ldp_member = ? AND r.ldp_inserted_content_relation = ? "
                 + "AND r.ldp_has_member_relation IS NOT NULL";
 
-            return jdbi.withHandle(handle -> handle.select(query,
-                        getIdentifier().getIRIString(), LDP.MemberSubject.getIRIString())
-                    .map((rs, ctx) -> rdf.createQuad(LDP.PreferMembership,
+            return query(ds, query, rs -> rdf.createQuad(LDP.PreferMembership,
                             rdf.createIRI(rs.getString(MEMBERSHIP_RESOURCE)),
                             rdf.createIRI(rs.getString(HAS_MEMBER_RELATION)),
-                            rdf.createIRI(adjustIdentifier(rs.getString(SUBJECT), rs.getString(IXN_MODEL)))))
-                    .list()).stream().map(Quad.class::cast);
+                            rdf.createIRI(adjustIdentifier(rs.getString(SUBJECT), rs.getString(IXN_MODEL)))),
+                    getIdentifier().getIRIString(), LDP.MemberSubject.getIRIString()).stream();
         }
         return Stream.empty();
     }
@@ -372,13 +353,11 @@ public class DBResource implements Resource {
     private Stream<Quad> fetchContainmentQuads() {
         if (getInteractionModel().getIRIString().endsWith("Container")) {
             final String query = "SELECT subject, interaction_model FROM resource WHERE is_part_of = ?";
-            return jdbi.withHandle(handle -> handle.select(query,
-                        getIdentifier().getIRIString())
-                    .map((rs, ctx) -> rdf.createQuad(LDP.PreferContainment,
+            return query(ds, query, rs -> rdf.createQuad(LDP.PreferContainment,
                             adjustIdentifier(getIdentifier(), getInteractionModel()),
                             LDP.contains,
-                            rdf.createIRI(adjustIdentifier(rs.getString(SUBJECT), rs.getString(IXN_MODEL)))))
-                    .list()).stream().map(Quad.class::cast);
+                            rdf.createIRI(adjustIdentifier(rs.getString(SUBJECT), rs.getString(IXN_MODEL)))),
+                    getIdentifier().getIRIString()).stream();
         }
         return Stream.empty();
     }
@@ -387,16 +366,14 @@ public class DBResource implements Resource {
         final String query = "SELECT ext FROM extension WHERE resource_id = ?";
         final Map<String, IRI> rev = extensions.entrySet().stream()
             .collect(toMap(Map.Entry::getValue, Map.Entry::getKey));
-        return jdbi.withHandle(handle -> handle.select(query, data.getId())
-                .map((rs, ctx) -> rs.getString("ext")).list())
-            .stream().filter(rev::containsKey).map(rev::get).collect(toSet());
+        return query(ds, query, rs -> rs.getString("ext"), data.getId()).stream()
+            .filter(rev::containsKey).map(rev::get).collect(toSet());
     }
 
     private Stream<Quad> fetchExtensionQuads(final IRI graphName) {
         final String query = "SELECT data FROM extension WHERE resource_id = ? AND ext = ?";
         final Model model = createDefaultModel();
-        jdbi.withHandle(handle -> handle.select(query, data.getId(), extensions.get(graphName))
-                .map((rs, ctx) -> rs.getString("data")).findFirst())
+        queryFirst(ds, query, rs -> rs.getString("data"), data.getId(), extensions.get(graphName))
             .ifPresent(triples -> RDFParser.fromString(triples, NTRIPLES).parse(model));
         return fromJena(model.getGraph()).stream().map(triple -> rdf.createQuad(graphName, triple.getSubject(),
                     triple.getPredicate(), triple.getObject())).map(Quad.class::cast);
@@ -405,28 +382,26 @@ public class DBResource implements Resource {
     private Stream<Quad> fetchQuadsFromTable(final String tableName, final IRI graphName) {
         final String query = "SELECT subject, predicate, object, lang, datatype "
                            + "FROM " + tableName + " WHERE resource_id = ?";
-        return jdbi.withHandle(handle -> handle.select(query, data.getId())
-                .map((rs, ctx) -> rdf.createQuad(graphName, rdf.createIRI(rs.getString(SUBJECT)),
+        return query(ds, query, rs -> rdf.createQuad(graphName, rdf.createIRI(rs.getString(SUBJECT)),
                         rdf.createIRI(rs.getString(PREDICATE)),
-                        getObject(rs.getString(OBJECT), rs.getString(LANG), rs.getString(DATATYPE))))
-                .list()).stream().map(Quad.class::cast);
+                        getObject(rs.getString(OBJECT), rs.getString(LANG), rs.getString(DATATYPE))),
+                data.getId()).stream();
     }
 
     /**
      * Fetch the data for a resource.
-     * @param jdbi the Jdbi object
+     * @param ds the data source
      * @param identifier the identifier
      * @return the resource data, if the resource exists
      */
-    private static Optional<ResourceData> fetchData(final Jdbi jdbi, final IRI identifier) {
+    private static Optional<ResourceData> fetchData(final DataSource ds, final IRI identifier) {
         LOGGER.debug("Fetching data for: {}", identifier);
         final String query
             = "SELECT id, interaction_model, modified, is_part_of, deleted, acl, "
             + "ldp_membership_resource, ldp_has_member_relation, ldp_is_member_of_relation, "
             + "ldp_inserted_content_relation, binary_location, binary_format "
             + "FROM resource WHERE subject = ?";
-        return jdbi.withHandle(handle -> handle.select(query, identifier.getIRIString())
-                .map((rs, ctx) -> new ResourceData(rs)).findFirst());
+        return queryFirst(ds, query, ResourceData::new, identifier.getIRIString());
     }
 
     static RDFTerm getObject(final String value, final String lang, final String datatype) {

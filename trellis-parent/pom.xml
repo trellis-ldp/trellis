@@ -34,7 +34,6 @@
     <guava.version>33.8.0-jre</guava.version>
     <jackson.version>3.1.9</jackson.version>
     <jakarta.xml.bind.version>4.0.6</jakarta.xml.bind.version>
-    <jdbi.version>3.55.0</jdbi.version>
     <jena.version>6.3.0</jena.version>
     <!-- keep aligned with the version used by Quarkus -->
     <micrometer.version>1.18.0</micrometer.version>
@@ -143,11 +142,6 @@
         <groupId>com.google.guava</groupId>
         <artifactId>guava</artifactId>
         <version>${guava.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.jdbi</groupId>
-        <artifactId>jdbi3-core</artifactId>
-        <version>${jdbi.version}</version>
       </dependency>
       <dependency>
         <groupId>org.slf4j</groupId>
