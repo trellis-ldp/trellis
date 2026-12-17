@@ -337,7 +337,11 @@ public class DBResourceService implements ResourceService {
     private void storeResource(final Metadata metadata, final Dataset dataset, final Instant time,
             final OperationType opType) {
         try (final Connection conn = ds.getConnection()) {
-            final boolean autoCommit = conn.getAutoCommit();
+            if (!conn.getAutoCommit()) {
+                // The connection takes part in a transaction that the caller manages, such as a JTA transaction
+                writeResource(conn, metadata, dataset, time, opType);
+                return;
+            }
             conn.setAutoCommit(false);
             try {
                 writeResource(conn, metadata, dataset, time, opType);
@@ -346,7 +350,7 @@ public class DBResourceService implements ResourceService {
                 conn.rollback();
                 throw ex;
             } finally {
-                conn.setAutoCommit(autoCommit);
+                conn.setAutoCommit(true);
             }
         } catch (final TrellisRuntimeException ex) {
             throw ex;

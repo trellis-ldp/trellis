@@ -29,6 +29,7 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.security.PermitAll;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
 import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
@@ -263,6 +264,7 @@ public class TrellisHttpResource {
      * @return the response
      */
     @PATCH
+    @Transactional
     @Timed
     @Operation(summary = "Create or update a linked data resource")
     @APIResponses(
@@ -300,6 +302,7 @@ public class TrellisHttpResource {
      * @return the response
      */
     @DELETE
+    @Transactional
     @Timed
     @Operation(summary = "Delete a linked data resource")
     @APIResponse(
@@ -328,6 +331,7 @@ public class TrellisHttpResource {
      * @return the response
      */
     @POST
+    @Transactional
     @Timed
     @Operation(summary = "Create a linked data resource")
     @APIResponse(
@@ -365,6 +369,7 @@ public class TrellisHttpResource {
      * @return the response
      */
     @PUT
+    @Transactional
     @Timed
     @Operation(summary = "Create or update a linked data resource")
     @APIResponses(

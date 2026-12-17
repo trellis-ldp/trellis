@@ -44,6 +44,11 @@
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-messaging</artifactId>
     </dependency>
+    <!-- Jakarta transactions: JDBC data sources take part in them automatically -->
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-narayana-jta</artifactId>
+    </dependency>
     <dependency>
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-smallrye-openapi</artifactId>
