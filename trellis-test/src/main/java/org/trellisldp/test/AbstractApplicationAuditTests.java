@@ -39,7 +39,7 @@ public abstract class AbstractApplicationAuditTests implements AuditTests {
 
     @Test
     @DisplayName("Audit tests")
-    public void testAuditFeatures() throws Exception {
+    public void testAuditFeatures() {
         assertAll("Test audit features", runTests());
     }
 }

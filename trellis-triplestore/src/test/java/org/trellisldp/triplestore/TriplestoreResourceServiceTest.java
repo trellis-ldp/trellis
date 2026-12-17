@@ -32,6 +32,7 @@ import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 import static org.trellisldp.vocabulary.RDF.type;
 
 import java.io.File;
+import java.net.URISyntaxException;
 import java.time.Instant;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -1328,7 +1329,7 @@ class TriplestoreResourceServiceTest {
     }
 
     @Test
-    void testBuildRDFConnectionTDB() throws Exception {
+    void testBuildRDFConnectionTDB() throws URISyntaxException {
         final File dir = new File(new File(getClass().getResource("/simplelogger.properties").toURI()).getParent(),
                 "data");
         final RDFConnection rdfConnection = TriplestoreResourceService.buildRDFConnection(dir.getAbsolutePath());

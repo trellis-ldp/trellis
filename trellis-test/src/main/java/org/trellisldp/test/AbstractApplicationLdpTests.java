@@ -188,35 +188,35 @@ public abstract class AbstractApplicationLdpTests {
 
     @Test
     @DisplayName("RDF Serialization tests")
-    public void testRdfSerialization() throws Exception {
+    public void testRdfSerialization() {
         final LdpRdfTests tests = new RDFSerializationTests();
         assertAll("Check RDF support", tests.runTests());
     }
 
     @Test
     @DisplayName("LDP Binary tests")
-    public void testLdpBinaries() throws Exception {
+    public void testLdpBinaries() {
         final LdpBinaryTests tests = new BinaryTests();
         assertAll("Check binary support", tests.runTests());
     }
 
     @Test
     @DisplayName("LDP Basic Containment tests")
-    public void testBasicContainment() throws Exception {
+    public void testBasicContainment() {
         final LdpBasicContainerTests tests = new BasicContainmentTests();
         assertAll("Check basic containment support", tests.runTests());
     }
 
     @Test
     @DisplayName("LDP Direct Containment tests")
-    public void testDirectContainment() throws Exception {
+    public void testDirectContainment() {
         final LdpDirectContainerTests tests = new DirectContainmentTests();
         assertAll("Check direct containment support", tests.runTests());
     }
 
     @Test
     @DisplayName("LDP Indirect Containment tests")
-    public void testIndirectContainment() throws Exception {
+    public void testIndirectContainment() {
         final LdpIndirectContainerTests tests = new IndirectContainmentTests();
         assertAll("Check indirect containment support", tests.runTests());
     }

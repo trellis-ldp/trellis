@@ -111,7 +111,7 @@ public interface AuditTests extends CommonTests {
         }
     }
 
-    default Stream<Executable> runTests() throws Exception {
+    default Stream<Executable> runTests() {
         setUp();
         return of(this::testNoAuditTriples, this::testOmitAuditTriples, this::testAuditTriples);
     }

@@ -45,7 +45,7 @@ class TrellisCacheTest {
     }
 
     @Test
-    void testCacheException() throws Exception {
+    void testCacheException() throws ExecutionException {
         when(mockCache.get(any(), any())).thenThrow(ExecutionException.class);
         final TrellisCache<String, String> cache = new TrellisCache<>(mockCache);
         assertThrows(TrellisRuntimeException.class, () -> cache.get("long", x -> x + "er"));

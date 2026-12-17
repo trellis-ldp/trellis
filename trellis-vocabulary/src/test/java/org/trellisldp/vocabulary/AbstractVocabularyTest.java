@@ -102,7 +102,7 @@ abstract class AbstractVocabularyTest {
     }
 
     @Test
-    void testNamespace() throws Exception {
+    void testNamespace() throws ReflectiveOperationException {
         final Method m = vocabulary().getMethod("getNamespace");
         assertEquals(namespace(), m.invoke(null), "Namespaces do not match!");
     }

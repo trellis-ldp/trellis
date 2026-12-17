@@ -76,9 +76,8 @@ public interface LdpBinaryTests extends CommonTests {
     /**
      * Run the LDP Binary tests.
      * @return an executable for each of the tests
-     * @throws Exception in the case of an error
      */
-    default Stream<Executable> runTests() throws Exception {
+    default Stream<Executable> runTests() {
         setUp();
         return Stream.of(this::testGetBinary,
                 this::testGetBinaryDescription,

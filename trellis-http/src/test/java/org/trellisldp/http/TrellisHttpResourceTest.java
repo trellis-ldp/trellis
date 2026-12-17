@@ -34,6 +34,7 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -96,7 +97,7 @@ class TrellisHttpResourceTest extends AbstractTrellisHttpResourceTest {
     }
 
     @Test
-    void testNoBaseURL() throws Exception {
+    void testNoBaseURL() throws URISyntaxException {
         final TrellisHttpResource matcher = new TrellisHttpResource();
         matcher.baseUrl = Optional.empty();
         matcher.services = mockBundler;
@@ -119,7 +120,7 @@ class TrellisHttpResourceTest extends AbstractTrellisHttpResourceTest {
     }
 
     @Test
-    void testInitializeExistingLdpResourceWithFailure() throws Exception {
+    void testInitializeExistingLdpResourceWithFailure() {
         final ResourceService mockService = mock(ResourceService.class);
         when(mockBundler.getResourceService()).thenReturn(mockService);
         when(mockService.get(root)).thenThrow(new TrellisRuntimeException("Expected exception"));
@@ -131,7 +132,7 @@ class TrellisHttpResourceTest extends AbstractTrellisHttpResourceTest {
     }
 
     @Test
-    void testInitializeExistingLdpResource() throws Exception {
+    void testInitializeExistingLdpResource() {
         final ResourceService mockService = mock(ResourceService.class);
         when(mockBundler.getResourceService()).thenReturn(mockService);
         when(mockService.get(root)).thenAnswer(inv -> mockRootResource);
@@ -143,7 +144,7 @@ class TrellisHttpResourceTest extends AbstractTrellisHttpResourceTest {
     }
 
     @Test
-    void testInitializeoNoLdpResource() throws Exception {
+    void testInitializeoNoLdpResource() {
         final ResourceService mockService = mock(ResourceService.class);
         when(mockBundler.getResourceService()).thenReturn(mockService);
         when(mockService.get(root)).thenAnswer(inv -> MISSING_RESOURCE);
@@ -160,7 +161,7 @@ class TrellisHttpResourceTest extends AbstractTrellisHttpResourceTest {
     }
 
     @Test
-    void testInitializeoDeletedLdpResource() throws Exception {
+    void testInitializeoDeletedLdpResource() {
         final ResourceService mockService = mock(ResourceService.class);
         when(mockBundler.getResourceService()).thenReturn(mockService);
         when(mockService.get(root)).thenAnswer(inv -> DELETED_RESOURCE);
