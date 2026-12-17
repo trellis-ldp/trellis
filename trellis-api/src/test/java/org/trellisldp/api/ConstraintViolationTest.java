@@ -39,19 +39,19 @@ class ConstraintViolationTest {
     void testSingleConstraint() {
         final ConstraintViolation violation = new ConstraintViolation(InvalidProperty, triple);
 
-        assertEquals(InvalidProperty, violation.getConstraint(), "Incorrect constraint IRI");
-        assertTrue(violation.getTriples().contains(triple), "Problematic triple not found");
-        assertEquals(1L, violation.getTriples().size(), "Incorrect triple count");
+        assertEquals(InvalidProperty, violation.constraint(), "Incorrect constraint IRI");
+        assertTrue(violation.triples().contains(triple), "Problematic triple not found");
+        assertEquals(1L, violation.triples().size(), "Incorrect triple count");
     }
 
     @Test
     void testMultipleConstraint() {
         final ConstraintViolation violation = new ConstraintViolation(InvalidProperty, asList(triple, triple2));
 
-        assertEquals(InvalidProperty, violation.getConstraint(), "Incorrect constraint IRI");
-        assertTrue(violation.getTriples().contains(triple), "Problematic triple (1) not found");
-        assertTrue(violation.getTriples().contains(triple2), "Problematic triple (2) not found");
-        assertEquals(2L, violation.getTriples().size(), "Incorrect triple count");
+        assertEquals(InvalidProperty, violation.constraint(), "Incorrect constraint IRI");
+        assertTrue(violation.triples().contains(triple), "Problematic triple (1) not found");
+        assertTrue(violation.triples().contains(triple2), "Problematic triple (2) not found");
+        assertEquals(2L, violation.triples().size(), "Incorrect triple count");
     }
 
     @Test

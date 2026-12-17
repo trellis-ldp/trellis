@@ -57,18 +57,18 @@ class LdpConstraintServiceTest {
         assertTrue(models.stream()
                 .map(type ->
                     svc.constrainedBy(identifier, type, asGraph("/hasAccessControlTriples.ttl", domain + "foo"), domain)
-                       .anyMatch(v -> v.getConstraint().equals(Trellis.InvalidProperty)))
+                       .anyMatch(v -> v.constraint().equals(Trellis.InvalidProperty)))
                 .reduce(true, (acc, x) -> acc && x), "InvalidProperty constraint not found!");
 
         models.forEach(type -> {
             final String subject = domain + "foo";
             final Optional<ConstraintViolation> res = svc.constrainedBy(identifier, type,
                     asGraph("/hasAccessControlTriples.ttl", subject), domain)
-                .filter(v -> v.getConstraint().equals(Trellis.InvalidProperty)).findFirst();
+                .filter(v -> v.constraint().equals(Trellis.InvalidProperty)).findFirst();
             assertTrue(res.isPresent(), "Constraint violation not found!");
             res.ifPresent(violation -> {
-                assertEquals(Trellis.InvalidProperty, violation.getConstraint(), "no InvalidProperty violation!");
-                assertTrue(violation.getTriples().contains(
+                assertEquals(Trellis.InvalidProperty, violation.constraint(), "no InvalidProperty violation!");
+                assertTrue(violation.triples().contains(
                         rdf.createTriple(rdf.createIRI(subject), ACL.accessControl, rdf.createIRI(domain + "bar"))),
                         "Triple missing from violation!");
             });
@@ -79,18 +79,18 @@ class LdpConstraintServiceTest {
     void testInvalidContainsProperty() {
         assertTrue(models.stream()
                 .map(type -> svc.constrainedBy(identifier, type, asGraph("/hasLdpContainsTriples.ttl", domain + "foo"),
-                        domain).anyMatch(v -> v.getConstraint().equals(Trellis.InvalidProperty)))
+                        domain).anyMatch(v -> v.constraint().equals(Trellis.InvalidProperty)))
                 .reduce(true, (acc, x) -> acc && x), "InvalidProperty constring not found!");
 
         models.forEach(type -> {
             final String subject = domain + "foo";
             final Optional<ConstraintViolation> res = svc.constrainedBy(identifier, type,
                     asGraph("/hasLdpContainsTriples.ttl", subject), domain)
-                .filter(v -> v.getConstraint().equals(Trellis.InvalidProperty)).findFirst();
+                .filter(v -> v.constraint().equals(Trellis.InvalidProperty)).findFirst();
             assertTrue(res.isPresent(), "Constraint violation not found!");
             res.ifPresent(violation -> {
-                assertEquals(Trellis.InvalidProperty, violation.getConstraint(), "no InvalidProperty violation!");
-                assertTrue(violation.getTriples().contains(
+                assertEquals(Trellis.InvalidProperty, violation.constraint(), "no InvalidProperty violation!");
+                assertTrue(violation.triples().contains(
                         rdf.createTriple(rdf.createIRI(subject), LDP.contains, rdf.createIRI(domain + "bar"))),
                         "Triple missing from violation!");
             });
@@ -117,8 +117,8 @@ class LdpConstraintServiceTest {
             } else {
                 assertTrue(res.isPresent(), "constraint violation not found for " + type);
                 res.ifPresent(violation -> {
-                    assertEquals(Trellis.InvalidProperty, violation.getConstraint(), "no InvalidProperty violation!");
-                    assertTrue(violation.getTriples().contains(
+                    assertEquals(Trellis.InvalidProperty, violation.constraint(), "no InvalidProperty violation!");
+                    assertTrue(violation.triples().contains(
                             rdf.createTriple(rdf.createIRI(subject), LDP.hasMemberRelation, DC.isPartOf)),
                             "Triple missing from violation!");
                 });
@@ -146,8 +146,8 @@ class LdpConstraintServiceTest {
             } else {
                 assertTrue(res.isPresent(), "constraint violation not found for " + type);
                 res.ifPresent(violation -> {
-                    assertEquals(Trellis.InvalidProperty, violation.getConstraint(), "no InvalidProperty violation!");
-                    assertTrue(violation.getTriples().contains(
+                    assertEquals(Trellis.InvalidProperty, violation.constraint(), "no InvalidProperty violation!");
+                    assertTrue(violation.triples().contains(
                             rdf.createTriple(rdf.createIRI(subject), LDP.hasMemberRelation, DC.isPartOf)),
                             "Triple missing from violation!");
                 });
@@ -159,7 +159,7 @@ class LdpConstraintServiceTest {
     void testLdpType() {
         assertFalse(models.stream().map(ldpType ->
             svc.constrainedBy(identifier, ldpType, asGraph("/withLdpType.ttl", domain + "foo"), domain).anyMatch(v ->
-                        Trellis.InvalidType.equals(v.getConstraint())))
+                        Trellis.InvalidType.equals(v.constraint())))
                 .reduce(false, (acc, x) -> acc || x), "Unexpected constraint violation!");
     }
 
@@ -176,17 +176,17 @@ class LdpConstraintServiceTest {
                         subject), domain).collect(toList());
             if (type.equals(LDP.DirectContainer) || type.equals(LDP.IndirectContainer)) {
                 final Optional<ConstraintViolation> violation = res.stream()
-                    .filter(v -> v.getConstraint().equals(Trellis.InvalidRange)).findFirst();
+                    .filter(v -> v.constraint().equals(Trellis.InvalidRange)).findFirst();
                 assertTrue(violation.isPresent(), "no constraint violation for " + type);
-                assertEquals(Trellis.InvalidRange, violation.get().getConstraint(), "no InvalidRange violation!");
-                assertTrue(violation.get().getTriples().contains(rdf.createTriple(rdf.createIRI(subject),
+                assertEquals(Trellis.InvalidRange, violation.get().constraint(), "no InvalidRange violation!");
+                assertTrue(violation.get().triples().contains(rdf.createTriple(rdf.createIRI(subject),
                             LDP.membershipResource, DC.subject)), "Triple missing from violation!");
             } else {
                 final Optional<ConstraintViolation> violation = res.stream()
-                    .filter(v -> v.getConstraint().equals(Trellis.InvalidProperty)).findFirst();
+                    .filter(v -> v.constraint().equals(Trellis.InvalidProperty)).findFirst();
                 assertTrue(violation.isPresent(), "no constraint violation for " + type);
-                assertEquals(Trellis.InvalidProperty, violation.get().getConstraint(), "no InvalidProperty violation!");
-                assertTrue(violation.get().getTriples().contains(rdf.createTriple(rdf.createIRI(subject),
+                assertEquals(Trellis.InvalidProperty, violation.get().constraint(), "no InvalidProperty violation!");
+                assertTrue(violation.get().triples().contains(rdf.createTriple(rdf.createIRI(subject),
                             LDP.hasMemberRelation, DC.creator)), "Triple missing from violation!");
             }
         });
@@ -198,8 +198,8 @@ class LdpConstraintServiceTest {
                 asGraph("/invalidInbox.ttl", domain + "foo"), domain).findFirst();
         assertTrue(res.isPresent(), "no constraint violation found!");
         res.ifPresent(violation -> {
-            assertEquals(Trellis.InvalidRange, violation.getConstraint(), "no InvalidRange constraint!");
-            assertTrue(violation.getTriples().contains(rdf.createTriple(rdf.createIRI(domain + "foo"),
+            assertEquals(Trellis.InvalidRange, violation.constraint(), "no InvalidRange constraint!");
+            assertTrue(violation.triples().contains(rdf.createTriple(rdf.createIRI(domain + "foo"),
                             LDP.inbox, rdf.createLiteral("invalid range", "en"))),
                     "Triple not found in constraint violation!");
         });
@@ -211,8 +211,8 @@ class LdpConstraintServiceTest {
                 asGraph("/invalidContainer1.ttl", domain + "foo"), domain).findFirst();
         assertTrue(res.isPresent(), "no constraint violation found!");
         res.ifPresent(violation -> {
-            assertEquals(Trellis.InvalidProperty, violation.getConstraint(), "no InvalidProperty violation!");
-            assertTrue(violation.getTriples().contains(rdf.createTriple(rdf.createIRI(domain + "foo"),
+            assertEquals(Trellis.InvalidProperty, violation.constraint(), "no InvalidProperty violation!");
+            assertTrue(violation.triples().contains(rdf.createTriple(rdf.createIRI(domain + "foo"),
                             LDP.isMemberOfRelation, rdf.createIRI(domain + "resource"))),
                     "Triple not found in constraint violation!");
         });
@@ -224,8 +224,8 @@ class LdpConstraintServiceTest {
                 asGraph("/invalidContainer2.ttl", domain + "foo"), domain).findFirst();
         assertTrue(res.isPresent(), "no constraint violation found!");
         res.ifPresent(violation -> {
-            assertEquals(Trellis.InvalidProperty, violation.getConstraint(), "no InvalidProperty violation!");
-            assertTrue(violation.getTriples().contains(rdf.createTriple(rdf.createIRI(domain + "foo"),
+            assertEquals(Trellis.InvalidProperty, violation.constraint(), "no InvalidProperty violation!");
+            assertTrue(violation.triples().contains(rdf.createTriple(rdf.createIRI(domain + "foo"),
                             LDP.insertedContentRelation, rdf.createIRI(domain + "resource"))),
                     "Expected triple not found in violation!");
         });
@@ -237,8 +237,8 @@ class LdpConstraintServiceTest {
                 asGraph("/invalidContainer3.ttl", domain + "foo"), domain).findFirst();
         assertTrue(res.isPresent(), "no constraint violation found!");
         res.ifPresent(violation -> {
-            assertEquals(Trellis.InvalidProperty, violation.getConstraint(), "no InvalidProperty violation!");
-            assertTrue(violation.getTriples().contains(rdf.createTriple(rdf.createIRI(domain + "foo"),
+            assertEquals(Trellis.InvalidProperty, violation.constraint(), "no InvalidProperty violation!");
+            assertTrue(violation.triples().contains(rdf.createTriple(rdf.createIRI(domain + "foo"),
                             LDP.membershipResource, rdf.createIRI(domain + "resource"))),
                     "Expected triple not found in violation!");
         });
@@ -248,11 +248,11 @@ class LdpConstraintServiceTest {
     void testMembershipTriples1() {
         final Optional<ConstraintViolation> res = svc.constrainedBy(identifier, LDP.IndirectContainer,
                 asGraph("/invalidMembershipTriple.ttl", domain + "foo"), domain)
-            .filter(v -> v.getConstraint().equals(Trellis.InvalidRange)).findFirst();
+            .filter(v -> v.constraint().equals(Trellis.InvalidRange)).findFirst();
         assertTrue(res.isPresent(), "no constraint violation found!");
         res.ifPresent(violation -> {
-            assertEquals(Trellis.InvalidRange, violation.getConstraint(), "no InvalidRange violation!");
-            assertTrue(violation.getTriples().contains(rdf.createTriple(rdf.createIRI(domain + "foo"),
+            assertEquals(Trellis.InvalidRange, violation.constraint(), "no InvalidRange violation!");
+            assertTrue(violation.triples().contains(rdf.createTriple(rdf.createIRI(domain + "foo"),
                             LDP.hasMemberRelation, LDP.contains)), "Expected triple not found in violation!");
         });
     }
@@ -263,8 +263,8 @@ class LdpConstraintServiceTest {
                 asGraph("/invalidMembershipTriple2.ttl", domain + "foo"), domain).findFirst();
         assertTrue(res.isPresent(), "no constraint violation found!");
         res.ifPresent(violation -> {
-            assertEquals(Trellis.InvalidRange, violation.getConstraint(), "no InvalidRange violation found!");
-            assertTrue(violation.getTriples().contains(rdf.createTriple(rdf.createIRI(domain + "foo"),
+            assertEquals(Trellis.InvalidRange, violation.constraint(), "no InvalidRange violation found!");
+            assertTrue(violation.triples().contains(rdf.createTriple(rdf.createIRI(domain + "foo"),
                             LDP.isMemberOfRelation, LDP.contains)), "Expected triple not found in violation!");
         });
     }
@@ -282,7 +282,7 @@ class LdpConstraintServiceTest {
                     asGraph("/invalidCardinality.ttl", subject), domain).findFirst();
             assertTrue(res.isPresent(), "no constraint violation found for " + type);
             res.ifPresent(violation ->
-                assertEquals(Trellis.InvalidCardinality, violation.getConstraint(), "no InvalidCardinality violation"));
+                assertEquals(Trellis.InvalidCardinality, violation.constraint(), "no InvalidCardinality violation"));
         });
     }
 
@@ -290,10 +290,10 @@ class LdpConstraintServiceTest {
     void testInvalidType2() {
         final Optional<ConstraintViolation> res = svc.constrainedBy(identifier, LDP.RDFSource,
                 asGraph("/invalidType.ttl", domain + "foo"), domain)
-            .filter(v -> v.getConstraint().equals(Trellis.InvalidRange)).findFirst();
+            .filter(v -> v.constraint().equals(Trellis.InvalidRange)).findFirst();
         assertTrue(res.isPresent(), "no constraint violation found!");
         res.ifPresent(violation ->
-            assertEquals(Trellis.InvalidRange, violation.getConstraint(), "no InvalidRange violation!"));
+            assertEquals(Trellis.InvalidRange, violation.constraint(), "no InvalidRange violation!"));
     }
 
 
@@ -303,7 +303,7 @@ class LdpConstraintServiceTest {
                 asGraph("/tooManyMembershipTriples.ttl", domain + "foo"), domain).findFirst();
         assertTrue(res.isPresent(), "no constraint violation found!");
         res.ifPresent(violation ->
-            assertEquals(Trellis.InvalidCardinality, violation.getConstraint(), "no InvalidCardinality violation!"));
+            assertEquals(Trellis.InvalidCardinality, violation.constraint(), "no InvalidCardinality violation!"));
     }
 
     private Graph asGraph(final String resource, final String context) {

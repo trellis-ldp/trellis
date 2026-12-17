@@ -177,7 +177,7 @@ public class WebAcService {
      * @return a set of allowable access modes
      */
     public Set<IRI> getAccessModes(final IRI identifier, final Session session) {
-        return getAuthorizedModes(identifier, session).getAccessModes();
+        return getAuthorizedModes(identifier, session).accessModes();
     }
 
     /**
@@ -197,11 +197,11 @@ public class WebAcService {
         final AuthorizedModes cachedModes = cache.get(generateCacheKey(identifier, session.getAgent()), k ->
                 getAuthz(identifier, session.getAgent()));
         return session.getDelegatedBy().map(delegate -> {
-                final Set<IRI> modes = new HashSet<>(cachedModes.getAccessModes());
+                final Set<IRI> modes = new HashSet<>(cachedModes.accessModes());
                 final AuthorizedModes delegatedModes = cache.get(generateCacheKey(identifier, delegate),
                             k -> getAuthz(identifier, delegate));
-                modes.retainAll(delegatedModes.getAccessModes());
-                return new AuthorizedModes(cachedModes.getEffectiveAcl().orElse(null), modes);
+                modes.retainAll(delegatedModes.accessModes());
+                return new AuthorizedModes(cachedModes.effectiveAcl(), modes);
             }).orElse(cachedModes);
     }
 
@@ -218,23 +218,23 @@ public class WebAcService {
     private AuthorizedModes getAuthz(final IRI identifier, final IRI agent) {
         final AuthorizedModes authModes = getModesFor(identifier, agent);
 
-        if (authModes.getAccessModes().isEmpty()) {
+        if (authModes.accessModes().isEmpty()) {
             LOGGER.debug("Agent [{}] has no access to resource [{}]", agent, identifier);
         }
-        final Set<IRI> modes = new HashSet<>(authModes.getAccessModes());
+        final Set<IRI> modes = new HashSet<>(authModes.accessModes());
         // consider membership resources, if relevant
         if (checkMembershipResources && hasWritableMode(modes)) {
             getContainer(identifier).map(resourceService::get).flatMap(Resource::getMembershipResource)
                 .map(TrellisUtils::normalizeIdentifier).map(member -> getModesFor(member, agent))
                 .ifPresent(memberModes -> {
-                    if (!memberModes.getAccessModes().contains(ACL.Write)) {
+                    if (!memberModes.accessModes().contains(ACL.Write)) {
                         modes.remove(ACL.Write);
                     }
-                    if (!memberModes.getAccessModes().contains(ACL.Append)) {
+                    if (!memberModes.accessModes().contains(ACL.Append)) {
                         modes.remove(ACL.Append);
                     }
                 });
-            return new AuthorizedModes(authModes.getEffectiveAcl().orElse(null), modes);
+            return new AuthorizedModes(authModes.effectiveAcl(), modes);
         }
         return authModes;
     }

@@ -163,8 +163,8 @@ class WebAcFilterTest {
         assertDoesNotThrow(() -> filter.filter(mockContext), "Unexpected exception after adding Read ability!");
 
         verify(mockContext).setProperty(eq(WebAcFilter.SESSION_WEBAC_MODES), modesArgument.capture());
-        assertTrue(modesArgument.getValue().getAccessModes().contains(ACL.Read));
-        assertEquals(modes.size(), modesArgument.getValue().getAccessModes().size());
+        assertTrue(modesArgument.getValue().accessModes().contains(ACL.Read));
+        assertEquals(modes.size(), modesArgument.getValue().accessModes().size());
 
         modes.clear();
         assertThrows(NotAuthorizedException.class, () -> filter.filter(mockContext),

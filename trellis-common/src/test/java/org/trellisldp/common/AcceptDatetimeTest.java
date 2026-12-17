@@ -28,7 +28,7 @@ class AcceptDatetimeTest {
     void testDatetime() {
         final AcceptDatetime datetime = AcceptDatetime.valueOf("Mon, 1 May 2017 13:43:22 GMT");
         assertEquals("2017-05-01T13:43:22Z", datetime.toString(), "Incorrect datetime string!");
-        assertEquals("2017-05-01T13:43:22Z", datetime.getInstant().toString(), "Incorrect stringified datetime!");
+        assertEquals("2017-05-01T13:43:22Z", datetime.instant().toString(), "Incorrect stringified datetime!");
     }
 
     @Test

@@ -24,37 +24,18 @@ import java.time.Instant;
 import org.slf4j.Logger;
 
 /**
- * A class representing a version URI parameter.
+ * A version URI parameter.
  *
+ * @param instant the time of the version
  * @author acoburn
  */
-public class Version {
+public record Version(Instant instant) {
 
     private static final Logger LOGGER = getLogger(Version.class);
 
-    private final Instant time;
-
-    /**
-     * Create a Version parameter.
-     *
-     * @param time the version timestamp
-     */
-    public Version(final Instant time) {
-        this.time = time;
-    }
-
-    /**
-     * Retrieve the instant.
-     *
-     * @return the instant
-     */
-    public Instant getInstant() {
-        return time;
-    }
-
     @Override
     public String toString() {
-        return time.toString();
+        return instant.toString();
     }
 
     private static Instant parse(final String version) {
@@ -70,7 +51,7 @@ public class Version {
      * Create a Version object from a string value.
      *
      * @param value the header value
-     * @return a Version header or null if the value is not parseable
+     * @return a Version object or null if the value is not parseable
      */
     public static Version valueOf(final String value) {
         if (value != null) {

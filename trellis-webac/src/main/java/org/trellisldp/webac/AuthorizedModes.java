@@ -17,39 +17,25 @@ package org.trellisldp.webac;
 
 import static java.util.Collections.unmodifiableSet;
 
-import java.util.Optional;
 import java.util.Set;
 
 import org.apache.commons.rdf.api.IRI;
 
-public class AuthorizedModes {
-
-    private final Set<IRI> modes;
-    private final IRI effectiveAcl;
+/**
+ * The effective ACL and the access modes it grants.
+ *
+ * @param effectiveAcl the effective ACL, which may be null
+ * @param accessModes the access modes
+ */
+public record AuthorizedModes(IRI effectiveAcl, Set<IRI> accessModes) {
 
     /**
      * Create an object with the effective ACL and the corresponding access modes.
-     * @param effectiveAcl the effective ACL
-     * @param modes the access modes
+     *
+     * @param effectiveAcl the effective ACL, which may be null
+     * @param accessModes the access modes
      */
-    public AuthorizedModes(final IRI effectiveAcl, final Set<IRI> modes) {
-        this.effectiveAcl = effectiveAcl;
-        this.modes = unmodifiableSet(modes);
-    }
-
-    /**
-     * Get the location of the effective ACL.
-     * @return the location of the effective ACL
-     */
-    public Optional<IRI> getEffectiveAcl() {
-        return Optional.ofNullable(effectiveAcl);
-    }
-
-    /**
-     * Get the access modes in effect.
-     * @return the set of ACL modes
-     */
-    public Set<IRI> getAccessModes() {
-        return modes;
+    public AuthorizedModes {
+        accessModes = unmodifiableSet(accessModes);
     }
 }

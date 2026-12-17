@@ -416,7 +416,7 @@ public class TrellisHttpResource {
         if (req.getVersion() != null) {
             LOGGER.debug("Getting versioned resource: {}", req.getVersion());
             final ResponseBuilder builder = getHandler.standardHeaders(getHandler.initialize(
-                        services.getMementoService().get(identifier, req.getVersion().getInstant())));
+                        services.getMementoService().get(identifier, req.getVersion().instant())));
             return getHandler.getRepresentation(getHandler.addMementoHeaders(builder,
                         services.getMementoService().mementos(identifier)));
 
@@ -431,8 +431,8 @@ public class TrellisHttpResource {
 
         // Fetch a timegate
         } else if (req.getDatetime() != null) {
-            LOGGER.debug("Getting timegate resource: {}", req.getDatetime().getInstant());
-            if (MISSING_RESOURCE.equals(services.getMementoService().get(identifier, req.getDatetime().getInstant()))) {
+            LOGGER.debug("Getting timegate resource: {}", req.getDatetime().instant());
+            if (MISSING_RESOURCE.equals(services.getMementoService().get(identifier, req.getDatetime().instant()))) {
                 throw new NotAcceptableException();
             }
             return new MementoResource(services, includeMementoDates)
