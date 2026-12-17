@@ -68,7 +68,7 @@ public class TrellisHttpFilter implements ContainerRequestFilter {
      */
     public TrellisHttpFilter() {
         final Config config = getConfig();
-        this.mutatingMethods = asList(POST, PUT, DELETE, PATCH);
+        this.mutatingMethods = List.of(POST, PUT, DELETE, PATCH);
         this.extensions = buildExtensionMapFromConfig(config);
         this.invalidChars = config.getOptionalValue(CONFIG_HTTP_PATH_CHARACTERS_DISALLOW, String.class)
             .orElse(INVALID_CHARACTERS);

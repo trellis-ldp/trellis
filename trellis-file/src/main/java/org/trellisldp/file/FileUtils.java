@@ -331,7 +331,7 @@ public final class FileUtils {
     }
 
     private static boolean notServerManaged(final Quad quad) {
-        return !quad.getGraphName().filter(isEqual(PreferServerManaged)).isPresent();
+        return quad.getGraphName().filter(isEqual(PreferServerManaged)).isEmpty();
     }
 
     private FileUtils() {

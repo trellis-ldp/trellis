@@ -15,7 +15,6 @@
  */
 package org.trellisldp.webac;
 
-import static java.util.Arrays.asList;
 import static java.util.Collections.emptySet;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.collectingAndThen;
@@ -25,7 +24,6 @@ import static java.util.stream.Collectors.toSet;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -56,8 +54,8 @@ import org.trellisldp.vocabulary.ACL;
 public class Authorization {
 
     private static final RDF rdf = RDFFactory.getInstance();
-    private static final Set<IRI> predicates = new HashSet<>(asList(ACL.agent, ACL.agentClass, ACL.agentGroup,
-                ACL.mode, ACL.accessTo, ACL.default_));
+    private static final Set<IRI> predicates = Set.of(ACL.agent, ACL.agentClass, ACL.agentGroup,
+                ACL.mode, ACL.accessTo, ACL.default_);
 
     private final BlankNodeOrIRI identifier;
     private final Map<IRI, Set<IRI>> dataMap;

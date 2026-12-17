@@ -142,15 +142,10 @@ public class DBResource implements Resource {
     public static Resource findResource(final DataSource ds, final IRI identifier,
             final Map<String, IRI> extensions, final boolean includeLdpType, final boolean supportDirectContainment,
             final boolean supportIndirectContainment) {
-        final Optional<ResourceData> data = fetchData(ds, identifier);
-        if (data.isEmpty()) {
-            return MISSING_RESOURCE;
-        }
-        if (data.get().isDeleted()) {
-            return DELETED_RESOURCE;
-        }
-        return new DBResource(ds, identifier, data.get(), extensions, includeLdpType, supportDirectContainment,
-                supportIndirectContainment);
+        return fetchData(ds, identifier).<Resource>map(data -> data.isDeleted() ? DELETED_RESOURCE
+                : new DBResource(ds, identifier, data, extensions, includeLdpType, supportDirectContainment,
+                    supportIndirectContainment))
+            .orElse(MISSING_RESOURCE);
     }
 
     /**

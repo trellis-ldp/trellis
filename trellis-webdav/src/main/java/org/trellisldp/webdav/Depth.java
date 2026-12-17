@@ -15,9 +15,7 @@
  */
 package org.trellisldp.webdav;
 
-import static java.util.Arrays.asList;
 
-import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 
@@ -27,7 +25,7 @@ import java.util.Set;
 public class Depth {
 
     private final DEPTH depthValue;
-    private static final Set<String> values = new HashSet<>(asList("infinity", "0", "1"));
+    private static final Set<String> values = Set.of("infinity", "0", "1");
 
     /** Legitimate values for the Depth header. */
     public enum DEPTH {

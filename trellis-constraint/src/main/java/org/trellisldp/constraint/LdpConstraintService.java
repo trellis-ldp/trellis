@@ -15,7 +15,6 @@
  */
 package org.trellisldp.constraint;
 
-import static java.util.Collections.singleton;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Stream.concat;
 import static org.trellisldp.vocabulary.RDF.type;
@@ -66,7 +65,7 @@ public class LdpConstraintService implements ConstraintService {
 
     private static final String EN = "en";
     private static final RDF rdf = RDFFactory.getInstance();
-    private static final Set<IRI> propertiesWithInDomainRange = singleton(LDP.membershipResource);
+    private static final Set<IRI> propertiesWithInDomainRange = Set.of(LDP.membershipResource);
 
     // Properties that need to be used with objects that are IRIs
     private static final Set<IRI> propertiesWithUriRange = Set.of(LDP.membershipResource, LDP.hasMemberRelation,

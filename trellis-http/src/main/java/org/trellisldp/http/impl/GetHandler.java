@@ -160,7 +160,7 @@ public class GetHandler extends BaseLdpHandler {
         }
 
         final IRI ext = getExtensionGraphName();
-        if (ext != null && !resource.stream(ext).findAny().isPresent()) {
+        if (ext != null && resource.stream(ext).findAny().isEmpty()) {
             LOGGER.trace("No stream for extention: {}", ext);
             throw new NotFoundException();
         }

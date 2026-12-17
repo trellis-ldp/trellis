@@ -47,6 +47,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -195,12 +196,11 @@ public class DBResourceService implements ResourceService {
         final String query
             = "INSERT INTO log (resource, subject, predicate, object, lang, datatype) "
             + "VALUES (?, ?, ?, ?, ?, ?)";
-        final Optional<? extends Graph> graph = dataset.getGraph(PreferAudit);
-        if (graph.isEmpty()) {
+        if (!(dataset.getGraph(PreferAudit).orElse(null) instanceof Graph graph)) {
             return;
         }
         try (final Connection conn = ds.getConnection()) {
-            batchInsertTriples(conn, query, id.getIRIString(), graph.get(), batchSize);
+            batchInsertTriples(conn, query, id.getIRIString(), graph, batchSize);
         } catch (final Exception ex) {
             throw new TrellisRuntimeException("Error storing audit dataset for " + id, ex);
         }
@@ -251,7 +251,7 @@ public class DBResourceService implements ResourceService {
             + "binary_location = EXCLUDED.binary_location, binary_format = EXCLUDED.binary_format "
             + "RETURNING id";
         // Set ldp:insertedContentRelation only for LDP-IC and LDP-DC resources
-        final String icr = asList(LDP.DirectContainer, LDP.IndirectContainer).contains(metadata.getInteractionModel())
+        final String icr = List.of(LDP.DirectContainer, LDP.IndirectContainer).contains(metadata.getInteractionModel())
             ? metadata.getInsertedContentRelation().orElse(LDP.MemberSubject).getIRIString() : null;
 
         final long id = query(conn, query, rs -> rs.getLong(1),
@@ -278,17 +278,15 @@ public class DBResourceService implements ResourceService {
 
     private static void updateDescription(final Connection conn, final long resourceId, final Dataset dataset,
             final int batchSize) throws SQLException {
-        final Optional<? extends Graph> graph = dataset.getGraph(PreferUserManaged);
-        if (graph.isPresent()) {
-            batchUpdateTriples(conn, resourceId, "description", graph.get(), batchSize);
+        if (dataset.getGraph(PreferUserManaged).orElse(null) instanceof Graph graph) {
+            batchUpdateTriples(conn, resourceId, "description", graph, batchSize);
         }
     }
 
     private static void updateAcl(final Connection conn, final long resourceId, final Dataset dataset,
             final int batchSize) throws SQLException {
-        final Optional<? extends Graph> graph = dataset.getGraph(PreferAccessControl);
-        if (graph.isPresent()) {
-            batchUpdateTriples(conn, resourceId, "acl", graph.get(), batchSize);
+        if (dataset.getGraph(PreferAccessControl).orElse(null) instanceof Graph graph) {
+            batchUpdateTriples(conn, resourceId, "acl", graph, batchSize);
         }
     }
 
@@ -361,9 +359,9 @@ public class DBResourceService implements ResourceService {
         updateDescription(conn, resourceId, dataset, batchSize);
         updateAcl(conn, resourceId, dataset, batchSize);
         for (final Map.Entry<String, IRI> extension : extensions.entrySet()) {
-            final Optional<? extends Graph> graph = dataset.getGraph(extension.getValue());
-            if (!ACL_EXT.equals(extension.getKey()) && graph.isPresent()) {
-                updateExtension(conn, resourceId, extension.getKey(), graph.get());
+            if (!ACL_EXT.equals(extension.getKey())
+                    && dataset.getGraph(extension.getValue()).orElse(null) instanceof Graph graph) {
+                updateExtension(conn, resourceId, extension.getKey(), graph);
             }
         }
         if (opType == OperationType.DELETE) {
