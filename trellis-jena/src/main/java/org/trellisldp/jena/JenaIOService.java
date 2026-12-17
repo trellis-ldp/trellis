@@ -51,14 +51,15 @@ import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
 import jakarta.json.JsonReader;
 import jakarta.json.JsonStructure;
+import jakarta.json.JsonWriter;
 
 import java.io.ByteArrayInputStream;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.StringReader;
-import java.io.Writer;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
@@ -366,13 +367,29 @@ public class JenaIOService implements IOService {
     }
 
     private static void writeJson(final OutputStream output, final JsonStructure json) {
-        // Flush rather than close: closing the underlying output stream is the caller's responsibility
-        final Writer writer = new OutputStreamWriter(output, UTF_8);
-        Json.createWriter(writer).write(json);
-        try {
-            writer.flush();
-        } catch (final IOException ex) {
-            throw new TrellisRuntimeException("Error writing JSON-LD", ex);
+        try (final JsonWriter writer = Json.createWriter(new OutputStreamWriter(new CloseShieldOutputStream(output),
+                UTF_8))) {
+            writer.write(json);
+        }
+    }
+
+    /**
+     * An output stream that flushes, but does not close, the underlying stream: closing it is the caller's
+     * responsibility.
+     */
+    private static final class CloseShieldOutputStream extends FilterOutputStream {
+        CloseShieldOutputStream(final OutputStream output) {
+            super(output);
+        }
+
+        @Override
+        public void write(final byte[] bytes, final int offset, final int length) throws IOException {
+            out.write(bytes, offset, length);
+        }
+
+        @Override
+        public void close() throws IOException {
+            flush();
         }
     }
 
