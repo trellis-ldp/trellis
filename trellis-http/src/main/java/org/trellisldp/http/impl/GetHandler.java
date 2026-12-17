@@ -282,8 +282,9 @@ public class GetHandler extends BaseLdpHandler {
 
     private String getBaseBinaryIdentifier() {
         // Add the version parameter, if present
-        if (getRequest().getVersion() != null) {
-            return getIdentifier() + "?version=" + getRequest().getVersion().instant().getEpochSecond();
+        final Version version = getRequest().getVersion();
+        if (version != null) {
+            return getIdentifier() + "?version=" + version.instant().getEpochSecond();
         }
         return getIdentifier();
     }
@@ -293,7 +294,7 @@ public class GetHandler extends BaseLdpHandler {
             builder.header(ALLOW, join(",", GET, HEAD, OPTIONS));
         } else if (getExtensionGraphName() != null) {
             builder.header(ALLOW, join(",", GET, HEAD, OPTIONS, PATCH));
-        } else if (getResource().getInteractionModel().equals(LDP.NonRDFSource)) {
+        } else if (LDP.NonRDFSource.equals(getResource().getInteractionModel())) {
             if (getRequest().getExt() != null) {
                 builder.header(ALLOW, join(",", GET, HEAD, OPTIONS, PATCH, PUT, DELETE));
             } else {
