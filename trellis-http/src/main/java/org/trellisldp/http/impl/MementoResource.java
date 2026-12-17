@@ -30,6 +30,7 @@ import static java.time.ZonedDateTime.ofInstant;
 import static java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME;
 import static java.time.temporal.ChronoUnit.SECONDS;
 import static java.util.Collections.emptyList;
+import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Stream.concat;
 import static java.util.stream.Stream.empty;
@@ -62,6 +63,7 @@ import java.util.stream.Stream;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.RDFSyntax;
 import org.apache.commons.rdf.api.Triple;
+import org.trellisldp.common.AcceptDatetime;
 import org.trellisldp.common.ServiceBundler;
 import org.trellisldp.common.TrellisRequest;
 
@@ -137,9 +139,10 @@ public final class MementoResource {
      */
     public ResponseBuilder getTimeGateBuilder(final SortedSet<Instant> mementos, final TrellisRequest req,
             final String baseUrl) {
+        final AcceptDatetime datetime = requireNonNull(req.getDatetime(), "Accept-Datetime may not be null!");
         final String identifier = HttpUtils.buildResourceUrl(req, baseUrl);
         return status(FOUND)
-            .location(fromUri(identifier + VERSION_PARAM + req.getDatetime().instant().getEpochSecond()).build())
+            .location(fromUri(identifier + VERSION_PARAM + datetime.instant().getEpochSecond()).build())
             .link(identifier, ORIGINAL + " " + TIMEGATE)
             .links(getMementoHeaders(identifier, mementos).map(this::filterLinkParams).toArray(Link[]::new));
     }

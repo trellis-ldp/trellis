@@ -491,7 +491,8 @@ public class TriplestoreResource implements Resource {
      * </code></pre>
      */
     private Stream<Quad> fetchContainmentQuads() {
-        if (getInteractionModel().getIRIString().endsWith("Container")) {
+        final IRI model = getInteractionModel();
+        if (model != null && model.getIRIString().endsWith("Container")) {
             final Query q = new Query();
             q.setQuerySelectType();
             q.addResultVar(OBJECT);

@@ -119,8 +119,9 @@ public class FileNamespaceService implements NamespaceService {
 
     static void write(final File file, final Map<String, String> data, final boolean createDirs) {
         try {
-            if (createDirs) {
-                Files.createDirectories(file.getParentFile().toPath());
+            final File parent = file.getParentFile();
+            if (createDirs && parent != null) {
+                Files.createDirectories(parent.toPath());
             }
             MAPPER.writerWithDefaultPrettyPrinter().writeValue(file, data);
         } catch (final IOException ex) {

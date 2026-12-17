@@ -73,6 +73,7 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
 import jakarta.ws.rs.core.UriInfo;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -553,15 +554,17 @@ public class TrellisWebDAV {
 
     static Element getLastModifiedElement(final Document doc, final Resource res, final boolean propname) {
         final Element el = doc.createElementNS(DAV_NAMESPACE, "getlastmodified");
-        if (!propname) {
-            el.setTextContent(ofInstant(res.getModified().truncatedTo(SECONDS), UTC).format(RFC_1123_DATE_TIME));
+        final Instant modified = res.getModified();
+        if (!propname && modified != null) {
+            el.setTextContent(ofInstant(modified.truncatedTo(SECONDS), UTC).format(RFC_1123_DATE_TIME));
         }
         return el;
     }
 
     static Optional<Element> getResourceTypeElement(final Document doc, final Resource res,
             final boolean propname) {
-        if (!propname && res.getInteractionModel().getIRIString().endsWith("Container")) {
+        final IRI model = res.getInteractionModel();
+        if (!propname && model != null && model.getIRIString().endsWith("Container")) {
             final Element el = doc.createElementNS(DAV_NAMESPACE, "resourcetype");
             el.appendChild(doc.createElementNS(DAV_NAMESPACE, "collection"));
             return Optional.of(el);
