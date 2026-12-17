@@ -150,9 +150,8 @@ public interface LdpDirectContainerTests extends CommonTests {
     /**
      * Run all the tests.
      * @return the tests
-     * @throws Exception in the case of an error
      */
-    default Stream<Executable> runTests() throws Exception {
+    default Stream<Executable> runTests() {
         setUp();
         return Stream.of(this::testSimpleDirectContainer,
                 this::testAddingMemberResources,

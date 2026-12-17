@@ -102,9 +102,8 @@ public interface LdpIndirectContainerTests extends CommonTests {
 
     /**
      * Initialize Indirect Container tests.
-     * @throws Exception in the case of an error
      */
-    default void setUp() throws Exception {
+    default void setUp() {
         final String containerContent = getResourceAsString(BASIC_CONTAINER);
 
         // POST an LDP-BC
@@ -156,9 +155,8 @@ public interface LdpIndirectContainerTests extends CommonTests {
     /**
      * Run the tests.
      * @return the tests
-     * @throws Exception in the case of an error
      */
-    default Stream<Executable> runTests() throws Exception {
+    default Stream<Executable> runTests() {
         setUp();
         return Stream.of(this::testAddResourceWithMemberSubject,
                 this::testCreateIndirectContainerViaPut,

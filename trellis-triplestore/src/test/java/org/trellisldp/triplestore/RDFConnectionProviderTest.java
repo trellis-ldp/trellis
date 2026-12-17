@@ -18,6 +18,7 @@ package org.trellisldp.triplestore;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.File;
+import java.net.URISyntaxException;
 import java.util.Optional;
 
 import org.apache.jena.rdflink.RDFConnectionAdapter;
@@ -44,7 +45,7 @@ class RDFConnectionProviderTest {
     }
 
     @Test
-    void testRDFConnectionLocal() throws Exception {
+    void testRDFConnectionLocal() throws URISyntaxException {
         final File dir = new File(new File(getClass().getResource("/simplelogger.properties").toURI()).getParent(),
                 "data2");
         final RDFConnectionProvider provider = new RDFConnectionProvider();

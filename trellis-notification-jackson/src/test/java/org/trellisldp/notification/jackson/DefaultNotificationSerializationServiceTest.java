@@ -83,7 +83,7 @@ class DefaultNotificationSerializationServiceTest {
     }
 
     @Test
-    void testSerializationStructure() throws Exception {
+    void testSerializationStructure() {
         when(mockNotification.getIdentifier()).thenReturn(rdf.createIRI("info:notification/12345"));
         when(mockNotification.getAgents()).thenReturn(List.of(rdf.createIRI("info:user/test")));
         when(mockNotification.getObject()).thenReturn(Optional.of(rdf.createIRI("trellis:data/resource")));
@@ -118,7 +118,7 @@ class DefaultNotificationSerializationServiceTest {
     }
 
     @Test
-    void testSerializationStructureNoEmptyElements() throws Exception {
+    void testSerializationStructureNoEmptyElements() {
         when(mockNotification.getIdentifier()).thenReturn(rdf.createIRI("info:notification/12345"));
         when(mockNotification.getObject()).thenReturn(Optional.of(rdf.createIRI("trellis:data/resource")));
         when(mockNotification.getTypes()).thenReturn(List.of(Create));

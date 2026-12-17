@@ -89,7 +89,7 @@ class FileBinaryServiceTest {
     }
 
     @Test
-    void testFileContent() throws Exception {
+    void testFileContent() throws IOException {
         try (final InputStream input = FileBinaryService.class.getResourceAsStream("/test.txt")) {
             final String doc = uncheckedToString(input);
             assertNotNull(doc);

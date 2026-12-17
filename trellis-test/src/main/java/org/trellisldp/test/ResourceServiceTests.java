@@ -75,9 +75,8 @@ public interface ResourceServiceTests {
     /**
      * Run the tests.
      * @return the tests
-     * @throws Exception in the case of an error
      */
-    default Stream<Executable> runTests() throws Exception {
+    default Stream<Executable> runTests() {
         return Stream.of(this::testCreateResource,
                 this::testReplaceResource,
                 this::testDeleteResource,

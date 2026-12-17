@@ -28,6 +28,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.net.URISyntaxException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -120,7 +121,7 @@ class DefaultRdfaWriterServiceTest {
     }
 
     @Test
-    void testDefaultRdfaWriterService4() throws Exception {
+    void testDefaultRdfaWriterService4() throws URISyntaxException {
         when(mockNamespaceService.getNamespaces()).thenReturn(namespaces);
 
         final String path = getClass().getResource("/resource-test.mustache").toURI().getPath();
@@ -138,7 +139,7 @@ class DefaultRdfaWriterServiceTest {
     }
 
     @Test
-    void testDefaultRdfaWriterService5() throws Exception {
+    void testDefaultRdfaWriterService5() throws URISyntaxException {
         final String path = getClass().getResource("/resource-test.mustache").toURI().getPath();
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         final DefaultRdfaWriterService svc5 = new DefaultRdfaWriterService();
@@ -154,7 +155,7 @@ class DefaultRdfaWriterServiceTest {
     }
 
     @Test
-    void testHtmlNullSerializer() throws Exception {
+    void testHtmlNullSerializer() throws URISyntaxException {
         final String path = getClass().getResource("/resource-test.mustache").toURI().getPath();
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         final DefaultRdfaWriterService svc6 = new DefaultRdfaWriterService();

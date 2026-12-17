@@ -35,7 +35,7 @@ public abstract class AbstractResourceServiceTests implements ResourceServiceTes
 
     @Test
     @DisplayName("Resource service tests")
-    public void testResourceServiceFeatures() throws Exception {
+    public void testResourceServiceFeatures() {
         assertAll("Test resource service features", runTests());
     }
 }

@@ -33,6 +33,7 @@ import static org.trellisldp.vocabulary.RDF.type;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
@@ -422,7 +423,7 @@ class DBResourceTest {
     }
 
     @Test
-    void testTouchErrorCondition() throws Exception {
+    void testTouchErrorCondition() throws SQLException {
         final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + "resource");
         final DataSource mockDataSource = mock(DataSource.class);
         doThrow(RuntimeException.class).when(mockDataSource).getConnection();
@@ -436,7 +437,7 @@ class DBResourceTest {
     }
 
     @Test
-    void testCreateErrorCondition2() throws Exception {
+    void testCreateErrorCondition2() throws SQLException {
         final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + "resource");
         final Dataset dataset = rdf.createDataset();
         final DataSource mockDataSource = mock(DataSource.class);

@@ -86,7 +86,7 @@ public interface LdpBasicContainerTests extends CommonTests {
         }
     }
 
-    default Stream<Executable> runTests() throws Exception {
+    default Stream<Executable> runTests() {
         setUp();
         return Stream.of(this::testGetEmptyContainer,
                 this::testGetInverseEmptyContainer,

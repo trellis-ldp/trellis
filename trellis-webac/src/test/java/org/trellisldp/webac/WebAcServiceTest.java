@@ -898,7 +898,7 @@ class WebAcServiceTest {
     }
 
     @Test
-    void testDisconnectedHierarchy() throws Exception {
+    void testDisconnectedHierarchy() {
         when(mockResourceService.get(parentIRI)).thenAnswer(inv -> MISSING_RESOURCE);
         when(mockChildResource.hasMetadata(PreferAccessControl)).thenReturn(false);
         when(mockResource.hasMetadata(PreferAccessControl)).thenReturn(false);
