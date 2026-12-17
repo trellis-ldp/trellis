@@ -25,6 +25,8 @@ import static java.util.stream.Collectors.toMap;
 import static org.apache.jena.commonsrdf.JenaCommonsRDF.toJena;
 import static org.apache.jena.riot.Lang.NTRIPLES;
 import static org.slf4j.LoggerFactory.getLogger;
+import static org.trellisldp.jdbc.DBQueries.query;
+import static org.trellisldp.jdbc.DBQueries.update;
 import static org.trellisldp.jdbc.DBUtils.getObjectDatatype;
 import static org.trellisldp.jdbc.DBUtils.getObjectLang;
 import static org.trellisldp.jdbc.DBUtils.getObjectValue;
@@ -39,12 +41,17 @@ import jakarta.inject.Inject;
 import java.io.IOException;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import javax.sql.DataSource;
 
@@ -52,12 +59,9 @@ import org.apache.commons.rdf.api.Dataset;
 import org.apache.commons.rdf.api.Graph;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.RDF;
+import org.apache.commons.rdf.api.Triple;
 import org.apache.jena.riot.RDFDataMgr;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.jdbi.v3.core.Handle;
-import org.jdbi.v3.core.Jdbi;
-import org.jdbi.v3.core.statement.PreparedBatch;
-import org.jdbi.v3.core.statement.Update;
 import org.slf4j.Logger;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.IdentifierService;
@@ -106,7 +110,6 @@ public class DBResourceService implements ResourceService {
     private static final String ACL_EXT = "acl";
 
     private Supplier<String> supplier;
-    private Jdbi jdbi;
     private Map<String, IRI> extensions;
     private Set<IRI> supportedIxnModels;
 
@@ -142,7 +145,6 @@ public class DBResourceService implements ResourceService {
 
     @PostConstruct
     void init() {
-        jdbi = Jdbi.create(ds);
         supplier = idService.getSupplier();
         extensions = extensionConfig.map(DBResourceService::buildExtensionMap).orElseGet(() ->
                     singletonMap(ACL_EXT, PreferAccessControl));
@@ -179,7 +181,7 @@ public class DBResourceService implements ResourceService {
 
     @Override
     public Resource get(final IRI identifier) {
-        return DBResource.findResource(jdbi, identifier, extensions, includeLdpType,
+        return DBResource.findResource(ds, identifier, extensions, includeLdpType,
                 supportDirectContainment, supportIndirectContainment);
     }
 
@@ -193,21 +195,12 @@ public class DBResourceService implements ResourceService {
         final String query
             = "INSERT INTO log (resource, subject, predicate, object, lang, datatype) "
             + "VALUES (?, ?, ?, ?, ?, ?)";
-        try {
-            jdbi.useHandle(handle -> dataset.getGraph(PreferAudit).ifPresent(graph -> {
-                    try (final PreparedBatch batch = handle.prepareBatch(query)) {
-                        graph.stream().forEach(triple -> batch
-                                .bind(0, id.getIRIString())
-                                .bind(1, ((IRI) triple.getSubject()).getIRIString())
-                                .bind(2, triple.getPredicate().getIRIString())
-                                .bind(3, getObjectValue(triple.getObject()))
-                                .bind(4, getObjectLang(triple.getObject()))
-                                .bind(5, getObjectDatatype(triple.getObject())).add());
-                        if (batch.size() > 0) {
-                            batch.execute();
-                        }
-                    }
-                }));
+        final Optional<? extends Graph> graph = dataset.getGraph(PreferAudit);
+        if (graph.isEmpty()) {
+            return;
+        }
+        try (final Connection conn = ds.getConnection()) {
+            batchInsertTriples(conn, query, id.getIRIString(), graph.get(), batchSize);
         } catch (final Exception ex) {
             throw new TrellisRuntimeException("Error storing audit dataset for " + id, ex);
         }
@@ -233,20 +226,14 @@ public class DBResourceService implements ResourceService {
     private void updateResourceModification(final IRI identifier, final Instant time) {
         final String query = "UPDATE resource SET modified=? WHERE subject=?";
         try {
-            jdbi.useHandle(handle -> {
-                try (final Update update = handle.createUpdate(query)
-                        .bind(0, time.toEpochMilli())
-                        .bind(1, identifier.getIRIString())) {
-                    update.execute();
-                }
-            });
+            update(ds, query, time.toEpochMilli(), identifier.getIRIString());
         } catch (final Exception ex) {
             throw new TrellisRuntimeException("Error updating modification date for " + identifier, ex);
         }
     }
 
-    private static long updateResource(final Handle handle, final Metadata metadata, final Dataset dataset,
-            final Instant time, final boolean isDelete) {
+    private static long updateResource(final Connection conn, final Metadata metadata, final Dataset dataset,
+            final Instant time, final boolean isDelete) throws SQLException {
 
         // Update the row in place, so that the resource keeps its id
         final String query
@@ -267,98 +254,125 @@ public class DBResourceService implements ResourceService {
         final String icr = asList(LDP.DirectContainer, LDP.IndirectContainer).contains(metadata.getInteractionModel())
             ? metadata.getInsertedContentRelation().orElse(LDP.MemberSubject).getIRIString() : null;
 
-        try (final Update update = handle.createUpdate(query)
-                .bind(0, metadata.getIdentifier().getIRIString())
-                .bind(1, metadata.getInteractionModel().getIRIString())
-                .bind(2, time.toEpochMilli())
-                .bind(3, isDelete)
-                .bind(4, metadata.getContainer().map(IRI::getIRIString).orElse(null))
-                .bind(5, dataset.contains(of(PreferAccessControl), null, null, null))
-                .bind(6, metadata.getMembershipResource().map(TrellisUtils::normalizeIdentifier)
-                    .map(IRI::getIRIString).orElse(null))
-                .bind(7, metadata.getMembershipResource().map(IRI::getIRIString).orElse(null))
-                .bind(8, metadata.getMemberRelation().map(IRI::getIRIString).orElse(null))
-                .bind(9, metadata.getMemberOfRelation().map(IRI::getIRIString).orElse(null))
-                .bind(10, icr)
-                .bind(11, metadata.getBinary().map(BinaryMetadata::getIdentifier).map(IRI::getIRIString).orElse(null))
-                .bind(12, metadata.getBinary().flatMap(BinaryMetadata::getMimeType).orElse(null))) {
-            final long id = update.executeAndReturnGeneratedKeys("id").mapTo(Long.class).one();
-            // Replace any data stored by an earlier version of the resource
-            handle.execute("DELETE FROM description WHERE resource_id = ?", id);
-            handle.execute("DELETE FROM acl WHERE resource_id = ?", id);
-            handle.execute("DELETE FROM extension WHERE resource_id = ?", id);
-            return id;
+        final long id = query(conn, query, rs -> rs.getLong(1),
+                metadata.getIdentifier().getIRIString(),
+                metadata.getInteractionModel().getIRIString(),
+                time.toEpochMilli(),
+                isDelete,
+                metadata.getContainer().map(IRI::getIRIString).orElse(null),
+                dataset.contains(of(PreferAccessControl), null, null, null),
+                metadata.getMembershipResource().map(TrellisUtils::normalizeIdentifier)
+                    .map(IRI::getIRIString).orElse(null),
+                metadata.getMembershipResource().map(IRI::getIRIString).orElse(null),
+                metadata.getMemberRelation().map(IRI::getIRIString).orElse(null),
+                metadata.getMemberOfRelation().map(IRI::getIRIString).orElse(null),
+                icr,
+                metadata.getBinary().map(BinaryMetadata::getIdentifier).map(IRI::getIRIString).orElse(null),
+                metadata.getBinary().flatMap(BinaryMetadata::getMimeType).orElse(null)).get(0);
+        // Replace any data stored by an earlier version of the resource
+        update(conn, "DELETE FROM description WHERE resource_id = ?", id);
+        update(conn, "DELETE FROM acl WHERE resource_id = ?", id);
+        update(conn, "DELETE FROM extension WHERE resource_id = ?", id);
+        return id;
+    }
+
+    private static void updateDescription(final Connection conn, final long resourceId, final Dataset dataset,
+            final int batchSize) throws SQLException {
+        final Optional<? extends Graph> graph = dataset.getGraph(PreferUserManaged);
+        if (graph.isPresent()) {
+            batchUpdateTriples(conn, resourceId, "description", graph.get(), batchSize);
         }
     }
 
-    private static void updateDescription(final Handle handle, final long resourceId, final Dataset dataset,
-            final int batchSize) {
-        dataset.getGraph(PreferUserManaged).ifPresent(graph ->
-                batchUpdateTriples(handle, resourceId, "description", graph, batchSize));
+    private static void updateAcl(final Connection conn, final long resourceId, final Dataset dataset,
+            final int batchSize) throws SQLException {
+        final Optional<? extends Graph> graph = dataset.getGraph(PreferAccessControl);
+        if (graph.isPresent()) {
+            batchUpdateTriples(conn, resourceId, "acl", graph.get(), batchSize);
+        }
     }
 
-    private static void updateAcl(final Handle handle, final long resourceId, final Dataset dataset,
-            final int batchSize) {
-        dataset.getGraph(PreferAccessControl).ifPresent(graph ->
-                batchUpdateTriples(handle, resourceId, "acl", graph, batchSize));
-    }
-
-    private static void batchUpdateTriples(final Handle handle, final long resourceId, final String table,
-            final Graph graph, final int batchSize) {
+    private static void batchUpdateTriples(final Connection conn, final long resourceId, final String table,
+            final Graph graph, final int batchSize) throws SQLException {
         final String query
             = "INSERT INTO " + table + " (resource_id, subject, predicate, object, lang, datatype) "
             + "VALUES (?, ?, ?, ?, ?, ?)";
-        try (final PreparedBatch batch = handle.prepareBatch(query)) {
-            graph.stream().sequential().forEach(triple -> {
-                batch.bind(0, resourceId)
-                     .bind(1, ((IRI) triple.getSubject()).getIRIString())
-                     .bind(2, triple.getPredicate().getIRIString())
-                     .bind(3, getObjectValue(triple.getObject()))
-                     .bind(4, getObjectLang(triple.getObject()))
-                     .bind(5, getObjectDatatype(triple.getObject())).add();
-                if (batch.size() >= batchSize) {
-                    batch.execute();
+        batchInsertTriples(conn, query, resourceId, graph, batchSize);
+    }
+
+    /*
+     * Insert each triple of a graph as a row, in batches.
+     * The query takes six parameters: the key followed by the subject, predicate, object, lang and datatype.
+     */
+    private static void batchInsertTriples(final Connection conn, final String query, final Object key,
+            final Graph graph, final int batchSize) throws SQLException {
+        try (final PreparedStatement batch = conn.prepareStatement(query);
+                final Stream<? extends Triple> triples = graph.stream()) {
+            int size = 0;
+            final Iterator<? extends Triple> iter = triples.iterator();
+            while (iter.hasNext()) {
+                final Triple triple = iter.next();
+                DBQueries.bind(batch, key, ((IRI) triple.getSubject()).getIRIString(),
+                        triple.getPredicate().getIRIString(), getObjectValue(triple.getObject()),
+                        getObjectLang(triple.getObject()), getObjectDatatype(triple.getObject()));
+                batch.addBatch();
+                size++;
+                if (size >= batchSize) {
+                    batch.executeBatch();
+                    size = 0;
                 }
-            });
-            if (batch.size() > 0) {
-                batch.execute();
+            }
+            if (size > 0) {
+                batch.executeBatch();
             }
         }
     }
 
-    private static void updateExtension(final Handle handle, final long resourceId, final String ext,
-            final Graph graph) {
+    private static void updateExtension(final Connection conn, final long resourceId, final String ext,
+            final Graph graph) throws SQLException {
         final String query = "INSERT INTO extension (resource_id, ext, data) VALUES (?, ?, ?)";
-        final String serialized = serializeGraph(graph);
-        try (final Update update = handle.createUpdate(query).bind(0, resourceId).bind(1, ext).bind(2, serialized)) {
-            update.execute();
-        }
+        update(conn, query, resourceId, ext, serializeGraph(graph));
     }
 
     private void storeResource(final Metadata metadata, final Dataset dataset, final Instant time,
             final OperationType opType) {
-        try {
-            jdbi.useTransaction(handle -> {
-                final long resourceId = updateResource(handle, metadata, dataset, time,
-                        opType == OperationType.DELETE);
-                updateDescription(handle, resourceId, dataset, batchSize);
-                updateAcl(handle, resourceId, dataset, batchSize);
-                extensions.forEach((ext, graph) ->
-                        dataset.getGraph(graph).filter(g -> !"acl".equals(ext)).ifPresent(g ->
-                            updateExtension(handle, resourceId, ext, g)));
-                if (opType == OperationType.DELETE) {
-                    // Verify that the container really is empty
-                    final String query = "SELECT EXISTS(SELECT 1 FROM resource WHERE is_part_of = ?)";
-                    if (Boolean.TRUE.equals(handle.select(query, metadata.getIdentifier().getIRIString())
-                            .map((rs, ctx) -> rs.getBoolean(1)).one())) {
-                        throw new StorageConflictException("Cannot delete non-empty containers");
-                    }
-                }
-            });
+        try (final Connection conn = ds.getConnection()) {
+            final boolean autoCommit = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+            try {
+                writeResource(conn, metadata, dataset, time, opType);
+                conn.commit();
+            } catch (final SQLException | RuntimeException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(autoCommit);
+            }
         } catch (final TrellisRuntimeException ex) {
             throw ex;
         } catch (final Exception ex) {
             throw new TrellisRuntimeException("Could not update data for " + metadata.getIdentifier(), ex);
+        }
+    }
+
+    private void writeResource(final Connection conn, final Metadata metadata, final Dataset dataset,
+            final Instant time, final OperationType opType) throws SQLException {
+        final long resourceId = updateResource(conn, metadata, dataset, time, opType == OperationType.DELETE);
+        updateDescription(conn, resourceId, dataset, batchSize);
+        updateAcl(conn, resourceId, dataset, batchSize);
+        for (final Map.Entry<String, IRI> extension : extensions.entrySet()) {
+            final Optional<? extends Graph> graph = dataset.getGraph(extension.getValue());
+            if (!ACL_EXT.equals(extension.getKey()) && graph.isPresent()) {
+                updateExtension(conn, resourceId, extension.getKey(), graph.get());
+            }
+        }
+        if (opType == OperationType.DELETE) {
+            // Verify that the container really is empty
+            final String query = "SELECT EXISTS(SELECT 1 FROM resource WHERE is_part_of = ?)";
+            if (Boolean.TRUE.equals(query(conn, query, rs -> rs.getBoolean(1),
+                    metadata.getIdentifier().getIRIString()).get(0))) {
+                throw new StorageConflictException("Cannot delete non-empty containers");
+            }
         }
     }
 

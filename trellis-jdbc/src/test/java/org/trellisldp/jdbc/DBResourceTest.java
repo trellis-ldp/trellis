@@ -44,7 +44,6 @@ import org.apache.commons.rdf.api.Graph;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.Literal;
 import org.apache.commons.rdf.api.RDF;
-import org.jdbi.v3.core.Jdbi;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.slf4j.Logger;
@@ -126,9 +125,9 @@ class DBResourceTest {
     @Test
     void getMembershipQuads() {
         assertAll(
-            () -> assertEquals(0L, DBResource.findResource(Jdbi.create(ds), root, extensions, false, true,
+            () -> assertEquals(0L, DBResource.findResource(ds, root, extensions, false, true,
                     true).stream(LDP.PreferMembership).count()),
-            () -> assertEquals(0L, DBResource.findResource(Jdbi.create(ds), root, extensions, false, false,
+            () -> assertEquals(0L, DBResource.findResource(ds, root, extensions, false, false,
                     false).stream(LDP.PreferMembership).count()));
     }
 
@@ -280,8 +279,8 @@ class DBResourceTest {
     }
 
     private static long getResourceId(final IRI identifier) {
-        return Jdbi.create(ds).withHandle(handle -> handle.select("SELECT id FROM resource WHERE subject = ?",
-                    identifier.getIRIString()).mapTo(Long.class).one());
+        return DBQueries.query(ds, "SELECT id FROM resource WHERE subject = ?", rs -> rs.getLong(1),
+                identifier.getIRIString()).get(0);
     }
 
     @Test
