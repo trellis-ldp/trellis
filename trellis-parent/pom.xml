@@ -54,7 +54,6 @@
     <quarkus.version>4.0.2</quarkus.version>
     <!-- the Quarkus extension for RFC 9457 problem details; keep aligned with the Quarkus version -->
     <http-problem.version>4.0.0</http-problem.version>
-    <glassfish.json.version>2.0.1</glassfish.json.version>
     <parsson.version>1.1.9</parsson.version>
 
     <!-- testing -->
@@ -109,25 +108,50 @@
         <artifactId>commons-rdf-api</artifactId>
         <version>${commons.rdf.version}</version>
       </dependency>
+      <!-- Jena uses an outdated JSON-P implementation, so exclude it and use Parsson instead -->
       <dependency>
         <groupId>org.apache.jena</groupId>
         <artifactId>jena-tdb2</artifactId>
         <version>${jena.version}</version>
+        <exclusions>
+          <exclusion>
+            <groupId>org.glassfish</groupId>
+            <artifactId>jakarta.json</artifactId>
+          </exclusion>
+        </exclusions>
       </dependency>
       <dependency>
         <groupId>org.apache.jena</groupId>
         <artifactId>jena-rdfconnection</artifactId>
         <version>${jena.version}</version>
+        <exclusions>
+          <exclusion>
+            <groupId>org.glassfish</groupId>
+            <artifactId>jakarta.json</artifactId>
+          </exclusion>
+        </exclusions>
       </dependency>
       <dependency>
         <groupId>org.apache.jena</groupId>
         <artifactId>jena-arq</artifactId>
         <version>${jena.version}</version>
+        <exclusions>
+          <exclusion>
+            <groupId>org.glassfish</groupId>
+            <artifactId>jakarta.json</artifactId>
+          </exclusion>
+        </exclusions>
       </dependency>
       <dependency>
         <groupId>org.apache.jena</groupId>
         <artifactId>jena-commonsrdf</artifactId>
         <version>${jena.version}</version>
+        <exclusions>
+          <exclusion>
+            <groupId>org.glassfish</groupId>
+            <artifactId>jakarta.json</artifactId>
+          </exclusion>
+        </exclusions>
       </dependency>
       <dependency>
         <groupId>io.micrometer</groupId>
@@ -252,11 +276,6 @@
         <groupId>io.smallrye.reactive</groupId>
         <artifactId>mutiny-reactive-streams-operators</artifactId>
         <version>${smallrye.reactive.operators.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.glassfish</groupId>
-        <artifactId>jakarta.json</artifactId>
-        <version>${glassfish.json.version}</version>
       </dependency>
       <dependency>
         <groupId>org.eclipse.parsson</groupId>
