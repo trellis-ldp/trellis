@@ -21,7 +21,7 @@
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
     <!-- platform -->
-    <microprofile.version>7.1</microprofile.version>
+    <microprofile.version>7.2</microprofile.version>
     <jakarta.platform.version>11.0.0</jakarta.platform.version>
     <cdi.version>5.0.0</cdi.version>
 
