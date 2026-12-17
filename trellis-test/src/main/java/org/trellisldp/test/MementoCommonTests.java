@@ -81,17 +81,21 @@ public interface MementoCommonTests extends CommonTests {
         final String binary = "This is a text file.";
 
         final String content
-            = "PREFIX skos: <http://www.w3.org/2004/02/skos/core#> \n"
-            + "PREFIX dc: <http://purl.org/dc/terms/> \n\n"
-            + "<> a skos:Concept ;\n"
-            + "   skos:prefLabel \"Resource Name\"@eng ;\n"
-            + "   dc:subject <http://example.org/subject/1> .";
+            = """
+                PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+                PREFIX dc: <http://purl.org/dc/terms/>
+
+                <> a skos:Concept ;
+                   skos:prefLabel "Resource Name"@eng ;
+                   dc:subject <http://example.org/subject/1> .""";
 
         final String containerContent
-            = "PREFIX skos: <http://www.w3.org/2004/02/skos/core#> \n"
-            + "PREFIX dc: <http://purl.org/dc/terms/> \n\n"
-            + "<> skos:prefLabel \"Basic Container\"@eng ; "
-            + "   dc:description \"This is a simple Basic Container for testing.\"@eng .";
+            = """
+                PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+                PREFIX dc: <http://purl.org/dc/terms/>
+
+                <> skos:prefLabel "Basic Container"@eng ;
+                   dc:description "This is a simple Basic Container for testing."@eng .""";
 
         // POST an LDP-BC
         final String container;

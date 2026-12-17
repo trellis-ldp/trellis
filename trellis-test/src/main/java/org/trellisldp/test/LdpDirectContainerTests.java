@@ -334,10 +334,12 @@ public interface LdpDirectContainerTests extends CommonTests {
 
         // Now change the membership property
         final String updateContent
-            = "PREFIX dc: <http://purl.org/dc/terms/>\n"
-            + "PREFIX ldp: <http://www.w3.org/ns/ldp#>\n\n"
-            + "DELETE WHERE { <> ldp:hasMemberRelation ?o };"
-            + "INSERT { <> ldp:hasMemberRelation dc:relation } WHERE {}";
+            = """
+                PREFIX dc: <http://purl.org/dc/terms/>
+                PREFIX ldp: <http://www.w3.org/ns/ldp#>
+
+                DELETE WHERE { <> ldp:hasMemberRelation ?o };
+                INSERT { <> ldp:hasMemberRelation dc:relation } WHERE {}""";
 
         // Patch the direct container
         try (final Response res = target(dcLocation).request()
@@ -431,12 +433,15 @@ public interface LdpDirectContainerTests extends CommonTests {
      */
     default void testUpdateDirectContainerMissingMemberRelation() {
         final String dcLocation = createSimpleDirectContainer(MEMBER_RESOURCE2);
-        final String content = "PREFIX skos: <http://www.w3.org/2004/02/skos/core#> \n"
-            + "PREFIX ldp: <http://www.w3.org/ns/ldp#> \n"
-            + "PREFIX dc: <http://purl.org/dc/terms/> \n\n"
-            + "<> skos:prefLabel \"Direct Container\"@eng ; "
-            + "   ldp:membershipResource <" + getContainerLocation() + MEMBER_RESOURCE2 + "> ; "
-            + "   dc:description \"This is a Direct Container for testing.\"@eng .";
+        final String content = """
+            PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+            PREFIX ldp: <http://www.w3.org/ns/ldp#>
+            PREFIX dc: <http://purl.org/dc/terms/>
+
+            <> skos:prefLabel "Direct Container"@eng ;
+               ldp:membershipResource <%s> ;
+               dc:description "This is a Direct Container for testing."@eng ."""
+            .formatted(getContainerLocation() + MEMBER_RESOURCE2);
 
         // PUT an LDP-DC
         try (final Response res = target(dcLocation).request()

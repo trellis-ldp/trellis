@@ -39,8 +39,11 @@ class NoopNotificationSerializationServiceTest {
         when(notification.getTypes()).thenReturn(emptyList());
         when(notification.getIdentifier()).thenReturn(rdf.createIRI(identifier));
         final NotificationSerializationService svc = new NoopNotificationSerializationService();
-        assertEquals("{\n  \"@context\": \"https://www.w3.org/ns/activitystreams\",\n" +
-                "  \"id\": \"" + identifier + "\"\n}", svc.serialize(notification));
+        assertEquals("""
+                {
+                  "@context": "https://www.w3.org/ns/activitystreams",
+                  "id": "%s"
+                }""".formatted(identifier), svc.serialize(notification));
     }
 
     @Test
@@ -51,11 +54,13 @@ class NoopNotificationSerializationServiceTest {
         when(notification.getTypes()).thenReturn(singletonList(AS.Update));
         when(notification.getIdentifier()).thenReturn(rdf.createIRI(identifier));
         final NotificationSerializationService svc = new NoopNotificationSerializationService();
-        assertEquals("{\n  \"@context\": \"https://www.w3.org/ns/activitystreams\",\n" +
-                "  \"id\": \"" + identifier + "\",\n" +
-                "  \"type\": \"Update\",\n" +
-                "  \"object\": \"" + object + "\"\n}",
-                svc.serialize(notification));
+        assertEquals("""
+                {
+                  "@context": "https://www.w3.org/ns/activitystreams",
+                  "id": "%s",
+                  "type": "Update",
+                  "object": "%s"
+                }""".formatted(identifier, object), svc.serialize(notification));
     }
 
     @Test
@@ -66,11 +71,13 @@ class NoopNotificationSerializationServiceTest {
         when(notification.getTypes()).thenReturn(asList(AS.Update, PROV.Activity));
         when(notification.getIdentifier()).thenReturn(rdf.createIRI(identifier));
         final NotificationSerializationService svc = new NoopNotificationSerializationService();
-        assertEquals("{\n  \"@context\": \"https://www.w3.org/ns/activitystreams\",\n" +
-                "  \"id\": \"" + identifier + "\",\n" +
-                "  \"type\": [\"Update\",\"http://www.w3.org/ns/prov#Activity\"],\n" +
-                "  \"object\": \"" + object + "\"\n}",
-                svc.serialize(notification));
+        assertEquals("""
+                {
+                  "@context": "https://www.w3.org/ns/activitystreams",
+                  "id": "%s",
+                  "type": ["Update","http://www.w3.org/ns/prov#Activity"],
+                  "object": "%s"
+                }""".formatted(identifier, object), svc.serialize(notification));
     }
 }
 

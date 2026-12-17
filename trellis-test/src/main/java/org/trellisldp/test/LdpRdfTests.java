@@ -400,11 +400,13 @@ public interface LdpRdfTests extends CommonTests {
      */
     default void testInvalidRDF() {
         final String rdf
-            = "PREFIX skos: <http://www.w3.org/2004/02/skos/core#> \n"
-            + "PREFIX dc: <http://purl.org/dc/terms/> \n\n"
-            + "<> a skos:Concept \n"
-            + "   skos:prefLabel \"Resource Name\"@eng \n"
-            + "   dc:subject <http://example.org/subject/1> .";
+            = """
+                PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+                PREFIX dc: <http://purl.org/dc/terms/>
+
+                <> a skos:Concept
+                   skos:prefLabel "Resource Name"@eng
+                   dc:subject <http://example.org/subject/1> .""";
 
         // POST an LDP-RS
         try (final Response res = target().request().header(SLUG, generateRandomValue(getClass().getSimpleName()))

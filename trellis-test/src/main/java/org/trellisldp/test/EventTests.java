@@ -394,12 +394,13 @@ public interface EventTests extends CommonTests {
         }
 
         // Update the ACL for this resource, with read and write permissions
-        final String readWriteAcl = "PREFIX foaf: <http://xmlns.com/foaf/0.1/>\n"
-            + "PREFIX acl: <http://www.w3.org/ns/auth/acl#>\n\n"
-            + "INSERT DATA { [ acl:accessTo <" + getContainerLocation()
-            + ">; acl:agentClass foaf:Agent; \n"
-            + "    acl:default <" + getContainerLocation() + ">;\n"
-            + "    acl:mode acl:Read, acl:Write]}";
+        final String readWriteAcl = """
+            PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+            PREFIX acl: <http://www.w3.org/ns/auth/acl#>
+
+            INSERT DATA { [ acl:accessTo <%1$s>; acl:agentClass foaf:Agent;
+                acl:default <%1$s>;
+                acl:mode acl:Read, acl:Write]}""".formatted(getContainerLocation());
 
         // Add an ACL for the resource
         try (final Response resUpdateACL = target(getContainerLocation() + EXT_ACL).request()
@@ -454,11 +455,12 @@ public interface EventTests extends CommonTests {
     }
 
     default String simpleNoPermissionsACL() {
-        return "PREFIX foaf: <http://xmlns.com/foaf/0.1/>\n"
-            + "PREFIX acl: <http://www.w3.org/ns/auth/acl#>\n\n"
-            + "INSERT DATA { [ acl:accessTo <" + getContainerLocation()
-            + ">; acl:agentClass foaf:Agent; \n"
-            + "    acl:default <" + getContainerLocation() + ">]}";
+        return """
+            PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+            PREFIX acl: <http://www.w3.org/ns/auth/acl#>
+
+            INSERT DATA { [ acl:accessTo <%1$s>; acl:agentClass foaf:Agent;
+                acl:default <%1$s>]}""".formatted(getContainerLocation());
     }
 
     /**
