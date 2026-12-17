@@ -28,6 +28,7 @@ module org.trellisldp.http {
     requires jakarta.cdi;
     requires jakarta.inject;
     requires jakarta.annotation;
+    requires jakarta.transaction;
     requires jakarta.ws.rs;
     requires jakarta.xml.bind;
     requires microprofile.config.api;
