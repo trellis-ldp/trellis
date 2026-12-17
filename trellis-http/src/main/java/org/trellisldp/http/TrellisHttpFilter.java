@@ -45,7 +45,6 @@ import jakarta.ws.rs.ext.Provider;
 import java.util.List;
 import java.util.Map;
 
-import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.rdf.api.IRI;
 import org.eclipse.microprofile.config.Config;
 import org.trellisldp.common.AcceptDatetime;
@@ -115,7 +114,7 @@ public class TrellisHttpFilter implements ContainerRequestFilter {
 
     private void validatePath(final ContainerRequestContext ctx) {
         final String path = ctx.getUriInfo().getPath();
-        if (StringUtils.containsAny(path, invalidChars)) {
+        if (path != null && path.chars().anyMatch(ch -> invalidChars.indexOf(ch) >= 0)) {
             throw new BadRequestException("Invalid character in request path");
         }
     }

@@ -21,7 +21,7 @@ import static jakarta.ws.rs.core.HttpHeaders.LINK;
 import static jakarta.ws.rs.core.Link.TYPE;
 import static jakarta.ws.rs.core.Link.fromUri;
 import static jakarta.ws.rs.core.Response.Status.Family.SUCCESSFUL;
-import static org.apache.commons.codec.binary.Base64.encodeBase64String;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.trellisldp.common.HttpConstants.SLUG;
@@ -34,6 +34,8 @@ import static org.trellisldp.test.TestUtils.getResourceAsString;
 import jakarta.ws.rs.client.Client;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriBuilder;
+
+import java.util.Base64;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -93,7 +95,8 @@ public abstract class AbstractApplicationAuthTests {
     public class UserBasicAuthTests extends BasicTests implements AuthUserTests {
         @Override
         public String getAuthorizationHeader() {
-            return "Basic " + encodeBase64String(AbstractApplicationAuthTests.this.getUser1Credentials().getBytes());
+            return "Basic " + Base64.getEncoder()
+                .encodeToString(AbstractApplicationAuthTests.this.getUser1Credentials().getBytes(UTF_8));
         }
     }
 
@@ -107,7 +110,8 @@ public abstract class AbstractApplicationAuthTests {
     public class OtherUserBasicAuthTests extends BasicTests implements AuthOtherUserTests {
         @Override
         public String getAuthorizationHeader() {
-            return "Basic " + encodeBase64String(AbstractApplicationAuthTests.this.getUser2Credentials().getBytes());
+            return "Basic " + Base64.getEncoder()
+                .encodeToString(AbstractApplicationAuthTests.this.getUser2Credentials().getBytes(UTF_8));
         }
     }
 

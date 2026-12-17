@@ -17,7 +17,6 @@ package org.trellisldp.jena;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Objects.requireNonNull;
-import static java.util.stream.Collectors.toList;
 import static org.apache.commons.rdf.api.RDFSyntax.NTRIPLES;
 import static org.apache.commons.rdf.api.RDFSyntax.RDFA;
 import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
@@ -52,7 +51,6 @@ import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
 import jakarta.json.JsonReader;
 import jakarta.json.JsonStructure;
-import jakarta.json.JsonWriter;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -67,8 +65,6 @@ import java.net.URL;
 import java.util.*;
 import java.util.stream.Stream;
 
-import org.apache.commons.io.IOUtils;
-import org.apache.commons.io.output.CloseShieldOutputStream;
 import org.apache.commons.rdf.api.Graph;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.RDFSyntax;
@@ -181,7 +177,7 @@ public class JenaIOService implements IOService {
         if (htmlSerializer != null) {
             return readable;
         }
-        return readable.stream().filter(format -> !RDFA.equals(format)).collect(toList());
+        return readable.stream().filter(format -> !RDFA.equals(format)).toList();
     }
 
     @Override
@@ -362,7 +358,7 @@ public class JenaIOService implements IOService {
 
     private String fetchProfile(final String location) {
         try (final TypedInputStream res = HttpOp.httpGet(location)) {
-            return IOUtils.toString(res.getInputStream(), UTF_8);
+            return new String(res.getInputStream().readAllBytes(), UTF_8);
         } catch (final IOException | HttpException ex) {
             LOGGER.warn("Error fetching profile {}: {}", location, ex.getMessage());
             return null;
@@ -370,10 +366,11 @@ public class JenaIOService implements IOService {
     }
 
     private static void writeJson(final OutputStream output, final JsonStructure json) {
-        // Do not close the underlying output stream: that is the caller's responsibility
-        try (final Writer writer = new OutputStreamWriter(CloseShieldOutputStream.wrap(output), UTF_8);
-                final JsonWriter jsonWriter = Json.createWriter(writer)) {
-            jsonWriter.write(json);
+        // Flush rather than close: closing the underlying output stream is the caller's responsibility
+        final Writer writer = new OutputStreamWriter(output, UTF_8);
+        Json.createWriter(writer).write(json);
+        try {
+            writer.flush();
         } catch (final IOException ex) {
             throw new TrellisRuntimeException("Error writing JSON-LD", ex);
         }
@@ -383,8 +380,7 @@ public class JenaIOService implements IOService {
      * Express flattened JSON-LD with a top-level @graph, even when it describes a single node.
      */
     private static JsonStructure ensureGraph(final JsonStructure json) {
-        if (json instanceof JsonObject && !((JsonObject) json).containsKey(JSONLD_GRAPH)) {
-            final JsonObject obj = (JsonObject) json;
+        if (json instanceof JsonObject obj && !obj.containsKey(JSONLD_GRAPH)) {
             final JsonObjectBuilder node = Json.createObjectBuilder(obj).remove(JSONLD_CONTEXT);
             final JsonObjectBuilder wrapped = Json.createObjectBuilder();
             if (obj.containsKey(JSONLD_CONTEXT)) {

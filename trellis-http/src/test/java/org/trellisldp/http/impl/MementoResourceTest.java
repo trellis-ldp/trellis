@@ -21,7 +21,6 @@ import static java.time.Instant.now;
 import static java.time.ZoneOffset.UTC;
 import static java.time.ZonedDateTime.ofInstant;
 import static java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME;
-import static java.util.stream.Collectors.toList;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.trellisldp.common.HttpConstants.DATETIME;
 import static org.trellisldp.common.HttpConstants.FROM;
@@ -86,7 +85,7 @@ class MementoResourceTest {
         final Instant time = now();
         mementos.add(time);
 
-        final List<Link> links = MementoResource.getMementoHeaders(URL, mementos, time).collect(toList());
+        final List<Link> links = MementoResource.getMementoHeaders(URL, mementos, time).toList();
         assertEquals(2L, links.size());
         checkMementoHeaders(links, 0L, 0L, 1L);
     }
@@ -99,7 +98,7 @@ class MementoResourceTest {
         mementos.add(time.plusSeconds(1L));
         mementos.add(time.plusSeconds(2L));
 
-        final List<Link> links = MementoResource.getMementoHeaders(URL, mementos, time).collect(toList());
+        final List<Link> links = MementoResource.getMementoHeaders(URL, mementos, time).toList();
         assertEquals(4L, links.size());
         checkMementoHeaders(links, 0L, 1L, 3L);
     }
@@ -114,7 +113,7 @@ class MementoResourceTest {
         mementos.add(time.plusSeconds(2L));
 
         final List<Link> links = MementoResource.getMementoHeaders(URL, mementos, time.plusSeconds(1L))
-            .collect(toList());
+            .toList();
         assertEquals(3L, links.size());
         checkMementoHeaders(links, 1L, 1L, 2L);
     }
@@ -128,7 +127,7 @@ class MementoResourceTest {
         mementos.add(time.plusSeconds(2L));
 
         final List<Link> links = MementoResource.getMementoHeaders(URL, mementos, time.plusSeconds(2L))
-            .collect(toList());
+            .toList();
         assertEquals(4L, links.size());
         checkMementoHeaders(links, 1L, 0L, 3L);
     }
@@ -142,7 +141,7 @@ class MementoResourceTest {
         mementos.add(time.plusSeconds(2L));
 
         final List<Link> links = MementoResource.getMementoHeaders(URL, mementos, time.plusSeconds(3L))
-            .collect(toList());
+            .toList();
         assertEquals(3L, links.size());
         checkMementoHeaders(links, 0L, 0L, 2L);
     }
@@ -156,7 +155,7 @@ class MementoResourceTest {
         mementos.add(time.plusSeconds(2L));
 
         final List<Link> links = MementoResource.getMementoHeaders(URL, mementos, time.minusSeconds(1L))
-            .collect(toList());
+            .toList();
         assertEquals(3L, links.size());
         checkMementoHeaders(links, 0L, 0L, 2L);
 }
@@ -164,7 +163,7 @@ class MementoResourceTest {
     @Test
     void testMementoLinksEmpty() {
         final SortedSet<Instant> mementos = new TreeSet<>();
-        final List<Link> links = MementoResource.getMementoLinks(URL, mementos).collect(toList());
+        final List<Link> links = MementoResource.getMementoLinks(URL, mementos).toList();
         assertTrue(links.isEmpty());
     }
 
@@ -173,7 +172,7 @@ class MementoResourceTest {
         final SortedSet<Instant> mementos = new TreeSet<>();
         final Instant time = now();
         mementos.add(time);
-        final List<Link> links = MementoResource.getMementoLinks(URL, mementos).collect(toList());
+        final List<Link> links = MementoResource.getMementoLinks(URL, mementos).toList();
         assertEquals(3L, links.size());
         checkMementoHeaders(links, 0L, 0L, 1L);
         assertEquals(1L, links.stream().filter(l -> l.getRels().contains("timegate")).count());

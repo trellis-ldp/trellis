@@ -21,7 +21,6 @@ module org.trellisldp.file {
 
     requires tools.jackson.core;
     requires tools.jackson.databind;
-    requires org.apache.commons.io;
     requires org.apache.commons.rdf.api;
     requires org.apache.jena.commonsrdf;
     requires org.apache.jena.arq;
@@ -30,7 +29,6 @@ module org.trellisldp.file {
     requires jakarta.inject;
     requires jakarta.annotation;
     requires microprofile.config.api;
-    requires org.apache.commons.codec;
     requires org.apache.jena.core;
 
     opens org.trellisldp.file;

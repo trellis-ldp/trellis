@@ -23,7 +23,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
-import org.apache.commons.io.IOUtils;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.RDF;
 import org.junit.jupiter.api.Test;
@@ -52,7 +51,7 @@ class BinaryServiceTest {
         when(mockBinaryService.get(identifier)).thenAnswer(inv -> mockBinary);
         when(mockBinary.getContent(anyInt(), anyInt())).thenReturn(inputStream);
         try (final InputStream content = mockBinaryService.get(identifier).getContent(0, 6)) {
-            assertEquals("FooBar", IOUtils.toString(content, UTF_8), "Binary content did not match");
+            assertEquals("FooBar", new String(content.readAllBytes(), UTF_8), "Binary content did not match");
         }
     }
 }

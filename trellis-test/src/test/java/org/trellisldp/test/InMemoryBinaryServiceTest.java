@@ -15,7 +15,6 @@
  */
 package org.trellisldp.test;
 
-import static org.apache.commons.io.IOUtils.toByteArray;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 
 import java.io.ByteArrayInputStream;
@@ -47,7 +46,7 @@ class InMemoryBinaryServiceTest {
         final Binary binary = testService.get(id);
         final byte[] result;
         try (InputStream bytes = binary.getContent()) {
-            result = toByteArray(bytes);
+            result = bytes.readAllBytes();
         }
         assertArrayEquals(answer, result);
     }
@@ -63,7 +62,7 @@ class InMemoryBinaryServiceTest {
         final Binary binary = testService.get(id);
         final byte[] result;
         try (InputStream bytes = binary.getContent(0, 1)) {
-            result = toByteArray(bytes);
+            result = bytes.readAllBytes();
         }
         final byte[] answer = new byte[] { 1, 2 };
         assertArrayEquals(answer, result);

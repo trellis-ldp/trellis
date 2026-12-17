@@ -15,7 +15,6 @@
  */
 package org.trellisldp.notification.jsonb;
 
-import static java.util.stream.Collectors.toList;
 
 import jakarta.json.bind.annotation.JsonbProperty;
 import jakarta.json.bind.annotation.JsonbPropertyOrder;
@@ -145,18 +144,18 @@ public class ActivityStreamMessage {
         msg.identifier = notification.getIdentifier().getIRIString();
         msg.type = notification.getTypes().stream().map(IRI::getIRIString)
             .map(type -> type.startsWith(AS.getNamespace()) ? type.substring(AS.getNamespace().length()) : type)
-            .collect(toList());
+            .toList();
 
         msg.published = notification.getCreated().toString();
 
-        final List<String> actors = notification.getAgents().stream().map(IRI::getIRIString).collect(toList());
+        final List<String> actors = notification.getAgents().stream().map(IRI::getIRIString).toList();
         if (!actors.isEmpty()) {
             msg.actor = actors;
         }
 
         notification.getObject().map(IRI::getIRIString).ifPresent(object ->
             msg.object = new NotificationResource(object,
-                notification.getObjectTypes().stream().map(IRI::getIRIString).collect(toList()),
+                notification.getObjectTypes().stream().map(IRI::getIRIString).toList(),
                 notification.getObjectState().orElse(null)));
 
         return msg;

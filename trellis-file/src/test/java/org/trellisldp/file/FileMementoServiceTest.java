@@ -19,8 +19,6 @@ import static java.time.Instant.now;
 import static java.time.Instant.parse;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
-import static org.apache.commons.codec.digest.MessageDigestAlgorithms.SHA_256;
-import static org.apache.commons.io.FileUtils.deleteDirectory;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -29,7 +27,10 @@ import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.stream.Stream;
 
 import org.apache.commons.rdf.api.IRI;
@@ -56,7 +57,11 @@ class FileMementoServiceTest {
         final File dir = new File(FileMementoServiceTest.class.getResource("/versions").getFile()).getParentFile();
         final File vDir = new File(dir, "versions2");
         if (vDir.exists()) {
-            deleteDirectory(vDir);
+            try (final Stream<Path> paths = Files.walk(vDir.toPath())) {
+                for (final Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.delete(path);
+                }
+            }
         }
     }
 
@@ -65,7 +70,7 @@ class FileMementoServiceTest {
         final File dir = new File(getClass().getResource("/versions").getFile());
         final FileMementoService svc = new FileMementoService();
         svc.directoryPath = dir.getAbsolutePath();
-        svc.algorithm = SHA_256;
+        svc.algorithm = "SHA-256";
         svc.includeLdpType = true;
         svc.enabled = true;
         svc.init();
@@ -107,7 +112,7 @@ class FileMementoServiceTest {
         final File dir = new File(getClass().getResource("/versions").getFile());
         final FileMementoService svc = new FileMementoService();
         svc.directoryPath = dir.getAbsolutePath();
-        svc.algorithm = SHA_256;
+        svc.algorithm = "SHA-256";
         svc.init();
         final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + "another-resource");
         final Instant time = parse("2019-08-16T14:21:01Z");
@@ -128,7 +133,7 @@ class FileMementoServiceTest {
         final File dir = new File(getClass().getResource("/versions").getFile());
         final FileMementoService svc = new FileMementoService();
         svc.directoryPath = dir.getAbsolutePath();
-        svc.algorithm = SHA_256;
+        svc.algorithm = "SHA-256";
         svc.includeLdpType = true;
         svc.enabled = true;
         svc.init();
@@ -179,7 +184,7 @@ class FileMementoServiceTest {
         final File dir = new File(getClass().getResource("/versions").getFile());
         final FileMementoService svc = new FileMementoService();
         svc.directoryPath = dir.getAbsolutePath();
-        svc.algorithm = SHA_256;
+        svc.algorithm = "SHA-256";
         svc.includeLdpType = true;
         svc.enabled = true;
         svc.init();
@@ -224,7 +229,7 @@ class FileMementoServiceTest {
         final File dir = new File(getClass().getResource("/versions").getFile());
         final FileMementoService svc = new FileMementoService();
         svc.directoryPath = dir.getAbsolutePath();
-        svc.algorithm = SHA_256;
+        svc.algorithm = "SHA-256";
         svc.includeLdpType = true;
         svc.enabled = true;
         svc.init();
@@ -245,7 +250,7 @@ class FileMementoServiceTest {
 
         final FileMementoService svc = new FileMementoService();
         svc.directoryPath = dir.getAbsolutePath();
-        svc.algorithm = SHA_256;
+        svc.algorithm = "SHA-256";
         svc.includeLdpType = true;
         svc.enabled = true;
         svc.init();
@@ -271,7 +276,7 @@ class FileMementoServiceTest {
 
         final FileMementoService svc = new FileMementoService();
         svc.directoryPath = versionDir.getAbsolutePath();
-        svc.algorithm = SHA_256;
+        svc.algorithm = "SHA-256";
         svc.includeLdpType = true;
         svc.enabled = true;
         svc.init();

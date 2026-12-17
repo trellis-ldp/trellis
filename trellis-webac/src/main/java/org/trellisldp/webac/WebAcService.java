@@ -25,7 +25,6 @@ import static java.util.Collections.emptyList;
 import static java.util.Collections.emptySet;
 import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNull;
-import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toSet;
 import static org.apache.jena.commonsrdf.JenaCommonsRDF.fromJena;
 import static org.apache.jena.rdf.model.ModelFactory.createDefaultModel;
@@ -309,7 +308,7 @@ public class WebAcService {
                 }
             })
         .filter(auth -> auth.getAccessTo().contains(identifier) || auth.getDefault().contains(identifier))
-        .collect(toList());
+        .toList();
     }
 
     static class Authorizations {

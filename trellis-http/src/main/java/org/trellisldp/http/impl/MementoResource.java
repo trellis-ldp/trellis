@@ -33,7 +33,6 @@ import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.joining;
-import static java.util.stream.Collectors.toList;
 import static java.util.stream.Stream.concat;
 import static java.util.stream.Stream.empty;
 import static java.util.stream.Stream.of;
@@ -107,7 +106,7 @@ public final class MementoResource {
 
         final List<MediaType> acceptableTypes = req.getAcceptableMediaTypes();
         final String identifier = HttpUtils.buildResourceUrl(req, baseUrl);
-        final List<Link> allLinks = getMementoLinks(identifier, mementos).collect(toList());
+        final List<Link> allLinks = getMementoLinks(identifier, mementos).toList();
 
         final ResponseBuilder builder = ok().link(identifier, ORIGINAL + " " + TIMEGATE);
         builder.links(getMementoHeaders(identifier, mementos).map(this::filterLinkParams).toArray(Link[]::new))
@@ -121,7 +120,7 @@ public final class MementoResource {
             final IRI jsonldProfile = profile != null ? profile : compacted;
 
             // Prepare the TimeMap now; only the serialization is deferred until the response body is written
-            final List<Triple> timemap = trellis.getTimemapGenerator().asRdf(identifier, allLinks).collect(toList());
+            final List<Triple> timemap = trellis.getTimemapGenerator().asRdf(identifier, allLinks).toList();
             return builder.type(syntax.mediaType()).entity((StreamingOutput) out ->
                 trellis.getIOService().write(timemap.stream(), out, syntax, baseUrl, jsonldProfile));
         }

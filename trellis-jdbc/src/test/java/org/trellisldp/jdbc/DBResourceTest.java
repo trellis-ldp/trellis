@@ -20,7 +20,6 @@ import static java.util.Collections.singleton;
 import static java.util.Collections.singletonMap;
 import static java.util.Optional.of;
 import static java.util.function.Predicate.isEqual;
-import static java.util.stream.Collectors.toList;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.condition.OS.WINDOWS;
 import static org.mockito.Mockito.doThrow;
@@ -275,7 +274,7 @@ class DBResourceTest {
                     .build(), rdf.createDataset()));
         assertEquals(asList("Event 0", "Event 1", "Event 2", "Event 3", "Event 4"),
                 svc.get(identifier).stream(Trellis.PreferAudit)
-                    .map(quad -> ((Literal) quad.getObject()).getLexicalForm()).collect(toList()));
+                    .map(quad -> ((Literal) quad.getObject()).getLexicalForm()).toList());
     }
 
     private static long getResourceId(final IRI identifier) {

@@ -35,7 +35,6 @@ import static java.util.Date.from;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
 import static java.util.function.Predicate.isEqual;
-import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toSet;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.junit.jupiter.api.Assertions.*;
@@ -83,7 +82,6 @@ import java.util.TreeSet;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
-import org.apache.commons.io.IOUtils;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.Quad;
 import org.junit.jupiter.api.Test;
@@ -189,7 +187,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
                     checkAllowedMethods(res, asList(PATCH, PUT, DELETE, GET, HEAD, OPTIONS)));
             assertAll(CHECK_VARY_HEADERS, checkVary(res, asList(ACCEPT_DATETIME, PREFER)));
 
-            final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+            final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             final Map<String, Object> obj = MAPPER.readValue(entity, new TypeReference<Map<String, Object>>(){});
 
             assertAll(CHECK_JSONLD_STRUCTURE,
@@ -428,7 +426,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
                     ERR_HUB);
             assertAll("Check Binary response", checkBinaryResponse(res));
 
-            final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+            final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             assertEquals("Some input stream", entity, "Incorrect entity value!");
         }
     }
@@ -458,7 +456,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
             assertAll("Check Binary response", checkBinaryResponse(res));
 
-            final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+            final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             assertEquals("e input", entity, "Incorrect entity value!");
         }
     }
@@ -517,7 +515,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
                     "Incorrect Memento-Datetime header value!");
             assertAll(CHECK_VARY_HEADERS, checkVary(res, singletonList(RANGE)));
 
-            final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+            final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             assertEquals("Some input stream", entity, "Incorrect entity value!");
         }
     }
@@ -529,7 +527,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
                 .accept(COMPACT_JSONLD).get()) {
             assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
 
-            final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+            final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             final Map<String, Object> obj = MAPPER.readValue(entity, new TypeReference<Map<String, Object>>(){});
 
             assertAll(CHECK_JSONLD_STRUCTURE,
@@ -547,7 +545,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
                 .accept(COMPACT_JSONLD).get()) {
             assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
 
-            final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+            final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             final Map<String, Object> obj = MAPPER.readValue(entity, new TypeReference<Map<String, Object>>(){});
 
             assertAll(CHECK_JSONLD_STRUCTURE, checkJsonStructure(obj, asList(TITLE),
@@ -565,7 +563,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
                 .accept(COMPACT_JSONLD).get()) {
             assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
 
-            final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+            final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             final Map<String, Object> obj = MAPPER.readValue(entity, new TypeReference<Map<String, Object>>(){});
 
             assertAll(CHECK_JSONLD_STRUCTURE, checkJsonStructure(obj, asList(CONTAINS, MEMBER),
@@ -582,7 +580,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
                 .accept(COMPACT_JSONLD).get()) {
             assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
 
-            final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+            final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             final Map<String, Object> obj = MAPPER.readValue(entity, new TypeReference<Map<String, Object>>(){});
 
             assertAll(CHECK_JSONLD_STRUCTURE, checkJsonStructure(obj,
@@ -598,7 +596,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
             assertAll("Check LDF response", checkLdfResponse(res));
 
-            final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+            final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             final Map<String, Object> obj = MAPPER.readValue(entity, new TypeReference<Map<String, Object>>(){});
 
             assertEquals(TITLE_VALUE, obj.get(TITLE), "Incorrect title property in JSON!");
@@ -650,8 +648,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertAll(CHECK_NULL_HEADERS,
                     checkNullHeaders(res, asList(ACCEPT_POST, ACCEPT_PATCH, ACCEPT_RANGES, MEMENTO_DATETIME)));
 
-            final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
-            final List<Link> entityLinks = stream(entity.split(",\n")).map(Link::valueOf).collect(toList());
+            final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
+            final List<Link> entityLinks = stream(entity.split(",\n")).map(Link::valueOf).toList();
             assertEquals(5L, entityLinks.size(), "Incorrect number of Link headers!");
             final List<Link> links = getLinks(res);
             final List<String> rels = asList("memento", "original", "timegate", "timemap", "first", "last");
@@ -675,7 +673,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertAll(CHECK_NULL_HEADERS,
                     checkNullHeaders(res, asList(ACCEPT_POST, ACCEPT_PATCH, ACCEPT_RANGES, MEMENTO_DATETIME)));
 
-            final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+            final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             final Map<String, Object> obj = MAPPER.readValue(entity,
                     new TypeReference<Map<String, Object>>(){});
 
@@ -723,7 +721,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertAll(CHECK_NULL_HEADERS,
                     checkNullHeaders(res, asList(ACCEPT_POST, ACCEPT_PATCH, ACCEPT_RANGES, MEMENTO_DATETIME)));
 
-            final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+            final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             final List<Map<String, Object>> obj = MAPPER.readValue(entity,
                     new TypeReference<List<Map<String, Object>>>(){});
 
@@ -851,7 +849,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertFalse(hasOriginalLink(res, RESOURCE_PATH), "Unexpected rel=original link");
             assertTrue(res.hasEntity(), "Missing entity!");
 
-            final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+            final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             final Map<String, Object> obj = MAPPER.readValue(entity, new TypeReference<Map<String, Object>>(){});
 
             assertEquals(ACL.Control.getIRIString(), ((Map<?, ?>) obj.get(MODE)).get(ID),
@@ -2162,7 +2160,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
             assertAll(CHECK_LDP_LINKS, checkLdpTypeHeaders(res, LDP.RDFSource));
             assertNull(res.getHeaderString(MEMENTO_DATETIME), ERR_MEMENTO_DATETIME);
-            final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+            final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             assertFalse(entity.contains("BasicContainer"), "Unexpected BasicContainer type!");
             assertTrue(entity.contains("Type1"), "Missing Type1 type!");
         }
@@ -2179,7 +2177,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertAll(CHECK_LDP_LINKS, checkLdpTypeHeaders(res, LDP.RDFSource));
             assertNull(res.getHeaderString(MEMENTO_DATETIME), ERR_MEMENTO_DATETIME);
 
-            final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+            final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             final Map<String, Object> obj = MAPPER.readValue(entity, new TypeReference<Map<String, Object>>(){});
 
             assertAll(CHECK_JSONLD_STRUCTURE,
@@ -2239,7 +2237,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
             assertAll(CHECK_LDP_LINKS, checkLdpTypeHeaders(res, LDP.RDFSource));
             assertNull(res.getHeaderString(MEMENTO_DATETIME), ERR_MEMENTO_DATETIME);
-            final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+            final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             assertTrue(entity.contains(TITLE_VALUE), ERR_TITLE_VALUE);
         }
     }
@@ -2415,7 +2413,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
         // Jersey's client doesn't parse complex link headers correctly
         final List<String> links = res.getStringHeaders().get(LINK);
         if (links != null) {
-            return links.stream().map(Link::valueOf).collect(toList());
+            return links.stream().map(Link::valueOf).toList();
         }
         return emptyList();
     }
@@ -2457,7 +2455,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     }
 
     private Stream<Executable> checkVary(final Response res, final List<String> vary) {
-        final List<String> vheaders = stream(res.getHeaderString(VARY).split(",")).map(String::trim).collect(toList());
+        final List<String> vheaders = stream(res.getHeaderString(VARY).split(",")).map(String::trim).toList();
         return Stream.of(RANGE, ACCEPT_DATETIME, PREFER).map(header -> vary.contains(header)
                 ? () -> assertTrue(vheaders.contains(header), "Missing Vary header: " + header)
                 : () -> assertFalse(vheaders.contains(header), "Unexpected Vary header: " + header));

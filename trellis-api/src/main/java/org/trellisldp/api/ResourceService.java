@@ -77,8 +77,8 @@ public interface ResourceService extends RetrievalService<Resource> {
      * @return a skolemized node, if a blank node; otherwise the original term
      */
     default RDFTerm skolemize(final RDFTerm term) {
-        if (term instanceof BlankNode) {
-            return RDFFactory.getInstance().createIRI(TRELLIS_BNODE_PREFIX + ((BlankNode) term).uniqueReference());
+        if (term instanceof BlankNode bnode) {
+            return RDFFactory.getInstance().createIRI(TRELLIS_BNODE_PREFIX + bnode.uniqueReference());
         }
         return term;
     }
@@ -90,8 +90,8 @@ public interface ResourceService extends RetrievalService<Resource> {
      * @return a blank node, if a previously-skolemized node; otherwise the original term
      */
     default RDFTerm unskolemize(final RDFTerm term) {
-        if (term instanceof IRI) {
-            final String iri = ((IRI) term).getIRIString();
+        if (term instanceof IRI iriTerm) {
+            final String iri = iriTerm.getIRIString();
             if (iri.startsWith(TRELLIS_BNODE_PREFIX)) {
                 return RDFFactory.getInstance().createBlankNode(iri.substring(TRELLIS_BNODE_PREFIX.length()));
             }
@@ -108,8 +108,8 @@ public interface ResourceService extends RetrievalService<Resource> {
      * @return the "internal" RDF term
      */
     default <T extends RDFTerm> T toInternal(final T term, final String baseUrl) {
-        if (term instanceof IRI) {
-            final String iri = ((IRI) term).getIRIString();
+        if (term instanceof IRI iriTerm) {
+            final String iri = iriTerm.getIRIString();
             if (iri.startsWith(baseUrl)) {
                 @SuppressWarnings("unchecked")
                 final T t = (T) RDFFactory.getInstance()
@@ -129,8 +129,8 @@ public interface ResourceService extends RetrievalService<Resource> {
      * @return the "external" RDF term
      */
     default <T extends RDFTerm> T toExternal(final T term, final String baseUrl) {
-        if (term instanceof IRI) {
-            final String iri = ((IRI) term).getIRIString();
+        if (term instanceof IRI iriTerm) {
+            final String iri = iriTerm.getIRIString();
             if (iri.startsWith(TRELLIS_DATA_PREFIX)) {
                 @SuppressWarnings("unchecked")
                 final T t = (T) RDFFactory.getInstance()

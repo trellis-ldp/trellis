@@ -88,11 +88,7 @@ public final class Syntax {
             if (obj == this) {
                 return true;
             }
-            if (!(obj instanceof RDFSyntax)) {
-                return false;
-            }
-            final RDFSyntax other = (RDFSyntax) obj;
-            return mediaType.equalsIgnoreCase(other.mediaType());
+            return obj instanceof RDFSyntax other && mediaType.equalsIgnoreCase(other.mediaType());
         }
 
         @Override

@@ -27,7 +27,6 @@ import java.io.UncheckedIOException;
 import java.math.BigInteger;
 import java.security.SecureRandom;
 
-import org.apache.commons.io.IOUtils;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.RDF;
 import org.junit.jupiter.api.BeforeEach;
@@ -169,7 +168,7 @@ class FileBinaryServiceTest {
 
     static String uncheckedToString(final InputStream is) {
         try {
-            return IOUtils.toString(is, UTF_8);
+            return new String(is.readAllBytes(), UTF_8);
         } catch (final IOException ex) {
             return null;
         }

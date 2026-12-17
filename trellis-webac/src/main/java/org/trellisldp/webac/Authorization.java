@@ -91,9 +91,9 @@ public class Authorization {
     }
 
     static IRI normalizeIdentifier(final Triple triple) {
-        if (triple.getObject() instanceof IRI) {
+        if (triple.getObject() instanceof IRI iri) {
             if (triple.getPredicate().equals(ACL.accessTo) || triple.getPredicate().equals(ACL.default_)) {
-                final String obj = ((IRI) triple.getObject()).getIRIString();
+                final String obj = iri.getIRIString();
                 if (obj.endsWith("/") && !obj.equals(TRELLIS_DATA_PREFIX)) {
                     return rdf.createIRI(obj.substring(0, obj.length() - 1));
                 }

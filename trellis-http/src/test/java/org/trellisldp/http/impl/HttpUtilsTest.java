@@ -21,7 +21,6 @@ import static java.time.Instant.ofEpochSecond;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonMap;
-import static java.util.stream.Collectors.toList;
 import static org.apache.commons.rdf.api.RDFSyntax.JSONLD;
 import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
 import static org.junit.jupiter.api.Assertions.*;
@@ -228,7 +227,7 @@ class HttpUtilsTest {
 
             final List<Triple> triples = graph.stream()
                 .map(HttpUtils.skolemizeTriples(mockResourceService, "http://example.org/"))
-                .collect(toList());
+                .toList();
 
             assertTrue(triples.stream().anyMatch(t -> t.getSubject().equals(identifier)),
                     "subject not in triple stream!");

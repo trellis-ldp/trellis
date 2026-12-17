@@ -16,7 +16,6 @@
 package org.trellisldp.test;
 
 import static java.util.Arrays.copyOfRange;
-import static org.apache.commons.io.IOUtils.toByteArray;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -82,7 +81,7 @@ public class InMemoryBinaryService implements BinaryService {
          * @implNote The provided {@link InputStream} is consumed in the constructor of this object
          */
         private InMemoryBinary(final InputStream data) throws IOException {
-            this.data = toByteArray(data);
+            this.data = data.readAllBytes();
         }
 
         @Override

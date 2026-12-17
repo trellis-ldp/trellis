@@ -18,7 +18,6 @@ package org.trellisldp.test;
 import static jakarta.ws.rs.core.HttpHeaders.LINK;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.time.Instant.now;
-import static java.util.stream.Collectors.toList;
 import static org.awaitility.Awaitility.await;
 import static org.trellisldp.vocabulary.RDF.type;
 
@@ -35,7 +34,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Predicate;
 
-import org.apache.commons.io.IOUtils;
 import org.apache.commons.rdf.api.Graph;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.RDFSyntax;
@@ -95,7 +93,7 @@ public final class TestUtils {
      */
     public static String readEntityAsString(final Object entity) {
         try {
-            return IOUtils.toString((InputStream) entity, UTF_8);
+            return new String(((InputStream) entity).readAllBytes(), UTF_8);
         } catch (final IOException ex) {
             throw new UncheckedIOException(ex);
         }
@@ -139,7 +137,7 @@ public final class TestUtils {
     public static String getResourceAsString(final String path) {
         try (final InputStream is = TestUtils.class.getResourceAsStream("/org/trellisldp/test" + path)) {
             if (is != null) {
-                return IOUtils.toString(is, UTF_8);
+                return new String(is.readAllBytes(), UTF_8);
             }
             return null;
         } catch (final IOException ex) {
@@ -155,7 +153,7 @@ public final class TestUtils {
     public static List<Link> getLinks(final Response res) {
         // Jersey's client doesn't parse complex link headers correctly
         return res.getStringHeaders().getOrDefault(LINK, Collections.emptyList()).stream().map(Link::valueOf)
-            .collect(toList());
+            .toList();
     }
 
     /**

@@ -33,7 +33,6 @@ import static jakarta.ws.rs.core.Response.ok;
 import static java.lang.String.join;
 import static java.util.Date.from;
 import static java.util.stream.Collectors.joining;
-import static java.util.stream.Collectors.toList;
 import static java.util.stream.Stream.concat;
 import static java.util.stream.Stream.of;
 import static org.slf4j.LoggerFactory.getLogger;
@@ -337,7 +336,7 @@ public class GetHandler extends BaseLdpHandler {
         final List<Triple> triples;
         try (final Stream<Quad> stream = getResource().stream(getPreferredGraphs(prefer))) {
             triples = stream.map(Quad::asTriple)
-                .map(unskolemizeTriples(getServices().getResourceService(), getBaseUrl())).collect(toList());
+                .map(unskolemizeTriples(getServices().getResourceService(), getBaseUrl())).toList();
         }
         final IRI jsonLdProfile = getJsonLdProfile(profile, syntax);
         return builder.entity((StreamingOutput) out ->

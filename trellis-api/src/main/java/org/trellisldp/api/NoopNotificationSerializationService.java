@@ -15,7 +15,6 @@
  */
 package org.trellisldp.api;
 
-import static java.util.stream.Collectors.toList;
 
 import java.util.List;
 
@@ -41,7 +40,7 @@ public class NoopNotificationSerializationService implements NotificationSeriali
     private String getTypesAsJsonFragment(final Notification notification) {
         final List<String> types = notification.getTypes().stream().map(IRI::getIRIString)
             .map(type -> type.startsWith(AS_NAMESPACE) ? type.substring(AS_NAMESPACE.length()) : type)
-            .map(type -> "\"" + type + "\"").collect(toList());
+            .map(type -> "\"" + type + "\"").toList();
         if (types.isEmpty()) {
             return "";
         } else if (types.size() == 1) {

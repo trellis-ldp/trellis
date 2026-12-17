@@ -29,11 +29,11 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 import java.net.URI;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Stream;
 
 import org.apache.commons.rdf.api.Graph;
 import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.text.RandomStringGenerator;
 import org.junit.jupiter.api.function.Executable;
 import org.trellisldp.api.RDFFactory;
 import org.trellisldp.vocabulary.DC;
@@ -120,9 +120,8 @@ public interface CommonTests {
      * @return a randomized header name
      */
     default String generateRandomValue(final String suffix) {
-        final RandomStringGenerator generator = new RandomStringGenerator.Builder()
-            .withinRange('a', 'z').get();
-        return generator.generate(16) + "-" + suffix;
+        return ThreadLocalRandom.current().ints(16, 'a', 'z' + 1)
+            .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append) + "-" + suffix;
     }
 
     /**

@@ -35,8 +35,8 @@ record LabelledTriple(Triple triple, String predLabel, String objLabel) {
      * @return a string form of the subject
      */
     public String getSubject() {
-        if (triple.getSubject() instanceof IRI) {
-            return ((IRI) triple.getSubject()).getIRIString();
+        if (triple.getSubject() instanceof IRI iri) {
+            return iri.getIRIString();
         }
         return triple.getSubject().ntriplesString();
     }
@@ -56,10 +56,10 @@ record LabelledTriple(Triple triple, String predLabel, String objLabel) {
      * @return the string form of the object
      */
     public String getObject() {
-        if (triple.getObject() instanceof Literal) {
-            return ((Literal) triple.getObject()).getLexicalForm();
-        } else if (triple.getObject() instanceof IRI) {
-            return ((IRI) triple.getObject()).getIRIString();
+        if (triple.getObject() instanceof Literal literal) {
+            return literal.getLexicalForm();
+        } else if (triple.getObject() instanceof IRI iri) {
+            return iri.getIRIString();
         }
         return triple.getObject().ntriplesString();
     }

@@ -84,7 +84,7 @@ class HtmlData {
      */
     public List<LabelledTriple> getTriples() {
         return triples.stream().map(this::labelTriple)
-            .sorted(sortSubjects.thenComparing(sortPredicates).thenComparing(sortObjects)).collect(toList());
+            .sorted(sortSubjects.thenComparing(sortPredicates).thenComparing(sortObjects)).toList();
     }
 
     /**
@@ -144,10 +144,10 @@ class HtmlData {
 
     private LabelledTriple labelTriple(final Triple triple) {
         final String pred = triple.getPredicate().getIRIString();
-        if (triple.getObject() instanceof IRI) {
-            return new LabelledTriple(triple, getLabel(pred), getLabel(((IRI) triple.getObject()).getIRIString()));
-        } else if (triple.getObject() instanceof Literal) {
-            return new LabelledTriple(triple, getLabel(pred), ((Literal) triple.getObject()).getLexicalForm());
+        if (triple.getObject() instanceof IRI iri) {
+            return new LabelledTriple(triple, getLabel(pred), getLabel(iri.getIRIString()));
+        } else if (triple.getObject() instanceof Literal literal) {
+            return new LabelledTriple(triple, getLabel(pred), literal.getLexicalForm());
         }
         return new LabelledTriple(triple, getLabel(pred), triple.getObject().ntriplesString());
     }

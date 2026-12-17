@@ -19,7 +19,6 @@ module org.trellisldp.jdbc {
     requires transitive org.trellisldp.api;
     requires transitive org.trellisldp.vocabulary;
 
-    requires org.apache.commons.lang3;
     requires org.apache.commons.rdf.api;
     requires org.apache.jena.arq;
     requires org.apache.jena.core;

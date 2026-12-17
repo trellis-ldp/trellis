@@ -16,7 +16,6 @@
 package org.trellisldp.http.impl;
 
 import static java.util.function.Predicate.isEqual;
-import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toSet;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.slf4j.LoggerFactory.getLogger;
@@ -196,7 +195,7 @@ class MutatingLdpHandler extends BaseLdpHandler {
         final IRI notificationResourceType = getExtensionGraphName() != null ? LDP.RDFSource : resourceType;
         getServices().getNotificationService().emit(new SimpleNotification(getUrl(identifier, resourceType),
                     getSession().getAgent(), List.of(PROV.Activity, activityType),
-                    ldpResourceTypes(notificationResourceType).collect(toList()),
+                    ldpResourceTypes(notificationResourceType).toList(),
                     revision != null ? generateEtag(revision).getValue() : null));
 
         // Further notifications are only relevant for non-extension resources
@@ -213,7 +212,7 @@ class MutatingLdpHandler extends BaseLdpHandler {
                 if (isContainer(model)) {
                     getServices().getNotificationService().emit(new SimpleNotification(getUrl(id, model),
                                     getSession().getAgent(), List.of(PROV.Activity, AS.Update),
-                                    ldpResourceTypes(model).collect(toList()),
+                                    ldpResourceTypes(model).toList(),
                                     generateEtag(parent.getRevision()).getValue()));
                     getServices().getResourceService().touch(id);
                     // If the parent's membership resource is different than the parent itself,
@@ -316,7 +315,7 @@ class MutatingLdpHandler extends BaseLdpHandler {
                 getServices().getNotificationService()
                     .emit(new SimpleNotification(getUrl(res.getIdentifier(), res.getInteractionModel()),
                             getSession().getAgent(), List.of(PROV.Activity, AS.Update),
-                            ldpResourceTypes(res.getInteractionModel()).collect(toList()),
+                            ldpResourceTypes(res.getInteractionModel()).toList(),
                             generateEtag(res.getRevision()).getValue()));
             }
         }
