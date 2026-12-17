@@ -33,10 +33,8 @@ import jakarta.ws.rs.core.UriInfo;
 
 import java.net.URI;
 import java.net.URLEncoder;
-import java.util.ArrayList;
 import java.util.List;
 
-import org.apache.commons.lang3.StringUtils;
 import org.trellisldp.vocabulary.LDP;
 
 /**
@@ -48,8 +46,6 @@ public class TrellisRequest {
 
     private static final String ESCAPE_CHARACTERS = getConfig()
         .getOptionalValue(CONFIG_HTTP_PATH_CHARACTERS_ENCODE, String.class).orElse(UNWISE_CHARACTERS);
-    private static final String[] ESCAPE_SEARCH = getSearchArray(ESCAPE_CHARACTERS);
-    private static final String[] ESCAPE_REPLACE = getReplaceArray(ESCAPE_CHARACTERS);
 
     private final boolean trailingSlash;
     private final String path;
@@ -90,7 +86,7 @@ public class TrellisRequest {
         this.trailingSlash = uriInfo.getPath().endsWith("/");
 
         final String urlPath = uriInfo.getPathParameters().getFirst("path");
-        this.path = StringUtils.replaceEach(urlPath, ESCAPE_SEARCH, ESCAPE_REPLACE);
+        this.path = escapeCharacters(urlPath, ESCAPE_CHARACTERS);
 
         // Extract request method
         this.method = request.getMethod();
@@ -273,19 +269,25 @@ public class TrellisRequest {
         return builder.build().toString();
     }
 
-    static String[] getSearchArray(final String escapeChars) {
-        final List<String> search = new ArrayList<>();
-        for (char ch : escapeChars.toCharArray()) {
-            search.add(String.valueOf(ch));
+    /**
+     * Percent-encode the given characters in a value, in a single pass.
+     *
+     * @param value the value, which may be null
+     * @param escapeChars the characters to encode
+     * @return the encoded value, or null if the value is null
+     */
+    static String escapeCharacters(final String value, final String escapeChars) {
+        if (value == null) {
+            return null;
         }
-        return search.toArray(String[]::new);
-    }
-
-    static String[] getReplaceArray(final String escapeChars) {
-        final List<String> replace = new ArrayList<>();
-        for (char ch : escapeChars.toCharArray()) {
-            replace.add(URLEncoder.encode(String.valueOf(ch), UTF_8));
+        final StringBuilder builder = new StringBuilder(value.length());
+        for (final char ch : value.toCharArray()) {
+            if (escapeChars.indexOf(ch) >= 0) {
+                builder.append(URLEncoder.encode(String.valueOf(ch), UTF_8));
+            } else {
+                builder.append(ch);
+            }
         }
-        return replace.toArray(String[]::new);
+        return builder.toString();
     }
 }

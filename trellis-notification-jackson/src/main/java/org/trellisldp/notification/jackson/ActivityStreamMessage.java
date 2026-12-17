@@ -16,7 +16,6 @@
 package org.trellisldp.notification.jackson;
 
 import static com.fasterxml.jackson.annotation.JsonInclude.Include.NON_ABSENT;
-import static java.util.stream.Collectors.toList;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -149,16 +148,16 @@ class ActivityStreamMessage {
         msg.id = notification.getIdentifier().getIRIString();
         msg.type = notification.getTypes().stream().map(IRI::getIRIString)
             .map(type -> type.startsWith(AS.getNamespace()) ? type.substring(AS.getNamespace().length()) : type)
-            .collect(toList());
+            .toList();
 
         msg.published = notification.getCreated().toString();
 
-        final List<String> actors = notification.getAgents().stream().map(IRI::getIRIString).collect(toList());
+        final List<String> actors = notification.getAgents().stream().map(IRI::getIRIString).toList();
         msg.actor = actors.isEmpty() ? null : actors;
 
         notification.getObject().map(IRI::getIRIString).ifPresent(object ->
             msg.object = new NotificationResource(object,
-                notification.getObjectTypes().stream().map(IRI::getIRIString).collect(toList()),
+                notification.getObjectTypes().stream().map(IRI::getIRIString).toList(),
                 notification.getObjectState().orElse(null)));
 
         return msg;

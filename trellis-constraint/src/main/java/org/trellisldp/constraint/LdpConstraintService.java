@@ -15,9 +15,7 @@
  */
 package org.trellisldp.constraint;
 
-import static java.util.Collections.singleton;
 import static java.util.Objects.requireNonNull;
-import static java.util.stream.Collectors.toList;
 import static java.util.stream.Stream.concat;
 import static org.trellisldp.vocabulary.RDF.type;
 
@@ -67,7 +65,7 @@ public class LdpConstraintService implements ConstraintService {
 
     private static final String EN = "en";
     private static final RDF rdf = RDFFactory.getInstance();
-    private static final Set<IRI> propertiesWithInDomainRange = singleton(LDP.membershipResource);
+    private static final Set<IRI> propertiesWithInDomainRange = Set.of(LDP.membershipResource);
 
     // Properties that need to be used with objects that are IRIs
     private static final Set<IRI> propertiesWithUriRange = Set.of(LDP.membershipResource, LDP.hasMemberRelation,
@@ -177,7 +175,7 @@ public class LdpConstraintService implements ConstraintService {
         final Stream<ConstraintViolation> violations = graph.stream()
                         .flatMap(t -> violatesModelConstraints(t, model, domain).stream());
         if (violatesCardinality(graph, model)) {
-            final List<Triple> triples = new ArrayList<>(graph.stream().collect(toList()));
+            final List<Triple> triples = new ArrayList<>(graph.stream().toList());
             final BlankNode bnode = rdf.createBlankNode();
             triples.add(rdf.createTriple(bnode, RDFS.label, rdf.createLiteral("Invalid cardinality", EN)));
             triples.add(rdf.createTriple(bnode, RDFS.comment, rdf.createLiteral(

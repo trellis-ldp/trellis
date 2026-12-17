@@ -43,7 +43,7 @@ class TestUtilsTest {
     @Test
     void testReadEntityAsStringError() throws IOException {
         final InputStream mockInputStream = mock(InputStream.class);
-        when(mockInputStream.read(any(), anyInt(), anyInt())).thenThrow(new IOException("Expected"));
+        when(mockInputStream.readAllBytes()).thenThrow(new IOException("Expected"));
         assertThrows(UncheckedIOException.class, () -> TestUtils.readEntityAsString(mockInputStream),
                 "Check that an expected exception is thrown");
     }

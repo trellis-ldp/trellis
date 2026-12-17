@@ -16,7 +16,6 @@
 package org.trellisldp.constraint;
 
 import static java.util.Arrays.asList;
-import static java.util.stream.Collectors.toList;
 import static org.apache.jena.commonsrdf.JenaCommonsRDF.fromJena;
 import static org.apache.jena.rdf.model.ModelFactory.createDefaultModel;
 import static org.apache.jena.riot.Lang.TURTLE;
@@ -102,7 +101,7 @@ class LdpConstraintServiceTest {
         final List<IRI> found = models.stream()
             .filter(type -> svc.constrainedBy(identifier, type, asGraph("/hasInsertedContent.ttl", domain + "foo"),
                         domain).findFirst().isPresent())
-            .collect(toList());
+            .toList();
 
         assertTrue(found.contains(LDP.Container), "ldp:Container not present!");
         assertFalse(found.contains(LDP.DirectContainer), "ldp:DirectContainer not expected!");
@@ -131,7 +130,7 @@ class LdpConstraintServiceTest {
         final List<IRI> found = models.stream()
             .filter(type -> svc.constrainedBy(identifier, type, asGraph("/basicContainer.ttl", domain + "foo"), domain)
                     .findFirst().isPresent())
-            .collect(toList());
+            .toList();
 
         assertTrue(found.contains(LDP.Container), "ldp:Container not present!");
         assertFalse(found.contains(LDP.DirectContainer), "ldp:DirectContainer not expected!");
@@ -173,7 +172,7 @@ class LdpConstraintServiceTest {
         models.forEach(type -> {
             final String subject = domain + "foo";
             final List<ConstraintViolation> res = svc.constrainedBy(identifier, type, asGraph("/invalidDomain.ttl",
-                        subject), domain).collect(toList());
+                        subject), domain).toList();
             if (type.equals(LDP.DirectContainer) || type.equals(LDP.IndirectContainer)) {
                 final Optional<ConstraintViolation> violation = res.stream()
                     .filter(v -> v.constraint().equals(Trellis.InvalidRange)).findFirst();

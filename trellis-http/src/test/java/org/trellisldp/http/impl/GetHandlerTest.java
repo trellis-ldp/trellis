@@ -41,8 +41,6 @@ import static java.util.Collections.singletonList;
 import static java.util.Date.from;
 import static java.util.Optional.of;
 import static java.util.function.Predicate.isEqual;
-import static java.util.stream.Collectors.toList;
-import static org.apache.commons.codec.digest.DigestUtils.sha256Hex;
 import static org.apache.commons.rdf.api.RDFSyntax.JSONLD;
 import static org.apache.commons.rdf.api.RDFSyntax.NTRIPLES;
 import static org.apache.commons.rdf.api.RDFSyntax.RDFA;
@@ -128,7 +126,7 @@ class GetHandlerTest extends BaseTestHandler {
 
             final EntityTag etag = res.getEntityTag();
             assertTrue(etag.isWeak(), "ETag isn't weak for an RDF document!");
-            assertEquals(sha256Hex(mockResource.getRevision()), etag.getValue(), "Unexpected ETag value!");
+            assertEquals(HttpUtils.sha256Hex(mockResource.getRevision()), etag.getValue(), "Unexpected ETag value!");
 
             final List<String> varies = getVaryHeaders(res);
             assertFalse(varies.contains(RANGE), ERR_VARY_RANGE);
@@ -181,7 +179,7 @@ class GetHandlerTest extends BaseTestHandler {
 
             final EntityTag etag = res.getEntityTag();
             assertTrue(etag.isWeak(), "ETag header is not weak for an RDF resource!");
-            assertEquals(sha256Hex(mockResource.getRevision()), etag.getValue(), "Unexpected ETag value!");
+            assertEquals(HttpUtils.sha256Hex(mockResource.getRevision()), etag.getValue(), "Unexpected ETag value!");
 
             final List<String> varies = getVaryHeaders(res);
             assertTrue(varies.contains(PREFER), "Missing Vary: prefer header!");
@@ -226,7 +224,7 @@ class GetHandlerTest extends BaseTestHandler {
 
             final EntityTag etag = res.getEntityTag();
             assertTrue(etag.isWeak(), "ETag header isn't weak for LDP-RS!");
-            assertEquals(sha256Hex(mockResource.getRevision()), etag.getValue(), "Unexpected ETag value!");
+            assertEquals(HttpUtils.sha256Hex(mockResource.getRevision()), etag.getValue(), "Unexpected ETag value!");
 
             final List<String> varies = getVaryHeaders(res);
             assertTrue(varies.contains(ACCEPT_DATETIME), "Missing Vary: accept-datetime header!");
@@ -238,7 +236,7 @@ class GetHandlerTest extends BaseTestHandler {
     @Test
     void testGetLdpc() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
-        when(mockIoService.supportedWriteSyntaxes()).thenReturn(Stream.of(TURTLE, NTRIPLES, JSONLD).collect(toList()));
+        when(mockIoService.supportedWriteSyntaxes()).thenReturn(Stream.of(TURTLE, NTRIPLES, JSONLD).toList());
         when(mockTrellisRequest.getAcceptableMediaTypes()).thenReturn(singletonList(
                     MediaType.valueOf(APPLICATION_LD_JSON + "; profile=\"" + compacted.getIRIString() + "\"")));
 
@@ -271,7 +269,8 @@ class GetHandlerTest extends BaseTestHandler {
 
             final EntityTag etag = res.getEntityTag();
             assertTrue(etag.isWeak(), "ETag isn't weak for RDF!");
-            assertEquals(sha256Hex(mockResource.getRevision()), etag.getValue(), "Incorrect ETag value for LDP-C!");
+            assertEquals(HttpUtils.sha256Hex(mockResource.getRevision()), etag.getValue(),
+                    "Incorrect ETag value for LDP-C!");
 
             final List<String> varies = getVaryHeaders(res);
             assertTrue(varies.contains(ACCEPT_DATETIME), "Missing Vary: accept-datetime header!");
@@ -380,7 +379,7 @@ class GetHandlerTest extends BaseTestHandler {
         try (final Response res = handler.addMementoHeaders(handler.standardHeaders(handler.initialize(mockResource)),
                 mementos).build()) {
             assertAll("Check MementoHeaders",
-                    checkMementoLinks(res.getStringHeaders().get(LINK).stream().map(Link::valueOf).collect(toList())));
+                    checkMementoLinks(res.getStringHeaders().get(LINK).stream().map(Link::valueOf).toList()));
         }
     }
 
@@ -402,7 +401,7 @@ class GetHandlerTest extends BaseTestHandler {
         try (final Response res = handler.addMementoHeaders(handler.standardHeaders(handler.initialize(mockResource)),
                 mementos).build()) {
             assertAll("Check MementoHeaders",
-                    checkMementoLinks(res.getStringHeaders().get(LINK).stream().map(Link::valueOf).collect(toList())));
+                    checkMementoLinks(res.getStringHeaders().get(LINK).stream().map(Link::valueOf).toList()));
         }
     }
 
@@ -414,6 +413,6 @@ class GetHandlerTest extends BaseTestHandler {
     }
 
     private List<String> getVaryHeaders(final Response res) {
-        return stream(res.getHeaderString(VARY).split(",")).map(String::trim).collect(toList());
+        return stream(res.getHeaderString(VARY).split(",")).map(String::trim).toList();
     }
 }

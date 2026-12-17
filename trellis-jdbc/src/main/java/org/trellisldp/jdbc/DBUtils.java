@@ -33,24 +33,24 @@ final class DBUtils {
     private static final RDF rdf = RDFFactory.getInstance();
 
     static String getObjectValue(final RDFTerm term) {
-        if (term instanceof IRI) {
-            return ((IRI) term).getIRIString();
-        } else if (term instanceof Literal) {
-            return ((Literal) term).getLexicalForm();
+        if (term instanceof IRI iri) {
+            return iri.getIRIString();
+        } else if (term instanceof Literal literal) {
+            return literal.getLexicalForm();
         }
         return null;
     }
 
     static String getObjectLang(final RDFTerm term) {
-        if (term instanceof Literal) {
-            return ((Literal) term).getLanguageTag().orElse(null);
+        if (term instanceof Literal literal) {
+            return literal.getLanguageTag().orElse(null);
         }
         return null;
     }
 
     static String getObjectDatatype(final RDFTerm term) {
-        if (term instanceof Literal) {
-            return ((Literal) term).getDatatype().getIRIString();
+        if (term instanceof Literal literal) {
+            return literal.getDatatype().getIRIString();
         }
         return null;
     }

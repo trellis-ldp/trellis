@@ -47,27 +47,24 @@ final class JsonLdInputValidator {
      */
     static void validate(final JsonValue value) {
         switch (value.getValueType()) {
-            case ARRAY:
-                value.asJsonArray().forEach(JsonLdInputValidator::validate);
-                break;
-            case OBJECT:
-                value.asJsonObject().forEach((key, member) -> {
-                    if (ID.equals(key) || TYPE.equals(key)) {
-                        validateIdentifiers(key, member);
-                    } else if (!CONTEXT.equals(key)) {
-                        // Contexts may legitimately use keywords and terms in these positions
-                        validate(member);
-                    }
-                });
-                break;
-            default:
-                break;
+            case ARRAY -> value.asJsonArray().forEach(JsonLdInputValidator::validate);
+            case OBJECT -> value.asJsonObject().forEach((key, member) -> {
+                if (ID.equals(key) || TYPE.equals(key)) {
+                    validateIdentifiers(key, member);
+                } else if (!CONTEXT.equals(key)) {
+                    // Contexts may legitimately use keywords and terms in these positions
+                    validate(member);
+                }
+            });
+            default -> {
+                // Scalars carry no identifiers
+            }
         }
     }
 
     private static void validateIdentifiers(final String key, final JsonValue value) {
-        if (value.getValueType() == JsonValue.ValueType.STRING) {
-            validateIdentifier(key, ((JsonString) value).getString());
+        if (value instanceof JsonString str) {
+            validateIdentifier(key, str.getString());
         } else if (value.getValueType() == JsonValue.ValueType.ARRAY) {
             value.asJsonArray().stream().filter(JsonString.class::isInstance).map(JsonString.class::cast)
                 .forEach(item -> validateIdentifier(key, item.getString()));

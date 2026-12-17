@@ -23,7 +23,6 @@ import static jakarta.ws.rs.core.Response.Status.GONE;
 import static jakarta.ws.rs.core.Response.Status.NO_CONTENT;
 import static jakarta.ws.rs.core.Response.ok;
 import static jakarta.ws.rs.core.Response.status;
-import static java.util.stream.Collectors.toList;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
@@ -215,7 +214,8 @@ public class PatchHandler extends MutatingLdpHandler {
 
             getServices().getIOService().update(graph, updateBody, syntax, getIdentifier());
             triples = graph.stream().filter(triple -> !RDF.type.equals(triple.getPredicate())
-                || !triple.getObject().ntriplesString().startsWith("<" + LDP.getNamespace())).collect(toList());
+                || !triple.getObject().ntriplesString().startsWith("<" + LDP.getNamespace()))
+                .map(Triple.class::cast).toList();
         } catch (final Exception ex) {
             throw new TrellisRuntimeException("Error closing graph", ex);
         }
@@ -291,7 +291,7 @@ public class PatchHandler extends MutatingLdpHandler {
             final IRI profile = getResponseProfile(outputSyntax);
             // Prepare the representation now; only the serialization is deferred until the body is written
             final List<Triple> representation = triples.stream()
-                .map(unskolemizeTriples(getServices().getResourceService(), getBaseUrl())).collect(toList());
+                .map(unskolemizeTriples(getServices().getResourceService(), getBaseUrl())).toList();
             return builder.header(PREFERENCE_APPLIED, "return=representation")
                 .type(outputSyntax.mediaType()).entity((StreamingOutput) out ->
                     getServices().getIOService().write(representation.stream(), out, outputSyntax, getIdentifier(),

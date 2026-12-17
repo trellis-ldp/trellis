@@ -20,6 +20,7 @@ import static jakarta.ws.rs.core.Response.Status.PRECONDITION_FAILED;
 import static jakarta.ws.rs.core.Response.notModified;
 import static jakarta.ws.rs.core.Response.status;
 import static jakarta.ws.rs.core.UriBuilder.fromUri;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.time.ZonedDateTime.parse;
 import static java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME;
 import static java.time.temporal.ChronoUnit.SECONDS;
@@ -27,7 +28,6 @@ import static java.util.Arrays.stream;
 import static java.util.function.Predicate.isEqual;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toSet;
-import static org.apache.commons.lang3.StringUtils.strip;
 import static org.apache.commons.rdf.api.RDFSyntax.RDFA;
 import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
 import static org.slf4j.LoggerFactory.getLogger;
@@ -45,9 +45,12 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response.ResponseBuilder;
 import jakarta.ws.rs.ext.RuntimeDelegate;
 
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
@@ -111,7 +114,7 @@ public final class HttpUtils {
         if (subject.equals(identifier)) {
             return true;
         }
-        return subject instanceof IRI && ((IRI) subject).getIRIString().equals(identifier.getIRIString() + "/");
+        return subject instanceof IRI iri && iri.getIRIString().equals(identifier.getIRIString() + "/");
     }
 
     /**
@@ -210,6 +213,21 @@ public final class HttpUtils {
     }
 
     /**
+     * Compute the hex-encoded SHA-256 digest of a string.
+     *
+     * @param value the value
+     * @return the hex-encoded digest of the UTF-8 bytes of the value
+     */
+    static String sha256Hex(final String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(UTF_8)));
+        } catch (final NoSuchAlgorithmException ex) {
+            // Every Java platform is required to support SHA-256
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    /**
      * Given a list of acceptable media types and an RDF syntax, get the relevant profile data, if
      * relevant.
      *
@@ -221,7 +239,8 @@ public final class HttpUtils {
         for (final MediaType type : acceptableTypes) {
             if (RDFSyntax.byMediaType(type.toString()).filter(isEqual(syntax)).isPresent() &&
                     type.getParameters().containsKey("profile")) {
-                return rdf.createIRI(strip(type.getParameters().get("profile"), "\"").split(" ")[0].trim());
+                final String profile = type.getParameters().get("profile").replaceAll("^\"+|\"+$", "");
+                return rdf.createIRI(profile.split(" ")[0].trim());
             }
         }
         return null;

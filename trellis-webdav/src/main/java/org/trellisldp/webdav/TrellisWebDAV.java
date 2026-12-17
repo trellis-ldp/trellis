@@ -26,12 +26,10 @@ import static java.time.ZonedDateTime.ofInstant;
 import static java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME;
 import static java.time.temporal.ChronoUnit.SECONDS;
 import static java.util.Collections.emptySet;
-import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toSet;
 import static javax.xml.XMLConstants.ACCESS_EXTERNAL_DTD;
 import static javax.xml.XMLConstants.ACCESS_EXTERNAL_SCHEMA;
 import static javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING;
-import static org.apache.commons.lang3.StringUtils.isBlank;
 import static org.apache.jena.util.SplitIRI.localnameXML;
 import static org.apache.jena.util.SplitIRI.namespaceXML;
 import static org.slf4j.LoggerFactory.getLogger;
@@ -292,7 +290,8 @@ public class TrellisWebDAV {
                 // iterate over child nodes
                 Node node = el.getFirstChild();
                 while (node != null) {
-                    if (Node.TEXT_NODE == node.getNodeType() && !isBlank(node.getNodeValue())) {
+                    if (Node.TEXT_NODE == node.getNodeType() && node.getNodeValue() != null
+                            && !node.getNodeValue().isBlank()) {
                         builder.accept(rdf.createQuad(PreferUserManaged, identifier,
                                     predicate, rdf.createLiteral(node.getNodeValue())));
                     } else if (Node.ELEMENT_NODE == node.getNodeType()
@@ -412,7 +411,7 @@ public class TrellisWebDAV {
                 stat.setProp(prop);
                 stat.setStatus(SUCCESS);
                 return stat;
-            }).collect(toList()));
+            }).toList());
             multistatus.setDescription("Response to property update request");
             multistatus.setResponses(List.of(response));
 
@@ -472,7 +471,7 @@ public class TrellisWebDAV {
             final List<IRI> children;
             try (final Stream<Quad> stream = res.stream(LDP.PreferContainment)) {
                 children = stream.map(Quad::getObject).filter(IRI.class::isInstance).map(IRI.class::cast)
-                    .collect(toList());
+                    .toList();
             }
             for (final IRI child : children) {
                 final Resource r = services.getResourceService().get(child);
@@ -572,18 +571,18 @@ public class TrellisWebDAV {
 
     static Function<Quad, Element> quadToElement(final Document doc, final boolean propname) {
         return quad -> {
-            if (quad.getObject() instanceof Literal) {
+            if (quad.getObject() instanceof Literal literal) {
                 final Element el = doc.createElementNS(namespaceXML(quad.getPredicate().getIRIString()),
                             localnameXML(quad.getPredicate().getIRIString()));
                 if (!propname) {
-                    el.setTextContent(((Literal) quad.getObject()).getLexicalForm());
+                    el.setTextContent(literal.getLexicalForm());
                 }
                 return el;
-            } else if (quad.getObject() instanceof IRI) {
+            } else if (quad.getObject() instanceof IRI iri) {
                 final Element el = doc.createElementNS(namespaceXML(quad.getPredicate().getIRIString()),
                             localnameXML(quad.getPredicate().getIRIString()));
                 if (!propname) {
-                    el.setTextContent(((IRI) quad.getObject()).getIRIString());
+                    el.setTextContent(iri.getIRIString());
                 }
                 return el;
             }
@@ -602,7 +601,7 @@ public class TrellisWebDAV {
         try (final Stream<Quad> stream = res.stream(PreferUserManaged)) {
             final List<Element> elements = stream
                 .filter(t -> allproperties || properties.contains(t.getPredicate()))
-                .map(quadToElement(doc, propname)).filter(Objects::nonNull).collect(toList());
+                .map(quadToElement(doc, propname)).filter(Objects::nonNull).toList();
             allProperties.addAll(elements);
         }
         return allProperties;

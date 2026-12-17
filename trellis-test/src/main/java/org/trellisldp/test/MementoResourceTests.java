@@ -18,7 +18,6 @@ package org.trellisldp.test;
 import static jakarta.ws.rs.core.Response.Status.Family.SUCCESSFUL;
 import static java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME;
 import static java.util.function.Predicate.isEqual;
-import static java.util.stream.Collectors.toList;
 import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.trellisldp.common.HttpConstants.MEMENTO_DATETIME;
@@ -139,7 +138,7 @@ public interface MementoResourceTests extends MementoCommonTests {
             });
 
             final IRI subject = rdf.createIRI(getResourceLocation());
-            final List<IRI> urls = mementos.keySet().stream().sorted().map(rdf::createIRI).collect(toList());
+            final List<IRI> urls = mementos.keySet().stream().sorted().map(rdf::createIRI).toList();
             assertEquals(2L, urls.size(), "Check that two mementos were found");
             assertTrue(dataset.getGraph(urls.get(0)).isPresent(), "Check that the first graph is present");
             dataset.getGraph(urls.get(0)).ifPresent(g -> {

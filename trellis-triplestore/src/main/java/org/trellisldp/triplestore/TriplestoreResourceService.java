@@ -49,6 +49,7 @@ import jakarta.inject.Inject;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -172,7 +173,7 @@ public class TriplestoreResourceService implements ResourceService {
         metadata.getMemberOfRelation().ifPresent(relation ->
                 dataset.add(PreferServerManaged, metadata.getIdentifier(), LDP.isMemberOfRelation, relation));
 
-        if (asList(LDP.IndirectContainer, LDP.DirectContainer).contains(metadata.getInteractionModel())) {
+        if (List.of(LDP.IndirectContainer, LDP.DirectContainer).contains(metadata.getInteractionModel())) {
             dataset.add(PreferServerManaged, metadata.getIdentifier(), LDP.insertedContentRelation,
                     metadata.getInsertedContentRelation().orElse(LDP.MemberSubject));
         }
@@ -345,7 +346,7 @@ public class TriplestoreResourceService implements ResourceService {
 
         final Stream.Builder<RDFTerm> builder = builder();
         rdfConnection.querySelect(q, qs -> builder.accept(getObject(qs)));
-        if (!builder.build().findFirst().isPresent()) {
+        if (builder.build().findFirst().isEmpty()) {
             final Literal time = rdf.createLiteral(now().toString(), XSD.dateTime);
             final IRI auth = rdf.createIRI(TRELLIS_DATA_PREFIX + "#auth");
             final UpdateRequest update = new UpdateRequest();

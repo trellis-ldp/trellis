@@ -48,7 +48,7 @@ public final class AppUtils {
         if (resourceStream != null) {
             try (final InputStreamReader inputStreamReader = new InputStreamReader(resourceStream, UTF_8);
                 final BufferedReader bufferedReader = new BufferedReader(inputStreamReader)) {
-                return bufferedReader.lines().collect(joining(String.format("%n")));
+                return bufferedReader.lines().collect(joining(System.lineSeparator()));
             } catch (final IOException | UncheckedIOException ex) {
                 LOGGER.error("Error reading banner resource: {}", ex.getMessage());
             }

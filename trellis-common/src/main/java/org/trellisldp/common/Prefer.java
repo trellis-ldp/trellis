@@ -197,7 +197,7 @@ public class Prefer {
 
     private static List<String> parseParameter(final String param) {
         if (param != null) {
-            return asList(trimQuotes(param).split("\\s+"));
+            return List.of(trimQuotes(param).split("\\s+"));
         }
         return emptyList();
     }

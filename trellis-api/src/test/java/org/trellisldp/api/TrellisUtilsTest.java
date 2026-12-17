@@ -22,11 +22,12 @@ import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 import static org.trellisldp.api.TrellisUtils.toDataset;
 import static org.trellisldp.api.TrellisUtils.toGraph;
 
+import java.util.concurrent.ThreadLocalRandom;
+
 import org.apache.commons.rdf.api.Dataset;
 import org.apache.commons.rdf.api.Graph;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.text.RandomStringGenerator;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -36,8 +37,6 @@ class TrellisUtilsTest {
 
     private static final RDF rdf = RDFFactory.getInstance();
     private static final long size = 10000L;
-    private static final RandomStringGenerator generator = new RandomStringGenerator.Builder()
-        .withinRange('a', 'z').get();
 
     @Test
     void testCollectGraph() throws Exception {
@@ -94,7 +93,8 @@ class TrellisUtilsTest {
     }
 
     private IRI getIRI() {
-        return rdf.createIRI("ex:" + generator.generate(5));
+        return rdf.createIRI("ex:" + ThreadLocalRandom.current().ints(5, 'a', 'z' + 1)
+            .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append));
     }
 
     @Test

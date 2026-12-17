@@ -16,7 +16,6 @@
 package org.trellisldp.rdfa;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static java.util.stream.Collectors.toList;
 import static org.slf4j.LoggerFactory.getLogger;
 
 import com.github.mustachejava.DefaultMustacheFactory;
@@ -105,7 +104,7 @@ public class DefaultRdfaWriterService implements RDFaWriterService {
         final Writer writer = new OutputStreamWriter(out, UTF_8);
         try {
             template
-                .execute(writer, new HtmlData(namespaceService, subject, triples.collect(toList()),
+                .execute(writer, new HtmlData(namespaceService, subject, triples.toList(),
                             css.map(List::of).orElseGet(() -> List.of("//www.trellisldp.org/assets/css/trellis.css")),
                             js.map(List::of).orElseGet(Collections::emptyList),
                             icon.orElse(null)))
@@ -115,8 +114,8 @@ public class DefaultRdfaWriterService implements RDFaWriterService {
         } catch (final MustacheException ex) {
             // Mustache wraps (possibly several times) any I/O error raised while rendering the template
             for (Throwable cause = ex.getCause(); cause != null; cause = cause.getCause()) {
-                if (cause instanceof IOException) {
-                    throw new UncheckedIOException((IOException) cause);
+                if (cause instanceof IOException ioe) {
+                    throw new UncheckedIOException(ioe);
                 }
             }
             throw ex;

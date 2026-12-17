@@ -16,7 +16,6 @@
 package org.trellisldp.webdav.impl;
 
 import static java.util.stream.Collectors.joining;
-import static java.util.stream.Collectors.toList;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 import static org.trellisldp.api.TrellisUtils.toDataset;
@@ -27,7 +26,6 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
-import org.apache.commons.lang3.Strings;
 import org.apache.commons.rdf.api.BlankNodeOrIRI;
 import org.apache.commons.rdf.api.Dataset;
 import org.apache.commons.rdf.api.IRI;
@@ -67,7 +65,7 @@ public final class WebDAVUtils {
         final List<IRI> resources;
         try (final Stream<Quad> stream = services.getResourceService().get(identifier).stream(LDP.PreferContainment)) {
             resources = stream.map(Quad::getObject).filter(IRI.class::isInstance).map(IRI.class::cast)
-                .collect(toList());
+                .toList();
         }
         resources.forEach(id -> recursiveDelete(services, session, id, baseUrl));
         for (final IRI id : resources) {
@@ -122,7 +120,7 @@ public final class WebDAVUtils {
     public static void recursiveCopy(final ServiceBundler services, final Session session,
             final Resource resource, final IRI destination, final String baseUrl) {
         final List<IRI> resources = resource.stream(LDP.PreferContainment).map(Quad::getObject)
-            .filter(IRI.class::isInstance).map(IRI.class::cast).collect(toList());
+            .filter(IRI.class::isInstance).map(IRI.class::cast).toList();
         resources.forEach(id -> recursiveCopy(services, session, id,
                     mapDestination(id, resource.getIdentifier(), destination), baseUrl));
         copy(services, session, resource, destination, baseUrl);
@@ -139,7 +137,7 @@ public final class WebDAVUtils {
     public static void depth1Copy(final ServiceBundler services, final Session session,
             final Resource resource, final IRI destination, final String baseUrl) {
         final List<IRI> resources = resource.stream(LDP.PreferContainment).map(Quad::getObject)
-            .filter(IRI.class::isInstance).map(IRI.class::cast).collect(toList());
+            .filter(IRI.class::isInstance).map(IRI.class::cast).toList();
         resources.forEach(id -> copy(services, session, id, mapDestination(id, resource.getIdentifier(), destination),
                     baseUrl));
         copy(services, session, resource, destination, baseUrl);
@@ -250,13 +248,21 @@ public final class WebDAVUtils {
      */
     public static String externalUrl(final IRI identifier, final String baseUrl) {
         if (baseUrl.endsWith("/")) {
-            return Strings.CS.replaceOnce(identifier.getIRIString(), TRELLIS_DATA_PREFIX, baseUrl);
+            return replaceOnce(identifier.getIRIString(), TRELLIS_DATA_PREFIX, baseUrl);
         }
-        return Strings.CS.replaceOnce(identifier.getIRIString(), TRELLIS_DATA_PREFIX, baseUrl + "/");
+        return replaceOnce(identifier.getIRIString(), TRELLIS_DATA_PREFIX, baseUrl + "/");
+    }
+
+    static String replaceOnce(final String text, final String search, final String replacement) {
+        final int index = search.isEmpty() ? -1 : text.indexOf(search);
+        if (index < 0) {
+            return text;
+        }
+        return text.substring(0, index) + replacement + text.substring(index + search.length());
     }
 
     private static IRI mapDestination(final IRI child, final IRI parent, final IRI parentDestination) {
-        final String childDestination = Strings.CS.replaceOnce(child.getIRIString(), parent.getIRIString(),
+        final String childDestination = replaceOnce(child.getIRIString(), parent.getIRIString(),
                 parentDestination.getIRIString());
         return rdf.createIRI(childDestination);
     }

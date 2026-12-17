@@ -19,7 +19,6 @@ module org.trellisldp.triplestore {
     requires transitive org.trellisldp.api;
     requires transitive org.trellisldp.vocabulary;
 
-    requires org.apache.commons.io;
     requires org.apache.commons.rdf.api;
     requires org.apache.jena.arq;
     requires org.apache.jena.commonsrdf;

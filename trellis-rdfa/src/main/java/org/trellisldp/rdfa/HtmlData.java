@@ -15,7 +15,6 @@
  */
 package org.trellisldp.rdfa;
 
-import static java.util.Arrays.asList;
 import static java.util.Comparator.comparing;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.groupingBy;
@@ -23,7 +22,6 @@ import static java.util.stream.Collectors.mapping;
 import static java.util.stream.Collectors.toList;
 
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,7 +40,7 @@ import org.trellisldp.vocabulary.SKOS;
  */
 class HtmlData {
 
-    private static final Set<IRI> titleCandidates = new HashSet<>(asList(SKOS.prefLabel, RDFS.label, DC.title));
+    private static final Set<IRI> titleCandidates = Set.of(SKOS.prefLabel, RDFS.label, DC.title);
 
     private static final Comparator<LabelledTriple> sortSubjects = comparing(LabelledTriple::getSubject);
 
@@ -84,7 +82,7 @@ class HtmlData {
      */
     public List<LabelledTriple> getTriples() {
         return triples.stream().map(this::labelTriple)
-            .sorted(sortSubjects.thenComparing(sortPredicates).thenComparing(sortObjects)).collect(toList());
+            .sorted(sortSubjects.thenComparing(sortPredicates).thenComparing(sortObjects)).toList();
     }
 
     /**
@@ -144,10 +142,10 @@ class HtmlData {
 
     private LabelledTriple labelTriple(final Triple triple) {
         final String pred = triple.getPredicate().getIRIString();
-        if (triple.getObject() instanceof IRI) {
-            return new LabelledTriple(triple, getLabel(pred), getLabel(((IRI) triple.getObject()).getIRIString()));
-        } else if (triple.getObject() instanceof Literal) {
-            return new LabelledTriple(triple, getLabel(pred), ((Literal) triple.getObject()).getLexicalForm());
+        if (triple.getObject() instanceof IRI iri) {
+            return new LabelledTriple(triple, getLabel(pred), getLabel(iri.getIRIString()));
+        } else if (triple.getObject() instanceof Literal literal) {
+            return new LabelledTriple(triple, getLabel(pred), literal.getLexicalForm());
         }
         return new LabelledTriple(triple, getLabel(pred), triple.getObject().ntriplesString());
     }

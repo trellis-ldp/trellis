@@ -18,7 +18,6 @@ package org.trellisldp.file;
 import static java.time.temporal.ChronoUnit.SECONDS;
 import static java.util.Collections.emptySortedSet;
 import static java.util.Collections.unmodifiableSortedSet;
-import static org.apache.commons.codec.digest.MessageDigestAlgorithms.SHA_256;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 
@@ -35,7 +34,6 @@ import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.stream.Stream;
 
-import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.rdf.api.IRI;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
@@ -62,6 +60,7 @@ public class FileMementoService implements MementoService {
     /** The configuration key for controlling LDP type triples. */
     public static final String CONFIG_FILE_LDP_TYPE = "trellis.file.ldp-type";
 
+    private static final String NQUADS_EXTENSION = ".nq";
     private static final Logger LOGGER = getLogger(FileMementoService.class);
 
     private File directory;
@@ -72,7 +71,7 @@ public class FileMementoService implements MementoService {
 
     @Inject
     @ConfigProperty(name = CONFIG_FILE_DIGEST_ALGORITHM,
-                    defaultValue = SHA_256)
+                    defaultValue = "SHA-256")
     String algorithm;
 
     @Inject
@@ -175,7 +174,8 @@ public class FileMementoService implements MementoService {
 
         final SortedSet<Instant> instants = new TreeSet<>();
         try (final Stream<Path> files = FileUtils.uncheckedList(resourceDir.toPath())) {
-            files.map(Path::toString).filter(path -> path.endsWith(".nq")).map(FilenameUtils::getBaseName)
+            files.map(path -> path.getFileName().toString()).filter(name -> name.endsWith(NQUADS_EXTENSION))
+                .map(name -> name.substring(0, name.length() - NQUADS_EXTENSION.length()))
                 .map(Long::parseLong).map(Instant::ofEpochSecond).map(t -> t.truncatedTo(SECONDS))
                 .forEach(instants::add);
         }

@@ -34,7 +34,6 @@ import static java.util.UUID.randomUUID;
 import static java.util.stream.Collectors.toSet;
 import static java.util.stream.Stream.concat;
 import static java.util.stream.Stream.of;
-import static org.apache.commons.io.IOUtils.readLines;
 import static org.apache.commons.rdf.api.RDFSyntax.JSONLD;
 import static org.apache.commons.rdf.api.RDFSyntax.RDFA;
 import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
@@ -220,7 +219,7 @@ class BaseTestHandler {
         when(mockBinaryService.generateIdentifier(any(IRI.class))).thenReturn("file:///" + randomUUID());
         when(mockBinaryService.get(any(IRI.class))).thenAnswer(inv -> mockBinary);
         doAnswer(inv -> {
-            readLines((InputStream) inv.getArguments()[1], UTF_8);
+            ((InputStream) inv.getArguments()[1]).readAllBytes();
             return null;
         }).when(mockBinaryService).setContent(any(BinaryMetadata.class), any(InputStream.class));
     }

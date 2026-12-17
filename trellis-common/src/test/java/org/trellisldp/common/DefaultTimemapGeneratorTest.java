@@ -17,7 +17,6 @@ package org.trellisldp.common;
 
 import static jakarta.ws.rs.core.Link.fromUri;
 import static java.util.Arrays.asList;
-import static java.util.stream.Collectors.toList;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.trellisldp.vocabulary.RDF.type;
 
@@ -56,7 +55,7 @@ class DefaultTimemapGeneratorTest {
         final String url = "http://example.com/resource/memento";
         final Link link = fromUri(url).rel("timemap").param("from", "Fri, 11 May 2018 15:29:25 GMT")
             .param("until", "Fri, 11 May 2018 20:12:47 GMT").build();
-        final List<Triple> triples = DefaultTimemapGenerator.buildTriplesFromLink(link).collect(toList());
+        final List<Triple> triples = DefaultTimemapGenerator.buildTriplesFromLink(link).toList();
         assertEquals(3L, triples.size());
         assertTrue(triples.stream().anyMatch(triple -> rdf.createIRI(url).equals(triple.getSubject()) &&
                     type.equals(triple.getPredicate()) && Memento.TimeMap.equals(triple.getObject())));

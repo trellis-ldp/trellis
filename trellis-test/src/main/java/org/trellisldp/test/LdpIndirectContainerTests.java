@@ -327,10 +327,12 @@ public interface LdpIndirectContainerTests extends CommonTests {
 
         // Now change the membership property
         final String updateContent
-            = "PREFIX dc: <http://purl.org/dc/terms/>\n"
-            + "PREFIX ldp: <http://www.w3.org/ns/ldp#>\n\n"
-            + "DELETE WHERE { <> ldp:hasMemberRelation ?o };"
-            + "INSERT { <> ldp:hasMemberRelation dc:relation } WHERE {}";
+            = """
+                PREFIX dc: <http://purl.org/dc/terms/>
+                PREFIX ldp: <http://www.w3.org/ns/ldp#>
+
+                DELETE WHERE { <> ldp:hasMemberRelation ?o };
+                INSERT { <> ldp:hasMemberRelation dc:relation } WHERE {}""";
 
         // Patch the indirect container
         try (final Response res = target(getIndirectContainerLocation()).request()
@@ -440,14 +442,17 @@ public interface LdpIndirectContainerTests extends CommonTests {
      */
     default void testUpdateIndirectContainerMissingMemberRelation() {
         final String location = createSimpleIndirectContainer(MEMBER_RESOURCE2);
-        final String content = "PREFIX skos: <http://www.w3.org/2004/02/skos/core#> \n"
-            + "PREFIX ldp: <http://www.w3.org/ns/ldp#> \n"
-            + "PREFIX foaf: <http://xmlns.com/foaf/0.1/> \n"
-            + "PREFIX dc: <http://purl.org/dc/terms/> \n\n"
-            + "<> skos:prefLabel \"Indirect Container\"@eng ; "
-            + "   ldp:membershipResource <" + getContainerLocation() + MEMBER_RESOURCE2 + "> ; "
-            + "   ldp:insertedContentRelation foaf:primaryTopic ; "
-            + "   dc:description \"This is an Indirect Container for testing.\"@eng .";
+        final String content = """
+            PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+            PREFIX ldp: <http://www.w3.org/ns/ldp#>
+            PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+            PREFIX dc: <http://purl.org/dc/terms/>
+
+            <> skos:prefLabel "Indirect Container"@eng ;
+               ldp:membershipResource <%s> ;
+               ldp:insertedContentRelation foaf:primaryTopic ;
+               dc:description "This is an Indirect Container for testing."@eng ."""
+            .formatted(getContainerLocation() + MEMBER_RESOURCE2);
 
         // PUT an LDP-DC
         try (final Response res = target(location).request()

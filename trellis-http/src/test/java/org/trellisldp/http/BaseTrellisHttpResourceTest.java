@@ -24,7 +24,6 @@ import static java.util.Collections.singleton;
 import static java.util.Collections.singletonList;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
-import static org.apache.commons.io.IOUtils.readLines;
 import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import static org.mockito.Mockito.*;
 import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
@@ -274,7 +273,7 @@ abstract class BaseTrellisHttpResourceTest extends JerseyTest {
         when(mockBinary.getContent())
                         .thenReturn(new ByteArrayInputStream("Some input stream".getBytes(UTF_8)));
         doAnswer(inv -> {
-            readLines((InputStream) inv.getArguments()[1], UTF_8);
+            ((InputStream) inv.getArguments()[1]).readAllBytes();
             return null;
         }).when(mockBinaryService).setContent(any(BinaryMetadata.class), any(InputStream.class));
         when(mockBinaryService.generateIdentifier(any(IRI.class))).thenReturn(RANDOM_VALUE);

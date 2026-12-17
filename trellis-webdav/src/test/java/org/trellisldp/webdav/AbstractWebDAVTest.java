@@ -37,9 +37,7 @@ import static java.util.Collections.singleton;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
 import static java.util.function.Predicate.isEqual;
-import static java.util.stream.Collectors.toList;
 import static java.util.stream.IntStream.range;
-import static org.apache.commons.io.IOUtils.readLines;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import static org.mockito.Mockito.*;
@@ -65,7 +63,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import org.apache.commons.io.IOUtils;
 import org.apache.commons.rdf.api.BlankNode;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.Literal;
@@ -223,7 +220,7 @@ abstract class AbstractWebDAVTest extends JerseyTest {
         assertEquals(SC_MULTI_STATUS, res.getStatus(), "Unexpected response code!");
         assertTrue(APPLICATION_XML_TYPE.isCompatible(res.getMediaType()),
                 "Incorrect content-type: " + res.getMediaType());
-        final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+        final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
         LOGGER.info("Find All: {}", entity);
         assertTrue(entity.contains("A title"));
         assertTrue(entity.contains("2017-04-01T10:15:00Z"));
@@ -249,7 +246,7 @@ abstract class AbstractWebDAVTest extends JerseyTest {
         assertEquals(SC_MULTI_STATUS, res.getStatus(), "Unexpected response code!");
         assertTrue(APPLICATION_XML_TYPE.isCompatible(res.getMediaType()),
                 "Incorrect content-type: " + res.getMediaType());
-        final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+        final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
         LOGGER.info("Find without values {}", entity);
         assertTrue(entity.contains("title"));
         assertFalse(entity.contains("A title"));
@@ -263,17 +260,18 @@ abstract class AbstractWebDAVTest extends JerseyTest {
     @Test
     void testPropFind() throws IOException {
         final Response res = target(RESOURCE_PATH).request()
-            .method("PROPFIND", xml("<D:propfind xmlns:D=\"DAV:\">\n"
-                        + "  <D:prop xmlns:dc=\"http://purl.org/dc/terms/\">\n"
-                        + "    <dc:title/>\n"
-                        + "    <dc:subject/>\n"
-                        + "  </D:prop>\n"
-                        + "</D:propfind>"));
+            .method("PROPFIND", xml("""
+                <D:propfind xmlns:D="DAV:">
+                  <D:prop xmlns:dc="http://purl.org/dc/terms/">
+                    <dc:title/>
+                    <dc:subject/>
+                  </D:prop>
+                </D:propfind>"""));
 
         assertEquals(SC_MULTI_STATUS, res.getStatus(), "Unexpected response code!");
         assertTrue(APPLICATION_XML_TYPE.isCompatible(res.getMediaType()),
                 "Incorrect content-type: " + res.getMediaType());
-        final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+        final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
         LOGGER.info("Find specific {}", entity);
         assertTrue(entity.contains("A title"));
         assertTrue(entity.contains("http://example.com/Subject"));
@@ -289,16 +287,17 @@ abstract class AbstractWebDAVTest extends JerseyTest {
                 rdf.createQuad(LDP.PreferContainment, root, LDP.contains, binaryIdentifier)));
 
         final Response res = target().request()
-            .method("PROPFIND", xml("<D:propfind xmlns:D=\"DAV:\">\n"
-                        + "  <D:prop xmlns:dc=\"http://purl.org/dc/terms/\">\n"
-                        + "    <dc:title/>\n"
-                        + "  </D:prop>\n"
-                        + "</D:propfind>"));
+            .method("PROPFIND", xml("""
+                <D:propfind xmlns:D="DAV:">
+                  <D:prop xmlns:dc="http://purl.org/dc/terms/">
+                    <dc:title/>
+                  </D:prop>
+                </D:propfind>"""));
 
         assertEquals(SC_MULTI_STATUS, res.getStatus(), "Unexpected response code!");
         assertTrue(APPLICATION_XML_TYPE.isCompatible(res.getMediaType()),
                 "Incorrect content-type: " + res.getMediaType());
-        final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+        final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
         LOGGER.info("Find root {}", entity);
         assertTrue(entity.contains("title"));
         assertTrue(entity.contains("collection"));
@@ -311,7 +310,7 @@ abstract class AbstractWebDAVTest extends JerseyTest {
         // The child lookups complete on other threads, and every child must appear once, in order
         final int count = 200;
         final List<IRI> children = range(0, count).mapToObj(i -> rdf.createIRI(root.getIRIString() + "child-" + i))
-            .collect(toList());
+            .toList();
         when(mockRootResource.stream(any(IRI.class))).thenAnswer(inf -> children.stream()
                 .map(child -> rdf.createQuad(LDP.PreferContainment, root, LDP.contains, child)));
         for (final IRI child : children) {
@@ -327,14 +326,15 @@ abstract class AbstractWebDAVTest extends JerseyTest {
         }
 
         final Response res = target().request()
-            .method("PROPFIND", xml("<D:propfind xmlns:D=\"DAV:\">\n"
-                        + "  <D:prop xmlns:dc=\"http://purl.org/dc/terms/\">\n"
-                        + "    <dc:title/>\n"
-                        + "  </D:prop>\n"
-                        + "</D:propfind>"));
+            .method("PROPFIND", xml("""
+                <D:propfind xmlns:D="DAV:">
+                  <D:prop xmlns:dc="http://purl.org/dc/terms/">
+                    <dc:title/>
+                  </D:prop>
+                </D:propfind>"""));
 
         assertEquals(SC_MULTI_STATUS, res.getStatus(), "Unexpected response code!");
-        final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+        final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
         int position = -1;
         for (final IRI child : children) {
             final int next = entity.indexOf("Title " + child.getIRIString() + "<");
@@ -346,33 +346,36 @@ abstract class AbstractWebDAVTest extends JerseyTest {
     @Test
     void testPropFindDeleted() {
         final Response res = target(DELETED_PATH).request()
-            .method("PROPFIND", xml("<D:propfind xmlns:D=\"DAV:\">\n"
-                        + "  <D:prop xmlns:dc=\"http://purl.org/dc/terms/\">\n"
-                        + "    <dc:title/>\n"
-                        + "  </D:prop>\n"
-                        + "</D:propfind>"));
+            .method("PROPFIND", xml("""
+                <D:propfind xmlns:D="DAV:">
+                  <D:prop xmlns:dc="http://purl.org/dc/terms/">
+                    <dc:title/>
+                  </D:prop>
+                </D:propfind>"""));
         assertEquals(SC_GONE, res.getStatus(), "Unexpected response code!");
     }
 
     @Test
     void testPropFindNonExistent() {
         final Response res = target(NON_EXISTENT_PATH).request()
-            .method("PROPFIND", xml("<D:propfind xmlns:D=\"DAV:\">\n"
-                        + "  <D:prop xmlns:dc=\"http://purl.org/dc/terms/\">\n"
-                        + "    <dc:title/>\n"
-                        + "  </D:prop>\n"
-                        + "</D:propfind>"));
+            .method("PROPFIND", xml("""
+                <D:propfind xmlns:D="DAV:">
+                  <D:prop xmlns:dc="http://purl.org/dc/terms/">
+                    <dc:title/>
+                  </D:prop>
+                </D:propfind>"""));
         assertEquals(SC_NOT_FOUND, res.getStatus(), "Unexpected response code!");
     }
 
     @Test
     void testPropFindBadXMl() {
         final Response res = target(RESOURCE_PATH).request()
-            .method("PROPFIND", xml("<D:propfind xmlns:D=\"DAV:\">\n"
-                        + "  <D:prop xmlns:dc=\"http://purl.org/dc/terms/\">\n"
-                        + "    <dc:title/>"
-                        + "  </D:prop>\n"
-                        + "</D:badtag>"));
+            .method("PROPFIND", xml("""
+                <D:propfind xmlns:D="DAV:">
+                  <D:prop xmlns:dc="http://purl.org/dc/terms/">
+                    <dc:title/>
+                  </D:prop>
+                </D:badtag>"""));
 
         assertEquals(SC_BAD_REQUEST, res.getStatus(), "Unexpected response code!");
     }
@@ -383,35 +386,36 @@ abstract class AbstractWebDAVTest extends JerseyTest {
     @Test
     void testPropPatchAddRemove() throws IOException {
         final Response res = target(RESOURCE_PATH).request()
-            .method("PROPPATCH", xml("<D:propertyupdate xmlns:D=\"DAV:\">\n"
-                        + "  <D:set>"
-                        + "    <D:prop>"
-                        + "      <title xmlns=\"http://purl.org/dc/terms/\">A different title</title>"
-                        + "      <relation xmlns=\"http://purl.org/dc/terms/\" foo=\"bar\">"
-                        + "        <ex:other xmlns:ex=\"http://example.org/\"/>"
-                        + "        <!-- comment -->"
-                        + "      </relation>"
-                        + "      <!-- comment -->"
-                        + "      SOME TEXT"
-                        + "      <B:foo xmlns:B=\"http://example.com/\"><bar/></B:foo>"
-                        + "      <baz/>"
-                        + "    </D:prop>"
-                        + "  </D:set>"
-                        + "  <D:remove>"
-                        + "    <D:prop>"
-                        + "      <subject xmlns=\"http://purl.org/dc/terms/\"/>"
-                        + "      <!-- comment -->"
-                        + "      SOME TEXT"
-                        + "      <B:foo xmlns:B=\"http://example.com/\"><bar/></B:foo>"
-                        + "      <baz/>"
-                        + "    </D:prop>"
-                        + "  </D:remove>"
-                        + "</D:propertyupdate>"));
+            .method("PROPPATCH", xml("""
+                <D:propertyupdate xmlns:D="DAV:">
+                  <D:set>
+                    <D:prop>
+                      <title xmlns="http://purl.org/dc/terms/">A different title</title>
+                      <relation xmlns="http://purl.org/dc/terms/" foo="bar">
+                        <ex:other xmlns:ex="http://example.org/"/>
+                        <!-- comment -->
+                      </relation>
+                      <!-- comment -->
+                      SOME TEXT
+                      <B:foo xmlns:B="http://example.com/"><bar/></B:foo>
+                      <baz/>
+                    </D:prop>
+                  </D:set>
+                  <D:remove>
+                    <D:prop>
+                      <subject xmlns="http://purl.org/dc/terms/"/>
+                      <!-- comment -->
+                      SOME TEXT
+                      <B:foo xmlns:B="http://example.com/"><bar/></B:foo>
+                      <baz/>
+                    </D:prop>
+                  </D:remove>
+                </D:propertyupdate>"""));
 
         assertEquals(SC_MULTI_STATUS, res.getStatus(), "Unexpected response code!");
         assertTrue(APPLICATION_XML_TYPE.isCompatible(res.getMediaType()),
                 "Incorrect content-type: " + res.getMediaType());
-        final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+        final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
         LOGGER.info("Update: {}", entity);
         assertTrue(entity.contains("title"));
         assertTrue(entity.contains("subject"));
@@ -423,21 +427,22 @@ abstract class AbstractWebDAVTest extends JerseyTest {
     @Test
     void testPropPatchAdd() throws IOException {
         final Response res = target(RESOURCE_PATH).request()
-            .method("PROPPATCH", xml("<D:propertyupdate xmlns:D=\"DAV:\">\n"
-                        + "  <D:set>"
-                        + "    <D:prop>"
-                        + "      <title xmlns=\"http://purl.org/dc/terms/\">A different title</title>"
-                        + "      <relation xmlns=\"http://purl.org/dc/terms/\">"
-                        + "        <ex:other xmlns:ex=\"http://example.org/\"/>"
-                        + "      </relation>"
-                        + "    </D:prop>"
-                        + "  </D:set>"
-                        + "</D:propertyupdate>"));
+            .method("PROPPATCH", xml("""
+                <D:propertyupdate xmlns:D="DAV:">
+                  <D:set>
+                    <D:prop>
+                      <title xmlns="http://purl.org/dc/terms/">A different title</title>
+                      <relation xmlns="http://purl.org/dc/terms/">
+                        <ex:other xmlns:ex="http://example.org/"/>
+                      </relation>
+                    </D:prop>
+                  </D:set>
+                </D:propertyupdate>"""));
 
         assertEquals(SC_MULTI_STATUS, res.getStatus(), "Unexpected response code!");
         assertTrue(APPLICATION_XML_TYPE.isCompatible(res.getMediaType()),
                 "Incorrect content-type: " + res.getMediaType());
-        final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+        final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
         LOGGER.info("Update set: {}", entity);
         assertTrue(entity.contains("title"));
         assertTrue(entity.contains("relation"));
@@ -449,18 +454,19 @@ abstract class AbstractWebDAVTest extends JerseyTest {
     @Test
     void testPropPatchRemove() throws IOException {
         final Response res = target(RESOURCE_PATH).request()
-            .method("PROPPATCH", xml("<D:propertyupdate xmlns:D=\"DAV:\">\n"
-                        + "  <D:remove>"
-                        + "    <D:prop>"
-                        + "      <subject xmlns=\"http://purl.org/dc/terms/\"/>"
-                        + "    </D:prop>"
-                        + "  </D:remove>"
-                        + "</D:propertyupdate>"));
+            .method("PROPPATCH", xml("""
+                <D:propertyupdate xmlns:D="DAV:">
+                  <D:remove>
+                    <D:prop>
+                      <subject xmlns="http://purl.org/dc/terms/"/>
+                    </D:prop>
+                  </D:remove>
+                </D:propertyupdate>"""));
 
         assertEquals(SC_MULTI_STATUS, res.getStatus(), "Unexpected response code!");
         assertTrue(APPLICATION_XML_TYPE.isCompatible(res.getMediaType()),
                 "Incorrect content-type: " + res.getMediaType());
-        final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+        final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
         LOGGER.info("Update: {}", entity);
         assertTrue(entity.contains("subject"));
         assertFalse(entity.contains("title"));
@@ -472,20 +478,21 @@ abstract class AbstractWebDAVTest extends JerseyTest {
     @Test
     void testPropPatchRemoveWithEmptySet() throws IOException {
         final Response res = target(RESOURCE_PATH).request()
-            .method("PROPPATCH", xml("<D:propertyupdate xmlns:D=\"DAV:\">\n"
-                        + "  <D:set>"
-                        + "  </D:set>"
-                        + "  <D:remove>"
-                        + "    <D:prop>"
-                        + "      <subject xmlns=\"http://purl.org/dc/terms/\"/>"
-                        + "    </D:prop>"
-                        + "  </D:remove>"
-                        + "</D:propertyupdate>"));
+            .method("PROPPATCH", xml("""
+                <D:propertyupdate xmlns:D="DAV:">
+                  <D:set>
+                  </D:set>
+                  <D:remove>
+                    <D:prop>
+                      <subject xmlns="http://purl.org/dc/terms/"/>
+                    </D:prop>
+                  </D:remove>
+                </D:propertyupdate>"""));
 
         assertEquals(SC_MULTI_STATUS, res.getStatus(), "Unexpected response code!");
         assertTrue(APPLICATION_XML_TYPE.isCompatible(res.getMediaType()),
                 "Incorrect content-type: " + res.getMediaType());
-        final String entity = IOUtils.toString((InputStream) res.getEntity(), UTF_8);
+        final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
         LOGGER.info("Update: {}", entity);
         assertTrue(entity.contains("subject"));
         assertFalse(entity.contains("title"));
@@ -848,7 +855,7 @@ abstract class AbstractWebDAVTest extends JerseyTest {
         // Jersey's client doesn't parse complex link headers correctly
         final List<String> links = res.getStringHeaders().get(LINK);
         if (links != null) {
-            return links.stream().map(Link::valueOf).collect(toList());
+            return links.stream().map(Link::valueOf).toList();
         }
         return emptyList();
     }
@@ -865,7 +872,7 @@ abstract class AbstractWebDAVTest extends JerseyTest {
     private void setUpBinaryService() {
         when(mockBinaryService.generateIdentifier(any(IRI.class))).thenReturn("file://some/binary/location");
         doAnswer(inv -> {
-            readLines((InputStream) inv.getArguments()[1], UTF_8);
+            ((InputStream) inv.getArguments()[1]).readAllBytes();
             return null;
         }).when(mockBinaryService).setContent(any(BinaryMetadata.class), any(InputStream.class));
     }

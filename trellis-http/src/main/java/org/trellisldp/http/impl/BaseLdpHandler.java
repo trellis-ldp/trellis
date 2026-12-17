@@ -21,7 +21,6 @@ import static jakarta.ws.rs.core.HttpHeaders.IF_NONE_MATCH;
 import static jakarta.ws.rs.core.HttpHeaders.IF_UNMODIFIED_SINCE;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toSet;
-import static org.apache.commons.codec.digest.DigestUtils.sha256Hex;
 import static org.trellisldp.api.TrellisUtils.normalizePath;
 import static org.trellisldp.vocabulary.Trellis.PreferUserManaged;
 
@@ -181,7 +180,7 @@ class BaseLdpHandler {
      * @return an etag
      */
     protected EntityTag generateEtag(final String revision, final boolean weakEtag) {
-        return new EntityTag(sha256Hex(revision), weakEtag);
+        return new EntityTag(HttpUtils.sha256Hex(revision), weakEtag);
     }
 
     static String getRequestBaseUrl(final TrellisRequest req, final String baseUrl) {

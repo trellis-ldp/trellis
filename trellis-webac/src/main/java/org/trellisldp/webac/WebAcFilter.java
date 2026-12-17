@@ -27,7 +27,6 @@ import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 import static java.util.Optional.ofNullable;
 import static java.util.function.Predicate.isEqual;
-import static java.util.stream.Collectors.toList;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
@@ -150,7 +149,7 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
         final String scope = config.getOptionalValue(CONFIG_WEBAC_SCOPE, String.class).orElse("");
 
         this.challenges = stream(config.getOptionalValue(CONFIG_WEBAC_CHALLENGES, String.class).orElse("").split(","))
-                .map(String::trim).map(ch -> buildChallenge(ch, realm, scope)).collect(toList());
+                .map(String::trim).map(ch -> buildChallenge(ch, realm, scope)).toList();
         this.baseUrl = config.getOptionalValue(CONFIG_HTTP_BASE_URL, String.class).orElse(null);
         this.enabled = config.getOptionalValue(CONFIG_WEBAC_ENABED, Boolean.class).orElse(Boolean.TRUE);
 
@@ -202,8 +201,7 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
     public void filter(final ContainerRequestContext req, final ContainerResponseContext res) {
         final Object sessionModes = req.getProperty(SESSION_WEBAC_MODES);
         if (SUCCESSFUL.equals(res.getStatusInfo().getFamily()) && !DELETE.equals(req.getMethod())
-                && sessionModes instanceof AuthorizedModes) {
-            final AuthorizedModes modes = (AuthorizedModes) sessionModes;
+                && sessionModes instanceof AuthorizedModes modes) {
             if (modes.accessModes().contains(ACL.Control)) {
                 final boolean isAcl = req.getUriInfo().getQueryParameters()
                     .getOrDefault(HttpConstants.EXT, emptyList()).contains(HttpConstants.ACL);

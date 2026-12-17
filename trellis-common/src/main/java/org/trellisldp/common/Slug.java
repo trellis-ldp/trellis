@@ -15,14 +15,14 @@
  */
 package org.trellisldp.common;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Objects.requireNonNull;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.common.HttpConstants.*;
 
-import org.apache.commons.codec.DecoderException;
-import org.apache.commons.codec.net.URLCodec;
-import org.apache.commons.lang3.StringUtils;
+import java.net.URLDecoder;
+
 import org.slf4j.Logger;
 
 /**
@@ -42,7 +42,6 @@ public class Slug {
     private static final String INVALID_CHARS = getConfig()
         .getOptionalValue(CONFIG_HTTP_PATH_CHARACTERS_DISALLOW, String.class).orElse(INVALID_CHARACTERS);
     private static final Logger LOGGER = getLogger(Slug.class);
-    private static final URLCodec DECODER = new URLCodec();
 
     private final String slugValue;
 
@@ -79,8 +78,8 @@ public class Slug {
 
     private static String decodeSlug(final String value) {
         try {
-            return DECODER.decode(value);
-        } catch (final DecoderException ex) {
+            return URLDecoder.decode(value, UTF_8);
+        } catch (final IllegalArgumentException ex) {
             LOGGER.debug("Error decoding slug value, ignoring header: {}", ex.getMessage());
         }
         return null;
@@ -88,8 +87,15 @@ public class Slug {
 
     private static String cleanSlugString(final String value) {
         // Remove any fragment URIs, query parameters and whitespace
-        final String base = StringUtils.deleteWhitespace(value.split("#")[0].split("\\?")[0]);
+        final String base = value.split("#")[0].split("\\?")[0];
         // Remove any "unwise" characters plus '/'
-        return StringUtils.replaceChars(base, UNWISE_CHARS + INVALID_CHARS + "/", "");
+        final String removed = UNWISE_CHARS + INVALID_CHARS + "/";
+        final StringBuilder builder = new StringBuilder(base.length());
+        for (final char ch : base.toCharArray()) {
+            if (!Character.isWhitespace(ch) && removed.indexOf(ch) < 0) {
+                builder.append(ch);
+            }
+        }
+        return builder.toString();
     }
 }

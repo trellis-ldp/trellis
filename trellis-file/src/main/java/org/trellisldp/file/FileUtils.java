@@ -24,7 +24,6 @@ import static java.nio.file.StandardOpenOption.TRUNCATE_EXISTING;
 import static java.nio.file.StandardOpenOption.WRITE;
 import static java.util.Objects.requireNonNull;
 import static java.util.function.Predicate.isEqual;
-import static java.util.stream.Collectors.toList;
 import static java.util.stream.IntStream.range;
 import static java.util.stream.Stream.empty;
 import static java.util.stream.Stream.of;
@@ -38,13 +37,17 @@ import static org.trellisldp.vocabulary.Trellis.PreferServerManaged;
 
 import java.io.BufferedWriter;
 import java.io.File;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
@@ -53,8 +56,6 @@ import java.util.StringJoiner;
 import java.util.stream.Stream;
 import java.util.zip.CRC32;
 
-import org.apache.commons.codec.digest.DigestUtils;
-import org.apache.commons.io.input.BoundedInputStream;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.Quad;
 import org.apache.commons.rdf.api.RDF;
@@ -104,7 +105,11 @@ public final class FileUtils {
         range(0, intermediate.length() / LENGTH).limit(MAX)
             .forEach(i -> joiner.add(intermediate.substring(i * LENGTH, (i + 1) * LENGTH)));
 
-        joiner.add(new DigestUtils(algorithm).digestAsHex(id));
+        try {
+            joiner.add(HexFormat.of().formatHex(MessageDigest.getInstance(algorithm).digest(id.getBytes(UTF_8))));
+        } catch (final NoSuchAlgorithmException ex) {
+            throw new IllegalArgumentException("Unsupported digest algorithm: " + algorithm, ex);
+        }
         return new File(baseDirectory, joiner.toString());
     }
 
@@ -118,7 +123,7 @@ public final class FileUtils {
         fromString(line).forEachRemaining(tokens::add);
 
         final List<Node> nodes = tokens.stream().filter(Token::isNode).map(Token::asNode).filter(Objects::nonNull)
-            .collect(toList());
+            .toList();
 
         if (nodes.size() == 3) {
             return of(fromJena(create(defaultGraphIRI, nodes.get(0), nodes.get(1), nodes.get(2))));
@@ -213,7 +218,60 @@ public final class FileUtils {
             throws IOException {
         final long skipped = stream.skip(from);
         LOGGER.debug("Skipped {} bytes", skipped);
-        return BoundedInputStream.builder().setInputStream(stream).setMaxCount((long) to - from).get();
+        return new BoundedInputStream(stream, (long) to - from);
+    }
+
+    /**
+     * An input stream that reads at most a fixed number of bytes from another stream.
+     */
+    private static final class BoundedInputStream extends FilterInputStream {
+        private long remaining;
+
+        BoundedInputStream(final InputStream stream, final long limit) {
+            super(stream);
+            this.remaining = limit;
+        }
+
+        @Override
+        public int read() throws IOException {
+            if (remaining <= 0) {
+                return -1;
+            }
+            final int value = super.read();
+            if (value >= 0) {
+                remaining--;
+            }
+            return value;
+        }
+
+        @Override
+        public int read(final byte[] buffer, final int offset, final int length) throws IOException {
+            if (remaining <= 0) {
+                return -1;
+            }
+            final int count = super.read(buffer, offset, (int) Math.min(length, remaining));
+            if (count > 0) {
+                remaining -= count;
+            }
+            return count;
+        }
+
+        @Override
+        public long skip(final long count) throws IOException {
+            final long skipped = super.skip(Math.min(count, remaining));
+            remaining -= skipped;
+            return skipped;
+        }
+
+        @Override
+        public int available() throws IOException {
+            return (int) Math.min(super.available(), remaining);
+        }
+
+        @Override
+        public boolean markSupported() {
+            return false;
+        }
     }
 
     /**
@@ -273,7 +331,7 @@ public final class FileUtils {
     }
 
     private static boolean notServerManaged(final Quad quad) {
-        return !quad.getGraphName().filter(isEqual(PreferServerManaged)).isPresent();
+        return quad.getGraphName().filter(isEqual(PreferServerManaged)).isEmpty();
     }
 
     private FileUtils() {

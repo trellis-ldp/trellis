@@ -15,7 +15,6 @@
  */
 package org.trellisldp.audit;
 
-import static java.util.Arrays.asList;
 import static org.trellisldp.vocabulary.RDF.type;
 import static org.trellisldp.vocabulary.Trellis.PreferAudit;
 
@@ -52,17 +51,17 @@ public class DefaultAuditService implements AuditService {
 
     @Override
     public List<Quad> creation(final IRI subject, final Session session) {
-        return auditData(subject, session, asList(PROV.Activity, AS.Create));
+        return auditData(subject, session, List.of(PROV.Activity, AS.Create));
     }
 
     @Override
     public List<Quad> deletion(final IRI subject, final Session session) {
-        return auditData(subject, session, asList(PROV.Activity, AS.Delete));
+        return auditData(subject, session, List.of(PROV.Activity, AS.Delete));
     }
 
     @Override
     public List<Quad> update(final IRI subject, final Session session) {
-        return auditData(subject, session, asList(PROV.Activity, AS.Update));
+        return auditData(subject, session, List.of(PROV.Activity, AS.Update));
     }
 
     private List<Quad> auditData(final IRI subject, final Session session, final List<IRI> types) {
