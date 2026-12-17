@@ -22,26 +22,12 @@ import org.apache.commons.rdf.api.Triple;
 /**
  * A triple object with additional labels.
  *
+ * @param triple the triple
+ * @param predLabel the label for the predicate, which may be null
+ * @param objLabel the label for the object, which may be null
  * @author acoburn
  */
-class LabelledTriple {
-
-    private final Triple triple;
-    private final String predLabel;
-    private final String objLabel;
-
-    /**
-     * Create a LabelledTriple.
-     *
-     * @param triple the triple
-     * @param predicate the label for the predicate
-     * @param object the label for the object
-     */
-    public LabelledTriple(final Triple triple, final String predicate, final String object) {
-        this.triple = triple;
-        this.predLabel = predicate;
-        this.objLabel = object;
-    }
+record LabelledTriple(Triple triple, String predLabel, String objLabel) {
 
     /**
      * Get the subject of the triple as a string.

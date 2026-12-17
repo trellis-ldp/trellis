@@ -25,37 +25,18 @@ import java.time.Instant;
 import org.slf4j.Logger;
 
 /**
- * A class representing an HTTP Accept-Datetime header.
+ * An HTTP Accept-Datetime header.
  *
+ * @param instant the requested time
  * @author acoburn
  */
-public class AcceptDatetime {
+public record AcceptDatetime(Instant instant) {
 
     private static final Logger LOGGER = getLogger(AcceptDatetime.class);
 
-    private final Instant datetime;
-
-    /**
-     * Create an Accept-Datetime header object.
-     *
-     * @param datetime the date time in RFC 1123 format
-     */
-    public AcceptDatetime(final Instant datetime) {
-        this.datetime = datetime;
-    }
-
-    /**
-     * Retrieve the corresponding instant.
-     *
-     * @return the instant
-     */
-    public Instant getInstant() {
-        return datetime;
-    }
-
     @Override
     public String toString() {
-        return datetime.toString();
+        return instant.toString();
     }
 
     /**

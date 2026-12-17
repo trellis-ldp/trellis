@@ -28,8 +28,8 @@ class RangeTest {
     void testRange() {
         final Range range = Range.valueOf("bytes=1-10");
         assertNotNull(range, "Range is not null!");
-        assertEquals(1, range.getFrom(), "Check 'from' value");
-        assertEquals(10, range.getTo(), "Check 'to' value");
+        assertEquals(1, range.from(), "Check 'from' value");
+        assertEquals(10, range.to(), "Check 'to' value");
     }
 
     @Test

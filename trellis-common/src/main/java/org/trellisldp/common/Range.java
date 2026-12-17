@@ -21,46 +21,15 @@ import static org.slf4j.LoggerFactory.getLogger;
 import org.slf4j.Logger;
 
 /**
- * A class representing an HTTP Range header.
+ * An HTTP Range header.
  *
+ * @param from the first byte of the range
+ * @param to the last byte of the range
  * @author acoburn
  */
-public class Range {
+public record Range(int from, int to) {
 
     private static final Logger LOGGER = getLogger(Range.class);
-
-    private final int from;
-
-    private final int to;
-
-    /**
-     * Create a Range object.
-     *
-     * @param from the from value
-     * @param to the to value
-     */
-    public Range(final int from, final int to) {
-        this.from = from;
-        this.to = to;
-    }
-
-    /**
-     * Get the from value.
-     *
-     * @return the byte offset
-     */
-    public int getFrom() {
-        return from;
-    }
-
-    /**
-     * Get the to value.
-     *
-     * @return the byte end
-     */
-    public int getTo() {
-        return to;
-    }
 
     /**
      * Get a Range object from a header value.

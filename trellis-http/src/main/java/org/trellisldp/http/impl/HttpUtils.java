@@ -420,12 +420,12 @@ public final class HttpUtils {
     static ConstraintViolationException constraintViolation(final List<ConstraintViolation> violations,
             final IOService ioService, final RDFSyntax syntax, final String identifier) {
         final ResponseBuilder builder = status(CONFLICT);
-        violations.stream().map(v -> v.getConstraint().getIRIString()).distinct()
+        violations.stream().map(v -> v.constraint().getIRIString()).distinct()
             .forEach(constraint -> builder.link(constraint, LDP.constrainedBy.getIRIString()));
-        final String message = violations.stream().map(v -> v.getConstraint().getIRIString()).distinct()
+        final String message = violations.stream().map(v -> v.constraint().getIRIString()).distinct()
             .collect(joining(", ", "Constraint violation: ", ""));
         return new ConstraintViolationException(message, builder.build(), out ->
-                ioService.write(violations.stream().flatMap(v -> v.getTriples().stream()), out, syntax, identifier),
+                ioService.write(violations.stream().flatMap(v -> v.triples().stream()), out, syntax, identifier),
                 MediaType.valueOf(syntax.mediaType()));
     }
 }

@@ -25,6 +25,7 @@ import static java.util.Arrays.asList;
 import static java.util.Arrays.stream;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
+import static java.util.Optional.ofNullable;
 import static java.util.function.Predicate.isEqual;
 import static java.util.stream.Collectors.toList;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
@@ -182,17 +183,17 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
         // Control-level access
         if (ctx.getUriInfo().getQueryParameters().getOrDefault(HttpConstants.EXT, emptyList())
                 .contains(HttpConstants.ACL) || reqAudit(prefer)) {
-            verifyCanControl(modes.getAccessModes(), s, resourceIdentifier.getIRIString());
+            verifyCanControl(modes.accessModes(), s, resourceIdentifier.getIRIString());
         // Everything else
         } else {
             if (readable.contains(method) || reqRepresentation(prefer)) {
-                verifyCanRead(modes.getAccessModes(), s, resourceIdentifier.getIRIString());
+                verifyCanRead(modes.accessModes(), s, resourceIdentifier.getIRIString());
             }
             if (writable.contains(method)) {
-                verifyCanWrite(modes.getAccessModes(), s, resourceIdentifier.getIRIString());
+                verifyCanWrite(modes.accessModes(), s, resourceIdentifier.getIRIString());
             }
             if (appendable.contains(method)) {
-                verifyCanAppend(modes.getAccessModes(), s, resourceIdentifier.getIRIString());
+                verifyCanAppend(modes.accessModes(), s, resourceIdentifier.getIRIString());
             }
         }
     }
@@ -203,14 +204,15 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
         if (SUCCESSFUL.equals(res.getStatusInfo().getFamily()) && !DELETE.equals(req.getMethod())
                 && sessionModes instanceof AuthorizedModes) {
             final AuthorizedModes modes = (AuthorizedModes) sessionModes;
-            if (modes.getAccessModes().contains(ACL.Control)) {
+            if (modes.accessModes().contains(ACL.Control)) {
                 final boolean isAcl = req.getUriInfo().getQueryParameters()
                     .getOrDefault(HttpConstants.EXT, emptyList()).contains(HttpConstants.ACL);
                 final String rel = isAcl ? HttpConstants.ACL + " self" : HttpConstants.ACL;
                 final String path = req.getUriInfo().getPath();
                 res.getHeaders().add(LINK, fromUri(fromPath(path.startsWith(SLASH) ? path : SLASH + path)
                             .queryParam(HttpConstants.EXT, HttpConstants.ACL).build()).rel(rel).build());
-                modes.getEffectiveAcl().map(IRI::getIRIString).map(acl -> effectiveAclToUrlPath(acl, path, res))
+                ofNullable(modes.effectiveAcl()).map(IRI::getIRIString)
+                    .map(acl -> effectiveAclToUrlPath(acl, path, res))
                     .ifPresent(urlPath -> res.getHeaders().add(LINK, fromUri(fromPath(urlPath)
                                 .queryParam(HttpConstants.EXT, HttpConstants.ACL).build())
                             .rel(effectiveAcl.getIRIString()).build()));

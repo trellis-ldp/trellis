@@ -23,53 +23,22 @@ import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.Triple;
 
 /**
- * A class that represents a constraint violation in an RDF graph.
+ * A constraint violation in an RDF graph.
  *
+ * @param constraint the constraint IRI
+ * @param triples the triples that violate the constraint
  * @author acoburn
  */
-public class ConstraintViolation {
-
-    private final IRI constraint;
-
-    private final List<Triple> triples;
+public record ConstraintViolation(IRI constraint, List<Triple> triples) {
 
     /**
-     * Create a new constraint violation.
+     * Create a new constraint violation with a single triple.
      *
      * @param constraint the constraint IRI
      * @param triple the triple
      */
-    public ConstraintViolation (final IRI constraint, final Triple triple) {
+    public ConstraintViolation(final IRI constraint, final Triple triple) {
         this(constraint, singletonList(triple));
-    }
-
-    /**
-     * Create a new constraint violation.
-     *
-     * @param constraint the constraint IRI
-     * @param triples the triples
-     */
-    public ConstraintViolation(final IRI constraint, final List<Triple> triples) {
-        this.constraint = constraint;
-        this.triples = triples;
-    }
-
-    /**
-     * Get the constraint IRI for this violation.
-     *
-     * @return the constraint IRI
-     */
-    public IRI getConstraint() {
-        return constraint;
-    }
-
-    /**
-     * Get the triples causing the constraint violation.
-     *
-     * @return the triples
-     */
-    public List<Triple> getTriples() {
-        return triples;
     }
 
     @Override

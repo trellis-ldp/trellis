@@ -142,7 +142,7 @@ public final class MementoResource {
             final String baseUrl) {
         final String identifier = HttpUtils.buildResourceUrl(req, baseUrl);
         return status(FOUND)
-            .location(fromUri(identifier + VERSION_PARAM + req.getDatetime().getInstant().getEpochSecond()).build())
+            .location(fromUri(identifier + VERSION_PARAM + req.getDatetime().instant().getEpochSecond()).build())
             .link(identifier, ORIGINAL + " " + TIMEGATE)
             .links(getMementoHeaders(identifier, mementos).map(this::filterLinkParams).toArray(Link[]::new));
     }

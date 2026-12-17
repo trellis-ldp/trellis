@@ -123,11 +123,11 @@ public class GetHandler extends BaseLdpHandler {
      */
     public GetHandler(final TrellisRequest req, final ServiceBundler trellis, final Map<String, IRI> extensions,
             final GetConfiguration config) {
-        super(req, trellis, extensions, config.getBaseUrl());
-        this.isMemento = config.isMemento();
-        this.weakEtags = config.useWeakEtags();
-        this.includeMementoDates = config.includeMementoDates();
-        this.defaultJsonLdProfile = config.defaultJsonLdProfile();
+        super(req, trellis, extensions, config.baseUrl());
+        this.isMemento = config.memento();
+        this.weakEtags = config.weakEtags();
+        this.includeMementoDates = config.mementoDates();
+        this.defaultJsonLdProfile = config.jsonLdProfile();
     }
 
     /**
@@ -268,7 +268,7 @@ public class GetHandler extends BaseLdpHandler {
 
             final Version v = getRequest().getVersion();
             if (v != null) {
-                query.add("version=" + v.getInstant().getEpochSecond());
+                query.add("version=" + v.instant().getEpochSecond());
             }
 
             if (getExtensionGraphName() != null) {
@@ -284,7 +284,7 @@ public class GetHandler extends BaseLdpHandler {
     private String getBaseBinaryIdentifier() {
         // Add the version parameter, if present
         if (getRequest().getVersion() != null) {
-            return getIdentifier() + "?version=" + getRequest().getVersion().getInstant().getEpochSecond();
+            return getIdentifier() + "?version=" + getRequest().getVersion().instant().getEpochSecond();
         }
         return getIdentifier();
     }
@@ -396,7 +396,7 @@ public class GetHandler extends BaseLdpHandler {
         if (req.getRange() == null) {
             return binary.getContent();
         }
-        return binary.getContent(req.getRange().getFrom(), req.getRange().getTo());
+        return binary.getContent(req.getRange().from(), req.getRange().to());
     }
 
     private String buildVaryHeader(final boolean isLdpRs) {
