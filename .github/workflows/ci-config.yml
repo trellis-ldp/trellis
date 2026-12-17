@@ -7,13 +7,23 @@ on:
   # Run the required checks on the merge queue's candidate commits too
   merge_group:
 
+# A new commit on a pull request replaces any run that is still in progress
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     name: Java ${{ matrix.java }} environment
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       matrix:
-        java: [21, 25]
+        include:
+          - java: 21
+            goals: install javadoc:javadoc
+          - java: 25
+            goals: install
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,7 +37,7 @@ jobs:
         cache: 'maven'
 
     - name: Build with Maven
-      run: ./mvnw -B -ntp install javadoc:javadoc
+      run: ./mvnw -B -ntp ${{ matrix.goals }}
 
     - name: Analyze with SonarCloud
       if: ${{ matrix.java == 21 && github.actor != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository }}
@@ -38,6 +48,7 @@ jobs:
   windows:
     name: Windows environment
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Set up JDK 21
