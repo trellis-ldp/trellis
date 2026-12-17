@@ -47,7 +47,6 @@
     <smallrye.reactive.version>5.0.0</smallrye.reactive.version>
     <smallrye.reactive.operators.version>3.3.2</smallrye.reactive.operators.version>
     <slf4j.version>2.0.20</slf4j.version>
-    <rxjava.version>2.2.21</rxjava.version>
     <postgres.version>42.7.15</postgres.version>
     <jaxb.version>4.0.10</jaxb.version>
     <quarkus.version>4.0.2</quarkus.version>
@@ -193,11 +192,6 @@
         <groupId>org.flywaydb</groupId>
         <artifactId>flyway-database-postgresql</artifactId>
         <version>${flyway.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>io.reactivex.rxjava2</groupId>
-        <artifactId>rxjava</artifactId>
-        <version>${rxjava.version}</version>
       </dependency>
 
       <!-- runtime -->
