@@ -107,7 +107,7 @@ class FileBinaryServiceTest {
 
     @Test
     void testFileSize() {
-        assertEquals(17L, service.get(file).size(), "Incorrect size of a file!");
+        assertEquals(new File(directory, TEST_DOC).length(), service.get(file).size(), "Incorrect size of a file!");
     }
 
     @Test
