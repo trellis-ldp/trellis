@@ -18,6 +18,7 @@ package org.trellisldp.aws;
 import static java.util.stream.Collectors.toMap;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -25,6 +26,7 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import software.amazon.awssdk.awscore.exception.AwsServiceException;
@@ -32,6 +34,13 @@ import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.http.AbortableInputStream;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.AbortMultipartUploadRequest;
+import software.amazon.awssdk.services.s3.model.AbortMultipartUploadResponse;
+import software.amazon.awssdk.services.s3.model.CompleteMultipartUploadRequest;
+import software.amazon.awssdk.services.s3.model.CompleteMultipartUploadResponse;
+import software.amazon.awssdk.services.s3.model.CompletedPart;
+import software.amazon.awssdk.services.s3.model.CreateMultipartUploadRequest;
+import software.amazon.awssdk.services.s3.model.CreateMultipartUploadResponse;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.DeleteObjectResponse;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
@@ -44,13 +53,15 @@ import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectResponse;
 import software.amazon.awssdk.services.s3.model.S3Object;
+import software.amazon.awssdk.services.s3.model.UploadPartRequest;
+import software.amazon.awssdk.services.s3.model.UploadPartResponse;
 
 /**
  * A minimal in-memory S3 client for a single bucket.
  *
  * <p>
  * Like S3, it lower-cases user metadata keys. Listings return at most {@link #PAGE_SIZE} keys per page,
- * so that pagination is exercised.
+ * so that pagination is exercised. Multipart uploads are assembled from their parts on completion.
  */
 class InMemoryS3Client implements S3Client {
 
@@ -58,7 +69,14 @@ class InMemoryS3Client implements S3Client {
 
     private record StoredObject(byte[] content, String contentType, Map<String, String> metadata) { }
 
+    private record Upload(String contentType, Map<Integer, byte[]> parts) { }
+
     private final Map<String, StoredObject> objects = new ConcurrentHashMap<>();
+    private final Map<String, Upload> uploads = new ConcurrentHashMap<>();
+
+    boolean hasPendingUploads() {
+        return !uploads.isEmpty();
+    }
 
     boolean contains(final String key) {
         return objects.containsKey(key);
@@ -78,6 +96,40 @@ class InMemoryS3Client implements S3Client {
             throw new UncheckedIOException(ex);
         }
         return PutObjectResponse.builder().build();
+    }
+
+    @Override
+    public CreateMultipartUploadResponse createMultipartUpload(final CreateMultipartUploadRequest request) {
+        final String uploadId = UUID.randomUUID().toString();
+        uploads.put(uploadId, new Upload(request.contentType(), new ConcurrentHashMap<>()));
+        return CreateMultipartUploadResponse.builder().uploadId(uploadId).build();
+    }
+
+    @Override
+    public UploadPartResponse uploadPart(final UploadPartRequest request, final RequestBody body) {
+        try (final InputStream input = body.contentStreamProvider().newStream()) {
+            uploads.get(request.uploadId()).parts().put(request.partNumber(), input.readAllBytes());
+        } catch (final IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
+        return UploadPartResponse.builder().eTag("etag-" + request.partNumber()).build();
+    }
+
+    @Override
+    public CompleteMultipartUploadResponse completeMultipartUpload(final CompleteMultipartUploadRequest request) {
+        final Upload upload = uploads.remove(request.uploadId());
+        final ByteArrayOutputStream content = new ByteArrayOutputStream();
+        for (final CompletedPart part : request.multipartUpload().parts()) {
+            content.writeBytes(upload.parts().get(part.partNumber()));
+        }
+        objects.put(request.key(), new StoredObject(content.toByteArray(), upload.contentType(), Map.of()));
+        return CompleteMultipartUploadResponse.builder().build();
+    }
+
+    @Override
+    public AbortMultipartUploadResponse abortMultipartUpload(final AbortMultipartUploadRequest request) {
+        uploads.remove(request.uploadId());
+        return AbortMultipartUploadResponse.builder().build();
     }
 
     @Override

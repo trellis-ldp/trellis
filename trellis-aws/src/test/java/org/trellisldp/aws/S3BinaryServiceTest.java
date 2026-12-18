@@ -15,17 +15,14 @@
  */
 package org.trellisldp.aws;
 
-import static java.nio.file.attribute.PosixFilePermission.OWNER_READ;
-import static java.nio.file.attribute.PosixFilePermission.OWNER_WRITE;
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.FileSystems;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.SequenceInputStream;
+import java.io.UncheckedIOException;
 import java.util.Optional;
-import java.util.Set;
 
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.RDF;
@@ -98,15 +95,36 @@ class S3BinaryServiceTest {
     }
 
     @Test
-    void testBufferIsPrivate() throws IOException {
-        final Path buffer = S3BinaryService.createBuffer("trellis-test-", ".tmp");
-        try {
-            assertTrue(Files.isReadable(buffer) && Files.isWritable(buffer));
-            if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
-                assertEquals(Set.of(OWNER_READ, OWNER_WRITE), Files.getPosixFilePermissions(buffer));
+    void testMultipartUpload() throws IOException {
+        final S3BinaryService multipart = new S3BinaryService(client, new DefaultIdentifierService(), "binaries",
+                Optional.empty(), 8);
+        for (final int length : new int[] {7, 8, 16, CONTENT.length()}) {
+            final IRI identifier = rdf.createIRI("s3://bucket/multipart-" + length);
+            final String content = CONTENT.substring(0, length);
+            multipart.setContent(BinaryMetadata.builder(identifier).mimeType("text/plain").build(),
+                    new ByteArrayInputStream(content.getBytes()));
+            assertEquals("text/plain", client.contentType("bucket/multipart-" + length));
+            try (final InputStream input = multipart.get(identifier).getContent()) {
+                assertEquals(content, new String(input.readAllBytes()), "Check content of length " + length);
             }
-        } finally {
-            Files.deleteIfExists(buffer);
         }
+        assertFalse(client.hasPendingUploads());
+    }
+
+    @Test
+    void testMultipartUploadAborted() {
+        final S3BinaryService multipart = new S3BinaryService(client, new DefaultIdentifierService(), "binaries",
+                Optional.empty(), 8);
+        final BinaryMetadata metadata = BinaryMetadata.builder(rdf.createIRI("s3://bucket/failure")).build();
+        final InputStream failing = new SequenceInputStream(new ByteArrayInputStream(CONTENT.getBytes()),
+                new InputStream() {
+                    @Override
+                    public int read() throws IOException {
+                        throw new IOException("Expected failure");
+                    }
+                });
+        assertThrows(UncheckedIOException.class, () -> multipart.setContent(metadata, failing));
+        assertFalse(client.contains("bucket/failure"));
+        assertFalse(client.hasPendingUploads());
     }
 }
