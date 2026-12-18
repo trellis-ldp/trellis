@@ -23,6 +23,7 @@ import org.trellisldp.api.Binary;
 
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 
 /**
  * A Trellis binary implementation, based on an S3 data storage layer.
@@ -58,8 +59,13 @@ public class S3Binary implements Binary {
      * Both bounds are inclusive, as in an HTTP byte range.
      */
     @Override
-    public InputStream getContent(final int from, final int to) {
+    public InputStream getContent(final long from, final long to) {
         return client.getObject(request().range("bytes=" + from + "-" + to).build());
+    }
+
+    @Override
+    public long size() {
+        return client.headObject(HeadObjectRequest.builder().bucket(bucketName).key(key).build()).contentLength();
     }
 
     private GetObjectRequest.Builder request() {

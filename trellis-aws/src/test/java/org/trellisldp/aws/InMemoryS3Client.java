@@ -96,7 +96,8 @@ class InMemoryS3Client implements S3Client {
     @Override
     public HeadObjectResponse headObject(final HeadObjectRequest request) {
         final StoredObject object = find(request.key());
-        return HeadObjectResponse.builder().contentType(object.contentType()).metadata(object.metadata()).build();
+        return HeadObjectResponse.builder().contentType(object.contentType()).metadata(object.metadata())
+                .contentLength((long) object.content().length).build();
     }
 
     @Override

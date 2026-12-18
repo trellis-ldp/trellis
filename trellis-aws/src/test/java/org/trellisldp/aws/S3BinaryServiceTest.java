@@ -66,6 +66,7 @@ class S3BinaryServiceTest {
         try (final InputStream input = binary.getContent(2, 7)) {
             assertEquals("sample", new String(input.readAllBytes()));
         }
+        assertEquals(CONTENT.length(), binary.size());
 
         service.purgeContent(identifier);
         assertFalse(client.contains(key));
