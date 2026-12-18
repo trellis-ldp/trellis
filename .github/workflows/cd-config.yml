@@ -147,7 +147,7 @@ jobs:
     steps: *publish-steps
 
   docker:
-    name: Publish the ${{ matrix.app }} image to GitHub
+    name: Publish the ${{ matrix.app }}${{ matrix.variant }} image to GitHub
     needs: [build]
     # Images are published for releases only
     if: startsWith(github.ref, 'refs/tags/trellis-')
@@ -160,6 +160,8 @@ jobs:
       fail-fast: false
       matrix:
         app: [triplestore, database]
+        # The -aws variant stores binaries and Mementos in S3 and publishes notifications to SNS
+        variant: ['', '-aws']
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -183,19 +185,20 @@ jobs:
       id: meta
       uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
       with:
-        images: ghcr.io/trellis-ldp/trellis-${{ matrix.app }}
+        images: ghcr.io/trellis-ldp/trellis-${{ matrix.app }}${{ matrix.variant }}
         flavor: latest=false
         tags: type=match,pattern=trellis-(\d+\.\d+\.\d+),group=1
 
     - name: Build the application
       run: |
-        ./mvnw -B -ntp package -DskipTests -pl "apps/$APP" -am
+        ./mvnw -B -ntp package -DskipTests -pl "apps/$APP" -am ${VARIANT:+-P${VARIANT#-}}
         if [[ ! -f "apps/$APP/target/trellis-quarkus-$APP-$VERSION.jar" ]]; then
           echo "::error::The project version does not match the release tag ($VERSION)"
           exit 1
         fi
       env:
         APP: ${{ matrix.app }}
+        VARIANT: ${{ matrix.variant }}
         VERSION: ${{ steps.meta.outputs.version }}
 
     - name: Set up Docker Buildx

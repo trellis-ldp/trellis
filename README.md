@@ -60,6 +60,21 @@ Both images store binaries and mementos as files, under `/deployments/data` by d
 to keep them. The triplestore image also keeps its RDF data there, unless `TRELLIS_TRIPLESTORE_RDF_LOCATION`
 points it at a remote triplestore's URL.
 
+The `trellis-triplestore-aws` and `trellis-database-aws` images store binaries and mementos in Amazon S3 instead,
+and publish notifications to Amazon SNS. Set the buckets and the topic, along with the AWS region; credentials
+come from the standard AWS provider chain, such as environment variables or an IAM role:
+
+```bash
+docker run -p 8080:8080 \
+    -e AWS_REGION=us-east-1 \
+    -e TRELLIS_AWS_BINARY_BUCKET=my-binaries \
+    -e TRELLIS_AWS_MEMENTO_BUCKET=my-mementos \
+    -e TRELLIS_AWS_TOPIC=arn:aws:sns:us-east-1:123456789012:trellis \
+    ghcr.io/trellis-ldp/trellis-triplestore-aws:VERSION
+```
+
+`TRELLIS_AWS_BINARY_PATH_PREFIX` and `TRELLIS_AWS_MEMENTO_PATH_PREFIX` add an optional prefix to the object keys.
+
 To accept JWT bearer tokens, set `MP_JWT_VERIFY_PUBLICKEY_LOCATION` to your identity provider's JWKS URL.
 Other settings are described on the [Module Configuration](https://github.com/trellis-ldp/trellis/wiki/Module-Configuration)
 page; any of them can be set as an environment variable, such as `TRELLIS_HTTP_BASE_URL` for `trellis.http.base-url`.
@@ -84,3 +99,6 @@ application, with its data stored under `data/` in the current directory:
 ```bash
 java -jar apps/triplestore/target/quarkus-app/quarkus-run.jar
 ```
+
+Add `-Paws` to build the applications with S3 and SNS. Their tests then run against an AWS emulator, started by
+Quarkus Dev Services in a container.

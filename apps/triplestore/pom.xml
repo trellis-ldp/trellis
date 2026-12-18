@@ -91,4 +91,48 @@
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <!-- Build a variant that stores binaries and Mementos in S3 and publishes notifications to SNS -->
+    <profile>
+      <id>aws</id>
+      <dependencies>
+        <dependency>
+          <groupId>org.trellisldp</groupId>
+          <artifactId>trellis-aws</artifactId>
+          <version>${project.version}</version>
+        </dependency>
+        <dependency>
+          <groupId>io.quarkiverse.amazonservices</groupId>
+          <artifactId>quarkus-amazon-s3</artifactId>
+        </dependency>
+        <dependency>
+          <groupId>io.quarkiverse.amazonservices</groupId>
+          <artifactId>quarkus-amazon-sns</artifactId>
+        </dependency>
+        <dependency>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>url-connection-client</artifactId>
+        </dependency>
+      </dependencies>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <configuration>
+              <!-- In tests, Quarkus Dev Services starts an AWS emulator and creates the buckets and topic -->
+              <systemPropertyVariables>
+                <quarkus.s3.devservices.buckets>trellis-binaries,trellis-mementos</quarkus.s3.devservices.buckets>
+                <quarkus.sns.devservices.topics>trellis</quarkus.sns.devservices.topics>
+                <trellis.aws.binary-bucket>trellis-binaries</trellis.aws.binary-bucket>
+                <trellis.aws.memento-bucket>trellis-mementos</trellis.aws.memento-bucket>
+                <trellis.aws.topic>arn:aws:sns:us-east-1:000000000000:trellis</trellis.aws.topic>
+              </systemPropertyVariables>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

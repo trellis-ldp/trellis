@@ -54,6 +54,10 @@
     <!-- the Quarkus extension for RFC 9457 problem details; keep aligned with the Quarkus version -->
     <http-problem.version>4.0.0</http-problem.version>
     <parsson.version>1.1.9</parsson.version>
+    <!-- the Quarkus extensions for Amazon S3 and SNS; keep aligned with the Quarkus version -->
+    <quarkus-amazon-services.version>4.2.0</quarkus-amazon-services.version>
+    <!-- keep aligned with the version used by the Quarkus Amazon Services extensions -->
+    <awssdk.version>2.60.1</awssdk.version>
 
     <!-- testing -->
     <awaitility.version>4.4.0</awaitility.version>
@@ -180,6 +184,13 @@
         <groupId>com.github.spullara.mustache.java</groupId>
         <artifactId>compiler</artifactId>
         <version>${mustache.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>software.amazon.awssdk</groupId>
+        <artifactId>bom</artifactId>
+        <version>${awssdk.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
       </dependency>
       <dependency>
         <groupId>tools.jackson</groupId>
