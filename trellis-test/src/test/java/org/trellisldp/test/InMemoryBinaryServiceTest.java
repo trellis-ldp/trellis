@@ -16,6 +16,7 @@
 package org.trellisldp.test;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -66,5 +67,12 @@ class InMemoryBinaryServiceTest {
         }
         final byte[] answer = new byte[] { 1, 2 };
         assertArrayEquals(answer, result);
+        assertEquals(3, binary.size());
+        try (InputStream bytes = binary.getContent(1, 10)) {
+            assertArrayEquals(new byte[] { 2, 3 }, bytes.readAllBytes(), "A segment past the end is truncated");
+        }
+        try (InputStream bytes = binary.getContent(5, 10)) {
+            assertArrayEquals(new byte[0], bytes.readAllBytes(), "A segment beyond the end is empty");
+        }
     }
 }

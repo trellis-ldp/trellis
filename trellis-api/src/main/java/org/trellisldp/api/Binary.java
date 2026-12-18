@@ -29,10 +29,22 @@ public interface Binary {
     InputStream getContent();
 
     /**
-     * @param from the point in bytes from which to begin content
-     * @param to the point in bytes at which to end content
+     * Get a segment of the content.
+     *
+     * <p>
+     * A {@code to} position beyond the end of the content is treated as the final byte.
+     *
+     * @param from the position of the first byte of the segment, counting from zero
+     * @param to the position of the last byte of the segment, inclusive
      * @return content from {@code from} to {@code to} inclusive
      */
-    InputStream getContent(int from, int to);
+    InputStream getContent(long from, long to);
+
+    /**
+     * Get the size of the content.
+     *
+     * @return the length of the content, in bytes
+     */
+    long size();
 
 }

@@ -269,6 +269,7 @@ abstract class BaseTrellisHttpResourceTest extends JerseyTest {
                         .thenReturn(new ByteArrayInputStream("e input".getBytes(UTF_8)));
         when(mockBinary.getContent())
                         .thenReturn(new ByteArrayInputStream("Some input stream".getBytes(UTF_8)));
+        when(mockBinary.size()).thenReturn(17L);
         doAnswer(inv -> {
             ((InputStream) inv.getArguments()[1]).readAllBytes();
             return null;

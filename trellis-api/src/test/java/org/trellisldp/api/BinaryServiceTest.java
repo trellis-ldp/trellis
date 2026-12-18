@@ -49,7 +49,7 @@ class BinaryServiceTest {
         final IRI identifier = rdf.createIRI("trellis:data/resource");
         final ByteArrayInputStream inputStream = new ByteArrayInputStream("FooBar".getBytes(UTF_8));
         when(mockBinaryService.get(identifier)).thenAnswer(inv -> mockBinary);
-        when(mockBinary.getContent(anyInt(), anyInt())).thenReturn(inputStream);
+        when(mockBinary.getContent(anyLong(), anyLong())).thenReturn(inputStream);
         try (final InputStream content = mockBinaryService.get(identifier).getContent(0, 6)) {
             assertEquals("FooBar", new String(content.readAllBytes(), UTF_8), "Binary content did not match");
         }

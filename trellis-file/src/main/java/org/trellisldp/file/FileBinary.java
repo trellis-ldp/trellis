@@ -49,9 +49,18 @@ public class FileBinary implements Binary {
     }
 
     @Override
-    public InputStream getContent(final int from, final int to) {
+    public InputStream getContent(final long from, final long to) {
         try {
             return FileUtils.getBoundedStream(Files.newInputStream(file.toPath()), from, to);
+        } catch (final IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
+    }
+
+    @Override
+    public long size() {
+        try {
+            return Files.size(file.toPath());
         } catch (final IOException ex) {
             throw new UncheckedIOException(ex);
         }

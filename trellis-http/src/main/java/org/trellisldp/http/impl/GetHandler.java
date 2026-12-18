@@ -29,7 +29,10 @@ import static jakarta.ws.rs.core.MediaType.APPLICATION_OCTET_STREAM;
 import static jakarta.ws.rs.core.MediaType.WILDCARD;
 import static jakarta.ws.rs.core.Response.Status.GONE;
 import static jakarta.ws.rs.core.Response.Status.NO_CONTENT;
+import static jakarta.ws.rs.core.Response.Status.PARTIAL_CONTENT;
+import static jakarta.ws.rs.core.Response.Status.REQUESTED_RANGE_NOT_SATISFIABLE;
 import static jakarta.ws.rs.core.Response.ok;
+import static jakarta.ws.rs.core.Response.status;
 import static java.lang.String.join;
 import static java.util.Date.from;
 import static java.util.stream.Collectors.joining;
@@ -43,15 +46,17 @@ import static org.trellisldp.common.HttpConstants.ACCEPT_DATETIME;
 import static org.trellisldp.common.HttpConstants.ACCEPT_PATCH;
 import static org.trellisldp.common.HttpConstants.ACCEPT_POST;
 import static org.trellisldp.common.HttpConstants.ACCEPT_RANGES;
+import static org.trellisldp.common.HttpConstants.CONTENT_RANGE;
 import static org.trellisldp.common.HttpConstants.DESCRIPTION;
+import static org.trellisldp.common.HttpConstants.IF_RANGE;
 import static org.trellisldp.common.HttpConstants.MEMENTO_DATETIME;
 import static org.trellisldp.common.HttpConstants.ORIGIN;
 import static org.trellisldp.common.HttpConstants.PREFER;
 import static org.trellisldp.common.HttpConstants.PREFERENCE_APPLIED;
-import static org.trellisldp.common.HttpConstants.RANGE;
 import static org.trellisldp.common.Prefer.PREFER_MINIMAL;
 import static org.trellisldp.common.Prefer.PREFER_REPRESENTATION;
 import static org.trellisldp.common.Prefer.PREFER_RETURN;
+import static org.trellisldp.http.impl.HttpUtils.checkIfRange;
 import static org.trellisldp.http.impl.HttpUtils.getDefaultProfile;
 import static org.trellisldp.http.impl.HttpUtils.getProfile;
 import static org.trellisldp.http.impl.HttpUtils.getSyntax;
@@ -91,6 +96,7 @@ import org.trellisldp.api.Binary;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.Resource;
 import org.trellisldp.common.Prefer;
+import org.trellisldp.common.Range;
 import org.trellisldp.common.ServiceBundler;
 import org.trellisldp.common.TrellisRequest;
 import org.trellisldp.common.Version;
@@ -361,8 +367,9 @@ public class GetHandler extends BaseLdpHandler {
 
     private ResponseBuilder getLdpNr(final ResponseBuilder builder) {
 
+        final Instant modified = getResource().getModified();
         final EntityTag etag = generateEtag(getResource().getRevision());
-        checkCache(getResource().getModified(), etag);
+        checkCache(modified, etag);
 
         final IRI dsid = getResource().getBinaryMetadata().map(BinaryMetadata::getIdentifier).orElse(null);
 
@@ -370,7 +377,7 @@ public class GetHandler extends BaseLdpHandler {
         builder.header(ACCEPT_RANGES, "bytes").tag(etag);
         addAllowHeaders(builder);
 
-        // Short circuit HEAD requests
+        // Short circuit HEAD requests: the Range header applies only to GET (RFC 9110, Section 14.2)
         if (HEAD.equals(getRequest().getMethod())) {
             return builder;
         }
@@ -378,7 +385,8 @@ public class GetHandler extends BaseLdpHandler {
         // Open the binary content now, so that any storage error is reported with a proper error response.
         // The content itself is streamed when the response body is written: binary storage does not
         // take part in a transaction, and binaries may be too large to hold in memory.
-        final InputStream in = getBinaryStream(dsid, getRequest());
+        final Binary binary = getServices().getBinaryService().get(dsid);
+        final InputStream in = getBinaryStream(binary, builder, etag, modified);
         return builder.entity((StreamingOutput) out -> copy(in, out));
     }
 
@@ -391,12 +399,28 @@ public class GetHandler extends BaseLdpHandler {
         }
     }
 
-    private InputStream getBinaryStream(final IRI dsid, final TrellisRequest req) {
-        final Binary binary = getServices().getBinaryService().get(dsid);
-        if (req.getRange() == null) {
-            return binary.getContent();
+    /**
+     * Open the binary content, applying any Range header as defined by RFC 9110, Section 14.
+     *
+     * <p>
+     * A satisfiable range yields a 206 (Partial Content) response with a Content-Range header; an unsatisfiable
+     * one, a 416 (Range Not Satisfiable) response. The full content is sent if there is no single byte range,
+     * if an If-Range validator does not match or if the content is empty.
+     */
+    private InputStream getBinaryStream(final Binary binary, final ResponseBuilder builder, final EntityTag etag,
+            final Instant modified) {
+        final Range range = getRequest().getRange();
+        if (range != null && checkIfRange(getRequest().getHeaders().getFirst(IF_RANGE), etag, modified)) {
+            final long size = binary.size();
+            if (size > 0) {
+                final Range segment = range.resolve(size).orElseThrow(() -> new ClientErrorException(
+                            status(REQUESTED_RANGE_NOT_SATISFIABLE).header(CONTENT_RANGE, "bytes */" + size).build()));
+                builder.status(PARTIAL_CONTENT)
+                    .header(CONTENT_RANGE, "bytes " + segment.first() + "-" + segment.last() + "/" + size);
+                return binary.getContent(segment.first(), segment.last());
+            }
         }
-        return binary.getContent(req.getRange().from(), req.getRange().to());
+        return binary.getContent();
     }
 
     private String buildVaryHeader(final boolean isLdpRs) {
@@ -406,9 +430,7 @@ public class GetHandler extends BaseLdpHandler {
         if (!isMemento) {
             variants.add(ACCEPT_DATETIME);
         }
-        if (!isLdpRs) {
-            variants.add(RANGE);
-        } else if (getRequest().getExt() == null || DESCRIPTION.equals(getRequest().getExt())) {
+        if (isLdpRs && (getRequest().getExt() == null || DESCRIPTION.equals(getRequest().getExt()))) {
             variants.add(PREFER);
         }
 

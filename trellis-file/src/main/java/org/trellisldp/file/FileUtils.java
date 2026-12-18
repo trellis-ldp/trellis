@@ -210,15 +210,15 @@ public final class FileUtils {
      * Get a bounded inputstream.
      * @param stream the input stream
      * @param from the byte from which to start
-     * @param to the byte to which to read
+     * @param to the last byte to read, inclusive
      * @throws IOException if an error occurs when skipping forward
      * @return the bounded inputstream
      */
-    public static InputStream getBoundedStream(final InputStream stream, final int from, final int to)
+    public static InputStream getBoundedStream(final InputStream stream, final long from, final long to)
             throws IOException {
         final long skipped = stream.skip(from);
         LOGGER.debug("Skipped {} bytes", skipped);
-        return new BoundedInputStream(stream, (long) to - from);
+        return new BoundedInputStream(stream, to - from + 1);
     }
 
     /**
