@@ -35,9 +35,7 @@ import static java.time.Instant.now;
 import static java.time.ZoneOffset.UTC;
 import static java.time.ZonedDateTime.ofInstant;
 import static java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME;
-import static java.util.Arrays.asList;
 import static java.util.Arrays.stream;
-import static java.util.Collections.singletonList;
 import static java.util.Date.from;
 import static java.util.Optional.of;
 import static java.util.function.Predicate.isEqual;
@@ -122,7 +120,7 @@ class GetHandlerTest extends BaseTestHandler {
             assertNull(res.getHeaderString(ACCEPT_RANGES), ERR_ACCEPT_RANGES);
             assertNull(res.getHeaderString(ACCEPT_POST), ERR_ACCEPT_POST);
             assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.RDFSource));
-            assertAll(CHECK_ALLOW, checkAllowHeader(res, asList(GET, HEAD, OPTIONS, PUT, DELETE, PATCH)));
+            assertAll(CHECK_ALLOW, checkAllowHeader(res, List.of(GET, HEAD, OPTIONS, PUT, DELETE, PATCH)));
 
             final EntityTag etag = res.getEntityTag();
             assertTrue(etag.isWeak(), "ETag isn't weak for an RDF document!");
@@ -137,7 +135,7 @@ class GetHandlerTest extends BaseTestHandler {
 
     @Test
     void testGetPreferLdprs() {
-        when(mockIoService.supportedUpdateSyntaxes()).thenReturn(singletonList(LD_PATCH));
+        when(mockIoService.supportedUpdateSyntaxes()).thenReturn(List.of(LD_PATCH));
         when(mockTrellisRequest.getPrefer())
             .thenReturn(Prefer.valueOf("return=representation; include=\"http://www.w3.org/ns/ldp#PreferContainment"));
 
@@ -175,7 +173,7 @@ class GetHandlerTest extends BaseTestHandler {
             assertNull(res.getHeaderString(PREFERENCE_APPLIED), ERR_PREFERENCE_APPLIED);
             assertNull(res.getHeaderString(ACCEPT_RANGES), ERR_ACCEPT_RANGES);
             assertAll("Check LDP type headers", checkLdpType(res, LDP.RDFSource));
-            assertAll(CHECK_ALLOW, checkAllowHeader(res, asList(GET, HEAD, OPTIONS)));
+            assertAll(CHECK_ALLOW, checkAllowHeader(res, List.of(GET, HEAD, OPTIONS)));
 
             final EntityTag etag = res.getEntityTag();
             assertTrue(etag.isWeak(), "ETag header is not weak for an RDF resource!");
@@ -190,9 +188,9 @@ class GetHandlerTest extends BaseTestHandler {
 
     @Test
     void testNotAcceptableLdprs() {
-        when(mockTrellisRequest.getAcceptableMediaTypes()).thenReturn(singletonList(APPLICATION_JSON_TYPE));
+        when(mockTrellisRequest.getAcceptableMediaTypes()).thenReturn(List.of(APPLICATION_JSON_TYPE));
 
-        final GetConfiguration config = new GetConfiguration(false, true, true, null, baseUrl);
+        final GetConfiguration config = new GetConfiguration(false, true, true, null, BASE_URL);
         final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
 
         try (final Response res = assertThrows(NotAcceptableException.class, () -> handler.initialize(mockResource),
@@ -203,10 +201,10 @@ class GetHandlerTest extends BaseTestHandler {
 
     @Test
     void testMinimalLdprs() {
-        when(mockTrellisRequest.getAcceptableMediaTypes()).thenReturn(singletonList(APPLICATION_LD_JSON_TYPE));
+        when(mockTrellisRequest.getAcceptableMediaTypes()).thenReturn(List.of(APPLICATION_LD_JSON_TYPE));
         when(mockTrellisRequest.getPrefer()).thenReturn(Prefer.valueOf("return=minimal"));
 
-        final GetConfiguration config = new GetConfiguration(false, true, true, null, baseUrl);
+        final GetConfiguration config = new GetConfiguration(false, true, true, null, BASE_URL);
         final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
         try (final Response res = handler.getRepresentation(handler.standardHeaders(handler.initialize(mockResource)))
                 .build()) {
@@ -220,7 +218,7 @@ class GetHandlerTest extends BaseTestHandler {
             assertNull(res.getHeaderString(ACCEPT_POST), ERR_ACCEPT_POST);
             assertNull(res.getHeaderString(ACCEPT_RANGES), ERR_ACCEPT_RANGES);
             assertAll("Check LDP type headers", checkLdpType(res, LDP.RDFSource));
-            assertAll(CHECK_ALLOW, checkAllowHeader(res, asList(GET, HEAD, OPTIONS, PUT, DELETE, PATCH)));
+            assertAll(CHECK_ALLOW, checkAllowHeader(res, List.of(GET, HEAD, OPTIONS, PUT, DELETE, PATCH)));
 
             final EntityTag etag = res.getEntityTag();
             assertTrue(etag.isWeak(), "ETag header isn't weak for LDP-RS!");
@@ -237,7 +235,7 @@ class GetHandlerTest extends BaseTestHandler {
     void testGetLdpc() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
         when(mockIoService.supportedWriteSyntaxes()).thenReturn(Stream.of(TURTLE, NTRIPLES, JSONLD).toList());
-        when(mockTrellisRequest.getAcceptableMediaTypes()).thenReturn(singletonList(
+        when(mockTrellisRequest.getAcceptableMediaTypes()).thenReturn(List.of(
                     MediaType.valueOf(APPLICATION_LD_JSON + "; profile=\"" + compacted.getIRIString() + "\"")));
 
         final GetConfiguration config = new GetConfiguration(false, true, true, null, null);
@@ -259,7 +257,7 @@ class GetHandlerTest extends BaseTestHandler {
             assertNull(res.getHeaderString(PREFERENCE_APPLIED), ERR_PREFERENCE_APPLIED);
             assertNull(res.getHeaderString(ACCEPT_RANGES), ERR_ACCEPT_RANGES);
             assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.Container));
-            assertAll(CHECK_ALLOW, checkAllowHeader(res, asList(GET, HEAD, OPTIONS, PUT, DELETE, PATCH, POST)));
+            assertAll(CHECK_ALLOW, checkAllowHeader(res, List.of(GET, HEAD, OPTIONS, PUT, DELETE, PATCH, POST)));
 
             final String acceptPost = res.getHeaderString(ACCEPT_POST);
             assertNotNull(acceptPost, "Missing Accept-Post header!");
@@ -283,7 +281,7 @@ class GetHandlerTest extends BaseTestHandler {
     void testGetHTML() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
         when(mockTrellisRequest.getAcceptableMediaTypes())
-            .thenReturn(singletonList(MediaType.valueOf(RDFA.mediaType())));
+            .thenReturn(List.of(MediaType.valueOf(RDFA.mediaType())));
 
         final GetConfiguration config = new GetConfiguration(false, true, true, null, null);
         final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
@@ -332,9 +330,9 @@ class GetHandlerTest extends BaseTestHandler {
     void testGetBinary() {
         when(mockResource.getBinaryMetadata()).thenReturn(of(testBinary));
         when(mockResource.getInteractionModel()).thenReturn(LDP.NonRDFSource);
-        when(mockTrellisRequest.getAcceptableMediaTypes()).thenReturn(singletonList(WILDCARD_TYPE));
+        when(mockTrellisRequest.getAcceptableMediaTypes()).thenReturn(List.of(WILDCARD_TYPE));
 
-        final GetConfiguration config = new GetConfiguration(false, true, true, null, baseUrl);
+        final GetConfiguration config = new GetConfiguration(false, true, true, null, BASE_URL);
         final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
         try (final Response res = handler.getRepresentation(handler.standardHeaders(handler.initialize(mockResource)))
                 .build()) {
@@ -357,13 +355,13 @@ class GetHandlerTest extends BaseTestHandler {
                     rdf.createQuad(Trellis.PreferAccessControl, identifier, ACL.mode, ACL.Read)));
         when(mockTrellisRequest.getExt()).thenReturn("acl");
 
-        final GetConfiguration config = new GetConfiguration(false, true, true, null, baseUrl);
+        final GetConfiguration config = new GetConfiguration(false, true, true, null, BASE_URL);
         final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
         try (final Response res = handler.getRepresentation(handler.standardHeaders(handler.initialize(mockResource)))
                 .build()) {
             assertEquals(OK, res.getStatusInfo(), ERR_RESPONSE_CODE);
             assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.RDFSource));
-            assertAll(CHECK_ALLOW, checkAllowHeader(res, asList(GET, HEAD, OPTIONS, PATCH)));
+            assertAll(CHECK_ALLOW, checkAllowHeader(res, List.of(GET, HEAD, OPTIONS, PATCH)));
         }
     }
 
@@ -374,7 +372,7 @@ class GetHandlerTest extends BaseTestHandler {
         final SortedSet<Instant> mementos = new TreeSet<>();
         mementos.add(time1);
         mementos.add(time2);
-        final GetConfiguration config = new GetConfiguration(false, true, false, null, baseUrl);
+        final GetConfiguration config = new GetConfiguration(false, true, false, null, BASE_URL);
         final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
         try (final Response res = handler.addMementoHeaders(handler.standardHeaders(handler.initialize(mockResource)),
                 mementos).build()) {
@@ -396,7 +394,7 @@ class GetHandlerTest extends BaseTestHandler {
         mementos.add(time3);
         mementos.add(time4);
         mementos.add(time5);
-        final GetConfiguration config = new GetConfiguration(false, true, false, null, baseUrl);
+        final GetConfiguration config = new GetConfiguration(false, true, false, null, BASE_URL);
         final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
         try (final Response res = handler.addMementoHeaders(handler.standardHeaders(handler.initialize(mockResource)),
                 mementos).build()) {

@@ -19,7 +19,6 @@ import static jakarta.ws.rs.HttpMethod.DELETE;
 import static jakarta.ws.rs.core.Response.Status.FORBIDDEN;
 import static jakarta.ws.rs.core.Response.Status.OK;
 import static java.net.URI.create;
-import static java.util.Arrays.asList;
 import static java.util.Collections.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -67,7 +66,7 @@ import org.trellisldp.vocabulary.Trellis;
 class WebAcFilterTest {
 
     private static final Set<IRI> allModes = new HashSet<>();
-    private static final String webid = "https://example.com/user#me";
+    private static final String WEBID = "https://example.com/user#me";
     private static final RDF rdf = RDFFactory.getInstance();
 
     static {
@@ -130,7 +129,7 @@ class WebAcFilterTest {
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
         when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
         when(mockUriInfo.getPath()).thenReturn("");
-        when(mockQueryParams.getOrDefault("ext", emptyList())).thenReturn(emptyList());
+        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
 
         final WebAcFilter filter = new WebAcFilter();
@@ -148,10 +147,10 @@ class WebAcFilterTest {
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
         when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
         when(mockUriInfo.getPath()).thenReturn("");
-        when(mockQueryParams.getOrDefault("ext", emptyList())).thenReturn(emptyList());
+        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
         when(mockSecurityContext.getUserPrincipal()).thenReturn(mockPrincipal);
         when(mockSecurityContext.isUserInRole(anyString())).thenReturn(false);
-        when(mockPrincipal.getName()).thenReturn(webid);
+        when(mockPrincipal.getName()).thenReturn(WEBID);
         when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
             .thenReturn(new AuthorizedModes(effectiveAcl, modes));
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
@@ -185,10 +184,10 @@ class WebAcFilterTest {
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
         when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
         when(mockUriInfo.getPath()).thenReturn("container/");
-        when(mockQueryParams.getOrDefault("ext", emptyList())).thenReturn(emptyList());
+        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
         when(mockSecurityContext.getUserPrincipal()).thenReturn(mockPrincipal);
         when(mockSecurityContext.isUserInRole(anyString())).thenReturn(false);
-        when(mockPrincipal.getName()).thenReturn(webid);
+        when(mockPrincipal.getName()).thenReturn(WEBID);
         when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
             .thenReturn(new AuthorizedModes(effectiveAcl, modes));
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
@@ -217,10 +216,10 @@ class WebAcFilterTest {
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
         when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
         when(mockUriInfo.getPath()).thenReturn("");
-        when(mockQueryParams.getOrDefault("ext", emptyList())).thenReturn(emptyList());
+        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
         when(mockSecurityContext.getUserPrincipal()).thenReturn(mockPrincipal);
         when(mockSecurityContext.isUserInRole(anyString())).thenReturn(false);
-        when(mockPrincipal.getName()).thenReturn(webid);
+        when(mockPrincipal.getName()).thenReturn(WEBID);
         when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
             .thenReturn(new AuthorizedModes(effectiveAcl, modes));
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
@@ -247,11 +246,11 @@ class WebAcFilterTest {
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
         when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
-        when(mockQueryParams.getOrDefault("ext", emptyList())).thenReturn(emptyList());
+        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
         when(mockUriInfo.getPath()).thenReturn("");
         when(mockSecurityContext.getUserPrincipal()).thenReturn(mockPrincipal);
         when(mockSecurityContext.isUserInRole(anyString())).thenReturn(false);
-        when(mockPrincipal.getName()).thenReturn(webid);
+        when(mockPrincipal.getName()).thenReturn(WEBID);
 
         when(mockContext.getMethod()).thenReturn("PUT");
         when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
@@ -280,7 +279,7 @@ class WebAcFilterTest {
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
         when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
-        when(mockQueryParams.getOrDefault("ext", emptyList())).thenReturn(emptyList());
+        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
         when(mockUriInfo.getPath()).thenReturn("");
 
         when(mockContext.getMethod()).thenReturn("PUT");
@@ -311,7 +310,7 @@ class WebAcFilterTest {
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
         when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
         when(mockUriInfo.getPath()).thenReturn("");
-        when(mockQueryParams.getOrDefault("ext", emptyList())).thenReturn(emptyList());
+        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
         when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
             .thenReturn(new AuthorizedModes(effectiveAcl, modes));
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
@@ -333,11 +332,11 @@ class WebAcFilterTest {
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
         when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
-        when(mockQueryParams.getOrDefault("ext", emptyList())).thenReturn(emptyList());
+        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
         when(mockUriInfo.getPath()).thenReturn("");
         when(mockSecurityContext.getUserPrincipal()).thenReturn(mockPrincipal);
         when(mockSecurityContext.isUserInRole(anyString())).thenReturn(false);
-        when(mockPrincipal.getName()).thenReturn(webid);
+        when(mockPrincipal.getName()).thenReturn(WEBID);
 
         when(mockContext.getMethod()).thenReturn("WRITE");
         when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
@@ -366,11 +365,11 @@ class WebAcFilterTest {
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
         when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
-        when(mockQueryParams.getOrDefault("ext", emptyList())).thenReturn(emptyList());
+        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
         when(mockUriInfo.getPath()).thenReturn("");
         when(mockSecurityContext.getUserPrincipal()).thenReturn(mockPrincipal);
         when(mockSecurityContext.isUserInRole(anyString())).thenReturn(false);
-        when(mockPrincipal.getName()).thenReturn(webid);
+        when(mockPrincipal.getName()).thenReturn(WEBID);
 
         when(mockContext.getMethod()).thenReturn("POST");
         when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
@@ -405,11 +404,11 @@ class WebAcFilterTest {
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
         when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
-        when(mockQueryParams.getOrDefault("ext", emptyList())).thenReturn(emptyList());
+        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
         when(mockUriInfo.getPath()).thenReturn("");
         when(mockSecurityContext.getUserPrincipal()).thenReturn(mockPrincipal);
         when(mockSecurityContext.isUserInRole(anyString())).thenReturn(false);
-        when(mockPrincipal.getName()).thenReturn(webid);
+        when(mockPrincipal.getName()).thenReturn(WEBID);
 
         when(mockContext.getMethod()).thenReturn("APPEND");
         when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
@@ -444,11 +443,11 @@ class WebAcFilterTest {
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
         when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
-        when(mockQueryParams.getOrDefault("ext", emptyList())).thenReturn(emptyList());
+        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
         when(mockUriInfo.getPath()).thenReturn("");
         when(mockSecurityContext.getUserPrincipal()).thenReturn(mockPrincipal);
         when(mockSecurityContext.isUserInRole(anyString())).thenReturn(false);
-        when(mockPrincipal.getName()).thenReturn(webid);
+        when(mockPrincipal.getName()).thenReturn(WEBID);
 
         when(mockContext.getMethod()).thenReturn("GET");
         when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
@@ -483,11 +482,11 @@ class WebAcFilterTest {
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
         when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
-        when(mockQueryParams.getOrDefault("ext", emptyList())).thenReturn(emptyList());
+        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
         when(mockUriInfo.getPath()).thenReturn("");
         when(mockSecurityContext.getUserPrincipal()).thenReturn(mockPrincipal);
         when(mockSecurityContext.isUserInRole(anyString())).thenReturn(false);
-        when(mockPrincipal.getName()).thenReturn(webid);
+        when(mockPrincipal.getName()).thenReturn(WEBID);
 
         when(mockContext.getMethod()).thenReturn("GET");
         when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
@@ -500,7 +499,7 @@ class WebAcFilterTest {
         modes.add(ACL.Read);
         assertDoesNotThrow(() -> filter.filter(mockContext), "Unexpected exception after adding Read ability!");
 
-        when(mockQueryParams.getOrDefault("ext", emptyList())).thenReturn(singletonList("acl"));
+        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of("acl"));
 
         assertThrows(NotAuthorizedException.class, () -> filter.filter(mockContext),
                 "No expception thrown when not authorized!");
@@ -521,11 +520,11 @@ class WebAcFilterTest {
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
         when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
-        when(mockQueryParams.getOrDefault("ext", emptyList())).thenReturn(emptyList());
+        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
         when(mockUriInfo.getPath()).thenReturn("");
         when(mockSecurityContext.getUserPrincipal()).thenReturn(mockPrincipal);
         when(mockSecurityContext.isUserInRole(anyString())).thenReturn(false);
-        when(mockPrincipal.getName()).thenReturn(webid);
+        when(mockPrincipal.getName()).thenReturn(WEBID);
 
         when(mockContext.getMethod()).thenReturn("GET");
         when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
@@ -538,7 +537,7 @@ class WebAcFilterTest {
         modes.add(ACL.Read);
         assertDoesNotThrow(() -> filter.filter(mockContext), "Unexpected exception after adding Read ability!");
 
-        when(mockQueryParams.getOrDefault("ext", emptyList())).thenReturn(emptyList());
+        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
         when(mockContext.getHeaderString(PREFER))
             .thenReturn("return=representation; include=\"" + Trellis.PreferAudit.getIRIString() + "\"");
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
@@ -559,7 +558,7 @@ class WebAcFilterTest {
     void testFilterChallenges() {
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
         when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
-        when(mockQueryParams.getOrDefault("ext", emptyList())).thenReturn(emptyList());
+        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
         when(mockUriInfo.getPath()).thenReturn("");
 
         when(mockContext.getMethod()).thenReturn("POST");
@@ -570,7 +569,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
-        filter.challenges = asList("Foo realm=\"my-realm\" scope=\"my-scope\"",
+        filter.challenges = List.of("Foo realm=\"my-realm\" scope=\"my-scope\"",
                     "Bar realm=\"my-realm\" scope=\"my-scope\"");
         filter.baseUrl = "http://example.com/";
 
@@ -637,7 +636,7 @@ class WebAcFilterTest {
         stringHeaders.putSingle("Link", "<http://www.w3.org/ns/ldp#BasicContainer>; rel=\"type\"");
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
         when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
-        when(mockQueryParams.getOrDefault("ext", emptyList())).thenReturn(emptyList());
+        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
         when(mockUriInfo.getPath()).thenReturn("");
 
         when(mockResponseContext.getStatusInfo()).thenReturn(OK);
@@ -669,7 +668,7 @@ class WebAcFilterTest {
         stringHeaders.putSingle("Link", "<http://www.w3.org/ns/ldp#BasicContainer>; rel=\"blah\"");
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
         when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
-        when(mockQueryParams.getOrDefault("ext", emptyList())).thenReturn(emptyList());
+        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
         when(mockUriInfo.getPath()).thenReturn("");
         when(mockResponseContext.getStatusInfo()).thenReturn(OK);
         when(mockResponseContext.getHeaders()).thenReturn(headers);
@@ -701,7 +700,7 @@ class WebAcFilterTest {
         stringHeaders.putSingle("Link", "<http://www.w3.org/ns/ldp#RDFSource>; rel=\"type\"");
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
         when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
-        when(mockQueryParams.getOrDefault("ext", emptyList())).thenReturn(emptyList());
+        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
         when(mockUriInfo.getPath()).thenReturn("");
 
         when(mockResponseContext.getStatusInfo()).thenReturn(OK);
@@ -737,7 +736,7 @@ class WebAcFilterTest {
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
         when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
         when(mockUriInfo.getPath()).thenReturn("/container/");
-        when(mockQueryParams.getOrDefault("ext", emptyList())).thenReturn(emptyList());
+        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
         when(mockResponseContext.getStatusInfo()).thenReturn(OK);
         when(mockResponseContext.getHeaders()).thenReturn(headers);
         when(mockContext.getProperty(WebAcFilter.SESSION_WEBAC_MODES))
@@ -782,7 +781,7 @@ class WebAcFilterTest {
         final MultivaluedMap<String, String> stringHeaders = new MultivaluedHashMap<>();
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
         when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
-        when(mockQueryParams.getOrDefault("ext", emptyList())).thenReturn(emptyList());
+        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
         when(mockUriInfo.getPath()).thenReturn("");
 
         when(mockResponseContext.getStatusInfo()).thenReturn(OK);
@@ -866,7 +865,7 @@ class WebAcFilterTest {
     void testSessionBuilder() {
         when(mockSecurityContext.getUserPrincipal()).thenReturn(mockPrincipal);
         when(mockSecurityContext.isUserInRole(anyString())).thenReturn(false);
-        when(mockPrincipal.getName()).thenReturn(webid);
+        when(mockPrincipal.getName()).thenReturn(WEBID);
 
         when(mockContext.getSecurityContext()).thenReturn(mockSecurityContext);
         final String baseUrl = "https://example.com/";
@@ -878,7 +877,7 @@ class WebAcFilterTest {
     void testSessionBuilderNoSlash() {
         when(mockSecurityContext.getUserPrincipal()).thenReturn(mockPrincipal);
         when(mockSecurityContext.isUserInRole(anyString())).thenReturn(false);
-        when(mockPrincipal.getName()).thenReturn(webid);
+        when(mockPrincipal.getName()).thenReturn(WEBID);
 
         when(mockContext.getSecurityContext()).thenReturn(mockSecurityContext);
         final String baseUrl = "https://example.com";
@@ -893,10 +892,10 @@ class WebAcFilterTest {
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
         when(mockSecurityContext.getUserPrincipal()).thenReturn(mockPrincipal);
         when(mockSecurityContext.isUserInRole(anyString())).thenReturn(false);
-        when(mockPrincipal.getName()).thenReturn(webid);
+        when(mockPrincipal.getName()).thenReturn(WEBID);
         when(mockContext.getSecurityContext()).thenReturn(mockSecurityContext);
         final Session session = WebAcFilter.buildSession(mockContext, null);
-        assertEquals(webid, session.getAgent().getIRIString());
+        assertEquals(WEBID, session.getAgent().getIRIString());
     }
 
     @Test

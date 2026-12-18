@@ -18,8 +18,6 @@ package org.trellisldp.http.impl;
 import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON_TYPE;
 import static jakarta.ws.rs.core.MediaType.TEXT_XML_TYPE;
 import static java.time.Instant.ofEpochSecond;
-import static java.util.Arrays.asList;
-import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonMap;
 import static org.apache.commons.rdf.api.RDFSyntax.JSONLD;
 import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
@@ -85,7 +83,7 @@ class HttpUtilsTest {
 
     @Test
     void testGetSyntax() {
-        final List<MediaType> types = asList(APPLICATION_JSON_TYPE, TEXT_XML_TYPE,
+        final List<MediaType> types = List.of(APPLICATION_JSON_TYPE, TEXT_XML_TYPE,
                 new MediaType("text", "turtle"));
 
         assertEquals(TURTLE, HttpUtils.getSyntax(ioService, types, null), "Cannot determine Turtle syntax!");
@@ -93,19 +91,19 @@ class HttpUtilsTest {
 
     @Test
     void testGetSyntaxEmpty() {
-        assertNull(HttpUtils.getSyntax(ioService, emptyList(), "some/type"), "Syntax not rejected!");
-        assertEquals(TURTLE, HttpUtils.getSyntax(ioService, emptyList(), null), "Turtle not default syntax!");
+        assertNull(HttpUtils.getSyntax(ioService, List.of(), "some/type"), "Syntax not rejected!");
+        assertEquals(TURTLE, HttpUtils.getSyntax(ioService, List.of(), null), "Turtle not default syntax!");
     }
 
     @Test
     void testGetBinarySynax() {
-        assertNull(HttpUtils.getSyntax(ioService, asList(MediaType.TEXT_HTML_TYPE, MediaType.WILDCARD_TYPE),
+        assertNull(HttpUtils.getSyntax(ioService, List.of(MediaType.TEXT_HTML_TYPE, MediaType.WILDCARD_TYPE),
                     "image/png"), "Incorrect binary syntax");
     }
 
     @Test
     void testGetSyntaxFallback() {
-        final List<MediaType> types = asList(APPLICATION_JSON_TYPE, TEXT_XML_TYPE,
+        final List<MediaType> types = List.of(APPLICATION_JSON_TYPE, TEXT_XML_TYPE,
                 new MediaType("text", "turtle"));
 
         assertNull(HttpUtils.getSyntax(ioService, types, "application/json"),
@@ -130,7 +128,7 @@ class HttpUtilsTest {
 
     @Test
     void testGetSyntaxError() {
-        final List<MediaType> types = asList(APPLICATION_JSON_TYPE, TEXT_XML_TYPE);
+        final List<MediaType> types = List.of(APPLICATION_JSON_TYPE, TEXT_XML_TYPE);
 
         assertThrows(NotAcceptableException.class, () -> HttpUtils.getSyntax(ioService, types, null),
                 "Not-Acceptable Exception should be thrown when nothing matches");
@@ -254,21 +252,21 @@ class HttpUtilsTest {
 
     @Test
     void testProfile() {
-        final List<MediaType> types = asList(APPLICATION_JSON_TYPE, TEXT_XML_TYPE,
+        final List<MediaType> types = List.of(APPLICATION_JSON_TYPE, TEXT_XML_TYPE,
                 new MediaType("application", "ld+json", singletonMap("profile", compacted.getIRIString())));
         assertEquals(compacted, HttpUtils.getProfile(types, JSONLD), "Incorrect json-ld profile!");
     }
 
     @Test
     void testMultipleProfiles() {
-        final List<MediaType> types = asList(APPLICATION_JSON_TYPE, TEXT_XML_TYPE,
+        final List<MediaType> types = List.of(APPLICATION_JSON_TYPE, TEXT_XML_TYPE,
                 new MediaType("application", "ld+json", singletonMap("profile", "first second")));
         assertEquals(rdf.createIRI("first"), HttpUtils.getProfile(types, JSONLD), "Incorrect json-ld profile!");
     }
 
     @Test
     void testNoProfile() {
-        final List<MediaType> types = asList(APPLICATION_JSON_TYPE, TEXT_XML_TYPE,
+        final List<MediaType> types = List.of(APPLICATION_JSON_TYPE, TEXT_XML_TYPE,
                 new MediaType("application", "ld+json"));
         assertNull(HttpUtils.getProfile(types, JSONLD), "Unexpected json-ld profile!");
     }

@@ -23,7 +23,6 @@ import static jakarta.ws.rs.HttpMethod.PATCH;
 import static jakarta.ws.rs.HttpMethod.POST;
 import static jakarta.ws.rs.HttpMethod.PUT;
 import static jakarta.ws.rs.core.Response.Status.NO_CONTENT;
-import static java.util.Arrays.asList;
 import static org.apache.commons.rdf.api.RDFSyntax.JSONLD;
 import static org.apache.commons.rdf.api.RDFSyntax.NTRIPLES;
 import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
@@ -37,6 +36,8 @@ import static org.trellisldp.common.RdfMediaType.TEXT_TURTLE;
 
 import jakarta.ws.rs.core.Response;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 /**
@@ -49,7 +50,7 @@ class OptionsHandlerTest extends BaseTestHandler {
 
     @Test
     void testOptionsLdpr() {
-        when(mockIoService.supportedWriteSyntaxes()).thenReturn(asList(TURTLE, JSONLD, NTRIPLES));
+        when(mockIoService.supportedWriteSyntaxes()).thenReturn(List.of(TURTLE, JSONLD, NTRIPLES));
 
         final OptionsHandler optionsHandler = new OptionsHandler(mockTrellisRequest, mockBundler, extensions);
         try (final Response res = optionsHandler.ldpOptions().build()) {
@@ -61,7 +62,7 @@ class OptionsHandlerTest extends BaseTestHandler {
             assertTrue(acceptPost.contains(APPLICATION_LD_JSON), "JSON-LD missing from acceptable POST formats!");
             assertTrue(acceptPost.contains(APPLICATION_N_TRIPLES), "N-Triples missing from acceptable POST formats!");
             assertTrue(acceptPost.contains(TEXT_TURTLE.split(";")[0]), "Turtle missing from acceptable POST formats!");
-            assertAll(CHECK_ALLOW, checkAllowHeader(res, asList(GET, HEAD, OPTIONS, PUT, DELETE, PATCH, POST)));
+            assertAll(CHECK_ALLOW, checkAllowHeader(res, List.of(GET, HEAD, OPTIONS, PUT, DELETE, PATCH, POST)));
         }
     }
 
@@ -73,7 +74,7 @@ class OptionsHandlerTest extends BaseTestHandler {
         try (final Response res = optionsHandler.ldpOptions().build()) {
             assertEquals(NO_CONTENT, res.getStatusInfo(), ERR_RESPONSE_CODE);
             assertEquals(APPLICATION_SPARQL_UPDATE, res.getHeaderString(ACCEPT_PATCH), ERR_ACCEPT_PATCH);
-            assertAll(CHECK_ALLOW, checkAllowHeader(res, asList(GET, HEAD, OPTIONS, POST, PUT, DELETE, PATCH)));
+            assertAll(CHECK_ALLOW, checkAllowHeader(res, List.of(GET, HEAD, OPTIONS, POST, PUT, DELETE, PATCH)));
         }
     }
 }

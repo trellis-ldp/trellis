@@ -15,9 +15,10 @@
  */
 package org.trellisldp.api;
 
-import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.trellisldp.vocabulary.Trellis.InvalidProperty;
+
+import java.util.List;
 
 import org.apache.commons.rdf.api.RDF;
 import org.apache.commons.rdf.api.Triple;
@@ -46,7 +47,7 @@ class ConstraintViolationTest {
 
     @Test
     void testMultipleConstraint() {
-        final ConstraintViolation violation = new ConstraintViolation(InvalidProperty, asList(triple, triple2));
+        final ConstraintViolation violation = new ConstraintViolation(InvalidProperty, List.of(triple, triple2));
 
         assertEquals(InvalidProperty, violation.constraint(), "Incorrect constraint IRI");
         assertTrue(violation.triples().contains(triple), "Problematic triple (1) not found");

@@ -40,7 +40,7 @@ public class InMemoryBinaryService implements BinaryService {
 
     private final long serviceNumber = serviceCounter.getAndIncrement();
 
-    private final String ID_PREFIX = getClass().getSimpleName() + "-" + serviceNumber + ":";
+    private final String idPrefix = getClass().getSimpleName() + "-" + serviceNumber + ":";
 
     private final AtomicLong idCounter = new AtomicLong();
 
@@ -68,7 +68,7 @@ public class InMemoryBinaryService implements BinaryService {
 
     @Override
     public String generateIdentifier(final IRI identifier) {
-        return ID_PREFIX + idCounter.getAndIncrement();
+        return idPrefix + idCounter.getAndIncrement();
     }
 
     private static final class InMemoryBinary implements Binary {

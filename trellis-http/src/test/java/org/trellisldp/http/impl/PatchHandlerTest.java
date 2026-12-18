@@ -25,7 +25,6 @@ import static jakarta.ws.rs.core.Response.Status.NOT_FOUND;
 import static jakarta.ws.rs.core.Response.Status.NO_CONTENT;
 import static jakarta.ws.rs.core.Response.Status.OK;
 import static java.util.Collections.emptySet;
-import static java.util.Collections.singletonList;
 import static java.util.stream.Stream.of;
 import static org.apache.commons.rdf.api.RDFSyntax.RDFA;
 import static org.junit.jupiter.api.Assertions.*;
@@ -48,6 +47,7 @@ import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.apache.commons.rdf.api.Dataset;
@@ -72,7 +72,7 @@ class PatchHandlerTest extends BaseTestHandler {
     private static final String ERR_CONTENT_TYPE = "Incorrect content-type header!";
     private static final String RETURN_REPRESENTATION = "return=representation";
 
-    private static final String insert = "INSERT { <> <http://purl.org/dc/terms/title> \"A title\" } WHERE {}";
+    private static final String INSERT = "INSERT { <> <http://purl.org/dc/terms/title> \"A title\" } WHERE {}";
 
     @Test
     void testPatchNoSparql() {
@@ -111,8 +111,8 @@ class PatchHandlerTest extends BaseTestHandler {
         when(mockTrellisRequest.getPath()).thenReturn(RESOURCE_NAME);
         when(mockBundler.getAuditService()).thenReturn(new DefaultAuditService() {});
 
-        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, insert, mockBundler, extensions, true,
-                null, baseUrl);
+        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, INSERT, mockBundler, extensions, true,
+                null, BASE_URL);
         try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent,
                 MISSING_RESOURCE)).build()) {
             assertEquals(CREATED, res.getStatusInfo(), ERR_RESPONSE_CODE);
@@ -125,8 +125,8 @@ class PatchHandlerTest extends BaseTestHandler {
         when(mockTrellisRequest.getPath()).thenReturn(RESOURCE_NAME);
         when(mockBundler.getAuditService()).thenReturn(new DefaultAuditService() {});
 
-        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, insert, mockBundler, extensions, true,
-                null, baseUrl);
+        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, INSERT, mockBundler, extensions, true,
+                null, BASE_URL);
         try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent,
                 DELETED_RESOURCE)).build()) {
             assertEquals(CREATED, res.getStatusInfo(), ERR_RESPONSE_CODE);
@@ -145,8 +145,8 @@ class PatchHandlerTest extends BaseTestHandler {
 
         final PatchHandler handler = new PatchHandler(mockTrellisRequest, "", mockBundler, extensions, false,
                 null, null);
-        assertThrows(TrellisRuntimeException.class, () -> handler.updateResource(handler.initialize(mockParent,
-                    mockResource)),
+        final Response.ResponseBuilder builder = handler.initialize(mockParent, mockResource);
+        assertThrows(TrellisRuntimeException.class, () -> handler.updateResource(builder),
                 "No exception thrown when there is an error in the audit backend!");
     }
 
@@ -155,8 +155,8 @@ class PatchHandlerTest extends BaseTestHandler {
         when(mockTrellisRequest.getContentType()).thenReturn(APPLICATION_SPARQL_UPDATE);
         when(mockTrellisRequest.getPath()).thenReturn(RESOURCE_NAME);
 
-        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, insert, mockBundler, extensions,
-                false, null, baseUrl);
+        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, INSERT, mockBundler, extensions,
+                false, null, BASE_URL);
         try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent,
                 mockResource)).build()) {
             assertEquals(NO_CONTENT, res.getStatusInfo(), ERR_RESPONSE_CODE);
@@ -172,12 +172,12 @@ class PatchHandlerTest extends BaseTestHandler {
         when(mockTrellisRequest.getPath()).thenReturn(RESOURCE_NAME);
         when(mockTrellisRequest.getBaseUrl()).thenReturn("http://localhost/");
 
-        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, insert, mockBundler, extensions,
+        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, INSERT, mockBundler, extensions,
                 false, null, null);
         try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent,
                 mockResource)).build()) {
             assertEquals(NO_CONTENT, res.getStatusInfo(), ERR_RESPONSE_CODE);
-            verify(mockIoService).update(any(Graph.class), eq(insert), eq(SPARQL_UPDATE),
+            verify(mockIoService).update(any(Graph.class), eq(INSERT), eq(SPARQL_UPDATE),
                     eq("http://localhost/resource"));
             verify(mockResourceService).replace(any(Metadata.class), any(Dataset.class));
         }
@@ -190,7 +190,7 @@ class PatchHandlerTest extends BaseTestHandler {
         when(mockTrellisRequest.getPath()).thenReturn(RESOURCE_NAME);
         when(mockTrellisRequest.getBaseUrl()).thenReturn("http://localhost/");
 
-        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, insert, mockBundler, extensions,
+        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, INSERT, mockBundler, extensions,
                 false, null, null);
         try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent,
                 mockResource)).build()) {
@@ -200,7 +200,7 @@ class PatchHandlerTest extends BaseTestHandler {
             verify(mockNotificationService).emit(notification.capture());
             assertEquals(Optional.of("http://localhost/resource?ext=acl"),
                     notification.getValue().getObject().map(IRI::getIRIString));
-            verify(mockIoService).update(any(Graph.class), eq(insert), eq(SPARQL_UPDATE),
+            verify(mockIoService).update(any(Graph.class), eq(INSERT), eq(SPARQL_UPDATE),
                     eq("http://localhost/resource?ext=acl"));
             verify(mockResourceService).replace(any(Metadata.class), any(Dataset.class));
         }
@@ -212,7 +212,7 @@ class PatchHandlerTest extends BaseTestHandler {
         when(mockTrellisRequest.getPath()).thenReturn("");
         when(mockTrellisRequest.getBaseUrl()).thenReturn("http://localhost/");
 
-        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, insert, mockBundler, extensions,
+        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, INSERT, mockBundler, extensions,
                 false, null, null);
         try (final Response res = patchHandler.updateResource(patchHandler.initialize(MISSING_RESOURCE,
                 mockParent)).build()) {
@@ -222,7 +222,7 @@ class PatchHandlerTest extends BaseTestHandler {
             verify(mockNotificationService).emit(notification.capture());
             assertEquals(Optional.of("http://localhost/"),
                     notification.getValue().getObject().map(IRI::getIRIString));
-            verify(mockIoService).update(any(Graph.class), eq(insert), eq(SPARQL_UPDATE),
+            verify(mockIoService).update(any(Graph.class), eq(INSERT), eq(SPARQL_UPDATE),
                     eq("http://localhost/"));
             verify(mockResourceService).replace(any(Metadata.class), any(Dataset.class));
         }
@@ -234,7 +234,7 @@ class PatchHandlerTest extends BaseTestHandler {
         when(mockTrellisRequest.getPath()).thenReturn(RESOURCE_NAME);
         when(mockTrellisRequest.getPrefer()).thenReturn(Prefer.valueOf(RETURN_REPRESENTATION));
 
-        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, insert, mockBundler, extensions,
+        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, INSERT, mockBundler, extensions,
                 false, null, null);
         try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent,
                 mockResource)).build()) {
@@ -255,9 +255,9 @@ class PatchHandlerTest extends BaseTestHandler {
         when(mockTrellisRequest.getPath()).thenReturn(RESOURCE_NAME);
         when(mockTrellisRequest.getPrefer()).thenReturn(Prefer.valueOf(RETURN_REPRESENTATION));
         when(mockTrellisRequest.getAcceptableMediaTypes())
-            .thenReturn(singletonList(MediaType.valueOf(RDFA.mediaType())));
+            .thenReturn(List.of(MediaType.valueOf(RDFA.mediaType())));
 
-        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, insert, mockBundler, extensions,
+        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, INSERT, mockBundler, extensions,
                 false, null, null);
         try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent,
                 mockResource)).build()) {
@@ -279,10 +279,10 @@ class PatchHandlerTest extends BaseTestHandler {
         doThrow(new TrellisRuntimeException("Expected exception"))
             .when(mockResourceService).replace(any(Metadata.class), any(Dataset.class));
 
-        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, insert, mockBundler, extensions,
+        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, INSERT, mockBundler, extensions,
                 false, null, null);
-        assertThrows(TrellisRuntimeException.class, () -> patchHandler.updateResource(patchHandler
-                .initialize(mockParent, mockResource)),
+        final Response.ResponseBuilder builder = patchHandler.initialize(mockParent, mockResource);
+        assertThrows(TrellisRuntimeException.class, () -> patchHandler.updateResource(builder),
                 "No exception thrown when the backend triggers an exception!");
     }
 
@@ -291,7 +291,7 @@ class PatchHandlerTest extends BaseTestHandler {
         when(mockTrellisRequest.getContentType()).thenReturn(APPLICATION_SPARQL_UPDATE);
         when(mockResourceService.supportedInteractionModels()).thenReturn(emptySet());
 
-        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, insert, mockBundler, extensions,
+        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, INSERT, mockBundler, extensions,
                 false, null, null);
         try (final Response res = assertThrows(BadRequestException.class, () ->
                 patchHandler.initialize(mockParent, mockResource),
@@ -308,10 +308,10 @@ class PatchHandlerTest extends BaseTestHandler {
         when(mockTrellisRequest.getContentType()).thenReturn(APPLICATION_SPARQL_UPDATE);
         when(mockTrellisRequest.getPath()).thenReturn(RESOURCE_NAME);
         doThrow(TrellisRuntimeException.class).when(mockIoService)
-            .update(any(Graph.class), eq(insert), eq(SPARQL_UPDATE), eq(baseUrl + RESOURCE_NAME));
+            .update(any(Graph.class), eq(INSERT), eq(SPARQL_UPDATE), eq(BASE_URL + RESOURCE_NAME));
 
-        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, insert, mockBundler, extensions,
-                false, null, baseUrl);
+        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, INSERT, mockBundler, extensions,
+                false, null, BASE_URL);
         final Response.ResponseBuilder builder = patchHandler.initialize(mockParent, mockResource);
         try (final Response res = assertThrows(BadRequestException.class, () -> patchHandler.updateResource(builder),
                 "No exception when the update triggers an error!").getResponse()) {

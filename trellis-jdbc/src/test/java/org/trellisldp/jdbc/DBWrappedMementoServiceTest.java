@@ -21,7 +21,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.condition.OS.WINDOWS;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
-import static org.slf4j.LoggerFactory.getLogger;
 
 import java.time.Instant;
 import java.util.SortedSet;
@@ -35,7 +34,6 @@ import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.slf4j.Logger;
 import org.trellisldp.api.MementoService;
 import org.trellisldp.api.NoopMementoService;
 import org.trellisldp.api.RDFFactory;
@@ -44,9 +42,7 @@ import org.trellisldp.api.Resource;
 @DisabledOnOs(WINDOWS)
 @ExtendWith(MockitoExtension.class)
 class DBWrappedMementoServiceTest {
-    private static final Logger LOGGER = getLogger(DBWrappedMementoService.class);
     private static final RDF rdf = RDFFactory.getInstance();
-    private static final IRI root = rdf.createIRI("trellis:data/");
     private static final DataSource ds = DBTestUtils.setupDatabase();
 
     @Mock

@@ -23,6 +23,8 @@ import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.core.MultivaluedHashMap;
 import jakarta.ws.rs.core.UriInfo;
 
+import java.util.List;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
@@ -48,7 +50,7 @@ class TrellisHttpFilterTest {
         when(mockUriInfo.getQueryParameters()).thenReturn(new MultivaluedHashMap<>());
 
         final TrellisHttpFilter filter = new TrellisHttpFilter();
-        filter.setMutatingMethods(emptyList());
+        filter.setMutatingMethods(List.of());
         filter.setExtensions(emptyMap());
 
         filter.filter(mockContext);
@@ -62,7 +64,7 @@ class TrellisHttpFilterTest {
         when(mockUriInfo.getQueryParameters()).thenReturn(new MultivaluedHashMap<>());
 
         final TrellisHttpFilter filter = new TrellisHttpFilter();
-        filter.setMutatingMethods(emptyList());
+        filter.setMutatingMethods(List.of());
         filter.setExtensions(emptyMap());
 
         filter.filter(mockContext);

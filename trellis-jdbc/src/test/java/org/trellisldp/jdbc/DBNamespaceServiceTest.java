@@ -17,18 +17,15 @@ package org.trellisldp.jdbc;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.condition.OS.WINDOWS;
-import static org.slf4j.LoggerFactory.getLogger;
 
 import javax.sql.DataSource;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.slf4j.Logger;
 import org.trellisldp.vocabulary.LDP;
 
 @DisabledOnOs(WINDOWS)
 class DBNamespaceServiceTest {
-    private static final Logger LOGGER = getLogger(DBNamespaceService.class);
 
     private static DataSource ds = DBTestUtils.setupDatabase();
 

@@ -16,13 +16,11 @@
 package org.trellisldp.jdbc;
 
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
-import static org.slf4j.LoggerFactory.getLogger;
 
 import javax.sql.DataSource;
 
 import org.flywaydb.core.Flyway;
 import org.postgresql.ds.PGSimpleDataSource;
-import org.slf4j.Logger;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
@@ -32,7 +30,6 @@ final class DBTestUtils {
 
     private static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:" + getConfig()
             .getValue("trellis.jdbc.test.postgres-container-version", String.class));
-    private static final Logger LOGGER = getLogger(DBTestUtils.class);
 
     private static DataSource datasource;
 

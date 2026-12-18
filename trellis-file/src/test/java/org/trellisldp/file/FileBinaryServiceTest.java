@@ -42,14 +42,14 @@ import org.trellisldp.api.RDFFactory;
  */
 class FileBinaryServiceTest {
 
-    private static final String testDoc = "test.txt";
+    private static final String TEST_DOC = "test.txt";
 
     private static final RDF rdf = RDFFactory.getInstance();
 
-    private final String directory = new File(FileBinaryService.class.getResource("/" + testDoc).getPath())
+    private final String directory = new File(FileBinaryService.class.getResource("/" + TEST_DOC).getPath())
         .getParent();
 
-    private final IRI file = rdf.createIRI("file:///" + testDoc);
+    private final IRI file = rdf.createIRI("file:///" + TEST_DOC);
 
     private final IdentifierService idService = new DefaultIdentifierService();
 

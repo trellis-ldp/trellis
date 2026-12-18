@@ -110,8 +110,8 @@ class PutHandlerTest extends BaseTestHandler {
                 any(Dataset.class));
 
         final PutHandler handler = buildPutHandler(RESOURCE_TURTLE, null);
-        assertThrows(TrellisRuntimeException.class, () -> handler.setResource(handler.initialize(mockParent,
-                    mockResource)),
+        final Response.ResponseBuilder builder = handler.initialize(mockParent, mockResource);
+        assertThrows(TrellisRuntimeException.class, () -> handler.setResource(builder),
                 "No exception when the audit backend completes exceptionally!");
     }
 
@@ -151,7 +151,7 @@ class PutHandlerTest extends BaseTestHandler {
             assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.RDFSource));
 
             verify(mockBinaryService, never()).setContent(any(BinaryMetadata.class), any(InputStream.class));
-            verify(mockIoService).read(any(InputStream.class), eq(TURTLE), eq(baseUrl + RESOURCE_NAME));
+            verify(mockIoService).read(any(InputStream.class), eq(TURTLE), eq(BASE_URL + RESOURCE_NAME));
         }
     }
 
@@ -168,7 +168,7 @@ class PutHandlerTest extends BaseTestHandler {
             assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.Container));
 
             verify(mockBinaryService, never()).setContent(any(BinaryMetadata.class), any(InputStream.class));
-            verify(mockIoService).read(any(InputStream.class), eq(TURTLE), eq(baseUrl + RESOURCE_NAME + "/"));
+            verify(mockIoService).read(any(InputStream.class), eq(TURTLE), eq(BASE_URL + RESOURCE_NAME + "/"));
         }
     }
 
@@ -184,7 +184,7 @@ class PutHandlerTest extends BaseTestHandler {
             assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.Container));
 
             verify(mockBinaryService, never()).setContent(any(BinaryMetadata.class), any(InputStream.class));
-            verify(mockIoService).read(any(InputStream.class), eq(TURTLE), eq(baseUrl + RESOURCE_NAME + "/"));
+            verify(mockIoService).read(any(InputStream.class), eq(TURTLE), eq(BASE_URL + RESOURCE_NAME + "/"));
         }
     }
 
@@ -199,7 +199,7 @@ class PutHandlerTest extends BaseTestHandler {
             assertEquals(CREATED, res.getStatusInfo(), ERR_RESPONSE_CODE);
             assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.Container));
 
-            verify(mockIoService).read(any(InputStream.class), eq(TURTLE), eq(baseUrl + RESOURCE_NAME + "/"));
+            verify(mockIoService).read(any(InputStream.class), eq(TURTLE), eq(BASE_URL + RESOURCE_NAME + "/"));
             verify(mockBinaryService, never()).setContent(any(BinaryMetadata.class), any(InputStream.class));
         }
     }
@@ -321,8 +321,8 @@ class PutHandlerTest extends BaseTestHandler {
             .when(mockResourceService).replace(any(Metadata.class), any(Dataset.class));
 
         final PutHandler handler = buildPutHandler(RESOURCE_SIMPLE, null);
-        assertThrows(TrellisRuntimeException.class, () -> handler.setResource(handler.initialize(mockParent,
-                    mockResource)),
+        final Response.ResponseBuilder builder = handler.initialize(mockParent, mockResource);
+        assertThrows(TrellisRuntimeException.class, () -> handler.setResource(builder),
                 "No exception when there's a problem with the backend!");
     }
 
@@ -351,8 +351,8 @@ class PutHandlerTest extends BaseTestHandler {
         try (final InputStream entity = getClass().getResource(RESOURCE_SIMPLE).openStream()) {
             final PutHandler handler = new PutHandler(mockTrellisRequest, entity, mockBundler, extensions,
                     false, true, null);
-            assertThrows(TrellisRuntimeException.class, () -> handler.setResource(handler
-                    .initialize(mockParent, mockResource)),
+            final Response.ResponseBuilder builder = handler.initialize(mockParent, mockResource);
+            assertThrows(TrellisRuntimeException.class, () -> handler.setResource(builder),
                             "No exception when there's a problem with the backend binary service!");
         }
     }

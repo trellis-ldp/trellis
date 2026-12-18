@@ -57,7 +57,7 @@ public class InMemoryResourceService implements ResourceService {
 
     private final long serviceNumber = serviceCounter.getAndIncrement();
 
-    private final String ID_PREFIX = getClass().getSimpleName() + "-" + serviceNumber + ":";
+    private final String idPrefix = getClass().getSimpleName() + "-" + serviceNumber + ":";
 
     private final AtomicLong idCounter = new AtomicLong();
 
@@ -140,7 +140,7 @@ public class InMemoryResourceService implements ResourceService {
 
     @Override
     public String generateIdentifier() {
-        return ID_PREFIX + idCounter.getAndIncrement();
+        return idPrefix + idCounter.getAndIncrement();
     }
 
     private static final class InMemoryResource implements Resource {

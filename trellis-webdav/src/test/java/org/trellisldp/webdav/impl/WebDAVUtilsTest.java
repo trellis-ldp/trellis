@@ -15,9 +15,6 @@
  */
 package org.trellisldp.webdav.impl;
 
-import static java.util.Arrays.asList;
-import static java.util.Collections.emptyList;
-import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
@@ -27,6 +24,7 @@ import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.PathSegment;
 
 import java.io.IOException;
+import java.util.List;
 
 import org.apache.commons.rdf.api.Dataset;
 import org.apache.commons.rdf.api.IRI;
@@ -44,19 +42,19 @@ class WebDAVUtilsTest {
 
     @Test
     void testPathLastSegments() {
-        assertEquals("", WebDAVUtils.getLastSegment(emptyList()));
-        assertEquals("foo", WebDAVUtils.getLastSegment(singletonList(asPathSegment("foo"))));
-        assertEquals("bar", WebDAVUtils.getLastSegment(asList(asPathSegment("foo"), asPathSegment("bar"))));
-        assertEquals("baz", WebDAVUtils.getLastSegment(asList(asPathSegment("foo"), asPathSegment("bar"),
+        assertEquals("", WebDAVUtils.getLastSegment(List.of()));
+        assertEquals("foo", WebDAVUtils.getLastSegment(List.of(asPathSegment("foo"))));
+        assertEquals("bar", WebDAVUtils.getLastSegment(List.of(asPathSegment("foo"), asPathSegment("bar"))));
+        assertEquals("baz", WebDAVUtils.getLastSegment(List.of(asPathSegment("foo"), asPathSegment("bar"),
                         asPathSegment("baz"))));
     }
 
     @Test
     void testEmptyPathSegments() {
-        assertEquals("", WebDAVUtils.getAllButLastSegment(emptyList()));
-        assertEquals("", WebDAVUtils.getAllButLastSegment(singletonList(asPathSegment("foo"))));
-        assertEquals("foo", WebDAVUtils.getAllButLastSegment(asList(asPathSegment("foo"), asPathSegment("bar"))));
-        assertEquals("foo/bar", WebDAVUtils.getAllButLastSegment(asList(asPathSegment("foo"), asPathSegment("bar"),
+        assertEquals("", WebDAVUtils.getAllButLastSegment(List.of()));
+        assertEquals("", WebDAVUtils.getAllButLastSegment(List.of(asPathSegment("foo"))));
+        assertEquals("foo", WebDAVUtils.getAllButLastSegment(List.of(asPathSegment("foo"), asPathSegment("bar"))));
+        assertEquals("foo/bar", WebDAVUtils.getAllButLastSegment(List.of(asPathSegment("foo"), asPathSegment("bar"),
                         asPathSegment("baz"))));
     }
 

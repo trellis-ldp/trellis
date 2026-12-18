@@ -31,8 +31,6 @@ import static jakarta.ws.rs.core.MediaType.TEXT_PLAIN;
 import static jakarta.ws.rs.core.MediaType.TEXT_PLAIN_TYPE;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.time.Instant.ofEpochSecond;
-import static java.util.Arrays.asList;
-import static java.util.Collections.emptyList;
 import static java.util.Collections.singleton;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
@@ -107,9 +105,9 @@ abstract class AbstractWebDAVTest extends JerseyTest {
 
     private static final IOService ioService = JenaIOService.newJenaIOService();
 
-    private static final int timestamp = 1496262729;
+    private static final int TIMESTAMP = 1496262729;
 
-    private static final Instant time = ofEpochSecond(timestamp);
+    private static final Instant time = ofEpochSecond(TIMESTAMP);
 
     private static final RDF rdf = RDFFactory.getInstance();
 
@@ -130,7 +128,7 @@ abstract class AbstractWebDAVTest extends JerseyTest {
     private static final IRI otherIdentifier = rdf.createIRI(TRELLIS_DATA_PREFIX + OTHER_PATH);
     private static final IRI deletedIdentifier = rdf.createIRI(TRELLIS_DATA_PREFIX + DELETED_PATH);
     private static final IRI binaryInternalIdentifier = rdf.createIRI("file:///some/file");
-    private static final Set<IRI> allInteractionModels = new HashSet<>(asList(LDP.Resource, LDP.RDFSource,
+    private static final Set<IRI> allInteractionModels = new HashSet<>(List.of(LDP.Resource, LDP.RDFSource,
                 LDP.NonRDFSource, LDP.Container, LDP.BasicContainer, LDP.DirectContainer, LDP.IndirectContainer));
 
     private static final BinaryMetadata testBinary = BinaryMetadata.builder(binaryInternalIdentifier)
@@ -857,7 +855,7 @@ abstract class AbstractWebDAVTest extends JerseyTest {
         if (links != null) {
             return links.stream().map(Link::valueOf).toList();
         }
-        return emptyList();
+        return List.of();
     }
 
     private void setUpBundler() {

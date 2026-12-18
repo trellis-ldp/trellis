@@ -15,7 +15,6 @@
  */
 package org.trellisldp.constraint;
 
-import static java.util.Arrays.asList;
 import static org.apache.jena.commonsrdf.JenaCommonsRDF.fromJena;
 import static org.apache.jena.rdf.model.ModelFactory.createDefaultModel;
 import static org.apache.jena.riot.Lang.TURTLE;
@@ -48,7 +47,7 @@ class LdpConstraintServiceTest {
     private final String domain = "trellis:data/";
     private final IRI identifier = rdf.createIRI(domain + "resource");
     private final ConstraintService svc = new LdpConstraintService();
-    private final List<IRI> models = asList(LDP.RDFSource, LDP.NonRDFSource, LDP.Container, LDP.Resource,
+    private final List<IRI> models = List.of(LDP.RDFSource, LDP.NonRDFSource, LDP.Container, LDP.Resource,
             LDP.DirectContainer, LDP.IndirectContainer);
 
     @Test

@@ -16,8 +16,6 @@
 package org.trellisldp.notification.jsonb;
 
 import static java.time.Instant.now;
-import static java.util.Arrays.asList;
-import static java.util.Collections.emptyList;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
 import static org.trellisldp.vocabulary.AS.Create;
@@ -78,7 +76,7 @@ class DefaultNotificationSerializationServiceTest {
         when(mockNotification.getObject()).thenReturn(Optional.of(rdf.createIRI("trellis:data/resource")));
         when(mockNotification.getObjectTypes()).thenReturn(List.of(Container));
         when(mockNotification.getCreated()).thenReturn(time);
-        when(mockNotification.getTypes()).thenReturn(asList(Create, Activity));
+        when(mockNotification.getTypes()).thenReturn(List.of(Create, Activity));
 
         final String json = svc.serialize(mockNotification);
 
@@ -112,8 +110,8 @@ class DefaultNotificationSerializationServiceTest {
         when(mockNotification.getTypes()).thenReturn(List.of(Create));
         when(mockNotification.getObject()).thenReturn(Optional.of(rdf.createIRI("trellis:data/resource")));
         when(mockNotification.getCreated()).thenReturn(time);
-        when(mockNotification.getAgents()).thenReturn(emptyList());
-        when(mockNotification.getObjectTypes()).thenReturn(emptyList());
+        when(mockNotification.getAgents()).thenReturn(List.of());
+        when(mockNotification.getObjectTypes()).thenReturn(List.of());
 
         final String json = svc.serialize(mockNotification);
 

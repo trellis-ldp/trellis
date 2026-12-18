@@ -75,7 +75,7 @@ class TriplestoreResourceTest {
     private static final IRI aclId = rdf.createIRI("trellis:data/resource?ext=acl");
     private static final IRI aclSubject = rdf.createIRI("trellis:data/resource#auth");
     private static final IRI member = rdf.createIRI("trellis:data/member");
-    private static final String time = "2018-01-12T14:02:00Z";
+    private static final String TIME = "2018-01-12T14:02:00Z";
     private static final IRI fooGraph = rdf.createIRI("https://example.com/Foo");
     private static final IRI barGraph = rdf.createIRI("https://example.com/Bar");
 
@@ -98,7 +98,7 @@ class TriplestoreResourceTest {
     @Test
     void testPartialResource() {
         final Dataset dataset = rdf.createDataset();
-        dataset.add(Trellis.PreferServerManaged, identifier, DC.modified, rdf.createLiteral(time, XSD.dateTime));
+        dataset.add(Trellis.PreferServerManaged, identifier, DC.modified, rdf.createLiteral(TIME, XSD.dateTime));
         final TriplestoreResource res = new TriplestoreResource(RDFConnection.connect(wrap(toJena(dataset))),
                 identifier, extensions, false);
         res.fetchData();
@@ -288,7 +288,7 @@ class TriplestoreResourceTest {
         dataset.add(Trellis.PreferServerManaged, identifier, LDP.membershipResource, member);
         dataset.add(Trellis.PreferServerManaged, identifier, LDP.hasMemberRelation, DC.subject);
         dataset.add(Trellis.PreferServerManaged, identifier, LDP.insertedContentRelation, LDP.MemberSubject);
-        dataset.add(Trellis.PreferServerManaged, identifier, DC.modified, rdf.createLiteral(time, XSD.dateTime));
+        dataset.add(Trellis.PreferServerManaged, identifier, DC.modified, rdf.createLiteral(TIME, XSD.dateTime));
         dataset.add(Trellis.PreferServerManaged, member, DC.isPartOf, root);
         getChildIRIs().forEach(c -> {
             dataset.add(Trellis.PreferServerManaged, c, DC.isPartOf, identifier);
@@ -362,9 +362,9 @@ class TriplestoreResourceTest {
         dataset.add(identifier, identifier, SKOS.prefLabel, rdf.createLiteral("resource"));
         dataset.add(member, member, SKOS.prefLabel, rdf.createLiteral("member resource"));
         dataset.add(Trellis.PreferServerManaged, identifier, type, ldpType);
-        dataset.add(Trellis.PreferServerManaged, identifier, DC.modified, rdf.createLiteral(time, XSD.dateTime));
+        dataset.add(Trellis.PreferServerManaged, identifier, DC.modified, rdf.createLiteral(TIME, XSD.dateTime));
         dataset.add(Trellis.PreferServerManaged, member, type, LDP.RDFSource);
-        dataset.add(Trellis.PreferServerManaged, member, DC.modified, rdf.createLiteral(time, XSD.dateTime));
+        dataset.add(Trellis.PreferServerManaged, member, DC.modified, rdf.createLiteral(TIME, XSD.dateTime));
         return dataset;
     }
 
@@ -373,7 +373,7 @@ class TriplestoreResourceTest {
         return Stream.of(
                 () -> assertEquals(identifier, res.getIdentifier(), "Incorrect identifier!"),
                 () -> assertEquals(ldpType, res.getInteractionModel(), "Incorrect interaction model!"),
-                () -> assertEquals(parse(time), res.getModified(), "Incorrect modified date!"),
+                () -> assertEquals(parse(TIME), res.getModified(), "Incorrect modified date!"),
                 () -> assertNotNull(res.getRevision(), "Revision is null!"),
                 () -> assertEquals(hasBinary, res.getBinaryMetadata().isPresent(), "Unexpected binary presence!"),
                 () -> assertEquals(hasParent, res.getContainer().isPresent(), "Unexpected parent resource!"),

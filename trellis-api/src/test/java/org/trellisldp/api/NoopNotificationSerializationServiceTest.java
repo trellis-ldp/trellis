@@ -15,13 +15,12 @@
  */
 package org.trellisldp.api;
 
-import static java.util.Arrays.asList;
-import static java.util.Collections.emptyList;
-import static java.util.Collections.singletonList;
 import static java.util.Optional.of;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+
+import java.util.List;
 
 import org.apache.commons.rdf.api.RDF;
 import org.junit.jupiter.api.Test;
@@ -31,19 +30,19 @@ import org.trellisldp.vocabulary.PROV;
 class NoopNotificationSerializationServiceTest {
 
     private static final RDF rdf = RDFFactory.getInstance();
-    private static final String identifier = "urn:uuid:e5297053-52fd-4bed-a840-7ef2ba94f7de";
+    private static final String IDENTIFIER = "urn:uuid:e5297053-52fd-4bed-a840-7ef2ba94f7de";
 
     @Test
     void testNoopNotificationSerializationService() {
         final Notification notification = mock(Notification.class);
-        when(notification.getTypes()).thenReturn(emptyList());
-        when(notification.getIdentifier()).thenReturn(rdf.createIRI(identifier));
+        when(notification.getTypes()).thenReturn(List.of());
+        when(notification.getIdentifier()).thenReturn(rdf.createIRI(IDENTIFIER));
         final NotificationSerializationService svc = new NoopNotificationSerializationService();
         assertEquals("""
                 {
                   "@context": "https://www.w3.org/ns/activitystreams",
                   "id": "%s"
-                }""".formatted(identifier), svc.serialize(notification));
+                }""".formatted(IDENTIFIER), svc.serialize(notification));
     }
 
     @Test
@@ -51,8 +50,8 @@ class NoopNotificationSerializationServiceTest {
         final String object = "http://example.com/resource";
         final Notification notification = mock(Notification.class);
         when(notification.getObject()).thenReturn(of(rdf.createIRI(object)));
-        when(notification.getTypes()).thenReturn(singletonList(AS.Update));
-        when(notification.getIdentifier()).thenReturn(rdf.createIRI(identifier));
+        when(notification.getTypes()).thenReturn(List.of(AS.Update));
+        when(notification.getIdentifier()).thenReturn(rdf.createIRI(IDENTIFIER));
         final NotificationSerializationService svc = new NoopNotificationSerializationService();
         assertEquals("""
                 {
@@ -60,7 +59,7 @@ class NoopNotificationSerializationServiceTest {
                   "id": "%s",
                   "type": "Update",
                   "object": "%s"
-                }""".formatted(identifier, object), svc.serialize(notification));
+                }""".formatted(IDENTIFIER, object), svc.serialize(notification));
     }
 
     @Test
@@ -68,8 +67,8 @@ class NoopNotificationSerializationServiceTest {
         final String object = "http://example.com/resource";
         final Notification notification = mock(Notification.class);
         when(notification.getObject()).thenReturn(of(rdf.createIRI(object)));
-        when(notification.getTypes()).thenReturn(asList(AS.Update, PROV.Activity));
-        when(notification.getIdentifier()).thenReturn(rdf.createIRI(identifier));
+        when(notification.getTypes()).thenReturn(List.of(AS.Update, PROV.Activity));
+        when(notification.getIdentifier()).thenReturn(rdf.createIRI(IDENTIFIER));
         final NotificationSerializationService svc = new NoopNotificationSerializationService();
         assertEquals("""
                 {
@@ -77,7 +76,7 @@ class NoopNotificationSerializationServiceTest {
                   "id": "%s",
                   "type": ["Update","http://www.w3.org/ns/prov#Activity"],
                   "object": "%s"
-                }""".formatted(identifier, object), svc.serialize(notification));
+                }""".formatted(IDENTIFIER, object), svc.serialize(notification));
     }
 }
 
