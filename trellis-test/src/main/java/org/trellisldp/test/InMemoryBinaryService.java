@@ -90,9 +90,16 @@ public class InMemoryBinaryService implements BinaryService {
         }
 
         @Override
-        public InputStream getContent(final int from, final int to) {
-            final byte[] slice = copyOfRange(data, from, to + 1); // to is inclusive
-            return new ByteArrayInputStream(slice);
+        public InputStream getContent(final long from, final long to) {
+            // to is inclusive; a segment beyond the end of the data is truncated
+            final int start = (int) Math.min(from, data.length);
+            final int end = (int) Math.min(to + 1, data.length);
+            return new ByteArrayInputStream(copyOfRange(data, start, Math.max(start, end)));
+        }
+
+        @Override
+        public long size() {
+            return data.length;
         }
     }
 }

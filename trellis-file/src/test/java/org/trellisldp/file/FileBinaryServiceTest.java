@@ -99,10 +99,21 @@ class FileBinaryServiceTest {
 
     @Test
     void testFileContentSegment() {
-        assertEquals(" tes", FileBinaryServiceTest.uncheckedToString(service.get(file).getContent(1, 5)),
+        assertEquals(" test", FileBinaryServiceTest.uncheckedToString(service.get(file).getContent(1, 5)),
                 "Incorrect segment when fetching from a file!");
-        assertEquals("oc", FileBinaryServiceTest.uncheckedToString(service.get(file).getContent(8, 10)),
+        assertEquals("ocu", FileBinaryServiceTest.uncheckedToString(service.get(file).getContent(8, 10)),
                 "Incorrect segment when fetching from a file!");
+    }
+
+    @Test
+    void testFileSize() {
+        assertEquals(new File(directory, TEST_DOC).length(), service.get(file).size(), "Incorrect size of a file!");
+    }
+
+    @Test
+    void testGetFileSizeError() {
+        final Binary binary = service.get(rdf.createIRI("file:///" + randomFilename()));
+        assertThrows(UncheckedIOException.class, binary::size, "Fetching the size of a missing file should fail!");
     }
 
     @Test

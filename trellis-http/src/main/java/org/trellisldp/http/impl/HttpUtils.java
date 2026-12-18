@@ -363,6 +363,38 @@ public final class HttpUtils {
         }
      }
 
+    /**
+     * Check whether the validator in an If-Range header matches the current representation.
+     *
+     * <p>
+     * As defined by RFC 9110, Section 13.1.5, an entity tag matches only if it is strong and identical to the
+     * current entity tag, and a date matches only if it is identical to the modification date. A missing header
+     * always matches; an invalid one never does.
+     *
+     * @param ifRange the If-Range header
+     * @param etag the resource etag
+     * @param modified the resource modification date
+     * @return true if a Range header should be applied
+     */
+    public static boolean checkIfRange(final String ifRange, final EntityTag etag, final Instant modified) {
+        if (ifRange == null) {
+            return true;
+        }
+        final String value = ifRange.trim();
+        if (value.startsWith("\"") || value.startsWith("W/")) {
+            try {
+                final EntityTag tag = RuntimeDelegate.getInstance().createHeaderDelegate(EntityTag.class)
+                    .fromString(value);
+                return !tag.isWeak() && !etag.isWeak() && tag.equals(etag);
+            } catch (final IllegalArgumentException ex) {
+                LOGGER.debug("Ignoring invalid If-Range header ({}): {}", value, ex.getMessage());
+                return false;
+            }
+        }
+        final Instant time = parseDate(value);
+        return time != null && time.equals(modified.truncatedTo(SECONDS));
+    }
+
     private static boolean isGetOrHead(final String method) {
         return "GET".equals(method) || "HEAD".equals(method);
     }

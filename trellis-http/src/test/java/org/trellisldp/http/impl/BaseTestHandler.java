@@ -214,6 +214,7 @@ class BaseTestHandler {
                         .thenReturn(new ByteArrayInputStream("e input".getBytes(UTF_8)));
         when(mockBinary.getContent())
                         .thenReturn(new ByteArrayInputStream("Some input stream".getBytes(UTF_8)));
+        when(mockBinary.size()).thenReturn(17L);
         when(mockBinaryService.generateIdentifier(any(IRI.class))).thenReturn("file:///" + randomUUID());
         when(mockBinaryService.get(any(IRI.class))).thenAnswer(inv -> mockBinary);
         doAnswer(inv -> {

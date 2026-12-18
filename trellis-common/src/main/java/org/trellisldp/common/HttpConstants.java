@@ -43,6 +43,9 @@ public final class HttpConstants {
     /** The name of the HTTP response header used to indicate the acceptable forms of range requests. */
     public static final String ACCEPT_RANGES = "Accept-Ranges";
 
+    /** The name of the HTTP response header used to indicate the range of bytes in a partial response. */
+    public static final String CONTENT_RANGE = "Content-Range";
+
     /** The ext parameter for ACL resources. */
     public static final String ACL = "acl";
 
@@ -117,6 +120,9 @@ public final class HttpConstants {
 
     /** The name of the HTTP request header indicating a browser's origin. */
     public static final String ORIGIN = "Origin";
+
+    /** The name of the HTTP request header used to make a range request conditional on a validator. */
+    public static final String IF_RANGE = "If-Range";
 
     /** The name of the HTTP request header used to influence what information is included in responses. */
     public static final String PREFER = "Prefer";

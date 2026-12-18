@@ -46,7 +46,9 @@ import static org.trellisldp.common.HttpConstants.ACCEPT_POST;
 import static org.trellisldp.common.HttpConstants.ACCEPT_RANGES;
 import static org.trellisldp.common.HttpConstants.APPLICATION_LINK_FORMAT;
 import static org.trellisldp.common.HttpConstants.CONFIG_HTTP_PUT_UNCONTAINED;
+import static org.trellisldp.common.HttpConstants.CONTENT_RANGE;
 import static org.trellisldp.common.HttpConstants.EXT;
+import static org.trellisldp.common.HttpConstants.IF_RANGE;
 import static org.trellisldp.common.HttpConstants.MEMENTO_DATETIME;
 import static org.trellisldp.common.HttpConstants.PREFER;
 import static org.trellisldp.common.HttpConstants.RANGE;
@@ -65,12 +67,15 @@ import static org.trellisldp.vocabulary.Trellis.PreferAudit;
 import static org.trellisldp.vocabulary.Trellis.PreferServerManaged;
 import static org.trellisldp.vocabulary.Trellis.PreferUserManaged;
 
+import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.Link;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -116,6 +121,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     private static final String ERR_LOCATION = "Incorrect Location header!";
     private static final String ERR_MEMENTO_DATETIME = "Unexpected Memento-Datetime header!";
     private static final String ERR_RESPONSE_CODE = "Unexpected response code!";
+    private static final String ERR_CONTENT_RANGE = "Unexpected Content-Range header!";
     private static final String ERR_TITLE_VALUE = "Incorrect title value!";
     private static final String ERR_HUB = "Missing rel=hub header!";
 
@@ -451,8 +457,9 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     @Test
     void testGetBinaryRange() throws IOException {
         try (final Response res = target(BINARY_PATH).request().header(RANGE, "bytes=3-10").get()) {
-            assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
+            assertEquals(SC_PARTIAL_CONTENT, res.getStatus(), ERR_RESPONSE_CODE);
             assertAll("Check Binary response", checkBinaryResponse(res));
+            assertEquals("bytes 3-10/17", res.getHeaderString(CONTENT_RANGE), ERR_CONTENT_RANGE);
 
             final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             assertEquals("e input", entity, "Incorrect entity value!");
@@ -460,11 +467,120 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     }
 
     @Test
-    void testGetBinaryErrorSkip() throws IOException {
-        when(mockBinaryService.get(binaryInternalIdentifier)).thenAnswer(inv -> mockBinary);
-        when(mockBinary.getContent()).thenReturn(mockInputStream);
-        when(mockInputStream.skip(anyLong())).thenThrow(new IOException());
+    void testGetBinaryRangePastEnd() {
+        when(mockBinary.getContent(3, 16)).thenReturn(new ByteArrayInputStream("e input stream".getBytes(UTF_8)));
+        try (final Response res = target(BINARY_PATH).request().header(RANGE, "bytes=3-100").get()) {
+            assertEquals(SC_PARTIAL_CONTENT, res.getStatus(), ERR_RESPONSE_CODE);
+            assertEquals("bytes 3-16/17", res.getHeaderString(CONTENT_RANGE), ERR_CONTENT_RANGE);
+            assertEquals("e input stream", res.readEntity(String.class), "Incorrect entity value!");
+        }
+    }
+
+    @Test
+    void testGetBinaryOpenEndedRange() {
+        when(mockBinary.getContent(11, 16)).thenReturn(new ByteArrayInputStream("stream".getBytes(UTF_8)));
+        try (final Response res = target(BINARY_PATH).request().header(RANGE, "bytes=11-").get()) {
+            assertEquals(SC_PARTIAL_CONTENT, res.getStatus(), ERR_RESPONSE_CODE);
+            assertEquals("bytes 11-16/17", res.getHeaderString(CONTENT_RANGE), ERR_CONTENT_RANGE);
+            assertEquals("stream", res.readEntity(String.class), "Incorrect entity value!");
+        }
+    }
+
+    @Test
+    void testGetBinarySuffixRange() {
+        when(mockBinary.getContent(11, 16)).thenReturn(new ByteArrayInputStream("stream".getBytes(UTF_8)));
+        try (final Response res = target(BINARY_PATH).request().header(RANGE, "bytes=-6").get()) {
+            assertEquals(SC_PARTIAL_CONTENT, res.getStatus(), ERR_RESPONSE_CODE);
+            assertEquals("bytes 11-16/17", res.getHeaderString(CONTENT_RANGE), ERR_CONTENT_RANGE);
+            assertEquals("stream", res.readEntity(String.class), "Incorrect entity value!");
+        }
+    }
+
+    @Test
+    void testGetBinaryUnsatisfiableRange() {
         try (final Response res = target(BINARY_PATH).request().header(RANGE, "bytes=300-400").get()) {
+            assertEquals(SC_REQUESTED_RANGE_NOT_SATISFIABLE, res.getStatus(), ERR_RESPONSE_CODE);
+            assertEquals("bytes */17", res.getHeaderString(CONTENT_RANGE), ERR_CONTENT_RANGE);
+        }
+    }
+
+    @Test
+    void testGetBinaryEmptyRange() {
+        when(mockBinary.size()).thenReturn(0L);
+        when(mockBinary.getContent()).thenReturn(new ByteArrayInputStream(new byte[0]));
+        try (final Response res = target(BINARY_PATH).request().header(RANGE, "bytes=0-10").get()) {
+            assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
+            assertNull(res.getHeaderString(CONTENT_RANGE), ERR_CONTENT_RANGE);
+        }
+    }
+
+    @Test
+    void testGetBinaryMultipleRanges() {
+        try (final Response res = target(BINARY_PATH).request().header(RANGE, "bytes=0-1, 3-10").get()) {
+            assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
+            assertNull(res.getHeaderString(CONTENT_RANGE), ERR_CONTENT_RANGE);
+            assertEquals("Some input stream", res.readEntity(String.class), "Incorrect entity value!");
+        }
+    }
+
+    @Test
+    void testGetBinaryOtherRangeUnit() {
+        try (final Response res = target(BINARY_PATH).request().header(RANGE, "items=3-10").get()) {
+            assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
+            assertNull(res.getHeaderString(CONTENT_RANGE), ERR_CONTENT_RANGE);
+            assertEquals("Some input stream", res.readEntity(String.class), "Incorrect entity value!");
+        }
+    }
+
+    @Test
+    void testHeadBinaryRange() {
+        try (final Response res = target(BINARY_PATH).request().header(RANGE, "bytes=3-10").head()) {
+            assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
+            assertNull(res.getHeaderString(CONTENT_RANGE), ERR_CONTENT_RANGE);
+        }
+    }
+
+    @Test
+    void testGetBinaryIfRange() {
+        final EntityTag etag;
+        final String modified;
+        try (final Response res = target(BINARY_PATH).request().get()) {
+            etag = res.getEntityTag();
+            modified = res.getHeaderString(LAST_MODIFIED);
+        }
+        for (final String validator : List.of("\"" + etag.getValue() + "\"", modified)) {
+            when(mockBinary.getContent(3, 10)).thenReturn(new ByteArrayInputStream("e input".getBytes(UTF_8)));
+            try (final Response res = target(BINARY_PATH).request().header(RANGE, "bytes=3-10")
+                    .header(IF_RANGE, validator).get()) {
+                assertEquals(SC_PARTIAL_CONTENT, res.getStatus(), ERR_RESPONSE_CODE);
+                assertEquals("e input", res.readEntity(String.class), "Incorrect entity value!");
+            }
+        }
+    }
+
+    @Test
+    void testGetBinaryIfRangeMismatch() {
+        final EntityTag etag;
+        try (final Response res = target(BINARY_PATH).request().get()) {
+            etag = res.getEntityTag();
+        }
+        for (final String validator : List.of("\"mismatch\"", "W/\"" + etag.getValue() + "\"",
+                    "Thu, 01 Jan 1970 00:00:00 GMT", "not a validator")) {
+            when(mockBinary.getContent()).thenReturn(new ByteArrayInputStream("Some input stream".getBytes(UTF_8)));
+            try (final Response res = target(BINARY_PATH).request().header(RANGE, "bytes=3-10")
+                    .header(IF_RANGE, validator).get()) {
+                assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
+                assertNull(res.getHeaderString(CONTENT_RANGE), ERR_CONTENT_RANGE);
+                assertEquals("Some input stream", res.readEntity(String.class), "Incorrect entity value!");
+            }
+        }
+    }
+
+    @Test
+    void testGetBinaryRangeError() {
+        when(mockBinaryService.get(binaryInternalIdentifier)).thenAnswer(inv -> mockBinary);
+        doThrow(new UncheckedIOException(new IOException("Expected"))).when(mockBinary).getContent(4, 10);
+        try (final Response res = target(BINARY_PATH).request().header(RANGE, "bytes=4-10").get()) {
             assertEquals(SC_INTERNAL_SERVER_ERROR, res.getStatus(), ERR_RESPONSE_CODE);
         }
     }
@@ -511,7 +627,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertNotNull(res.getHeaderString(MEMENTO_DATETIME), "Missing Memento-Datetime header!");
             assertEquals(time, parse(res.getHeaderString(MEMENTO_DATETIME), RFC_1123_DATE_TIME).toInstant(),
                     "Incorrect Memento-Datetime header value!");
-            assertAll(CHECK_VARY_HEADERS, checkVary(res, List.of(RANGE)));
+            assertAll(CHECK_VARY_HEADERS, checkVary(res, List.of()));
 
             final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             assertEquals("Some input stream", entity, "Incorrect entity value!");
@@ -2506,7 +2622,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
                 () -> assertTrue(res.getMediaType().isCompatible(TEXT_PLAIN_TYPE), "Incompatible content-type!"),
                 () -> assertNotNull(res.getHeaderString(ACCEPT_RANGES), "Missing Accept-Ranges header!"),
                 () -> assertNull(res.getHeaderString(MEMENTO_DATETIME), ERR_MEMENTO_DATETIME),
-                () -> assertAll(CHECK_VARY_HEADERS, checkVary(res, List.of(RANGE, ACCEPT_DATETIME))),
+                () -> assertAll(CHECK_VARY_HEADERS, checkVary(res, List.of(ACCEPT_DATETIME))),
                 () -> assertAll(CHECK_ALLOWED_METHODS,
                                 checkAllowedMethods(res, List.of(PUT, DELETE, GET, HEAD, OPTIONS))),
                 () -> assertAll(CHECK_LDP_LINKS, checkLdpTypeHeaders(res, LDP.NonRDFSource)));

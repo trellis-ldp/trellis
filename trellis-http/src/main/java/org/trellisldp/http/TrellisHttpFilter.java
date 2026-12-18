@@ -128,7 +128,7 @@ public class TrellisHttpFilter implements ContainerRequestFilter {
 
     private void validateRange(final ContainerRequestContext ctx) {
         final String range = ctx.getHeaderString(RANGE);
-        if (range != null && Range.valueOf(range) == null) {
+        if (Range.isMalformed(range)) {
             throw new BadRequestException("Invalid Range header");
         }
     }
