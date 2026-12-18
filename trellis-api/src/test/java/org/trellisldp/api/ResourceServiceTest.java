@@ -70,16 +70,15 @@ class ResourceServiceTest {
     }
 
     @Test
-    void testDefaultCreate() throws Exception {
+    void testDefaultCreate() {
         final IRI root = rdf.createIRI("trellis:data/");
         final Metadata metadata = Metadata.builder(existing).container(root).interactionModel(LDP.RDFSource).build();
 
-        try (final Dataset dataset = rdf.createDataset()) {
-            doCallRealMethod().when(mockResourceService).create(any(), any());
+        final Dataset dataset = rdf.createDataset();
+        doCallRealMethod().when(mockResourceService).create(any(), any());
 
-            assertDoesNotThrow(() -> mockResourceService.create(metadata, dataset));
-            verify(mockResourceService).replace(metadata, dataset);
-        }
+        assertDoesNotThrow(() -> mockResourceService.create(metadata, dataset));
+        verify(mockResourceService).replace(metadata, dataset);
     }
 
     @Test

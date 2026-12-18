@@ -44,9 +44,11 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Flow;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeoutException;
 
 import org.apache.commons.rdf.api.RDF;
 import org.apache.commons.rdf.simple.SimpleRDF;
@@ -149,7 +151,7 @@ class ReactiveNotificationServiceTest {
     }
 
     @Test
-    void testConcurrentEmit() throws Exception {
+    void testConcurrentEmit() throws InterruptedException, ExecutionException, TimeoutException {
         final int threads = 8;
         final int messages = 500;
         final ReactiveNotificationService svc = buildService();

@@ -118,11 +118,10 @@ public interface AuditTests extends CommonTests {
 
     /**
      * Check the absense of audit triples.
-     * @throws Exception if the RDF resource didn't close cleanly
      */
-    default void testNoAuditTriples() throws Exception {
-        try (final Response res = target(getResourceLocation()).request().get();
-             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE)) {
+    default void testNoAuditTriples() {
+        try (final Response res = target(getResourceLocation()).request().get()) {
+            final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertEquals(2L, g.stream().map(Triple::getPredicate).filter(isEqual(type).negate()).count(),
                     "Check that the graph has 2 triples");
         }
@@ -130,12 +129,11 @@ public interface AuditTests extends CommonTests {
 
     /**
      * Check the explicit absense of audit triples.
-     * @throws Exception if the RDF resource didn't close cleanly
      */
-    default void testOmitAuditTriples() throws Exception {
+    default void testOmitAuditTriples() {
         try (final Response res = target(getResourceLocation()).request().header("Prefer",
-                    "return=representation; omit=\"" + Trellis.PreferAudit.getIRIString() + "\"").get();
-             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE)) {
+                    "return=representation; omit=\"" + Trellis.PreferAudit.getIRIString() + "\"").get()) {
+            final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertEquals(2L, g.stream().map(Triple::getPredicate).filter(isEqual(type).negate()).count(),
                     "Check that the graph has only 2 triples");
         }
@@ -143,13 +141,12 @@ public interface AuditTests extends CommonTests {
 
     /**
      * Check the presence of audit triples.
-     * @throws Exception if the RDF resource didn't close cleanly
      */
-    default void testAuditTriples() throws Exception {
+    default void testAuditTriples() {
         final RDF rdf = RDFFactory.getInstance();
         try (final Response res = target(getResourceLocation()).request().header("Prefer",
-                    "return=representation; include=\"" + Trellis.PreferAudit.getIRIString() + "\"").get();
-             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE)) {
+                    "return=representation; include=\"" + Trellis.PreferAudit.getIRIString() + "\"").get()) {
+            final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertEquals(3L, g.stream(rdf.createIRI(getResourceLocation()), PROV.wasGeneratedBy, null).count(),
                     "Check for the presence of audit triples in the graph");
             assertAll("Check the graph triples",

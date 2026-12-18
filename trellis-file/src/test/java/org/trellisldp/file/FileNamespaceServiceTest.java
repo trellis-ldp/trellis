@@ -87,7 +87,7 @@ class FileNamespaceServiceTest {
     }
 
     @Test
-    void testWriteBadFile() throws IOException {
+    void testWriteBadFile() {
         final File mockFile = mock(File.class, inv -> {
             throw new IOException("Expected exception.");
         });

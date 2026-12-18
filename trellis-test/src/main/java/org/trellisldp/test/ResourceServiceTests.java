@@ -109,191 +109,179 @@ public interface ResourceServiceTests {
 
     /**
      * Test creating a resource.
-     * @throws Exception if the RDF resources did not exit cleanly
      */
-    default void testCreateResource() throws Exception {
+    default void testCreateResource() {
         final RDF rdf = RDFFactory.getInstance();
         final IRI identifier = rdf.createIRI(getIdentifierPrefix() + getResourceService().generateIdentifier());
-        try (final Dataset dataset = buildDataset(identifier, "Creation Test", SUBJECT1)) {
-            assertEquals(MISSING_RESOURCE, getResourceService().get(identifier),
-                    "Check for no pre-existing LDP-RS");
-            assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(identifier)
-                        .interactionModel(LDP.RDFSource)
-                        .container(rdf.createIRI(getIdentifierPrefix())).build(), dataset),
-                                "Check that the resource was successfully created");
-            final Resource res = getResourceService().get(identifier);
-            assertAll("Check resource stream", res.stream(Trellis.PreferUserManaged)
-                    .filter(quad -> !quad.getPredicate().equals(type))
-                    .map(q -> () -> assertTrue(dataset.contains(q), "Verify that the quad is from the dataset: " + q)));
-        }
+        final Dataset dataset = buildDataset(identifier, "Creation Test", SUBJECT1);
+        assertEquals(MISSING_RESOURCE, getResourceService().get(identifier),
+                "Check for no pre-existing LDP-RS");
+        assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(identifier)
+                    .interactionModel(LDP.RDFSource)
+                    .container(rdf.createIRI(getIdentifierPrefix())).build(), dataset),
+                            "Check that the resource was successfully created");
+        final Resource res = getResourceService().get(identifier);
+        assertAll("Check resource stream", res.stream(Trellis.PreferUserManaged)
+                .filter(quad -> !quad.getPredicate().equals(type))
+                .map(q -> () -> assertTrue(dataset.contains(q), "Verify that the quad is from the dataset: " + q)));
     }
 
     /**
      * Test replacing a resource.
-     * @throws Exception if the RDF resources did not exit cleanly
      */
-    default void testReplaceResource() throws Exception {
+    default void testReplaceResource() {
         final RDF rdf = RDFFactory.getInstance();
         final IRI identifier = rdf.createIRI(getIdentifierPrefix() + getResourceService().generateIdentifier());
-        try (final Dataset dataset = buildDataset(identifier, "Replacement Test", SUBJECT2)) {
-            assertEquals(MISSING_RESOURCE, getResourceService().get(identifier),
-                    "Check for no pre-existing LDP-RS");
-            assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(identifier)
-                        .interactionModel(LDP.RDFSource)
-                        .container(rdf.createIRI(getIdentifierPrefix())).build(), dataset),
-                                "Check that the LDP-RS was successfully created");
+        final Dataset dataset = buildDataset(identifier, "Replacement Test", SUBJECT2);
+        assertEquals(MISSING_RESOURCE, getResourceService().get(identifier),
+                "Check for no pre-existing LDP-RS");
+        assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(identifier)
+                    .interactionModel(LDP.RDFSource)
+                    .container(rdf.createIRI(getIdentifierPrefix())).build(), dataset),
+                            "Check that the LDP-RS was successfully created");
 
-            dataset.clear();
-            dataset.add(Trellis.PreferUserManaged, identifier, SKOS.prefLabel, rdf.createLiteral("preferred label"));
-            dataset.add(Trellis.PreferUserManaged, identifier, SKOS.altLabel, rdf.createLiteral("alternate label"));
-            dataset.add(Trellis.PreferUserManaged, identifier, DC.type, SKOS.Concept);
+        dataset.clear();
+        dataset.add(Trellis.PreferUserManaged, identifier, SKOS.prefLabel, rdf.createLiteral("preferred label"));
+        dataset.add(Trellis.PreferUserManaged, identifier, SKOS.altLabel, rdf.createLiteral("alternate label"));
+        dataset.add(Trellis.PreferUserManaged, identifier, DC.type, SKOS.Concept);
 
-            assertDoesNotThrow(() -> getResourceService().replace(Metadata.builder(identifier)
-                        .interactionModel(LDP.RDFSource)
-                        .container(rdf.createIRI(getIdentifierPrefix())).build(), dataset),
-                                "Check that the LDP-RS was successfully replaced");
-            final Resource res = getResourceService().get(identifier);
-            assertAll("Check the replaced LDP-RS stream", res.stream(Trellis.PreferUserManaged)
-                .filter(q -> !q.getPredicate().equals(type))
-                .map(q -> () -> assertTrue(dataset.contains(q), "Check that the quad comes from the dataset: " + q)));
-            assertEquals(3L, res.stream(Trellis.PreferUserManaged).filter(q -> !q.getPredicate().equals(type)).count(),
-                    "Check the total user-managed triple count");
-        }
+        assertDoesNotThrow(() -> getResourceService().replace(Metadata.builder(identifier)
+                    .interactionModel(LDP.RDFSource)
+                    .container(rdf.createIRI(getIdentifierPrefix())).build(), dataset),
+                            "Check that the LDP-RS was successfully replaced");
+        final Resource res = getResourceService().get(identifier);
+        assertAll("Check the replaced LDP-RS stream", res.stream(Trellis.PreferUserManaged)
+            .filter(q -> !q.getPredicate().equals(type))
+            .map(q -> () -> assertTrue(dataset.contains(q), "Check that the quad comes from the dataset: " + q)));
+        assertEquals(3L, res.stream(Trellis.PreferUserManaged).filter(q -> !q.getPredicate().equals(type)).count(),
+                "Check the total user-managed triple count");
     }
 
     /**
      * Test deleting a resource.
-     * @throws Exception if the RDF resources did not exit cleanly
      */
-    default void testDeleteResource() throws Exception {
+    default void testDeleteResource() {
         final RDF rdf = RDFFactory.getInstance();
         final IRI identifier = rdf.createIRI(getIdentifierPrefix() + getResourceService().generateIdentifier());
-        try (final Dataset dataset = buildDataset(identifier, "Deletion Test", SUBJECT1)) {
-            assertEquals(MISSING_RESOURCE, getResourceService().get(identifier),
-                    "Check that the resource doesn't exist");
+        final Dataset dataset = buildDataset(identifier, "Deletion Test", SUBJECT1);
+        assertEquals(MISSING_RESOURCE, getResourceService().get(identifier),
+                "Check that the resource doesn't exist");
 
-            assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(identifier)
-                                .interactionModel(LDP.RDFSource)
-                                .container(rdf.createIRI(getIdentifierPrefix())).build(), dataset),
-                                        "Check that the resource was successfully created");
-            assertNotEquals(DELETED_RESOURCE, getResourceService().get(identifier),
-                    "Check that the resource isn't currently 'deleted'");
+        assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(identifier)
+                            .interactionModel(LDP.RDFSource)
+                            .container(rdf.createIRI(getIdentifierPrefix())).build(), dataset),
+                                    "Check that the resource was successfully created");
+        assertNotEquals(DELETED_RESOURCE, getResourceService().get(identifier),
+                "Check that the resource isn't currently 'deleted'");
 
-            assertDoesNotThrow(() -> getResourceService().delete(Metadata.builder(identifier)
-                    .interactionModel(LDP.RDFSource)
-                    .container(rdf.createIRI(getIdentifierPrefix())).build()),
-                    "Check that the delete operation succeeded");
-            final Resource resource = getResourceService().get(identifier);
-            assertTrue(DELETED_RESOURCE.equals(resource) || MISSING_RESOURCE.equals(resource),
-                            "Verify that the resource is marked as deleted or missing");
-        }
+        assertDoesNotThrow(() -> getResourceService().delete(Metadata.builder(identifier)
+                .interactionModel(LDP.RDFSource)
+                .container(rdf.createIRI(getIdentifierPrefix())).build()),
+                "Check that the delete operation succeeded");
+        final Resource resource = getResourceService().get(identifier);
+        assertTrue(DELETED_RESOURCE.equals(resource) || MISSING_RESOURCE.equals(resource),
+                        "Verify that the resource is marked as deleted or missing");
     }
 
     /**
      * Test adding immutable data.
-     * @throws Exception if the RDF resources did not exit cleanly
      */
-    default void testAddImmutableData() throws Exception {
+    default void testAddImmutableData() {
         final RDF rdf = RDFFactory.getInstance();
         final IRI identifier = rdf.createIRI(getIdentifierPrefix() + getResourceService().generateIdentifier());
-        try (final Dataset dataset0 = buildDataset(identifier, "Immutable Resource Test", SUBJECT2);
-             final Dataset dataset1 = rdf.createDataset(); final Dataset dataset2 = rdf.createDataset();
-             final Dataset combined = rdf.createDataset()) {
-            assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(identifier)
-                        .interactionModel(LDP.RDFSource)
-                        .container(rdf.createIRI(getIdentifierPrefix())).build(), dataset0),
-                                "Check the successful creation of an LDP-RS");
+        final Dataset dataset0 = buildDataset(identifier, "Immutable Resource Test", SUBJECT2);
+        final Dataset dataset1 = rdf.createDataset();
+        final Dataset dataset2 = rdf.createDataset();
+        final Dataset combined = rdf.createDataset();
+        assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(identifier)
+                    .interactionModel(LDP.RDFSource)
+                    .container(rdf.createIRI(getIdentifierPrefix())).build(), dataset0),
+                            "Check the successful creation of an LDP-RS");
 
-            final IRI audit1 = rdf.createIRI(TRELLIS_BNODE_PREFIX + getResourceService().generateIdentifier());
-            dataset1.add(Trellis.PreferAudit, identifier, PROV.wasGeneratedBy, audit1);
-            dataset1.add(Trellis.PreferAudit, audit1, type, PROV.Activity);
-            dataset1.add(Trellis.PreferAudit, audit1, type, AS.Create);
-            dataset1.add(Trellis.PreferAudit, audit1, PROV.atTime, rdf.createLiteral(now().toString(), XSD.dateTime));
+        final IRI audit1 = rdf.createIRI(TRELLIS_BNODE_PREFIX + getResourceService().generateIdentifier());
+        dataset1.add(Trellis.PreferAudit, identifier, PROV.wasGeneratedBy, audit1);
+        dataset1.add(Trellis.PreferAudit, audit1, type, PROV.Activity);
+        dataset1.add(Trellis.PreferAudit, audit1, type, AS.Create);
+        dataset1.add(Trellis.PreferAudit, audit1, PROV.atTime, rdf.createLiteral(now().toString(), XSD.dateTime));
 
-            assertDoesNotThrow(() -> getResourceService().add(identifier, dataset1),
-                    "Check the successful addition of audit quads");
+        assertDoesNotThrow(() -> getResourceService().add(identifier, dataset1),
+                "Check the successful addition of audit quads");
 
-            final Resource res = getResourceService().get(identifier);
-            assertAll("Check the audit stream", res.stream(Trellis.PreferAudit)
-                    .map(q -> () -> assertTrue(dataset1.contains(q), "Check that the audit stream includes: " + q)));
-            assertEquals(4L, res.stream(Trellis.PreferAudit).count(), "Check the audit triple count");
+        final Resource res = getResourceService().get(identifier);
+        assertAll("Check the audit stream", res.stream(Trellis.PreferAudit)
+                .map(q -> () -> assertTrue(dataset1.contains(q), "Check that the audit stream includes: " + q)));
+        assertEquals(4L, res.stream(Trellis.PreferAudit).count(), "Check the audit triple count");
 
-            final IRI audit2 = rdf.createIRI(TRELLIS_BNODE_PREFIX + getResourceService().generateIdentifier());
-            dataset2.add(Trellis.PreferAudit, identifier, PROV.wasGeneratedBy, audit2);
-            dataset2.add(Trellis.PreferAudit, audit2, type, PROV.Activity);
-            dataset2.add(Trellis.PreferAudit, audit2, type, AS.Update);
-            dataset2.add(Trellis.PreferAudit, audit2, PROV.atTime, rdf.createLiteral(now().toString(), XSD.dateTime));
+        final IRI audit2 = rdf.createIRI(TRELLIS_BNODE_PREFIX + getResourceService().generateIdentifier());
+        dataset2.add(Trellis.PreferAudit, identifier, PROV.wasGeneratedBy, audit2);
+        dataset2.add(Trellis.PreferAudit, audit2, type, PROV.Activity);
+        dataset2.add(Trellis.PreferAudit, audit2, type, AS.Update);
+        dataset2.add(Trellis.PreferAudit, audit2, PROV.atTime, rdf.createLiteral(now().toString(), XSD.dateTime));
 
-            assertDoesNotThrow(() -> getResourceService().add(identifier, dataset2),
-                    "Check that audit triples are added successfully");
+        assertDoesNotThrow(() -> getResourceService().add(identifier, dataset2),
+                "Check that audit triples are added successfully");
 
-            final Resource res2 = getResourceService().get(identifier);
+        final Resource res2 = getResourceService().get(identifier);
 
-            dataset1.stream().forEach(combined::add);
-            dataset2.stream().forEach(combined::add);
+        dataset1.stream().forEach(combined::add);
+        dataset2.stream().forEach(combined::add);
 
-            assertAll("Check the audit stream", res2.stream(Trellis.PreferAudit)
-                    .map(q -> () -> assertTrue(combined.contains(q), "Check that the audit stream includes: " + q)));
-            assertEquals(8L, res2.stream(Trellis.PreferAudit).count(), "Check the audit triple count");
-        }
+        assertAll("Check the audit stream", res2.stream(Trellis.PreferAudit)
+                .map(q -> () -> assertTrue(combined.contains(q), "Check that the audit stream includes: " + q)));
+        assertEquals(8L, res2.stream(Trellis.PreferAudit).count(), "Check the audit triple count");
     }
 
     /**
      * Test an LDP:RDFSource.
-     * @throws Exception if the RDF resources did not exit cleanly
      */
-    default void testLdpRs() throws Exception {
+    default void testLdpRs() {
         final Instant time = now();
         final RDF rdf = RDFFactory.getInstance();
         final IRI identifier = rdf.createIRI(getIdentifierPrefix() + getResourceService().generateIdentifier());
-        try (final Dataset dataset = buildDataset(identifier, "Create LDP-RS Test", SUBJECT1)) {
-            assertEquals(MISSING_RESOURCE, getResourceService().get(identifier),
-                    "Check for no pre-existing LDP-RS");
-            assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(identifier)
-                        .interactionModel(LDP.RDFSource)
-                        .container(rdf.createIRI(getIdentifierPrefix())).build(), dataset),
-                                "Check the creation of an LDP-RS");
-            final Resource res = getResourceService().get(identifier);
-            assertAll("Check the LDP-RS resource", checkResource(res, identifier, LDP.RDFSource, time, dataset));
-            assertEquals(3L, res.stream(Trellis.PreferUserManaged).filter(q -> !q.getPredicate().equals(type)).count(),
-                    "Check the user triple count");
-        }
+        final Dataset dataset = buildDataset(identifier, "Create LDP-RS Test", SUBJECT1);
+        assertEquals(MISSING_RESOURCE, getResourceService().get(identifier),
+                "Check for no pre-existing LDP-RS");
+        assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(identifier)
+                    .interactionModel(LDP.RDFSource)
+                    .container(rdf.createIRI(getIdentifierPrefix())).build(), dataset),
+                            "Check the creation of an LDP-RS");
+        final Resource res = getResourceService().get(identifier);
+        assertAll("Check the LDP-RS resource", checkResource(res, identifier, LDP.RDFSource, time, dataset));
+        assertEquals(3L, res.stream(Trellis.PreferUserManaged).filter(q -> !q.getPredicate().equals(type)).count(),
+                "Check the user triple count");
     }
 
     /**
      * Test an LDP:NonRDFSource.
-     * @throws Exception if the RDF resources did not exit cleanly
      */
-    default void testLdpNr() throws Exception {
+    default void testLdpNr() {
         final Instant time = now();
         final RDF rdf = RDFFactory.getInstance();
         final IRI identifier = rdf.createIRI(getIdentifierPrefix() + getResourceService().generateIdentifier());
-        try (final Dataset dataset = buildDataset(identifier, "Create LDP-NR Test", SUBJECT2)) {
-            final IRI binaryLocation = rdf.createIRI(getBinaryIdentifier(identifier));
-            final BinaryMetadata binary = BinaryMetadata.builder(binaryLocation).mimeType("text/plain").build();
+        final Dataset dataset = buildDataset(identifier, "Create LDP-NR Test", SUBJECT2);
+        final IRI binaryLocation = rdf.createIRI(getBinaryIdentifier(identifier));
+        final BinaryMetadata binary = BinaryMetadata.builder(binaryLocation).mimeType("text/plain").build();
 
-            assertEquals(MISSING_RESOURCE, getResourceService().get(identifier),
-                    "Check for no pre-existing LDP-NR");
-            assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(identifier)
-                        .interactionModel(LDP.NonRDFSource)
-                        .container(rdf.createIRI(getIdentifierPrefix())).binary(binary).build(), dataset),
-                                "Check the creation of an LDP-NR");
-            final Resource res = getResourceService().get(identifier);
-            assertAll("Check the LDP-NR resource", checkResource(res, identifier, LDP.NonRDFSource, time, dataset));
-            assertEquals(3L, res.stream(Trellis.PreferUserManaged).filter(q -> !q.getPredicate().equals(type)).count(),
-                    "Check the user-managed count of the LDP-NR");
-            res.getBinaryMetadata().ifPresent(b -> {
-                assertEquals(binaryLocation, b.getIdentifier(), "Check the binary identifier");
-                assertEquals(of("text/plain"), b.getMimeType(), "Check the binary mimeType");
-            });
-        }
+        assertEquals(MISSING_RESOURCE, getResourceService().get(identifier),
+                "Check for no pre-existing LDP-NR");
+        assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(identifier)
+                    .interactionModel(LDP.NonRDFSource)
+                    .container(rdf.createIRI(getIdentifierPrefix())).binary(binary).build(), dataset),
+                            "Check the creation of an LDP-NR");
+        final Resource res = getResourceService().get(identifier);
+        assertAll("Check the LDP-NR resource", checkResource(res, identifier, LDP.NonRDFSource, time, dataset));
+        assertEquals(3L, res.stream(Trellis.PreferUserManaged).filter(q -> !q.getPredicate().equals(type)).count(),
+                "Check the user-managed count of the LDP-NR");
+        res.getBinaryMetadata().ifPresent(b -> {
+            assertEquals(binaryLocation, b.getIdentifier(), "Check the binary identifier");
+            assertEquals(of("text/plain"), b.getMimeType(), "Check the binary mimeType");
+        });
     }
 
     /**
      * Test an LDP:Container.
-     * @throws Exception if the RDF resources did not exit cleanly
      */
-    default void testLdpC() throws Exception {
+    default void testLdpC() {
         final Instant time = now();
         final RDF rdf = RDFFactory.getInstance();
         final String base = getIdentifierPrefix() + getResourceService().generateIdentifier() + SLASH;
@@ -302,49 +290,47 @@ public interface ResourceServiceTests {
         final IRI child2 = rdf.createIRI(base + "child02");
         final IRI normalized = normalizeIdentifier(identifier);
 
-        try (final Dataset dataset0 = buildDataset(identifier, "Container Test", SUBJECT0);
-             final Dataset dataset1 = buildDataset(child1, "Contained Child 1", SUBJECT1);
-             final Dataset dataset2 = buildDataset(child2, "Contained Child2", SUBJECT2);
-             final Graph graph = rdf.createGraph()) {
-            assertEquals(MISSING_RESOURCE, getResourceService().get(normalized),
-                    "Check for no pre-existing LDP-C");
-            assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(normalized)
-                        .interactionModel(LDP.Container)
-                        .container(rdf.createIRI(getIdentifierPrefix())).build(), dataset0),
-                                "Check that the LDP-C is created successfully");
+        final Dataset dataset0 = buildDataset(identifier, "Container Test", SUBJECT0);
+        final Dataset dataset1 = buildDataset(child1, "Contained Child 1", SUBJECT1);
+        final Dataset dataset2 = buildDataset(child2, "Contained Child2", SUBJECT2);
+        final Graph graph = rdf.createGraph();
+        assertEquals(MISSING_RESOURCE, getResourceService().get(normalized),
+                "Check for no pre-existing LDP-C");
+        assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(normalized)
+                    .interactionModel(LDP.Container)
+                    .container(rdf.createIRI(getIdentifierPrefix())).build(), dataset0),
+                            "Check that the LDP-C is created successfully");
 
 
-            assertEquals(MISSING_RESOURCE, getResourceService().get(child1),
-                    "Check for no child1 resource");
-            assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(child1)
-                        .interactionModel(LDP.RDFSource)
-                        .container(normalized).build(), dataset1),
-                    "Check that the first child was successfully created in the LDP-C");
+        assertEquals(MISSING_RESOURCE, getResourceService().get(child1),
+                "Check for no child1 resource");
+        assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(child1)
+                    .interactionModel(LDP.RDFSource)
+                    .container(normalized).build(), dataset1),
+                "Check that the first child was successfully created in the LDP-C");
 
 
-            assertEquals(MISSING_RESOURCE, getResourceService().get(child2),
-                    "Check for no child2 resource");
-            assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(child2)
-                        .interactionModel(LDP.RDFSource)
-                        .container(normalized).build(), dataset2),
-                    "Check that the second child was successfully created in the LDP-C");
+        assertEquals(MISSING_RESOURCE, getResourceService().get(child2),
+                "Check for no child2 resource");
+        assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(child2)
+                    .interactionModel(LDP.RDFSource)
+                    .container(normalized).build(), dataset2),
+                "Check that the second child was successfully created in the LDP-C");
 
-            final Resource res = getResourceService().get(normalized);
-            assertAll("Check the LDP-C resource", checkResource(res, normalized, LDP.Container, time, dataset0));
-            assertEquals(2L, res.stream(LDP.PreferContainment).count(), "Check the containment triple count");
-            res.stream(LDP.PreferContainment).map(Quad::asTriple).forEach(graph::add);
-            assertTrue(graph.contains(identifier, LDP.contains, child1), "Check that child1 is contained in the LDP-C");
-            assertTrue(graph.contains(identifier, LDP.contains, child2), "Check that child2 is contained in the LDP-C");
-            assertEquals(3L, res.stream(Trellis.PreferUserManaged).filter(q -> !q.getPredicate().equals(type)).count(),
-                    "Check the user-managed triple count");
-        }
+        final Resource res = getResourceService().get(normalized);
+        assertAll("Check the LDP-C resource", checkResource(res, normalized, LDP.Container, time, dataset0));
+        assertEquals(2L, res.stream(LDP.PreferContainment).count(), "Check the containment triple count");
+        res.stream(LDP.PreferContainment).map(Quad::asTriple).forEach(graph::add);
+        assertTrue(graph.contains(identifier, LDP.contains, child1), "Check that child1 is contained in the LDP-C");
+        assertTrue(graph.contains(identifier, LDP.contains, child2), "Check that child2 is contained in the LDP-C");
+        assertEquals(3L, res.stream(Trellis.PreferUserManaged).filter(q -> !q.getPredicate().equals(type)).count(),
+                "Check the user-managed triple count");
     }
 
     /**
      * Test an LDP:BasicContainer.
-     * @throws Exception if the RDF resources did not exit cleanly
      */
-    default void testLdpBC() throws Exception {
+    default void testLdpBC() {
         final Instant time = now();
         final RDF rdf = RDFFactory.getInstance();
         final String base = getIdentifierPrefix() + getResourceService().generateIdentifier() + SLASH;
@@ -353,51 +339,49 @@ public interface ResourceServiceTests {
         final IRI child2 = rdf.createIRI(base + "child12");
         final IRI normalized = normalizeIdentifier(identifier);
 
-        try (final Dataset dataset0 = buildDataset(identifier, "Basic Container Test", SUBJECT0);
-             final Dataset dataset1 = buildDataset(child1, "Contained Child 1", SUBJECT1);
-             final Dataset dataset2 = buildDataset(child2, "Contained Child2", SUBJECT2);
-             final Graph graph = rdf.createGraph()) {
-            assertEquals(MISSING_RESOURCE, getResourceService().get(normalized),
-                    "Check for a pre-existing LDP-BC");
-            assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(normalized)
-                        .interactionModel(LDP.BasicContainer)
-                        .container(rdf.createIRI(getIdentifierPrefix())).build(), dataset0),
-                                "Check that creating an LDP-BC succeeds");
+        final Dataset dataset0 = buildDataset(identifier, "Basic Container Test", SUBJECT0);
+        final Dataset dataset1 = buildDataset(child1, "Contained Child 1", SUBJECT1);
+        final Dataset dataset2 = buildDataset(child2, "Contained Child2", SUBJECT2);
+        final Graph graph = rdf.createGraph();
+        assertEquals(MISSING_RESOURCE, getResourceService().get(normalized),
+                "Check for a pre-existing LDP-BC");
+        assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(normalized)
+                    .interactionModel(LDP.BasicContainer)
+                    .container(rdf.createIRI(getIdentifierPrefix())).build(), dataset0),
+                            "Check that creating an LDP-BC succeeds");
 
 
-            assertEquals(MISSING_RESOURCE, getResourceService().get(child1),
-                    "Check for no child1 resource");
-            assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(child1)
-                        .interactionModel(LDP.RDFSource).container(normalized).build(), dataset1),
-                                "Check that child1 is created");
+        assertEquals(MISSING_RESOURCE, getResourceService().get(child1),
+                "Check for no child1 resource");
+        assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(child1)
+                    .interactionModel(LDP.RDFSource).container(normalized).build(), dataset1),
+                            "Check that child1 is created");
 
 
-            assertEquals(MISSING_RESOURCE, getResourceService().get(child2),
-                    "Check for no child2 resource");
-            assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(child2)
-                        .interactionModel(LDP.RDFSource).container(normalized).build(), dataset2),
-                                "Check that child2 is created");
+        assertEquals(MISSING_RESOURCE, getResourceService().get(child2),
+                "Check for no child2 resource");
+        assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(child2)
+                    .interactionModel(LDP.RDFSource).container(normalized).build(), dataset2),
+                            "Check that child2 is created");
 
-            final Resource res = getResourceService().get(normalized);
-            assertAll("Check the LDP-BC resource", checkResource(res, normalized, LDP.BasicContainer, time, dataset0));
-            assertEquals(2L, res.stream(LDP.PreferContainment).count(), "Check the containment triple count");
+        final Resource res = getResourceService().get(normalized);
+        assertAll("Check the LDP-BC resource", checkResource(res, normalized, LDP.BasicContainer, time, dataset0));
+        assertEquals(2L, res.stream(LDP.PreferContainment).count(), "Check the containment triple count");
 
-            res.stream(LDP.PreferContainment).map(Quad::asTriple).forEach(graph::add);
-            assertTrue(graph.contains(identifier, LDP.contains, child1),
-                    "Check that child1 is contained in the LDP-BC");
-            assertTrue(graph.contains(identifier, LDP.contains, child2),
-                    "Check that child2 is contained in the LDP-BC");
-            assertEquals(3L, res.stream(Trellis.PreferUserManaged).filter(q -> !q.getPredicate().equals(type)).count(),
-                    "Check the user-managed triple count");
-            assertEquals(0L, res.stream(LDP.PreferMembership).count(), "Check for an absence of membership triples");
-         }
+        res.stream(LDP.PreferContainment).map(Quad::asTriple).forEach(graph::add);
+        assertTrue(graph.contains(identifier, LDP.contains, child1),
+                "Check that child1 is contained in the LDP-BC");
+        assertTrue(graph.contains(identifier, LDP.contains, child2),
+                "Check that child2 is contained in the LDP-BC");
+        assertEquals(3L, res.stream(Trellis.PreferUserManaged).filter(q -> !q.getPredicate().equals(type)).count(),
+                "Check the user-managed triple count");
+        assertEquals(0L, res.stream(LDP.PreferMembership).count(), "Check for an absence of membership triples");
     }
 
     /**
      * Test an LDP:DirectContainer.
-     * @throws Exception if the RDF resources did not exit cleanly
      */
-    default void testLdpDC() throws Exception {
+    default void testLdpDC() {
         // Only test DC if the backend supports it
         if (getResourceService().supportedInteractionModels().contains(LDP.DirectContainer)) {
             final Instant time = now();
@@ -409,60 +393,58 @@ public interface ResourceServiceTests {
             final IRI child2 = rdf.createIRI(base + "child2");
             final IRI normalized = normalizeIdentifier(identifier);
 
-            try (final Dataset dataset0 = buildDataset(identifier, "Direct Container Test", SUBJECT0);
-                 final Dataset dataset1 = buildDataset(child1, "Child 1", SUBJECT1);
-                 final Dataset dataset2 = buildDataset(child2, "Child 2", SUBJECT2);
-                 final Graph graph = rdf.createGraph()) {
-                dataset0.add(Trellis.PreferUserManaged, identifier, LDP.membershipResource, member);
-                dataset0.add(Trellis.PreferUserManaged, identifier, LDP.isMemberOfRelation, DC.isPartOf);
+            final Dataset dataset0 = buildDataset(identifier, "Direct Container Test", SUBJECT0);
+            final Dataset dataset1 = buildDataset(child1, "Child 1", SUBJECT1);
+            final Dataset dataset2 = buildDataset(child2, "Child 2", SUBJECT2);
+            final Graph graph = rdf.createGraph();
+            dataset0.add(Trellis.PreferUserManaged, identifier, LDP.membershipResource, member);
+            dataset0.add(Trellis.PreferUserManaged, identifier, LDP.isMemberOfRelation, DC.isPartOf);
 
-                assertEquals(MISSING_RESOURCE, getResourceService().get(normalized),
-                        "Check that the DC doesn't exist");
-                assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(normalized)
-                            .membershipResource(member).memberOfRelation(DC.isPartOf)
-                            .interactionModel(LDP.DirectContainer)
-                            .container(rdf.createIRI(getIdentifierPrefix())).build(), dataset0),
-                                    "Check that creating the LDP-DC succeeds");
-
-
-                assertEquals(MISSING_RESOURCE, getResourceService().get(child1),
-                        "Check that no child resource exists");
-                assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(child1)
-                            .interactionModel(LDP.RDFSource).container(normalized).build(), dataset1),
-                                    "Check that the child resource is successfully created");
+            assertEquals(MISSING_RESOURCE, getResourceService().get(normalized),
+                    "Check that the DC doesn't exist");
+            assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(normalized)
+                        .membershipResource(member).memberOfRelation(DC.isPartOf)
+                        .interactionModel(LDP.DirectContainer)
+                        .container(rdf.createIRI(getIdentifierPrefix())).build(), dataset0),
+                                "Check that creating the LDP-DC succeeds");
 
 
-                assertEquals(MISSING_RESOURCE, getResourceService().get(child2),
-                        "Check that no child2 resource exists");
-                assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(child2)
-                            .interactionModel(LDP.RDFSource).container(normalized).build(), dataset2),
-                                    "Check that the child2 resource is successfully created");
+            assertEquals(MISSING_RESOURCE, getResourceService().get(child1),
+                    "Check that no child resource exists");
+            assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(child1)
+                        .interactionModel(LDP.RDFSource).container(normalized).build(), dataset1),
+                                "Check that the child resource is successfully created");
 
-                final Resource res = getResourceService().get(normalized);
-                assertAll("Check the resource", checkResource(res, normalized, LDP.DirectContainer, time, dataset0));
-                assertEquals(of(member), res.getMembershipResource(), "Check for ldp:membershipResource");
-                assertEquals(of(DC.isPartOf), res.getMemberOfRelation(), "Check for ldp:isMemberOfRelation");
-                assertFalse(res.getMemberRelation().isPresent(), "Check for no ldp:hasMemberRelation");
-                assertFalse(res.getInsertedContentRelation().filter(isEqual(LDP.MemberSubject).negate()).isPresent(),
-                        "Check for no ldp:InsertedContentRelation, excepting ldp:MemberSubject");
-                assertEquals(2L, res.stream(LDP.PreferContainment).count(), "Check the containment count");
 
-                res.stream(LDP.PreferContainment).map(Quad::asTriple).forEach(graph::add);
-                assertTrue(graph.contains(identifier, LDP.contains, child1),
-                        "Check that child1 is contained in the LDP-DC");
-                assertTrue(graph.contains(identifier, LDP.contains, child2),
-                        "Check that child2 is contained in the LDP-DC");
-                assertEquals(5L, res.stream(Trellis.PreferUserManaged).filter(q ->
-                            !q.getPredicate().equals(type)).count(), "Check the user-managed triple count");
-            }
+            assertEquals(MISSING_RESOURCE, getResourceService().get(child2),
+                    "Check that no child2 resource exists");
+            assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(child2)
+                        .interactionModel(LDP.RDFSource).container(normalized).build(), dataset2),
+                                "Check that the child2 resource is successfully created");
+
+            final Resource res = getResourceService().get(normalized);
+            assertAll("Check the resource", checkResource(res, normalized, LDP.DirectContainer, time, dataset0));
+            assertEquals(of(member), res.getMembershipResource(), "Check for ldp:membershipResource");
+            assertEquals(of(DC.isPartOf), res.getMemberOfRelation(), "Check for ldp:isMemberOfRelation");
+            assertFalse(res.getMemberRelation().isPresent(), "Check for no ldp:hasMemberRelation");
+            assertFalse(res.getInsertedContentRelation().filter(isEqual(LDP.MemberSubject).negate()).isPresent(),
+                    "Check for no ldp:InsertedContentRelation, excepting ldp:MemberSubject");
+            assertEquals(2L, res.stream(LDP.PreferContainment).count(), "Check the containment count");
+
+            res.stream(LDP.PreferContainment).map(Quad::asTriple).forEach(graph::add);
+            assertTrue(graph.contains(identifier, LDP.contains, child1),
+                    "Check that child1 is contained in the LDP-DC");
+            assertTrue(graph.contains(identifier, LDP.contains, child2),
+                    "Check that child2 is contained in the LDP-DC");
+            assertEquals(5L, res.stream(Trellis.PreferUserManaged).filter(q ->
+                        !q.getPredicate().equals(type)).count(), "Check the user-managed triple count");
         }
     }
 
     /**
      * Test an LDP:IndirectContainer.
-     * @throws Exception if the RDF resources did not exit cleanly
      */
-    default void testLdpIC() throws Exception {
+    default void testLdpIC() {
         // Only execute this test if the backend supports it
         if (getResourceService().supportedInteractionModels().contains(LDP.IndirectContainer)) {
             final Instant time = now();
@@ -474,52 +456,51 @@ public interface ResourceServiceTests {
             final IRI child1 = rdf.createIRI(base + "child1");
             final IRI child2 = rdf.createIRI(base + "child2");
 
-            try (final Dataset dataset0 = buildDataset(identifier, "Indirect Container Test", SUBJECT0);
-                 final Dataset dataset1 = buildDataset(child1, "Indirect Container Child 1", SUBJECT1);
-                 final Dataset dataset2 = buildDataset(child2, "Indirect Container Child 2", SUBJECT2);
-                 final Graph graph = rdf.createGraph()) {
-                dataset0.add(Trellis.PreferUserManaged, identifier, LDP.membershipResource, member);
-                dataset0.add(Trellis.PreferUserManaged, identifier, LDP.hasMemberRelation, DC.relation);
-                dataset0.add(Trellis.PreferUserManaged, identifier, LDP.insertedContentRelation, FOAF.primaryTopic);
+            final Dataset dataset0 = buildDataset(identifier, "Indirect Container Test", SUBJECT0);
+            final Dataset dataset1 = buildDataset(child1, "Indirect Container Child 1", SUBJECT1);
+            final Dataset dataset2 = buildDataset(child2, "Indirect Container Child 2", SUBJECT2);
+            final Graph graph = rdf.createGraph();
+            dataset0.add(Trellis.PreferUserManaged, identifier, LDP.membershipResource, member);
+            dataset0.add(Trellis.PreferUserManaged, identifier, LDP.hasMemberRelation, DC.relation);
+            dataset0.add(Trellis.PreferUserManaged, identifier, LDP.insertedContentRelation, FOAF.primaryTopic);
 
-                assertEquals(MISSING_RESOURCE, getResourceService().get(normalized),
-                        "Check for a missing resource");
-                assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(normalized)
-                            .membershipResource(member).memberRelation(DC.relation)
-                            .insertedContentRelation(FOAF.primaryTopic)
-                            .interactionModel(LDP.IndirectContainer)
-                            .container(rdf.createIRI(getIdentifierPrefix())).build(), dataset0),
-                                    "Check that creating a resource succeeds");
+            assertEquals(MISSING_RESOURCE, getResourceService().get(normalized),
+                    "Check for a missing resource");
+            assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(normalized)
+                        .membershipResource(member).memberRelation(DC.relation)
+                        .insertedContentRelation(FOAF.primaryTopic)
+                        .interactionModel(LDP.IndirectContainer)
+                        .container(rdf.createIRI(getIdentifierPrefix())).build(), dataset0),
+                                "Check that creating a resource succeeds");
 
-                assertEquals(MISSING_RESOURCE, getResourceService().get(child1),
-                        "Check that the child resource doesn't exist");
-                assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(child1)
-                            .interactionModel(LDP.RDFSource).container(normalized).build(), dataset1),
-                                    "Check that creating a child resource succeeds");
+            assertEquals(MISSING_RESOURCE, getResourceService().get(child1),
+                    "Check that the child resource doesn't exist");
+            assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(child1)
+                        .interactionModel(LDP.RDFSource).container(normalized).build(), dataset1),
+                                "Check that creating a child resource succeeds");
 
-                assertEquals(MISSING_RESOURCE, getResourceService().get(child2),
-                        "Check that the child resource doesn't exist");
-                assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(child2)
-                            .interactionModel(LDP.RDFSource).container(normalized).build(), dataset2),
-                                    "Check that creating the child resource succeeds");
+            assertEquals(MISSING_RESOURCE, getResourceService().get(child2),
+                    "Check that the child resource doesn't exist");
+            assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(child2)
+                        .interactionModel(LDP.RDFSource).container(normalized).build(), dataset2),
+                                "Check that creating the child resource succeeds");
 
-                final Resource res = getResourceService().get(normalized);
-                assertAll("Check the resource", checkResource(res, normalized, LDP.IndirectContainer, time, dataset0));
-                assertEquals(of(member), res.getMembershipResource(), "Check for ldp:membershipResource");
-                assertEquals(of(DC.relation), res.getMemberRelation(), "Check for ldp:hasMemberRelation");
-                assertEquals(of(FOAF.primaryTopic), res.getInsertedContentRelation(),
-                        "Check for ldp:insertedContentRelation");
-                assertFalse(res.getMemberOfRelation().isPresent(), "Check for no ldp:isMemberOfRelation");
-                assertEquals(2L, res.stream(LDP.PreferContainment).count(), "Check the containment triple count");
+            final Resource res = getResourceService().get(normalized);
+            assertAll("Check the resource", checkResource(res, normalized, LDP.IndirectContainer, time, dataset0));
+            assertEquals(of(member), res.getMembershipResource(), "Check for ldp:membershipResource");
+            assertEquals(of(DC.relation), res.getMemberRelation(), "Check for ldp:hasMemberRelation");
+            assertEquals(of(FOAF.primaryTopic), res.getInsertedContentRelation(),
+                    "Check for ldp:insertedContentRelation");
+            assertFalse(res.getMemberOfRelation().isPresent(), "Check for no ldp:isMemberOfRelation");
+            assertEquals(2L, res.stream(LDP.PreferContainment).count(), "Check the containment triple count");
 
-                res.stream(LDP.PreferContainment).map(Quad::asTriple).forEach(graph::add);
-                assertTrue(graph.contains(identifier, LDP.contains, child1),
-                        "Check that child1 is contained in the LDP-IC");
-                assertTrue(graph.contains(identifier, LDP.contains, child2),
-                        "Check that child2 is contained in the LDP-IC");
-                assertEquals(6L, res.stream(Trellis.PreferUserManaged).filter(q ->
-                            !q.getPredicate().equals(type)).count(), "Check the total triple count");
-            }
+            res.stream(LDP.PreferContainment).map(Quad::asTriple).forEach(graph::add);
+            assertTrue(graph.contains(identifier, LDP.contains, child1),
+                    "Check that child1 is contained in the LDP-IC");
+            assertTrue(graph.contains(identifier, LDP.contains, child2),
+                    "Check that child2 is contained in the LDP-IC");
+            assertEquals(6L, res.stream(Trellis.PreferUserManaged).filter(q ->
+                        !q.getPredicate().equals(type)).count(), "Check the total triple count");
         }
     }
 
