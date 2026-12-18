@@ -43,7 +43,6 @@ import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.AbortMultipartUploadRequest;
 import software.amazon.awssdk.services.s3.model.CompleteMultipartUploadRequest;
-import software.amazon.awssdk.services.s3.model.CompletedMultipartUpload;
 import software.amazon.awssdk.services.s3.model.CompletedPart;
 import software.amazon.awssdk.services.s3.model.CreateMultipartUploadRequest;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
@@ -157,8 +156,7 @@ public class S3BinaryService implements BinaryService {
                 part = input.readNBytes(partSize);
             }
             client.completeMultipartUpload(CompleteMultipartUploadRequest.builder().bucket(bucketName).key(key)
-                    .uploadId(uploadId).multipartUpload(CompletedMultipartUpload.builder().parts(parts).build())
-                    .build());
+                    .uploadId(uploadId).multipartUpload(upload -> upload.parts(parts)).build());
         } catch (final IOException | RuntimeException ex) {
             client.abortMultipartUpload(AbortMultipartUploadRequest.builder().bucket(bucketName).key(key)
                     .uploadId(uploadId).build());
