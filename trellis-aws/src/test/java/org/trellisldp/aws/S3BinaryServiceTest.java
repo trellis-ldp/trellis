@@ -15,11 +15,17 @@
  */
 package org.trellisldp.aws;
 
+import static java.nio.file.attribute.PosixFilePermission.OWNER_READ;
+import static java.nio.file.attribute.PosixFilePermission.OWNER_WRITE;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.FileSystems;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Optional;
+import java.util.Set;
 
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.RDF;
@@ -41,12 +47,7 @@ class S3BinaryServiceTest {
     @BeforeEach
     void setUp() {
         client = new InMemoryS3Client();
-        service = new S3BinaryService();
-        service.client = client;
-        service.idService = new DefaultIdentifierService();
-        service.bucketName = "binaries";
-        service.configuredPathPrefix = Optional.of("trellis/");
-        service.init();
+        service = new S3BinaryService(client, new DefaultIdentifierService(), "binaries", Optional.of("trellis/"));
     }
 
     @Test
@@ -94,5 +95,18 @@ class S3BinaryServiceTest {
 
     private static InputStream resource() {
         return S3BinaryServiceTest.class.getResourceAsStream("/file.txt");
+    }
+
+    @Test
+    void testBufferIsPrivate() throws IOException {
+        final Path buffer = S3BinaryService.createBuffer("trellis-test-", ".tmp");
+        try {
+            assertTrue(Files.isReadable(buffer) && Files.isWritable(buffer));
+            if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+                assertEquals(Set.of(OWNER_READ, OWNER_WRITE), Files.getPosixFilePermissions(buffer));
+            }
+        } finally {
+            Files.deleteIfExists(buffer);
+        }
     }
 }

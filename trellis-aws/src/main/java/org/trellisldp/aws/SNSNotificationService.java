@@ -18,7 +18,6 @@ package org.trellisldp.aws;
 import static java.util.Objects.requireNonNull;
 import static org.slf4j.LoggerFactory.getLogger;
 
-import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
@@ -46,18 +45,23 @@ public class SNSNotificationService implements NotificationService {
 
     private static final Logger LOGGER = getLogger(SNSNotificationService.class);
 
-    @Inject
-    SnsClient sns;
+    private final SnsClient sns;
+    private final NotificationSerializationService serializer;
+    private final String topic;
 
+    /**
+     * Create an SNS-based notification service.
+     *
+     * @param sns the SNS client
+     * @param serializer the notification serializer
+     * @param topic the ARN of the SNS topic
+     */
     @Inject
-    NotificationSerializationService serializer;
-
-    @Inject
-    @ConfigProperty(name = CONFIG_AWS_TOPIC)
-    String topic;
-
-    @PostConstruct
-    void init() {
+    public SNSNotificationService(final SnsClient sns, final NotificationSerializationService serializer,
+            @ConfigProperty(name = CONFIG_AWS_TOPIC) final String topic) {
+        this.sns = requireNonNull(sns, "SNS client may not be null!");
+        this.serializer = requireNonNull(serializer, "Serializer may not be null!");
+        this.topic = requireNonNull(topic, "Topic may not be null!");
         LOGGER.info("Publishing notifications to the SNS topic {}", topic);
     }
 

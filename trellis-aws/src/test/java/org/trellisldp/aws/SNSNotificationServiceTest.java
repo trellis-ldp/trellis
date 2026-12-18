@@ -51,11 +51,7 @@ class SNSNotificationServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new SNSNotificationService();
-        service.sns = sns;
-        service.serializer = serializer;
-        service.topic = TOPIC;
-        service.init();
+        service = new SNSNotificationService(sns, serializer, TOPIC);
     }
 
     @Test

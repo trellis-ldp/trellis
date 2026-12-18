@@ -183,13 +183,7 @@ class S3MementoServiceTest {
     }
 
     private static S3MementoService createService(final S3Client client, final boolean includeLdpType) {
-        final S3MementoService svc = new S3MementoService();
-        svc.client = client;
-        svc.bucketName = "mementos";
-        svc.configuredPathPrefix = Optional.of("mementos/");
-        svc.includeLdpType = includeLdpType;
-        svc.init();
-        return svc;
+        return new S3MementoService(client, "mementos", Optional.of("mementos/"), includeLdpType);
     }
 
     private static Resource mockResource(final Instant time, final IRI model, final Quad... quads) {

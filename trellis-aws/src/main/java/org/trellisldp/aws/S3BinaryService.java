@@ -15,18 +15,21 @@
  */
 package org.trellisldp.aws;
 
+import static java.nio.file.attribute.PosixFilePermissions.asFileAttribute;
+import static java.nio.file.attribute.PosixFilePermissions.fromString;
 import static java.util.Objects.requireNonNull;
 import static org.slf4j.LoggerFactory.getLogger;
 
-import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
 import jakarta.inject.Inject;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -64,27 +67,27 @@ public class S3BinaryService implements BinaryService {
 
     private static final Logger LOGGER = getLogger(S3BinaryService.class);
 
-    private Supplier<String> idSupplier;
-    private String pathPrefix;
+    private final S3Client client;
+    private final Supplier<String> idSupplier;
+    private final String bucketName;
+    private final String pathPrefix;
 
+    /**
+     * Create an S3-based binary service.
+     *
+     * @param client the S3 client
+     * @param idService the identifier service
+     * @param bucketName the name of the bucket for binaries
+     * @param pathPrefix an optional key prefix for binaries in the bucket
+     */
     @Inject
-    S3Client client;
-
-    @Inject
-    IdentifierService idService;
-
-    @Inject
-    @ConfigProperty(name = CONFIG_AWS_BINARY_BUCKET)
-    String bucketName;
-
-    @Inject
-    @ConfigProperty(name = CONFIG_AWS_BINARY_PATH_PREFIX)
-    Optional<String> configuredPathPrefix;
-
-    @PostConstruct
-    void init() {
-        idSupplier = idService.getSupplier(PREFIX);
-        pathPrefix = configuredPathPrefix.orElse("");
+    public S3BinaryService(final S3Client client, final IdentifierService idService,
+            @ConfigProperty(name = CONFIG_AWS_BINARY_BUCKET) final String bucketName,
+            @ConfigProperty(name = CONFIG_AWS_BINARY_PATH_PREFIX) final Optional<String> pathPrefix) {
+        this.client = requireNonNull(client, "S3 client may not be null!");
+        this.idSupplier = idService.getSupplier(PREFIX);
+        this.bucketName = requireNonNull(bucketName, "Bucket name may not be null!");
+        this.pathPrefix = pathPrefix.orElse("");
         LOGGER.info("Storing binaries in the S3 bucket {}", bucketName);
     }
 
@@ -105,7 +108,7 @@ public class S3BinaryService implements BinaryService {
         LOGGER.debug("Setting binary content for {} at {}", metadata.getIdentifier(), key);
         // Buffer the content locally: S3 needs the content length before the upload starts
         try (final InputStream input = stream) {
-            final Path buffer = Files.createTempFile("trellis-binary-", ".tmp");
+            final Path buffer = createBuffer("trellis-binary-", ".tmp");
             try {
                 Files.copy(input, buffer, StandardCopyOption.REPLACE_EXISTING);
                 final PutObjectRequest.Builder req = PutObjectRequest.builder().bucket(bucketName).key(key);
@@ -122,6 +125,26 @@ public class S3BinaryService implements BinaryService {
     @Override
     public String generateIdentifier(final IRI identifier) {
         return idSupplier.get();
+    }
+
+    /**
+     * Create a temporary file that only the current user can read or write.
+     *
+     * @param prefix the file name prefix
+     * @param suffix the file name suffix
+     * @return the new file
+     * @throws IOException if the file could not be created
+     */
+    static Path createBuffer(final String prefix, final String suffix) throws IOException {
+        if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+            return Files.createTempFile(prefix, suffix, asFileAttribute(fromString("rw-------")));
+        }
+        final File file = Files.createTempFile(prefix, suffix).toFile();
+        if (!(file.setReadable(true, true) && file.setWritable(true, true) && file.setExecutable(true, true))) {
+            Files.deleteIfExists(file.toPath());
+            throw new IOException("Unable to restrict access to the temporary file " + file);
+        }
+        return file.toPath();
     }
 
     private String getKey(final IRI identifier) {

@@ -25,17 +25,12 @@ import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 
-import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
 import jakarta.inject.Inject;
 
-import java.io.IOException;
-import java.io.OutputStream;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.ByteArrayOutputStream;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
@@ -95,26 +90,28 @@ public class S3MementoService implements MementoService {
             LDP.PreferMembership.getIRIString());
     private static final int NOT_FOUND = 404;
 
-    private String pathPrefix;
+    private final S3Client client;
+    private final String bucketName;
+    private final String pathPrefix;
+    private final boolean includeLdpType;
 
+    /**
+     * Create an S3-based Memento service.
+     *
+     * @param client the S3 client
+     * @param bucketName the name of the bucket for Mementos
+     * @param pathPrefix an optional key prefix for Mementos in the bucket
+     * @param includeLdpType whether to include the LDP type in a Memento's RDF
+     */
     @Inject
-    S3Client client;
-
-    @Inject
-    @ConfigProperty(name = CONFIG_AWS_MEMENTO_BUCKET)
-    String bucketName;
-
-    @Inject
-    @ConfigProperty(name = CONFIG_AWS_MEMENTO_PATH_PREFIX)
-    Optional<String> configuredPathPrefix;
-
-    @Inject
-    @ConfigProperty(name = CONFIG_AWS_LDP_TYPE, defaultValue = "true")
-    boolean includeLdpType;
-
-    @PostConstruct
-    void init() {
-        pathPrefix = configuredPathPrefix.orElse("");
+    public S3MementoService(final S3Client client,
+            @ConfigProperty(name = CONFIG_AWS_MEMENTO_BUCKET) final String bucketName,
+            @ConfigProperty(name = CONFIG_AWS_MEMENTO_PATH_PREFIX) final Optional<String> pathPrefix,
+            @ConfigProperty(name = CONFIG_AWS_LDP_TYPE, defaultValue = "true") final boolean includeLdpType) {
+        this.client = requireNonNull(client, "S3 client may not be null!");
+        this.bucketName = requireNonNull(bucketName, "Bucket name may not be null!");
+        this.pathPrefix = pathPrefix.orElse("");
+        this.includeLdpType = includeLdpType;
         LOGGER.info("Storing Mementos in the S3 bucket {}", bucketName);
     }
 
@@ -145,20 +142,12 @@ public class S3MementoService implements MementoService {
                 .collect(joining(",")));
 
         final String key = getKey(resource.getIdentifier(), resource.getModified());
-        try {
-            final Path buffer = Files.createTempFile("trellis-memento-", ".nq");
-            try {
-                try (final OutputStream output = Files.newOutputStream(buffer)) {
-                    RDFDataMgr.write(output, dataset, Lang.NQUADS);
-                }
-                client.putObject(PutObjectRequest.builder().bucket(bucketName).key(key)
-                        .contentType("application/n-quads").metadata(metadata).build(), RequestBody.fromFile(buffer));
-            } finally {
-                Files.deleteIfExists(buffer);
-            }
-        } catch (final IOException ex) {
-            throw new UncheckedIOException("Error writing Memento for " + resource.getIdentifier(), ex);
-        }
+        // The dataset is already in memory, so serialize it directly rather than through a file
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        RDFDataMgr.write(output, dataset, Lang.NQUADS);
+        client.putObject(PutObjectRequest.builder().bucket(bucketName).key(key)
+                .contentType("application/n-quads").metadata(metadata).build(),
+                RequestBody.fromBytes(output.toByteArray()));
     }
 
     @Override
