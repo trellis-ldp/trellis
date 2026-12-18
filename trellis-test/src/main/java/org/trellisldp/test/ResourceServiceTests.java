@@ -34,10 +34,10 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.Graph;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.Quad;
 import org.apache.commons.rdf.api.RDF;
+import org.apache.commons.rdf.api.Triple;
 import org.junit.jupiter.api.function.Executable;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.Metadata;
@@ -190,19 +190,12 @@ public interface ResourceServiceTests {
         final RDF rdf = RDFFactory.getInstance();
         final IRI identifier = rdf.createIRI(getIdentifierPrefix() + getResourceService().generateIdentifier());
         final Dataset dataset0 = buildDataset(identifier, "Immutable Resource Test", SUBJECT2);
-        final Dataset dataset1 = rdf.createDataset();
-        final Dataset dataset2 = rdf.createDataset();
-        final Dataset combined = rdf.createDataset();
         assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(identifier)
                     .interactionModel(LDP.RDFSource)
                     .container(rdf.createIRI(getIdentifierPrefix())).build(), dataset0),
                             "Check the successful creation of an LDP-RS");
 
-        final IRI audit1 = rdf.createIRI(TRELLIS_BNODE_PREFIX + getResourceService().generateIdentifier());
-        dataset1.add(Trellis.PreferAudit, identifier, PROV.wasGeneratedBy, audit1);
-        dataset1.add(Trellis.PreferAudit, audit1, type, PROV.Activity);
-        dataset1.add(Trellis.PreferAudit, audit1, type, AS.Create);
-        dataset1.add(Trellis.PreferAudit, audit1, PROV.atTime, rdf.createLiteral(now().toString(), XSD.dateTime));
+        final Dataset dataset1 = buildAuditDataset(identifier, AS.Create);
 
         assertDoesNotThrow(() -> getResourceService().add(identifier, dataset1),
                 "Check the successful addition of audit quads");
@@ -212,22 +205,16 @@ public interface ResourceServiceTests {
                 .map(q -> () -> assertTrue(dataset1.contains(q), "Check that the audit stream includes: " + q)));
         assertEquals(4L, res.stream(Trellis.PreferAudit).count(), "Check the audit triple count");
 
-        final IRI audit2 = rdf.createIRI(TRELLIS_BNODE_PREFIX + getResourceService().generateIdentifier());
-        dataset2.add(Trellis.PreferAudit, identifier, PROV.wasGeneratedBy, audit2);
-        dataset2.add(Trellis.PreferAudit, audit2, type, PROV.Activity);
-        dataset2.add(Trellis.PreferAudit, audit2, type, AS.Update);
-        dataset2.add(Trellis.PreferAudit, audit2, PROV.atTime, rdf.createLiteral(now().toString(), XSD.dateTime));
+        final Dataset dataset2 = buildAuditDataset(identifier, AS.Update);
 
         assertDoesNotThrow(() -> getResourceService().add(identifier, dataset2),
                 "Check that audit triples are added successfully");
 
         final Resource res2 = getResourceService().get(identifier);
 
-        dataset1.stream().forEach(combined::add);
-        dataset2.stream().forEach(combined::add);
-
         assertAll("Check the audit stream", res2.stream(Trellis.PreferAudit)
-                .map(q -> () -> assertTrue(combined.contains(q), "Check that the audit stream includes: " + q)));
+                .map(q -> () -> assertTrue(dataset1.contains(q) || dataset2.contains(q),
+                        "Check that the audit stream includes: " + q)));
         assertEquals(8L, res2.stream(Trellis.PreferAudit).count(), "Check the audit triple count");
     }
 
@@ -293,7 +280,6 @@ public interface ResourceServiceTests {
         final Dataset dataset0 = buildDataset(identifier, "Container Test", SUBJECT0);
         final Dataset dataset1 = buildDataset(child1, "Contained Child 1", SUBJECT1);
         final Dataset dataset2 = buildDataset(child2, "Contained Child2", SUBJECT2);
-        final Graph graph = rdf.createGraph();
         assertEquals(MISSING_RESOURCE, getResourceService().get(normalized),
                 "Check for no pre-existing LDP-C");
         assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(normalized)
@@ -320,9 +306,11 @@ public interface ResourceServiceTests {
         final Resource res = getResourceService().get(normalized);
         assertAll("Check the LDP-C resource", checkResource(res, normalized, LDP.Container, time, dataset0));
         assertEquals(2L, res.stream(LDP.PreferContainment).count(), "Check the containment triple count");
-        res.stream(LDP.PreferContainment).map(Quad::asTriple).forEach(graph::add);
-        assertTrue(graph.contains(identifier, LDP.contains, child1), "Check that child1 is contained in the LDP-C");
-        assertTrue(graph.contains(identifier, LDP.contains, child2), "Check that child2 is contained in the LDP-C");
+        final Set<Triple> graph = res.stream(LDP.PreferContainment).map(Quad::asTriple).collect(toSet());
+        assertTrue(graph.contains(rdf.createTriple(identifier, LDP.contains, child1)),
+                "Check that child1 is contained in the LDP-C");
+        assertTrue(graph.contains(rdf.createTriple(identifier, LDP.contains, child2)),
+                "Check that child2 is contained in the LDP-C");
         assertEquals(3L, res.stream(Trellis.PreferUserManaged).filter(q -> !q.getPredicate().equals(type)).count(),
                 "Check the user-managed triple count");
     }
@@ -342,7 +330,6 @@ public interface ResourceServiceTests {
         final Dataset dataset0 = buildDataset(identifier, "Basic Container Test", SUBJECT0);
         final Dataset dataset1 = buildDataset(child1, "Contained Child 1", SUBJECT1);
         final Dataset dataset2 = buildDataset(child2, "Contained Child2", SUBJECT2);
-        final Graph graph = rdf.createGraph();
         assertEquals(MISSING_RESOURCE, getResourceService().get(normalized),
                 "Check for a pre-existing LDP-BC");
         assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(normalized)
@@ -368,10 +355,10 @@ public interface ResourceServiceTests {
         assertAll("Check the LDP-BC resource", checkResource(res, normalized, LDP.BasicContainer, time, dataset0));
         assertEquals(2L, res.stream(LDP.PreferContainment).count(), "Check the containment triple count");
 
-        res.stream(LDP.PreferContainment).map(Quad::asTriple).forEach(graph::add);
-        assertTrue(graph.contains(identifier, LDP.contains, child1),
+        final Set<Triple> graph = res.stream(LDP.PreferContainment).map(Quad::asTriple).collect(toSet());
+        assertTrue(graph.contains(rdf.createTriple(identifier, LDP.contains, child1)),
                 "Check that child1 is contained in the LDP-BC");
-        assertTrue(graph.contains(identifier, LDP.contains, child2),
+        assertTrue(graph.contains(rdf.createTriple(identifier, LDP.contains, child2)),
                 "Check that child2 is contained in the LDP-BC");
         assertEquals(3L, res.stream(Trellis.PreferUserManaged).filter(q -> !q.getPredicate().equals(type)).count(),
                 "Check the user-managed triple count");
@@ -396,7 +383,6 @@ public interface ResourceServiceTests {
             final Dataset dataset0 = buildDataset(identifier, "Direct Container Test", SUBJECT0);
             final Dataset dataset1 = buildDataset(child1, "Child 1", SUBJECT1);
             final Dataset dataset2 = buildDataset(child2, "Child 2", SUBJECT2);
-            final Graph graph = rdf.createGraph();
             dataset0.add(Trellis.PreferUserManaged, identifier, LDP.membershipResource, member);
             dataset0.add(Trellis.PreferUserManaged, identifier, LDP.isMemberOfRelation, DC.isPartOf);
 
@@ -431,10 +417,10 @@ public interface ResourceServiceTests {
                     "Check for no ldp:InsertedContentRelation, excepting ldp:MemberSubject");
             assertEquals(2L, res.stream(LDP.PreferContainment).count(), "Check the containment count");
 
-            res.stream(LDP.PreferContainment).map(Quad::asTriple).forEach(graph::add);
-            assertTrue(graph.contains(identifier, LDP.contains, child1),
+            final Set<Triple> graph = res.stream(LDP.PreferContainment).map(Quad::asTriple).collect(toSet());
+            assertTrue(graph.contains(rdf.createTriple(identifier, LDP.contains, child1)),
                     "Check that child1 is contained in the LDP-DC");
-            assertTrue(graph.contains(identifier, LDP.contains, child2),
+            assertTrue(graph.contains(rdf.createTriple(identifier, LDP.contains, child2)),
                     "Check that child2 is contained in the LDP-DC");
             assertEquals(5L, res.stream(Trellis.PreferUserManaged).filter(q ->
                         !q.getPredicate().equals(type)).count(), "Check the user-managed triple count");
@@ -459,7 +445,6 @@ public interface ResourceServiceTests {
             final Dataset dataset0 = buildDataset(identifier, "Indirect Container Test", SUBJECT0);
             final Dataset dataset1 = buildDataset(child1, "Indirect Container Child 1", SUBJECT1);
             final Dataset dataset2 = buildDataset(child2, "Indirect Container Child 2", SUBJECT2);
-            final Graph graph = rdf.createGraph();
             dataset0.add(Trellis.PreferUserManaged, identifier, LDP.membershipResource, member);
             dataset0.add(Trellis.PreferUserManaged, identifier, LDP.hasMemberRelation, DC.relation);
             dataset0.add(Trellis.PreferUserManaged, identifier, LDP.insertedContentRelation, FOAF.primaryTopic);
@@ -494,10 +479,10 @@ public interface ResourceServiceTests {
             assertFalse(res.getMemberOfRelation().isPresent(), "Check for no ldp:isMemberOfRelation");
             assertEquals(2L, res.stream(LDP.PreferContainment).count(), "Check the containment triple count");
 
-            res.stream(LDP.PreferContainment).map(Quad::asTriple).forEach(graph::add);
-            assertTrue(graph.contains(identifier, LDP.contains, child1),
+            final Set<Triple> graph = res.stream(LDP.PreferContainment).map(Quad::asTriple).collect(toSet());
+            assertTrue(graph.contains(rdf.createTriple(identifier, LDP.contains, child1)),
                     "Check that child1 is contained in the LDP-IC");
-            assertTrue(graph.contains(identifier, LDP.contains, child2),
+            assertTrue(graph.contains(rdf.createTriple(identifier, LDP.contains, child2)),
                     "Check that child2 is contained in the LDP-IC");
             assertEquals(6L, res.stream(Trellis.PreferUserManaged).filter(q ->
                         !q.getPredicate().equals(type)).count(), "Check the total triple count");
@@ -543,6 +528,24 @@ public interface ResourceServiceTests {
                        res.getInsertedContentRelation().isPresent(), "Check ldp:insertedContentRelation"),
                 () -> res.stream(Trellis.PreferUserManaged).filter(q -> !q.getPredicate().equals(type)).forEach(q ->
                         assertTrue(dataset.contains(q))));
+    }
+
+    /**
+     * Build a dataset with the audit quads for an activity on a resource.
+     *
+     * @param resource the resource IRI
+     * @param activity the activity type
+     * @return a new dataset
+     */
+    default Dataset buildAuditDataset(final IRI resource, final IRI activity) {
+        final RDF rdf = RDFFactory.getInstance();
+        final IRI audit = rdf.createIRI(TRELLIS_BNODE_PREFIX + getResourceService().generateIdentifier());
+        final Dataset dataset = rdf.createDataset();
+        dataset.add(Trellis.PreferAudit, resource, PROV.wasGeneratedBy, audit);
+        dataset.add(Trellis.PreferAudit, audit, type, PROV.Activity);
+        dataset.add(Trellis.PreferAudit, audit, type, activity);
+        dataset.add(Trellis.PreferAudit, audit, PROV.atTime, rdf.createLiteral(now().toString(), XSD.dateTime));
+        return dataset;
     }
 
     /**
