@@ -19,19 +19,15 @@ import static java.time.Instant.now;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
-import static org.trellisldp.vocabulary.RDF.type;
 
 import java.time.Instant;
 
 import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Quad;
 import org.apache.commons.rdf.api.RDF;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.trellisldp.vocabulary.SKOS;
-import org.trellisldp.vocabulary.Trellis;
 
 @ExtendWith(MockitoExtension.class)
 class NoopMementoServiceTest {
@@ -40,7 +36,6 @@ class NoopMementoServiceTest {
     private static final RDF rdf = RDFFactory.getInstance();
     private static final IRI identifier = rdf.createIRI("trellis:data/resource");
     private static final Instant time = now();
-    private static final Quad quad = rdf.createQuad(Trellis.PreferUserManaged, identifier, type, SKOS.Concept);
 
     @Mock
     private Resource mockResource;

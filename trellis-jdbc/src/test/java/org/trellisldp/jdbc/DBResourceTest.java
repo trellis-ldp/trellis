@@ -15,7 +15,6 @@
  */
 package org.trellisldp.jdbc;
 
-import static java.util.Arrays.asList;
 import static java.util.Collections.singleton;
 import static java.util.Collections.singletonMap;
 import static java.util.Optional.of;
@@ -24,7 +23,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.condition.OS.WINDOWS;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.Metadata.builder;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
@@ -34,6 +32,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -46,10 +45,10 @@ import org.apache.commons.rdf.api.Literal;
 import org.apache.commons.rdf.api.RDF;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.slf4j.Logger;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.DefaultIdentifierService;
 import org.trellisldp.api.IdentifierService;
+import org.trellisldp.api.Metadata;
 import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.StorageConflictException;
@@ -68,7 +67,6 @@ import org.trellisldp.vocabulary.Trellis;
 @DisabledOnOs(WINDOWS)
 class DBResourceTest {
 
-    private static final Logger LOGGER = getLogger(DBResourceTest.class);
     private static final RDF rdf = RDFFactory.getInstance();
 
     private static final IdentifierService idService = new DefaultIdentifierService();
@@ -205,8 +203,9 @@ class DBResourceTest {
         assertEquals(1L, res.stream(LDP.PreferContainment).count());
         assertEquals(of(rdf.createQuad(LDP.PreferContainment, rdf.createIRI(container.getIRIString() + "/"),
                         LDP.contains, child)), res.stream(LDP.PreferContainment).findFirst());
-        assertThrows(StorageConflictException.class, () -> svc.delete(builder(container).interactionModel(LDP.Resource)
-                .build()), "No exception with a non-empty container!");
+        final Metadata containerMetadata = builder(container).interactionModel(LDP.Resource).build();
+        assertThrows(StorageConflictException.class, () -> svc.delete(containerMetadata),
+                "No exception with a non-empty container!");
         assertDoesNotThrow(() -> svc.delete(builder(child).interactionModel(LDP.Resource)
                 .build()), "Error deleting child resource");
         assertDoesNotThrow(() -> svc.delete(builder(container).interactionModel(LDP.Resource)
@@ -273,7 +272,7 @@ class DBResourceTest {
         }
         assertDoesNotThrow(() -> svc.create(builder(identifier).interactionModel(LDP.RDFSource).container(root)
                     .build(), rdf.createDataset()));
-        assertEquals(asList("Event 0", "Event 1", "Event 2", "Event 3", "Event 4"),
+        assertEquals(List.of("Event 0", "Event 1", "Event 2", "Event 3", "Event 4"),
                 svc.get(identifier).stream(Trellis.PreferAudit)
                     .map(quad -> ((Literal) quad.getObject()).getLexicalForm()).toList());
     }
@@ -417,8 +416,8 @@ class DBResourceTest {
     @Test
     void testCreateErrorCondition() {
         final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + "resource");
-        assertThrows(TrellisRuntimeException.class, () -> svc.create(builder(identifier)
-                .interactionModel(LDP.RDFSource).build(), null));
+        final Metadata metadata = builder(identifier).interactionModel(LDP.RDFSource).build();
+        assertThrows(TrellisRuntimeException.class, () -> svc.create(metadata, null));
     }
 
     @Test
@@ -448,9 +447,8 @@ class DBResourceTest {
         svc2.idService = idService;
         svc2.extensionConfig = Optional.empty();
         svc2.init();
-        assertThrows(TrellisRuntimeException.class,
-                () -> svc2.create(builder(identifier).interactionModel(LDP.Container).build(),
-                dataset));
+        final Metadata metadata = builder(identifier).interactionModel(LDP.Container).build();
+        assertThrows(TrellisRuntimeException.class, () -> svc2.create(metadata, dataset));
     }
 
     @Test

@@ -15,7 +15,6 @@
  */
 package org.trellisldp.api;
 
-import static java.util.Arrays.asList;
 import static java.util.Collections.singletonMap;
 import static java.util.Optional.of;
 import static org.junit.jupiter.api.Assertions.*;
@@ -39,7 +38,7 @@ class BinaryMetadataTest {
     @Test
     void testBinaryMetadata() {
         final String mimeType = "text/plain";
-        final Map<String, List<String>> hints = singletonMap("key", asList("val1", "val2"));
+        final Map<String, List<String>> hints = singletonMap("key", List.of("val1", "val2"));
         final BinaryMetadata binary = BinaryMetadata.builder(identifier).mimeType(mimeType).hints(hints).build();
         assertEquals(identifier, binary.getIdentifier(), "Identifier did not match");
         assertEquals(of(mimeType), binary.getMimeType(), "MimeType did not match");

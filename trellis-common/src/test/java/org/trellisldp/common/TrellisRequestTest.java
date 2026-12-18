@@ -18,7 +18,6 @@ package org.trellisldp.common;
 import static jakarta.ws.rs.HttpMethod.GET;
 import static java.net.URI.create;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -31,6 +30,7 @@ import jakarta.ws.rs.core.UriInfo;
 
 import java.net.URI;
 import java.net.URLEncoder;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -71,7 +71,7 @@ class TrellisRequestTest {
         when(mockUriInfo.getBaseUri()).thenReturn(uri);
         when(mockHeaders.getRequestHeaders()).thenReturn(headers);
         when(mockRequest.getMethod()).thenReturn(GET);
-        when(mockHeaders.getAcceptableMediaTypes()).thenReturn(singletonList(RdfMediaType.TEXT_TURTLE_TYPE));
+        when(mockHeaders.getAcceptableMediaTypes()).thenReturn(List.of(RdfMediaType.TEXT_TURTLE_TYPE));
 
         final TrellisRequest req = new TrellisRequest(mockRequest, mockUriInfo, mockHeaders);
         assertEquals("http://example.com/", req.getBaseUrl());
@@ -189,7 +189,7 @@ class TrellisRequestTest {
         when(mockUriInfo.getBaseUri()).thenReturn(uri);
         when(mockHeaders.getRequestHeaders()).thenReturn(headers);
         when(mockRequest.getMethod()).thenReturn(GET);
-        when(mockHeaders.getAcceptableMediaTypes()).thenReturn(singletonList(RdfMediaType.TEXT_TURTLE_TYPE));
+        when(mockHeaders.getAcceptableMediaTypes()).thenReturn(List.of(RdfMediaType.TEXT_TURTLE_TYPE));
 
         final TrellisRequest req = new TrellisRequest(mockRequest, mockUriInfo, mockHeaders);
         assertEquals("new-resource", req.getSlug());
@@ -210,7 +210,7 @@ class TrellisRequestTest {
         when(mockUriInfo.getBaseUri()).thenReturn(uri);
         when(mockHeaders.getRequestHeaders()).thenReturn(headers);
         when(mockRequest.getMethod()).thenReturn(GET);
-        when(mockHeaders.getAcceptableMediaTypes()).thenReturn(singletonList(RdfMediaType.TEXT_TURTLE_TYPE));
+        when(mockHeaders.getAcceptableMediaTypes()).thenReturn(List.of(RdfMediaType.TEXT_TURTLE_TYPE));
 
         final TrellisRequest req = new TrellisRequest(mockRequest, mockUriInfo, mockHeaders);
         assertNull(req.getSlug());
@@ -235,7 +235,7 @@ class TrellisRequestTest {
         when(mockUriInfo.getBaseUri()).thenReturn(uri);
         when(mockHeaders.getRequestHeaders()).thenReturn(headers);
         when(mockRequest.getMethod()).thenReturn(GET);
-        when(mockHeaders.getAcceptableMediaTypes()).thenReturn(singletonList(RdfMediaType.TEXT_TURTLE_TYPE));
+        when(mockHeaders.getAcceptableMediaTypes()).thenReturn(List.of(RdfMediaType.TEXT_TURTLE_TYPE));
 
         final TrellisRequest req = new TrellisRequest(mockRequest, mockUriInfo, mockHeaders);
         assertEquals(Link.valueOf(rawLink), req.getLink());
@@ -258,16 +258,18 @@ class TrellisRequestTest {
         when(mockUriInfo.getBaseUri()).thenReturn(uri);
         when(mockHeaders.getRequestHeaders()).thenReturn(headers);
         when(mockRequest.getMethod()).thenReturn(GET);
-        when(mockHeaders.getAcceptableMediaTypes()).thenReturn(singletonList(RdfMediaType.TEXT_TURTLE_TYPE));
+        when(mockHeaders.getAcceptableMediaTypes()).thenReturn(List.of(RdfMediaType.TEXT_TURTLE_TYPE));
 
         final TrellisRequest req = new TrellisRequest(mockRequest, mockUriInfo, mockHeaders);
         assertNull(req.getLink());
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "[", "]", "%", ":", "?", "#", "\"", "\\", "|", "^", "`" })
-    void testExcapeChars(final String character) {
-        final String path = "before" + character + "after";
+    @ValueSource(strings = { "[", "]", "%", ":", "?", "#", "\"", "\\", "|", "^", "`",
+                             "before[middle]after", "a:b%c", "c%b:a", "a?b#c", "a%b?c", "A|B", "before^after",
+                             "x%y|z" })
+    void testEscapeChars(final String segment) {
+        final String path = "before" + segment + "after";
         final MultivaluedMap<String, String> pathParams = new MultivaluedHashMap<>();
         pathParams.add("path", path);
 
@@ -277,27 +279,7 @@ class TrellisRequestTest {
         when(mockHeaders.getRequestHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockUriInfo.getBaseUri()).thenReturn(create("http://example.com"));
         when(mockRequest.getMethod()).thenReturn(GET);
-        when(mockHeaders.getAcceptableMediaTypes()).thenReturn(singletonList(RdfMediaType.TEXT_TURTLE_TYPE));
-
-        final TrellisRequest req = new TrellisRequest(mockRequest, mockUriInfo, mockHeaders);
-        assertEquals(URLEncoder.encode(path, UTF_8), req.getPath());
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = { "before[middle]after", "a:b%c", "c%b:a", "a?b#c", "a%b?c",
-                             "A|B", "before^after", "x%y|z" })
-    void testExcapeMultipleChars(final String character) {
-        final String path = "before" + character + "after";
-        final MultivaluedMap<String, String> pathParams = new MultivaluedHashMap<>();
-        pathParams.add("path", path);
-
-        when(mockUriInfo.getPath()).thenReturn(path);
-        when(mockUriInfo.getPathParameters()).thenReturn(pathParams);
-        when(mockUriInfo.getQueryParameters()).thenReturn(new MultivaluedHashMap<>());
-        when(mockHeaders.getRequestHeaders()).thenReturn(new MultivaluedHashMap<>());
-        when(mockUriInfo.getBaseUri()).thenReturn(create("http://example.com"));
-        when(mockRequest.getMethod()).thenReturn(GET);
-        when(mockHeaders.getAcceptableMediaTypes()).thenReturn(singletonList(RdfMediaType.TEXT_TURTLE_TYPE));
+        when(mockHeaders.getAcceptableMediaTypes()).thenReturn(List.of(RdfMediaType.TEXT_TURTLE_TYPE));
 
         final TrellisRequest req = new TrellisRequest(mockRequest, mockUriInfo, mockHeaders);
         assertEquals(URLEncoder.encode(path, UTF_8), req.getPath());

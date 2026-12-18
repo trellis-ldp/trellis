@@ -16,7 +16,6 @@
 package org.trellisldp.common;
 
 import static java.time.Instant.now;
-import static java.util.Collections.emptyList;
 import static java.util.Optional.of;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -73,7 +72,7 @@ class SimpleNotificationTest {
     void testEmptyNotification() {
         final IRI resource = rdf.createIRI(identifier);
 
-        final Notification notification = new SimpleNotification(identifier, agent, emptyList(), emptyList(), null);
+        final Notification notification = new SimpleNotification(identifier, agent, List.of(), List.of(), null);
         assertEquals(of(resource), notification.getObject(), "Incorrect target resource!");
         assertTrue(notification.getAgents().contains(agent), "Unexpected agent list!");
         assertTrue(notification.getObjectTypes().isEmpty(), "Unexpected target types!");

@@ -18,10 +18,8 @@ package org.trellisldp.http;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.time.Instant.MAX;
 import static java.time.Instant.ofEpochSecond;
-import static java.util.Arrays.asList;
 import static java.util.Collections.emptySortedSet;
 import static java.util.Collections.singleton;
-import static java.util.Collections.singletonList;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
 import static org.mockito.AdditionalAnswers.returnsFirstArg;
@@ -42,6 +40,7 @@ import java.io.UncheckedIOException;
 import java.net.ServerSocket;
 import java.time.Instant;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Stream;
@@ -84,9 +83,9 @@ import tools.jackson.databind.ObjectMapper;
 
 abstract class BaseTrellisHttpResourceTest extends JerseyTest {
 
-    static final int timestamp = 1496262729;
+    static final int TIMESTAMP = 1496262729;
     static final RDF rdf = RDFFactory.getInstance();
-    static final Instant time = ofEpochSecond(timestamp);
+    static final Instant time = ofEpochSecond(TIMESTAMP);
     static final ObjectMapper MAPPER = new ObjectMapper();
     static final String RANDOM_VALUE = "randomValue";
     static final String RESOURCE_PATH = "resource";
@@ -111,7 +110,7 @@ abstract class BaseTrellisHttpResourceTest extends JerseyTest {
     private static final String BINARY_MIME_TYPE = "text/plain";
     private static final IRI deletedIdentifier = rdf.createIRI(TRELLIS_DATA_PREFIX + DELETED_PATH);
     private static final IRI userDeletedIdentifier = rdf.createIRI(TRELLIS_DATA_PREFIX + USER_DELETED_PATH);
-    private static final Set<IRI> allInteractionModels = new HashSet<>(asList(LDP.Resource, LDP.RDFSource,
+    private static final Set<IRI> allInteractionModels = new HashSet<>(List.of(LDP.Resource, LDP.RDFSource,
             LDP.NonRDFSource, LDP.Container, LDP.BasicContainer, LDP.DirectContainer, LDP.IndirectContainer));
     private static final IRI nonexistentIdentifier = rdf.createIRI(TRELLIS_DATA_PREFIX + NON_EXISTENT_PATH);
     private static final String BASE_URL = "http://example.org/";
@@ -198,26 +197,24 @@ abstract class BaseTrellisHttpResourceTest extends JerseyTest {
         when(mockBundler.getMementoService()).thenReturn(mockMementoService);
         when(mockBundler.getAuditService()).thenReturn(auditService);
         when(mockBundler.getNotificationService()).thenReturn(mockNotificationService);
-        when(mockBundler.getConstraintServices()).thenReturn(singletonList(new LdpConstraintService()));
+        when(mockBundler.getConstraintServices()).thenReturn(List.of(new LdpConstraintService()));
         when(mockBundler.getTimemapGenerator()).thenReturn(new DefaultTimemapGenerator());
     }
 
     private void setUpResourceService() {
-        when(mockResourceService.get(eq(identifier))).thenAnswer(inv -> mockResource);
-        when(mockResourceService.get(eq(identifierWithSpace))).thenAnswer(inv ->
-                mockResourceWithSpace);
-        when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_WITH_SPACE_PATH + "/"
-                            + RANDOM_VALUE)))).thenAnswer(inv -> MISSING_RESOURCE);
-        when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + "resource"))))
-            .thenAnswer(inv -> mockResource);
-        when(mockResourceService.get(eq(root))).thenAnswer(inv -> mockRootResource);
-        when(mockResourceService.get(eq(childIdentifier))).thenAnswer(inv -> MISSING_RESOURCE);
+        doAnswer(inv -> mockResource).when(mockResourceService).get(identifier);
+        doAnswer(inv -> mockResourceWithSpace).when(mockResourceService).get(identifierWithSpace);
+        doAnswer(inv -> MISSING_RESOURCE).when(mockResourceService)
+            .get(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_WITH_SPACE_PATH + "/" + RANDOM_VALUE));
+        doAnswer(inv -> mockResource).when(mockResourceService).get(rdf.createIRI(TRELLIS_DATA_PREFIX + "resource"));
+        doAnswer(inv -> mockRootResource).when(mockResourceService).get(root);
+        doAnswer(inv -> MISSING_RESOURCE).when(mockResourceService).get(childIdentifier);
         when(mockResourceService.supportedInteractionModels()).thenReturn(allInteractionModels);
-        when(mockResourceService.get(eq(newresourceIdentifier))).thenAnswer(inv -> MISSING_RESOURCE);
-        when(mockResourceService.get(eq(binaryIdentifier))).thenAnswer(inv -> mockBinaryResource);
-        when(mockResourceService.get(eq(nonexistentIdentifier))).thenAnswer(inv -> MISSING_RESOURCE);
-        when(mockResourceService.get(eq(deletedIdentifier))).thenAnswer(inv -> DELETED_RESOURCE);
-        when(mockResourceService.get(eq(userDeletedIdentifier))).thenAnswer(inv -> DELETED_RESOURCE);
+        doAnswer(inv -> MISSING_RESOURCE).when(mockResourceService).get(newresourceIdentifier);
+        doAnswer(inv -> mockBinaryResource).when(mockResourceService).get(binaryIdentifier);
+        doAnswer(inv -> MISSING_RESOURCE).when(mockResourceService).get(nonexistentIdentifier);
+        doAnswer(inv -> DELETED_RESOURCE).when(mockResourceService).get(deletedIdentifier);
+        doAnswer(inv -> DELETED_RESOURCE).when(mockResourceService).get(userDeletedIdentifier);
         when(mockResourceService.generateIdentifier()).thenReturn(RANDOM_VALUE);
         when(mockResourceService.unskolemize(any(IRI.class))).thenCallRealMethod();
         when(mockResourceService.toInternal(any(RDFTerm.class), any())).thenCallRealMethod();
@@ -257,10 +254,10 @@ abstract class BaseTrellisHttpResourceTest extends JerseyTest {
 
         when(mockMementoService.mementos(any(IRI.class))).thenReturn(emptySortedSet());
         when(mockMementoService.mementos(identifier))
-                .thenReturn(new TreeSet<>(asList(
-                    ofEpochSecond(timestamp - 2000), ofEpochSecond(timestamp - 1000), time)));
-        when(mockMementoService.mementos(binaryIdentifier)).thenReturn(new TreeSet<>(asList(
-                ofEpochSecond(timestamp - 2000), ofEpochSecond(timestamp - 1000), time)));
+                .thenReturn(new TreeSet<>(List.of(
+                    ofEpochSecond(TIMESTAMP - 2000), ofEpochSecond(TIMESTAMP - 1000), time)));
+        when(mockMementoService.mementos(binaryIdentifier)).thenReturn(new TreeSet<>(List.of(
+                ofEpochSecond(TIMESTAMP - 2000), ofEpochSecond(TIMESTAMP - 1000), time)));
         when(mockMementoService.mementos(deletedIdentifier)).thenReturn(emptySortedSet());
         when(mockMementoService.mementos(userDeletedIdentifier)).thenReturn(emptySortedSet());
         doCallRealMethod().when(mockMementoService).put(any(ResourceService.class), any(IRI.class));

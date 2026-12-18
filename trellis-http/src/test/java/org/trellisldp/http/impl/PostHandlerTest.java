@@ -22,7 +22,6 @@ import static jakarta.ws.rs.core.MediaType.TEXT_PLAIN;
 import static jakarta.ws.rs.core.Response.Status.BAD_REQUEST;
 import static jakarta.ws.rs.core.Response.Status.CREATED;
 import static java.net.URI.create;
-import static java.util.Arrays.asList;
 import static java.util.Collections.emptySet;
 import static java.util.Optional.of;
 import static org.apache.commons.rdf.api.RDFSyntax.JSONLD;
@@ -40,6 +39,7 @@ import jakarta.ws.rs.core.Response;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.List;
 import java.util.stream.Stream;
 
 import org.apache.commons.rdf.api.Dataset;
@@ -69,7 +69,7 @@ class PostHandlerTest extends BaseTestHandler {
         final PostHandler handler = buildPostHandler(RESOURCE_EMPTY, NEW_RESOURCE, null);
         try (final Response res = handler.createResource(handler.initialize(mockParent, MISSING_RESOURCE)).build()) {
             assertEquals(CREATED, res.getStatusInfo(), ERR_RESPONSE_CODE);
-            assertEquals(create(baseUrl + NEW_RESOURCE), res.getLocation(), ERR_LOCATION);
+            assertEquals(create(BASE_URL + NEW_RESOURCE), res.getLocation(), ERR_LOCATION);
             assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.RDFSource));
         }
     }
@@ -81,7 +81,7 @@ class PostHandlerTest extends BaseTestHandler {
         final PostHandler handler = buildPostHandler(RESOURCE_EMPTY, NEW_RESOURCE, null);
         try (final Response res = handler.createResource(handler.initialize(mockParent, MISSING_RESOURCE)).build()) {
             assertEquals(CREATED, res.getStatusInfo(), ERR_RESPONSE_CODE);
-            assertEquals(create(baseUrl + NEW_RESOURCE + "/"), res.getLocation(), ERR_LOCATION);
+            assertEquals(create(BASE_URL + NEW_RESOURCE + "/"), res.getLocation(), ERR_LOCATION);
             assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.Container));
         }
     }
@@ -96,8 +96,8 @@ class PostHandlerTest extends BaseTestHandler {
                 any(Dataset.class));
 
         final PostHandler handler = buildPostHandler(RESOURCE_TURTLE, null, null);
-        assertThrows(TrellisRuntimeException.class, () -> handler.createResource(handler
-                .initialize(mockParent, MISSING_RESOURCE)),
+        final Response.ResponseBuilder builder = handler.initialize(mockParent, MISSING_RESOURCE);
+        assertThrows(TrellisRuntimeException.class, () -> handler.createResource(builder),
                 "No exception when the backend audit service throws an error!");
     }
 
@@ -106,7 +106,7 @@ class PostHandlerTest extends BaseTestHandler {
         final PostHandler handler = buildPostHandler(RESOURCE_EMPTY, NEW_RESOURCE, null);
         try (final Response res = handler.createResource(handler.initialize(mockParent, MISSING_RESOURCE)).build()) {
             assertEquals(CREATED, res.getStatusInfo(), ERR_RESPONSE_CODE);
-            assertEquals(create(baseUrl + NEW_RESOURCE), res.getLocation(), ERR_LOCATION);
+            assertEquals(create(BASE_URL + NEW_RESOURCE), res.getLocation(), ERR_LOCATION);
             assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.RDFSource));
         }
     }
@@ -118,7 +118,7 @@ class PostHandlerTest extends BaseTestHandler {
         final PostHandler handler = buildPostHandler(RESOURCE_SIMPLE, NEW_RESOURCE, null);
         try (final Response res = handler.createResource(handler.initialize(mockParent, DELETED_RESOURCE)).build()) {
             assertEquals(CREATED, res.getStatusInfo(), ERR_RESPONSE_CODE);
-            assertEquals(create(baseUrl + NEW_RESOURCE), res.getLocation(), ERR_LOCATION);
+            assertEquals(create(BASE_URL + NEW_RESOURCE), res.getLocation(), ERR_LOCATION);
             assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.NonRDFSource));
         }
     }
@@ -130,7 +130,7 @@ class PostHandlerTest extends BaseTestHandler {
         final PostHandler handler = buildPostHandler(RESOURCE_EMPTY, NEW_RESOURCE, null);
         try (final Response res = handler.createResource(handler.initialize(mockParent, MISSING_RESOURCE)).build()) {
             assertEquals(CREATED, res.getStatusInfo(), ERR_RESPONSE_CODE);
-            assertEquals(create(baseUrl + NEW_RESOURCE), res.getLocation(), ERR_LOCATION);
+            assertEquals(create(BASE_URL + NEW_RESOURCE), res.getLocation(), ERR_LOCATION);
             assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.RDFSource));
         }
     }
@@ -143,7 +143,7 @@ class PostHandlerTest extends BaseTestHandler {
         final PostHandler handler = buildPostHandler(RESOURCE_SIMPLE, NEW_RESOURCE, null);
         try (final Response res = handler.createResource(handler.initialize(mockParent, MISSING_RESOURCE)).build()) {
             assertEquals(CREATED, res.getStatusInfo(), ERR_RESPONSE_CODE);
-            assertEquals(create(baseUrl + NEW_RESOURCE), res.getLocation(), ERR_LOCATION);
+            assertEquals(create(BASE_URL + NEW_RESOURCE), res.getLocation(), ERR_LOCATION);
             assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.NonRDFSource));
         }
     }
@@ -155,7 +155,7 @@ class PostHandlerTest extends BaseTestHandler {
         final PostHandler handler = buildPostHandler(RESOURCE_EMPTY, NEW_RESOURCE, null);
         try (final Response res = handler.createResource(handler.initialize(mockParent, MISSING_RESOURCE)).build()) {
             assertEquals(CREATED, res.getStatusInfo(), ERR_RESPONSE_CODE);
-            assertEquals(create(baseUrl + NEW_RESOURCE), res.getLocation(), ERR_LOCATION);
+            assertEquals(create(BASE_URL + NEW_RESOURCE), res.getLocation(), ERR_LOCATION);
             assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.RDFSource));
         }
     }
@@ -178,21 +178,21 @@ class PostHandlerTest extends BaseTestHandler {
 
     @Test
     void testRdfEntity() throws IOException {
-        final Triple triple = rdf.createTriple(rdf.createIRI(baseUrl + NEW_RESOURCE), DC.title,
+        final Triple triple = rdf.createTriple(rdf.createIRI(BASE_URL + NEW_RESOURCE), DC.title,
                         rdf.createLiteral("A title"));
 
-        when(mockIoService.supportedWriteSyntaxes()).thenReturn(asList(TURTLE, JSONLD, NTRIPLES));
+        when(mockIoService.supportedWriteSyntaxes()).thenReturn(List.of(TURTLE, JSONLD, NTRIPLES));
         when(mockIoService.read(any(), eq(TURTLE), any())).thenAnswer(x -> Stream.of(triple));
         when(mockTrellisRequest.getContentType()).thenReturn("text/turtle");
 
         final PostHandler handler = buildPostHandler(RESOURCE_TURTLE, NEW_RESOURCE, null);
         try (final Response res = handler.createResource(handler.initialize(mockParent, MISSING_RESOURCE)).build()) {
             assertEquals(CREATED, res.getStatusInfo(), ERR_RESPONSE_CODE);
-            assertEquals(create(baseUrl + NEW_RESOURCE), res.getLocation(), ERR_LOCATION);
+            assertEquals(create(BASE_URL + NEW_RESOURCE), res.getLocation(), ERR_LOCATION);
             assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.RDFSource));
 
             verify(mockBinaryService, never()).setContent(any(BinaryMetadata.class), any(InputStream.class));
-            verify(mockIoService).read(any(InputStream.class), eq(TURTLE), eq(baseUrl + NEW_RESOURCE));
+            verify(mockIoService).read(any(InputStream.class), eq(TURTLE), eq(BASE_URL + NEW_RESOURCE));
             verify(mockResourceService).create(any(Metadata.class), any(Dataset.class));
         }
     }
@@ -204,7 +204,7 @@ class PostHandlerTest extends BaseTestHandler {
         final PostHandler handler = buildPostHandler(RESOURCE_SIMPLE, NEW_RESOURCE, null);
         try (final Response res = handler.createResource(handler.initialize(mockParent, MISSING_RESOURCE)).build()) {
             assertEquals(CREATED, res.getStatusInfo(), ERR_RESPONSE_CODE);
-            assertEquals(create(baseUrl + NEW_RESOURCE), res.getLocation(), ERR_LOCATION);
+            assertEquals(create(BASE_URL + NEW_RESOURCE), res.getLocation(), ERR_LOCATION);
             assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.NonRDFSource));
             assertAll("Check Binary response", checkBinaryEntityResponse(TEXT_PLAIN));
         }
@@ -218,7 +218,7 @@ class PostHandlerTest extends BaseTestHandler {
         final PostHandler handler = buildPostHandler(RESOURCE_SIMPLE, NEW_RESOURCE, null);
         try (final Response res = handler.createResource(handler.initialize(mockParent, MISSING_RESOURCE)).build()) {
             assertEquals(CREATED, res.getStatusInfo(), ERR_RESPONSE_CODE);
-            assertEquals(create(baseUrl + NEW_RESOURCE), res.getLocation(), ERR_LOCATION);
+            assertEquals(create(BASE_URL + NEW_RESOURCE), res.getLocation(), ERR_LOCATION);
             assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.NonRDFSource));
             assertAll("Check Binary response", checkBinaryEntityResponse(APPLICATION_OCTET_STREAM));
         }
@@ -226,10 +226,10 @@ class PostHandlerTest extends BaseTestHandler {
 
     @Test
     void testRdfIOError() throws IOException {
-        final Triple triple = rdf.createTriple(rdf.createIRI(baseUrl + NEW_RESOURCE), DC.title,
+        final Triple triple = rdf.createTriple(rdf.createIRI(BASE_URL + NEW_RESOURCE), DC.title,
                         rdf.createLiteral("A title"));
 
-        when(mockIoService.supportedWriteSyntaxes()).thenReturn(asList(TURTLE, JSONLD, NTRIPLES));
+        when(mockIoService.supportedWriteSyntaxes()).thenReturn(List.of(TURTLE, JSONLD, NTRIPLES));
         when(mockIoService.read(any(), eq(TURTLE), any())).thenAnswer(x -> Stream.of(triple));
         when(mockTrellisRequest.getContentType()).thenReturn("text/turtle");
 
@@ -248,9 +248,9 @@ class PostHandlerTest extends BaseTestHandler {
             .when(mockResourceService).create(any(Metadata.class), any(Dataset.class));
         when(mockTrellisRequest.getContentType()).thenReturn("text/turtle");
 
-        final PostHandler handler = buildPostHandler(RESOURCE_EMPTY, NEW_RESOURCE, baseUrl);
-        assertThrows(TrellisRuntimeException.class, () -> handler.createResource(handler
-                .initialize(mockParent, MISSING_RESOURCE)),
+        final PostHandler handler = buildPostHandler(RESOURCE_EMPTY, NEW_RESOURCE, BASE_URL);
+        final Response.ResponseBuilder builder = handler.initialize(mockParent, MISSING_RESOURCE);
+        assertThrows(TrellisRuntimeException.class, () -> handler.createResource(builder),
                 "No exception thrown when the backend errors!");
     }
 

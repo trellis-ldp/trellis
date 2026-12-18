@@ -26,8 +26,6 @@ import static jakarta.ws.rs.core.HttpHeaders.ALLOW;
 import static jakarta.ws.rs.core.Link.TYPE;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.time.Instant.ofEpochSecond;
-import static java.util.Arrays.asList;
-import static java.util.Collections.singletonList;
 import static java.util.Collections.singletonMap;
 import static java.util.Optional.empty;
 import static java.util.UUID.randomUUID;
@@ -103,14 +101,14 @@ class BaseTestHandler {
     static final String RESOURCE_EMPTY = "/emptyData.txt";
     static final String RESOURCE_NAME = "resource";
 
-    static final String baseUrl = "http://example.org/";
+    static final String BASE_URL = "http://example.org/";
     static final RDF rdf = RDFFactory.getInstance();
     static final IRI root = rdf.createIRI(TRELLIS_DATA_PREFIX);
     static final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_NAME);
     static final Instant time = ofEpochSecond(1496262729);
     static final Map<String, IRI> extensions = singletonMap(ACL, Trellis.PreferAccessControl);
 
-    private static final Set<IRI> allInteractionModels = new HashSet<>(asList(LDP.Resource, LDP.RDFSource,
+    private static final Set<IRI> allInteractionModels = new HashSet<>(List.of(LDP.Resource, LDP.RDFSource,
             LDP.NonRDFSource, LDP.Container, LDP.BasicContainer, LDP.DirectContainer, LDP.IndirectContainer));
 
     private final AuditService auditService = new NoopAuditService();
@@ -157,8 +155,8 @@ class BaseTestHandler {
         setUpResources();
 
         when(mockTrellisRequest.getPath()).thenReturn("");
-        when(mockTrellisRequest.getBaseUrl()).thenReturn(baseUrl);
-        when(mockTrellisRequest.getAcceptableMediaTypes()).thenReturn(singletonList(TEXT_TURTLE_TYPE));
+        when(mockTrellisRequest.getBaseUrl()).thenReturn(BASE_URL);
+        when(mockTrellisRequest.getAcceptableMediaTypes()).thenReturn(List.of(TEXT_TURTLE_TYPE));
         when(mockTrellisRequest.getHeaders()).thenReturn(new MultivaluedHashMap<>());
     }
 
@@ -231,14 +229,14 @@ class BaseTestHandler {
         when(mockBundler.getAuditService()).thenReturn(auditService);
         when(mockBundler.getMementoService()).thenReturn(mementoService);
         when(mockBundler.getNotificationService()).thenReturn(mockNotificationService);
-        when(mockBundler.getConstraintServices()).thenReturn(singletonList(new LdpConstraintService()));
+        when(mockBundler.getConstraintServices()).thenReturn(List.of(new LdpConstraintService()));
         when(mockBundler.getTimemapGenerator()).thenReturn(new DefaultTimemapGenerator());
     }
 
     private void setUpIoService() {
-        when(mockIoService.supportedReadSyntaxes()).thenReturn(asList(TURTLE, JSONLD, RDFA));
-        when(mockIoService.supportedWriteSyntaxes()).thenReturn(asList(TURTLE, JSONLD));
-        when(mockIoService.supportedUpdateSyntaxes()).thenReturn(singletonList(SPARQL_UPDATE));
+        when(mockIoService.supportedReadSyntaxes()).thenReturn(List.of(TURTLE, JSONLD, RDFA));
+        when(mockIoService.supportedWriteSyntaxes()).thenReturn(List.of(TURTLE, JSONLD));
+        when(mockIoService.supportedUpdateSyntaxes()).thenReturn(List.of(SPARQL_UPDATE));
     }
 
     private void setUpResources() {

@@ -36,11 +36,11 @@ import org.trellisldp.vocabulary.JSONLD;
  */
 class FileNamespaceServiceTest {
 
-    private static final String nsDoc = "/testNamespaces.json";
+    private static final String NS_DOC = "/testNamespaces.json";
 
     @Test
     void testReadFromJson() {
-        final URL res = FileNamespaceService.class.getResource(nsDoc);
+        final URL res = FileNamespaceService.class.getResource(NS_DOC);
         final FileNamespaceService svc = new FileNamespaceService();
         svc.filePath = res.getPath();
         svc.init();
@@ -63,7 +63,7 @@ class FileNamespaceServiceTest {
 
     @Test
     void testWriteNonexistent() {
-        final File file = new File(getClass().getResource(nsDoc).getFile());
+        final File file = new File(getClass().getResource(NS_DOC).getFile());
         final File nonexistent = new File(file.getParentFile(), "nonexistent2/dir/file.json");
         final FileNamespaceService svc = new FileNamespaceService();
         svc.filePath = nonexistent.getAbsolutePath();
@@ -72,7 +72,7 @@ class FileNamespaceServiceTest {
 
     @Test
     void testWriteCreateDirectories() {
-        final File file = new File(getClass().getResource(nsDoc).getFile());
+        final File file = new File(getClass().getResource(NS_DOC).getFile());
         final File nonexistent = new File(file.getParentFile(), "nonexistent3/dir/file.json");
         final Map<String, String> data = singletonMap("dcterms", "http://purl.org/dc/terms/");
         assertDoesNotThrow(() -> FileNamespaceService.write(nonexistent, data, true));
@@ -80,7 +80,7 @@ class FileNamespaceServiceTest {
 
     @Test
     void testCreateHierarchy() {
-        final File dir = new File(getClass().getResource(nsDoc).getFile()).getParentFile();
+        final File dir = new File(getClass().getResource(NS_DOC).getFile()).getParentFile();
         assertFalse(FileNamespaceService.shouldCreateDirectories(null));
         assertFalse(FileNamespaceService.shouldCreateDirectories(dir));
         assertTrue(FileNamespaceService.shouldCreateDirectories(new File("nonexistent2/other")));
@@ -97,7 +97,7 @@ class FileNamespaceServiceTest {
 
     @Test
     void testWriteToJson() {
-        final File file = new File(FileNamespaceService.class.getResource(nsDoc).getPath());
+        final File file = new File(FileNamespaceService.class.getResource(NS_DOC).getPath());
         final String filename = file.getParent() + "/" + randomFilename();
 
         final FileNamespaceService svc1 = new FileNamespaceService();

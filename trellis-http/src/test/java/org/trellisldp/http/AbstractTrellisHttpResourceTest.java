@@ -27,10 +27,7 @@ import static java.time.Instant.ofEpochSecond;
 import static java.time.ZoneOffset.UTC;
 import static java.time.ZonedDateTime.parse;
 import static java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME;
-import static java.util.Arrays.asList;
 import static java.util.Arrays.stream;
-import static java.util.Collections.emptyList;
-import static java.util.Collections.singletonList;
 import static java.util.Date.from;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
@@ -91,6 +88,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.trellisldp.api.NotificationService;
 import org.trellisldp.api.Resource;
+import org.trellisldp.api.ResourceService;
 import org.trellisldp.api.StorageConflictException;
 import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.vocabulary.ACL;
@@ -184,14 +182,14 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertAll(CHECK_JSONLD_RESPONSE, checkJsonLdResponse(res));
             assertAll(CHECK_LDP_LINKS, checkLdpTypeHeaders(res, LDP.RDFSource));
             assertAll(CHECK_ALLOWED_METHODS,
-                    checkAllowedMethods(res, asList(PATCH, PUT, DELETE, GET, HEAD, OPTIONS)));
-            assertAll(CHECK_VARY_HEADERS, checkVary(res, asList(ACCEPT_DATETIME, PREFER)));
+                    checkAllowedMethods(res, List.of(PATCH, PUT, DELETE, GET, HEAD, OPTIONS)));
+            assertAll(CHECK_VARY_HEADERS, checkVary(res, List.of(ACCEPT_DATETIME, PREFER)));
 
             final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             final Map<String, Object> obj = MAPPER.readValue(entity, new TypeReference<Map<String, Object>>(){});
 
             assertAll(CHECK_JSONLD_STRUCTURE,
-                    checkJsonStructure(obj, asList(TITLE), asList(MODE, CREATED)));
+                    checkJsonStructure(obj, List.of(TITLE), List.of(MODE, CREATED)));
         }
     }
 
@@ -502,9 +500,9 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testGetBinaryVersion() throws IOException {
-        try (final Response res = target(BINARY_PATH).queryParam(VAL_VERSION, timestamp).request().get()) {
+        try (final Response res = target(BINARY_PATH).queryParam(VAL_VERSION, TIMESTAMP).request().get()) {
             assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
-            assertAll(CHECK_ALLOWED_METHODS, checkAllowedMethods(res, asList(GET, HEAD, OPTIONS)));
+            assertAll(CHECK_ALLOWED_METHODS, checkAllowedMethods(res, List.of(GET, HEAD, OPTIONS)));
             assertAll(CHECK_MEMENTO_HEADERS, checkMementoHeaders(res, BINARY_PATH));
             assertAll(CHECK_LDP_LINKS, checkLdpTypeHeaders(res, LDP.NonRDFSource));
 
@@ -513,7 +511,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertNotNull(res.getHeaderString(MEMENTO_DATETIME), "Missing Memento-Datetime header!");
             assertEquals(time, parse(res.getHeaderString(MEMENTO_DATETIME), RFC_1123_DATE_TIME).toInstant(),
                     "Incorrect Memento-Datetime header value!");
-            assertAll(CHECK_VARY_HEADERS, checkVary(res, singletonList(RANGE)));
+            assertAll(CHECK_VARY_HEADERS, checkVary(res, List.of(RANGE)));
 
             final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             assertEquals("Some input stream", entity, "Incorrect entity value!");
@@ -531,7 +529,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             final Map<String, Object> obj = MAPPER.readValue(entity, new TypeReference<Map<String, Object>>(){});
 
             assertAll(CHECK_JSONLD_STRUCTURE,
-                    checkJsonStructure(obj, asList(TITLE), asList(MODE, CREATED)));
+                    checkJsonStructure(obj, List.of(TITLE), List.of(MODE, CREATED)));
             assertEquals(TITLE_VALUE, obj.get(TITLE), ERR_TITLE_VALUE);
         }
     }
@@ -548,8 +546,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             final Map<String, Object> obj = MAPPER.readValue(entity, new TypeReference<Map<String, Object>>(){});
 
-            assertAll(CHECK_JSONLD_STRUCTURE, checkJsonStructure(obj, asList(TITLE),
-                        asList(MODE, CREATED, CONTAINS, MEMBER)));
+            assertAll(CHECK_JSONLD_STRUCTURE, checkJsonStructure(obj, List.of(TITLE),
+                        List.of(MODE, CREATED, CONTAINS, MEMBER)));
             assertEquals(TITLE_VALUE, obj.get(TITLE), ERR_TITLE_VALUE);
         }
     }
@@ -566,8 +564,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             final Map<String, Object> obj = MAPPER.readValue(entity, new TypeReference<Map<String, Object>>(){});
 
-            assertAll(CHECK_JSONLD_STRUCTURE, checkJsonStructure(obj, asList(CONTAINS, MEMBER),
-                        asList(TITLE, MODE, CREATED)));
+            assertAll(CHECK_JSONLD_STRUCTURE, checkJsonStructure(obj, List.of(CONTAINS, MEMBER),
+                        List.of(TITLE, MODE, CREATED)));
         }
     }
 
@@ -584,7 +582,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             final Map<String, Object> obj = MAPPER.readValue(entity, new TypeReference<Map<String, Object>>(){});
 
             assertAll(CHECK_JSONLD_STRUCTURE, checkJsonStructure(obj,
-                        asList(TITLE, CONTAINS, MEMBER), asList(MODE, CREATED)));
+                        List.of(TITLE, CONTAINS, MEMBER), List.of(MODE, CREATED)));
             assertEquals(TITLE_VALUE, obj.get(TITLE), ERR_TITLE_VALUE);
         }
     }
@@ -601,7 +599,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
             assertEquals(TITLE_VALUE, obj.get(TITLE), "Incorrect title property in JSON!");
             assertAll(CHECK_JSONLD_STRUCTURE,
-                    checkJsonStructure(obj, asList(TITLE), asList(MODE, CREATED)));
+                    checkJsonStructure(obj, List.of(TITLE), List.of(MODE, CREATED)));
         }
     }
 
@@ -635,8 +633,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     @Test
     void testGetTimeMapLink() throws IOException {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
-        when(mockMementoService.mementos(identifier)).thenReturn(new TreeSet<>(asList(
-                ofEpochSecond(timestamp - 2000), ofEpochSecond(timestamp - 1000), time)));
+        when(mockMementoService.mementos(identifier)).thenReturn(new TreeSet<>(List.of(
+                ofEpochSecond(TIMESTAMP - 2000), ofEpochSecond(TIMESTAMP - 1000), time)));
         try (final Response res = target(RESOURCE_PATH).queryParam(EXT, TIMEMAP).request()
                 .accept(APPLICATION_LINK_FORMAT).get()) {
             assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
@@ -644,15 +642,15 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertNull(res.getLastModified(), "Unexpected last-modified header!");
             assertAll(CHECK_MEMENTO_HEADERS, checkMementoHeaders(res, RESOURCE_PATH));
             assertAll(CHECK_LDP_LINKS, checkLdpTypeHeaders(res, LDP.RDFSource));
-            assertAll(CHECK_ALLOWED_METHODS, checkAllowedMethods(res, asList(GET, HEAD, OPTIONS)));
+            assertAll(CHECK_ALLOWED_METHODS, checkAllowedMethods(res, List.of(GET, HEAD, OPTIONS)));
             assertAll(CHECK_NULL_HEADERS,
-                    checkNullHeaders(res, asList(ACCEPT_POST, ACCEPT_PATCH, ACCEPT_RANGES, MEMENTO_DATETIME)));
+                    checkNullHeaders(res, List.of(ACCEPT_POST, ACCEPT_PATCH, ACCEPT_RANGES, MEMENTO_DATETIME)));
 
             final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             final List<Link> entityLinks = stream(entity.split(",\n")).map(Link::valueOf).toList();
             assertEquals(5L, entityLinks.size(), "Incorrect number of Link headers!");
             final List<Link> links = getLinks(res);
-            final List<String> rels = asList("memento", "original", "timegate", "timemap", "first", "last");
+            final List<String> rels = List.of("memento", "original", "timegate", "timemap", "first", "last");
             assertAll("Check link headers", links.stream().filter(l -> l.getRels().stream().anyMatch(rels::contains))
                     .map(l -> () -> assertTrue(entityLinks.stream().map(Link::getUri).anyMatch(l.getUri()::equals),
                             "Link not in response: " + l)));
@@ -661,17 +659,17 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testGetTimeMapJsonDefault() throws IOException {
-        when(mockMementoService.mementos(identifier)).thenReturn(new TreeSet<>(asList(
-                ofEpochSecond(timestamp - 2000), ofEpochSecond(timestamp - 1000), time)));
+        when(mockMementoService.mementos(identifier)).thenReturn(new TreeSet<>(List.of(
+                ofEpochSecond(TIMESTAMP - 2000), ofEpochSecond(TIMESTAMP - 1000), time)));
         try (final Response res = target(RESOURCE_PATH).queryParam(EXT, TIMEMAP).request()
                 .accept("application/ld+json").get()) {
             assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
             assertNull(res.getLastModified(), "Incorrect last modified date!");
             assertAll(CHECK_JSONLD_SIMPLE, checkSimpleJsonLdResponse(res, LDP.RDFSource));
             assertAll(CHECK_MEMENTO_HEADERS, checkMementoHeaders(res, RESOURCE_PATH));
-            assertAll(CHECK_ALLOWED_METHODS, checkAllowedMethods(res, asList(GET, HEAD, OPTIONS)));
+            assertAll(CHECK_ALLOWED_METHODS, checkAllowedMethods(res, List.of(GET, HEAD, OPTIONS)));
             assertAll(CHECK_NULL_HEADERS,
-                    checkNullHeaders(res, asList(ACCEPT_POST, ACCEPT_PATCH, ACCEPT_RANGES, MEMENTO_DATETIME)));
+                    checkNullHeaders(res, List.of(ACCEPT_POST, ACCEPT_PATCH, ACCEPT_RANGES, MEMENTO_DATETIME)));
 
             final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             final Map<String, Object> obj = MAPPER.readValue(entity,
@@ -709,17 +707,17 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testGetTimeMapJson() throws IOException {
-        when(mockMementoService.mementos(identifier)).thenReturn(new TreeSet<>(asList(
-                ofEpochSecond(timestamp - 2000), ofEpochSecond(timestamp - 1000), time)));
+        when(mockMementoService.mementos(identifier)).thenReturn(new TreeSet<>(List.of(
+                ofEpochSecond(TIMESTAMP - 2000), ofEpochSecond(TIMESTAMP - 1000), time)));
         try (final Response res = target(RESOURCE_PATH).queryParam(EXT, TIMEMAP).request()
                 .accept(EXPANDED_JSONLD).get()) {
             assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
             assertNull(res.getLastModified(), ERR_LAST_MODIFIED);
             assertAll(CHECK_JSONLD_SIMPLE, checkSimpleJsonLdResponse(res, LDP.RDFSource));
             assertAll(CHECK_MEMENTO_HEADERS, checkMementoHeaders(res, RESOURCE_PATH));
-            assertAll(CHECK_ALLOWED_METHODS, checkAllowedMethods(res, asList(GET, HEAD, OPTIONS)));
+            assertAll(CHECK_ALLOWED_METHODS, checkAllowedMethods(res, List.of(GET, HEAD, OPTIONS)));
             assertAll(CHECK_NULL_HEADERS,
-                    checkNullHeaders(res, asList(ACCEPT_POST, ACCEPT_PATCH, ACCEPT_RANGES, MEMENTO_DATETIME)));
+                    checkNullHeaders(res, List.of(ACCEPT_POST, ACCEPT_PATCH, ACCEPT_RANGES, MEMENTO_DATETIME)));
 
             final String entity = new String(((InputStream) res.getEntity()).readAllBytes(), UTF_8);
             final List<Map<String, Object>> obj = MAPPER.readValue(entity,
@@ -754,7 +752,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testGetVersionJson() {
-        try (final Response res = target(RESOURCE_PATH).queryParam(VAL_VERSION, timestamp).request()
+        try (final Response res = target(RESOURCE_PATH).queryParam(VAL_VERSION, TIMESTAMP).request()
                 .accept(COMPACT_JSONLD).get()) {
             assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
             assertEquals(from(time), res.getLastModified(), ERR_LAST_MODIFIED);
@@ -762,15 +760,15 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
                     "Incorrect Memento-Datetime header!");
             assertAll(CHECK_JSONLD_SIMPLE, checkSimpleJsonLdResponse(res, LDP.RDFSource));
             assertAll(CHECK_MEMENTO_HEADERS, checkMementoHeaders(res, RESOURCE_PATH));
-            assertAll(CHECK_ALLOWED_METHODS, checkAllowedMethods(res, asList(GET, HEAD, OPTIONS)));
-            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, asList(ACCEPT_POST, ACCEPT_PATCH, ACCEPT_RANGES)));
+            assertAll(CHECK_ALLOWED_METHODS, checkAllowedMethods(res, List.of(GET, HEAD, OPTIONS)));
+            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, List.of(ACCEPT_POST, ACCEPT_PATCH, ACCEPT_RANGES)));
         }
     }
 
     @Test
     void testGetVersionContainerJson() {
         when(mockVersionedResource.getInteractionModel()).thenReturn(LDP.Container);
-        try (final Response res = target(RESOURCE_PATH + "/").queryParam(VAL_VERSION, timestamp).request()
+        try (final Response res = target(RESOURCE_PATH + "/").queryParam(VAL_VERSION, TIMESTAMP).request()
                 .accept(COMPACT_JSONLD).get()) {
             assertEquals(SC_OK, res.getStatus(), ERR_RESPONSE_CODE);
             assertEquals(from(time), res.getLastModified(), ERR_LAST_MODIFIED);
@@ -778,8 +776,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
                     "Incorrect Memento-Datetime header!");
             assertAll(CHECK_JSONLD_SIMPLE, checkSimpleJsonLdResponse(res, LDP.Container));
             assertAll(CHECK_MEMENTO_HEADERS, checkMementoHeaders(res, RESOURCE_PATH + "/"));
-            assertAll(CHECK_ALLOWED_METHODS, checkAllowedMethods(res, asList(GET, HEAD, OPTIONS)));
-            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, asList(ACCEPT_POST, ACCEPT_PATCH, ACCEPT_RANGES)));
+            assertAll(CHECK_ALLOWED_METHODS, checkAllowedMethods(res, List.of(GET, HEAD, OPTIONS)));
+            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, List.of(ACCEPT_POST, ACCEPT_PATCH, ACCEPT_RANGES)));
         }
     }
 
@@ -855,11 +853,11 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertEquals(ACL.Control.getIRIString(), ((Map<?, ?>) obj.get(MODE)).get(ID),
                     "Incorrect ACL mode property!");
             assertAll(CHECK_JSONLD_SIMPLE, checkSimpleJsonLdResponse(res, LDP.RDFSource));
-            assertAll(CHECK_ALLOWED_METHODS, checkAllowedMethods(res, asList(PATCH, GET, HEAD, OPTIONS)));
-            assertAll(CHECK_VARY_HEADERS, checkVary(res, singletonList(ACCEPT_DATETIME)));
-            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, asList(ACCEPT_POST, ACCEPT_RANGES)));
-            assertAll(CHECK_JSONLD_STRUCTURE, checkJsonStructure(obj, asList(MODE),
-                        singletonList(TITLE)));
+            assertAll(CHECK_ALLOWED_METHODS, checkAllowedMethods(res, List.of(PATCH, GET, HEAD, OPTIONS)));
+            assertAll(CHECK_VARY_HEADERS, checkVary(res, List.of(ACCEPT_DATETIME)));
+            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, List.of(ACCEPT_POST, ACCEPT_RANGES)));
+            assertAll(CHECK_JSONLD_STRUCTURE, checkJsonStructure(obj, List.of(MODE),
+                        List.of(TITLE)));
         }
     }
 
@@ -886,7 +884,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testGetException() {
-        when(mockResourceService.get(identifier)).thenThrow(new TrellisRuntimeException(EXPECTED_EXCEPTION));
+        doThrow(new TrellisRuntimeException(EXPECTED_EXCEPTION)).when(mockResourceService).get(identifier);
         try (final Response res = target(RESOURCE_PATH).request().get()) {
             assertEquals(SC_INTERNAL_SERVER_ERROR, res.getStatus(), ERR_RESPONSE_CODE);
         }
@@ -902,8 +900,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertEquals(APPLICATION_SPARQL_UPDATE, res.getHeaderString(ACCEPT_PATCH), ERR_ACCEPT_PATCH);
             assertNotNull(res.getHeaderString(ACCEPT_POST), "Missing Accept-Post header!");
             assertAll(CHECK_ALLOWED_METHODS,
-                    checkAllowedMethods(res, asList(PATCH, PUT, DELETE, GET, HEAD, OPTIONS, POST)));
-            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, singletonList(MEMENTO_DATETIME)));
+                    checkAllowedMethods(res, List.of(PATCH, PUT, DELETE, GET, HEAD, OPTIONS, POST)));
+            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, List.of(MEMENTO_DATETIME)));
         }
     }
 
@@ -914,8 +912,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertEquals(APPLICATION_SPARQL_UPDATE, res.getHeaderString(ACCEPT_PATCH), ERR_ACCEPT_PATCH);
             assertNotNull(res.getHeaderString(ACCEPT_POST), "Missing Accept-Post header!");
             assertAll(CHECK_ALLOWED_METHODS,
-                    checkAllowedMethods(res, asList(PATCH, PUT, DELETE, GET, HEAD, OPTIONS, POST)));
-            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, singletonList(MEMENTO_DATETIME)));
+                    checkAllowedMethods(res, List.of(PATCH, PUT, DELETE, GET, HEAD, OPTIONS, POST)));
+            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, List.of(MEMENTO_DATETIME)));
         }
     }
 
@@ -926,8 +924,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertEquals(APPLICATION_SPARQL_UPDATE, res.getHeaderString(ACCEPT_PATCH), ERR_ACCEPT_PATCH);
             assertNotNull(res.getHeaderString(ACCEPT_POST), "Missing Accept-Post header!");
             assertAll(CHECK_ALLOWED_METHODS,
-                    checkAllowedMethods(res, asList(PATCH, PUT, DELETE, GET, HEAD, OPTIONS, POST)));
-            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, singletonList(MEMENTO_DATETIME)));
+                    checkAllowedMethods(res, List.of(PATCH, PUT, DELETE, GET, HEAD, OPTIONS, POST)));
+            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, List.of(MEMENTO_DATETIME)));
         }
     }
 
@@ -938,10 +936,10 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertEquals(APPLICATION_SPARQL_UPDATE, res.getHeaderString(ACCEPT_PATCH), ERR_ACCEPT_PATCH);
             assertNotNull(res.getHeaderString(ACCEPT_POST), "Missing Accept-Post header!");
             assertAll(CHECK_ALLOWED_METHODS,
-                    checkAllowedMethods(res, asList(PATCH, PUT, DELETE, GET, HEAD, OPTIONS, POST)));
-            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, singletonList(MEMENTO_DATETIME)));
+                    checkAllowedMethods(res, List.of(PATCH, PUT, DELETE, GET, HEAD, OPTIONS, POST)));
+            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, List.of(MEMENTO_DATETIME)));
 
-            final List<String> acceptPost = asList(res.getHeaderString(ACCEPT_POST).split(","));
+            final List<String> acceptPost = List.of(res.getHeaderString(ACCEPT_POST).split(","));
             assertEquals(4L, acceptPost.size(), "Accept-Post header has wrong number of elements!");
             assertTrue(acceptPost.contains("text/turtle"), "Turtle missing from Accept-Post");
             assertTrue(acceptPost.contains(APPLICATION_LD_JSON), "JSON-LD missing from Accept-Post");
@@ -957,8 +955,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertEquals(APPLICATION_SPARQL_UPDATE, res.getHeaderString(ACCEPT_PATCH), ERR_ACCEPT_PATCH);
             assertNotNull(res.getHeaderString(ACCEPT_POST), "Missing Accept-Post header!");
             assertAll(CHECK_ALLOWED_METHODS,
-                    checkAllowedMethods(res, asList(PATCH, PUT, DELETE, GET, HEAD, POST, OPTIONS)));
-            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, singletonList(MEMENTO_DATETIME)));
+                    checkAllowedMethods(res, List.of(PATCH, PUT, DELETE, GET, HEAD, POST, OPTIONS)));
+            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, List.of(MEMENTO_DATETIME)));
         }
     }
 
@@ -968,8 +966,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertEquals(SC_NO_CONTENT, res.getStatus(), ERR_RESPONSE_CODE);
             assertEquals(APPLICATION_SPARQL_UPDATE, res.getHeaderString(ACCEPT_PATCH), ERR_ACCEPT_PATCH);
             assertAll(CHECK_ALLOWED_METHODS,
-                    checkAllowedMethods(res, asList(PATCH, PUT, DELETE, GET, HEAD, POST, OPTIONS)));
-            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, singletonList(MEMENTO_DATETIME)));
+                    checkAllowedMethods(res, List.of(PATCH, PUT, DELETE, GET, HEAD, POST, OPTIONS)));
+            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, List.of(MEMENTO_DATETIME)));
             assertNotNull(res.getHeaderString(ACCEPT_POST), "Missing Accept-Post header!");
         }
     }
@@ -980,9 +978,9 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertEquals(SC_NO_CONTENT, res.getStatus(), ERR_RESPONSE_CODE);
             assertEquals(APPLICATION_SPARQL_UPDATE, res.getHeaderString(ACCEPT_PATCH), ERR_ACCEPT_PATCH);
             assertAll(CHECK_ALLOWED_METHODS,
-                    checkAllowedMethods(res, asList(PATCH, PUT, DELETE, GET, HEAD, POST, OPTIONS)));
+                    checkAllowedMethods(res, List.of(PATCH, PUT, DELETE, GET, HEAD, POST, OPTIONS)));
             assertNotNull(res.getHeaderString(ACCEPT_POST), "Missing Accept-Post header!");
-            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, singletonList(MEMENTO_DATETIME)));
+            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, List.of(MEMENTO_DATETIME)));
         }
     }
 
@@ -992,8 +990,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertEquals(SC_NO_CONTENT, res.getStatus(), ERR_RESPONSE_CODE);
             assertEquals(APPLICATION_SPARQL_UPDATE, res.getHeaderString(ACCEPT_PATCH), ERR_ACCEPT_PATCH);
             assertAll(CHECK_ALLOWED_METHODS,
-                    checkAllowedMethods(res, asList(PATCH, PUT, DELETE, GET, HEAD, POST, OPTIONS)));
-            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, singletonList(MEMENTO_DATETIME)));
+                    checkAllowedMethods(res, List.of(PATCH, PUT, DELETE, GET, HEAD, POST, OPTIONS)));
+            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, List.of(MEMENTO_DATETIME)));
             assertNotNull(res.getHeaderString(ACCEPT_POST), "Missing Accept-Post header!");
         }
     }
@@ -1005,8 +1003,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertEquals(APPLICATION_SPARQL_UPDATE, res.getHeaderString(ACCEPT_PATCH), ERR_ACCEPT_PATCH);
             assertNotNull(res.getHeaderString(ACCEPT_POST), "Missing Accept-Post header!");
             assertAll(CHECK_ALLOWED_METHODS,
-                    checkAllowedMethods(res, asList(PATCH, PUT, DELETE, GET, HEAD, POST, OPTIONS)));
-            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, singletonList(MEMENTO_DATETIME)));
+                    checkAllowedMethods(res, List.of(PATCH, PUT, DELETE, GET, HEAD, POST, OPTIONS)));
+            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, List.of(MEMENTO_DATETIME)));
         }
     }
 
@@ -1017,8 +1015,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertNotNull(res.getHeaderString(ACCEPT_POST), "Missing Accept-Post header!");
             assertEquals(APPLICATION_SPARQL_UPDATE, res.getHeaderString(ACCEPT_PATCH), ERR_ACCEPT_PATCH);
             assertAll(CHECK_ALLOWED_METHODS,
-                    checkAllowedMethods(res, asList(PATCH, PUT, DELETE, GET, HEAD, POST, OPTIONS)));
-            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, singletonList(MEMENTO_DATETIME)));
+                    checkAllowedMethods(res, List.of(PATCH, PUT, DELETE, GET, HEAD, POST, OPTIONS)));
+            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, List.of(MEMENTO_DATETIME)));
         }
     }
 
@@ -1028,8 +1026,8 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertEquals(SC_NO_CONTENT, res.getStatus(), ERR_RESPONSE_CODE);
             assertEquals(APPLICATION_SPARQL_UPDATE, res.getHeaderString(ACCEPT_PATCH), ERR_ACCEPT_PATCH);
             assertAll(CHECK_ALLOWED_METHODS,
-                    checkAllowedMethods(res, asList(PATCH, PUT, DELETE, GET, HEAD, POST, OPTIONS)));
-            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, singletonList(MEMENTO_DATETIME)));
+                    checkAllowedMethods(res, List.of(PATCH, PUT, DELETE, GET, HEAD, POST, OPTIONS)));
+            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, List.of(MEMENTO_DATETIME)));
             assertNotNull(res.getHeaderString(ACCEPT_POST), "Missing Accept-Post header!");
         }
     }
@@ -1041,31 +1039,31 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             assertEquals(APPLICATION_SPARQL_UPDATE, res.getHeaderString(ACCEPT_PATCH), ERR_ACCEPT_PATCH);
             assertNotNull(res.getHeaderString(ACCEPT_POST), "Missing Accept-Post header!");
             assertAll(CHECK_ALLOWED_METHODS,
-                    checkAllowedMethods(res, asList(PATCH, PUT, DELETE, GET, HEAD, POST, OPTIONS)));
-            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, singletonList(MEMENTO_DATETIME)));
+                    checkAllowedMethods(res, List.of(PATCH, PUT, DELETE, GET, HEAD, POST, OPTIONS)));
+            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, List.of(MEMENTO_DATETIME)));
         }
     }
 
     @Test
     void testOptionsVersion() {
-        try (final Response res = target(RESOURCE_PATH).queryParam(VAL_VERSION, timestamp).request().options()) {
+        try (final Response res = target(RESOURCE_PATH).queryParam(VAL_VERSION, TIMESTAMP).request().options()) {
             assertEquals(SC_NO_CONTENT, res.getStatus(), ERR_RESPONSE_CODE);
             assertNotNull(res.getHeaderString(ACCEPT_POST), "Missing Accept-Post header!");
             assertEquals(APPLICATION_SPARQL_UPDATE, res.getHeaderString(ACCEPT_PATCH), ERR_ACCEPT_PATCH);
             assertAll(CHECK_ALLOWED_METHODS,
-                    checkAllowedMethods(res, asList(PATCH, PUT, DELETE, GET, HEAD, POST, OPTIONS)));
-            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, singletonList(MEMENTO_DATETIME)));
+                    checkAllowedMethods(res, List.of(PATCH, PUT, DELETE, GET, HEAD, POST, OPTIONS)));
+            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, List.of(MEMENTO_DATETIME)));
         }
     }
 
     @Test
     void testOptionsVersionBinary() {
-        try (final Response res = target(BINARY_PATH).queryParam(VAL_VERSION, timestamp).request().options()) {
+        try (final Response res = target(BINARY_PATH).queryParam(VAL_VERSION, TIMESTAMP).request().options()) {
             assertEquals(SC_NO_CONTENT, res.getStatus(), ERR_RESPONSE_CODE);
             assertEquals(APPLICATION_SPARQL_UPDATE, res.getHeaderString(ACCEPT_PATCH), ERR_ACCEPT_PATCH);
             assertAll(CHECK_ALLOWED_METHODS,
-                    checkAllowedMethods(res, asList(PATCH, PUT, DELETE, GET, HEAD, POST, OPTIONS)));
-            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, singletonList(MEMENTO_DATETIME)));
+                    checkAllowedMethods(res, List.of(PATCH, PUT, DELETE, GET, HEAD, POST, OPTIONS)));
+            assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, List.of(MEMENTO_DATETIME)));
             assertNotNull(res.getHeaderString(ACCEPT_POST), "Missing Accept-Post header!");
         }
     }
@@ -1226,7 +1224,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     @ValueSource(strings = {"child/grandchild", "child%2Fgrandchild", "child grandchild", "child%09grandchild"})
     void testPostSlugWithSlash(final String slug) {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
-        when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + PATH_REL_GRANDCHILD))))
+        when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + PATH_REL_GRANDCHILD)))
             .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_PATH).request().header(SLUG, slug)
                 .post(entity(TITLE_TRIPLE, TEXT_TURTLE_TYPE))) {
@@ -1240,7 +1238,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     @ValueSource(strings = {"child%0 grandchild", "", "%20%09"})
     void testPostEncodedInvalidSlug(final String slug) {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
-        when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + "/" + RANDOM_VALUE))))
+        when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + "/" + RANDOM_VALUE)))
             .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_PATH).request().header(SLUG, slug)
                 .post(entity(TITLE_TRIPLE, TEXT_TURTLE_TYPE))) {
@@ -1265,7 +1263,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testPostVersion() {
-        try (final Response res = target(RESOURCE_PATH).queryParam(VAL_VERSION, timestamp).request()
+        try (final Response res = target(RESOURCE_PATH).queryParam(VAL_VERSION, TIMESTAMP).request()
                 .header(SLUG, "test").post(entity(TITLE_TRIPLE, TEXT_TURTLE_TYPE))) {
             assertEquals(SC_METHOD_NOT_ALLOWED, res.getStatus(), ERR_RESPONSE_CODE);
         }
@@ -1285,7 +1283,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
         when(mockBundler.getNotificationService()).thenReturn(myNotificationService);
         when(mockRootResource.getInteractionModel()).thenReturn(LDP.IndirectContainer);
         when(mockRootResource.getMembershipResource()).thenReturn(of(newresourceIdentifier));
-        when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + RANDOM_VALUE))))
+        when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RANDOM_VALUE)))
             .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target().request()
                 .post(entity("<> <http://purl.org/dc/terms/title> \"An indirect container\" .", TEXT_TURTLE_TYPE))) {
@@ -1316,7 +1314,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
         when(mockBundler.getNotificationService()).thenReturn(myNotificationService);
         when(mockRootResource.getInteractionModel()).thenReturn(LDP.IndirectContainer);
         when(mockRootResource.getMembershipResource()).thenReturn(of(root));
-        when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + RANDOM_VALUE))))
+        when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RANDOM_VALUE)))
             .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target().request()
                 .post(entity("<> <http://purl.org/dc/terms/title> \"A self-contained LDP-IC\" .", TEXT_TURTLE_TYPE))) {
@@ -1346,7 +1344,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
         when(mockBundler.getNotificationService()).thenReturn(myNotificationService);
         when(mockRootResource.getInteractionModel()).thenReturn(LDP.DirectContainer);
         when(mockRootResource.getMembershipResource()).thenReturn(of(newresourceIdentifier));
-        when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + RANDOM_VALUE))))
+        when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RANDOM_VALUE)))
             .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target().request()
                 .post(entity("<> <http://purl.org/dc/terms/title> \"An LDP-DC\" .", TEXT_TURTLE_TYPE))) {
@@ -1361,7 +1359,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
         when(mockBundler.getNotificationService()).thenReturn(myNotificationService);
         when(mockRootResource.getInteractionModel()).thenReturn(LDP.DirectContainer);
         when(mockRootResource.getMembershipResource()).thenReturn(of(root));
-        when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + RANDOM_VALUE))))
+        when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RANDOM_VALUE)))
             .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target().request()
                 .post(entity("<> <http://purl.org/dc/terms/title> \"A self-contained LDP-DC\" .", TEXT_TURTLE_TYPE))) {
@@ -1376,7 +1374,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
         when(mockBundler.getNotificationService()).thenReturn(myNotificationService);
         when(mockRootResource.getInteractionModel()).thenReturn(LDP.DirectContainer);
         when(mockRootResource.getMembershipResource()).thenReturn(of(identifier));
-        when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + RANDOM_VALUE))))
+        when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RANDOM_VALUE)))
             .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target().request()
                 .post(entity("<> <http://purl.org/dc/terms/title> \"An LDP-DC resource\" .", TEXT_TURTLE_TYPE))) {
@@ -1432,7 +1430,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testPostNonexistent() {
-        when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + NON_EXISTENT_PATH + "/" + RANDOM_VALUE))))
+        when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + NON_EXISTENT_PATH + "/" + RANDOM_VALUE)))
             .thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(NON_EXISTENT_PATH).request()
                 .post(entity(TITLE_TRIPLE, TEXT_TURTLE_TYPE))) {
@@ -1442,7 +1440,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testPostGone() {
-        when(mockResourceService.get(eq(rdf.createIRI(TRELLIS_DATA_PREFIX + DELETED_PATH + "/" + RANDOM_VALUE))))
+        when(mockResourceService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + DELETED_PATH + "/" + RANDOM_VALUE)))
             .thenAnswer(inv -> DELETED_RESOURCE);
         try (final Response res = target(DELETED_PATH).request()
                 .post(entity(TITLE_TRIPLE, TEXT_TURTLE_TYPE))) {
@@ -1475,7 +1473,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     @Test
     void testPostException() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
-        when(mockResourceService.get(identifier)).thenThrow(new TrellisRuntimeException(EXPECTED_EXCEPTION));
+        doThrow(new TrellisRuntimeException(EXPECTED_EXCEPTION)).when(mockResourceService).get(identifier);
         try (final Response res = target(RESOURCE_PATH).request().post(entity("", TEXT_TURTLE_TYPE))) {
             assertEquals(SC_INTERNAL_SERVER_ERROR, res.getStatus(), ERR_RESPONSE_CODE);
         }
@@ -1725,7 +1723,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     @Test
     void testPutNew() {
         final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + TEST_PATH);
-        when(mockResourceService.get(eq(identifier))).thenAnswer(inv -> MISSING_RESOURCE);
+        when(mockResourceService.get(identifier)).thenAnswer(inv -> MISSING_RESOURCE);
         when(mockMementoService.get(identifier, MAX)).thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_PATH + TEST_PATH).request()
                 .put(entity(TITLE_TRIPLE, TEXT_TURTLE_TYPE))) {
@@ -1749,7 +1747,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testPutVersion() {
-        try (final Response res = target(RESOURCE_PATH).queryParam(VAL_VERSION, timestamp).request()
+        try (final Response res = target(RESOURCE_PATH).queryParam(VAL_VERSION, TIMESTAMP).request()
                 .put(entity(TITLE_TRIPLE, TEXT_TURTLE_TYPE))) {
             assertEquals(SC_METHOD_NOT_ALLOWED, res.getStatus(), ERR_RESPONSE_CODE);
         }
@@ -1964,7 +1962,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testPutException() {
-        when(mockResourceService.get(identifier)).thenThrow(new TrellisRuntimeException(EXPECTED_EXCEPTION));
+        doThrow(new TrellisRuntimeException(EXPECTED_EXCEPTION)).when(mockResourceService).get(identifier);
         try (final Response res = target(RESOURCE_PATH).request().put(entity("", TEXT_TURTLE_TYPE))) {
             assertEquals(SC_INTERNAL_SERVER_ERROR, res.getStatus(), ERR_RESPONSE_CODE);
         }
@@ -2005,7 +2003,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testDeleteVersion() {
-        try (final Response res = target(RESOURCE_PATH).queryParam(VAL_VERSION, timestamp).request().delete()) {
+        try (final Response res = target(RESOURCE_PATH).queryParam(VAL_VERSION, TIMESTAMP).request().delete()) {
             assertEquals(SC_METHOD_NOT_ALLOWED, res.getStatus(), ERR_RESPONSE_CODE);
             assertNull(res.getHeaderString(MEMENTO_DATETIME), ERR_MEMENTO_DATETIME);
         }
@@ -2015,7 +2013,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     void testDeleteNonExistant() {
         final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + TEST_PATH);
         when(mockResourceService.get(identifier)).thenAnswer(inv -> MISSING_RESOURCE);
-        when(mockMementoService.get(eq(identifier), eq(MAX))).thenAnswer(inv -> MISSING_RESOURCE);
+        when(mockMementoService.get(identifier, MAX)).thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_PATH + TEST_PATH).request().delete()) {
             assertEquals(SC_NOT_FOUND, res.getStatus(), ERR_RESPONSE_CODE);
             assertNull(res.getHeaderString(MEMENTO_DATETIME), ERR_MEMENTO_DATETIME);
@@ -2078,7 +2076,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testDeleteException() {
-        when(mockResourceService.get(identifier)).thenThrow(new TrellisRuntimeException(EXPECTED_EXCEPTION));
+        doThrow(new TrellisRuntimeException(EXPECTED_EXCEPTION)).when(mockResourceService).get(identifier);
         try (final Response res = target(RESOURCE_PATH).request().delete()) {
             assertEquals(SC_INTERNAL_SERVER_ERROR, res.getStatus(), ERR_RESPONSE_CODE);
         }
@@ -2089,7 +2087,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
      * ********************* */
     @Test
     void testPatchVersion() {
-        try (final Response res = target(RESOURCE_PATH).queryParam(VAL_VERSION, timestamp).request()
+        try (final Response res = target(RESOURCE_PATH).queryParam(VAL_VERSION, TIMESTAMP).request()
                 .method(PATCH, entity(INSERT_TITLE, APPLICATION_SPARQL_UPDATE))) {
             assertEquals(SC_METHOD_NOT_ALLOWED, res.getStatus(), ERR_RESPONSE_CODE);
         }
@@ -2181,7 +2179,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
             final Map<String, Object> obj = MAPPER.readValue(entity, new TypeReference<Map<String, Object>>(){});
 
             assertAll(CHECK_JSONLD_STRUCTURE,
-                    checkJsonStructure(obj, asList(TITLE), asList(MODE, CREATED)));
+                    checkJsonStructure(obj, List.of(TITLE), List.of(MODE, CREATED)));
             assertEquals("A new title", obj.get(TITLE), ERR_TITLE_VALUE);
         }
     }
@@ -2265,7 +2263,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     void testPatchNew() {
         final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + TEST_PATH);
         when(mockResourceService.get(identifier)).thenAnswer(inv -> MISSING_RESOURCE);
-        when(mockMementoService.get(eq(identifier), eq(MAX))).thenAnswer(inv -> MISSING_RESOURCE);
+        when(mockMementoService.get(identifier, MAX)).thenAnswer(inv -> MISSING_RESOURCE);
         try (final Response res = target(RESOURCE_PATH + TEST_PATH).request()
                 .method(PATCH, entity(INSERT_TITLE, APPLICATION_SPARQL_UPDATE))) {
             assertEquals(SC_CREATED, res.getStatus(), ERR_RESPONSE_CODE);
@@ -2353,7 +2351,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testPatchException() {
-        when(mockResourceService.get(identifier)).thenThrow(new TrellisRuntimeException(EXPECTED_EXCEPTION));
+        doThrow(new TrellisRuntimeException(EXPECTED_EXCEPTION)).when(mockResourceService).get(identifier);
         try (final Response res = target(RESOURCE_PATH).request()
                 .method(PATCH, entity("", APPLICATION_SPARQL_UPDATE))) {
             assertEquals(SC_INTERNAL_SERVER_ERROR, res.getStatus(), ERR_RESPONSE_CODE);
@@ -2362,7 +2360,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testPatchConflict() {
-        when(mockResourceService.get(identifier)).thenThrow(new StorageConflictException(EXPECTED_EXCEPTION));
+        doThrow(new StorageConflictException(EXPECTED_EXCEPTION)).when(mockResourceService).get(identifier);
         try (final Response res = target(RESOURCE_PATH).request()
                 .method(PATCH, entity("", APPLICATION_SPARQL_UPDATE))) {
             assertEquals(SC_CONFLICT, res.getStatus(), ERR_RESPONSE_CODE);
@@ -2402,7 +2400,10 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testInitializeError() {
-        when(mockResourceService.get(any(IRI.class))).thenThrow(new RuntimeException("Expected"));
+        // Use a dedicated mock: a catch-all throwing stub on the shared resource service would leak into other tests
+        final ResourceService failingService = mock(ResourceService.class);
+        when(failingService.get(any(IRI.class))).thenThrow(new RuntimeException("Expected"));
+        when(mockBundler.getResourceService()).thenReturn(failingService);
         final TrellisHttpResource testService = new TrellisHttpResource();
         testService.services = mockBundler;
         // A storage error during root initialization is logged, not fatal
@@ -2415,7 +2416,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
         if (links != null) {
             return links.stream().map(Link::valueOf).toList();
         }
-        return emptyList();
+        return List.of();
     }
 
     private boolean hasTimeGateLink(final Response res, final String path) {
@@ -2481,7 +2482,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
         final List<Link> links = getLinks(res);
         return Stream.of(
                 () -> assertTrue(links.stream().anyMatch(l -> l.getRels().contains("first") &&
-                    RFC_1123_DATE_TIME.withZone(UTC).format(ofEpochSecond(timestamp - 2000))
+                    RFC_1123_DATE_TIME.withZone(UTC).format(ofEpochSecond(TIMESTAMP - 2000))
                         .equals(l.getParams().get("datetime")) &&
                     l.getUri().toString().equals(getBaseUrl() + path + "?version=1496260729")),
                                  "Missing expected first rel=memento Link!"),
@@ -2490,9 +2491,9 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
                     l.getUri().toString().equals(getBaseUrl() + path + VERSION_PARAM)),
                                  "Missing expected last rel=memento Link!"),
                 () -> assertTrue(links.stream().anyMatch(l -> l.getRels().contains("timemap") &&
-                    RFC_1123_DATE_TIME.withZone(UTC).format(ofEpochSecond(timestamp - 2000))
+                    RFC_1123_DATE_TIME.withZone(UTC).format(ofEpochSecond(TIMESTAMP - 2000))
                         .equals(l.getParams().get("from")) &&
-                    RFC_1123_DATE_TIME.withZone(UTC).format(ofEpochSecond(timestamp))
+                    RFC_1123_DATE_TIME.withZone(UTC).format(ofEpochSecond(TIMESTAMP))
                         .equals(l.getParams().get("until")) &&
                     APPLICATION_LINK_FORMAT.equals(l.getType()) &&
                     l.getUri().toString().equals(getBaseUrl() + path + "?ext=timemap")), "Missing valid timemap link!"),
@@ -2505,9 +2506,9 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
                 () -> assertTrue(res.getMediaType().isCompatible(TEXT_PLAIN_TYPE), "Incompatible content-type!"),
                 () -> assertNotNull(res.getHeaderString(ACCEPT_RANGES), "Missing Accept-Ranges header!"),
                 () -> assertNull(res.getHeaderString(MEMENTO_DATETIME), ERR_MEMENTO_DATETIME),
-                () -> assertAll(CHECK_VARY_HEADERS, checkVary(res, asList(RANGE, ACCEPT_DATETIME))),
+                () -> assertAll(CHECK_VARY_HEADERS, checkVary(res, List.of(RANGE, ACCEPT_DATETIME))),
                 () -> assertAll(CHECK_ALLOWED_METHODS,
-                                checkAllowedMethods(res, asList(PUT, DELETE, GET, HEAD, OPTIONS))),
+                                checkAllowedMethods(res, List.of(PUT, DELETE, GET, HEAD, OPTIONS))),
                 () -> assertAll(CHECK_LDP_LINKS, checkLdpTypeHeaders(res, LDP.NonRDFSource)));
     }
 
@@ -2552,9 +2553,9 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
                 () -> assertTrue(hasTimeGateLink(res, RESOURCE_PATH), "Missing rel=timegate link!"),
                 () -> assertTrue(hasOriginalLink(res, RESOURCE_PATH), "Missing rel=original link!"),
                 () -> assertAll(CHECK_ALLOWED_METHODS,
-                                checkAllowedMethods(res, asList(PATCH, PUT, DELETE, GET, HEAD, OPTIONS))),
-                () -> assertAll(CHECK_VARY_HEADERS, checkVary(res, asList(ACCEPT_DATETIME, PREFER))),
-                () -> assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, asList(ACCEPT_POST, ACCEPT_RANGES))),
+                                checkAllowedMethods(res, List.of(PATCH, PUT, DELETE, GET, HEAD, OPTIONS))),
+                () -> assertAll(CHECK_VARY_HEADERS, checkVary(res, List.of(ACCEPT_DATETIME, PREFER))),
+                () -> assertAll(CHECK_NULL_HEADERS, checkNullHeaders(res, List.of(ACCEPT_POST, ACCEPT_RANGES))),
                 () -> assertAll(CHECK_JSONLD_RESPONSE, checkJsonLdResponse(res)),
                 () -> assertAll(CHECK_LDP_LINKS, checkLdpTypeHeaders(res, LDP.RDFSource)));
     }

@@ -56,6 +56,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.DefaultIdentifierService;
 import org.trellisldp.api.IdentifierService;
+import org.trellisldp.api.Metadata;
 import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.TrellisRuntimeException;
@@ -184,14 +185,13 @@ class TriplestoreResourceServiceTest {
         doThrow(new RuntimeException("Expected exception")).when(mockRdfConnection)
             .loadDataset(any(org.apache.jena.query.Dataset.class));
 
-        assertThrows(TrellisRuntimeException.class, () ->
-                svc.create(builder(resource).interactionModel(LDP.RDFSource).container(root).build(),
-                    rdf.createDataset()),
+        final Metadata metadata = builder(resource).interactionModel(LDP.RDFSource).container(root).build();
+        final Dataset dataset = rdf.createDataset();
+        assertThrows(TrellisRuntimeException.class, () -> svc.create(metadata, dataset),
                 "No (create) exception with dropped backend connection!");
-        assertThrows(TrellisRuntimeException.class, () -> svc.add(resource, rdf.createDataset()),
+        assertThrows(TrellisRuntimeException.class, () -> svc.add(resource, dataset),
                 "No (add) exception with dropped backend connection!");
-        assertThrows(TrellisRuntimeException.class, () ->
-                svc.delete(builder(resource).interactionModel(LDP.RDFSource).container(root).build()),
+        assertThrows(TrellisRuntimeException.class, () -> svc.delete(metadata),
                 "No (delete) exception with dropped backend connection!");
         assertThrows(TrellisRuntimeException.class, () -> svc.touch(resource),
                 "No (touch) exception with dropped backend connection!");

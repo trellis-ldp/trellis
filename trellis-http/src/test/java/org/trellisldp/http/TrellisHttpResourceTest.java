@@ -16,7 +16,6 @@
 package org.trellisldp.http;
 
 import static jakarta.ws.rs.core.MediaType.WILDCARD_TYPE;
-import static java.util.Collections.singletonList;
 import static java.util.Collections.singletonMap;
 import static java.util.stream.Stream.of;
 import static org.junit.jupiter.api.Assertions.*;
@@ -35,6 +34,7 @@ import jakarta.ws.rs.core.UriInfo;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -110,7 +110,7 @@ class TrellisHttpResourceTest extends AbstractTrellisHttpResourceTest {
         when(mockUriInfo.getBaseUri()).thenReturn(new URI("http://my.example.com/"));
         when(mockUriInfo.getQueryParameters()).thenReturn(new MultivaluedHashMap<>());
         when(mockHttpHeaders.getRequestHeaders()).thenReturn(new MultivaluedHashMap<>());
-        when(mockTrellisRequest.getAcceptableMediaTypes()).thenReturn(singletonList(WILDCARD_TYPE));
+        when(mockTrellisRequest.getAcceptableMediaTypes()).thenReturn(List.of(WILDCARD_TYPE));
 
         try (final Response res = matcher.getResourceHeaders()) {
             assertTrue(getLinks(res).stream().anyMatch(l ->

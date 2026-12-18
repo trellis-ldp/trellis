@@ -16,7 +16,6 @@
 package org.trellisldp.common;
 
 import static jakarta.ws.rs.core.Link.fromUri;
-import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.trellisldp.vocabulary.RDF.type;
 
@@ -42,7 +41,7 @@ class DefaultTimemapGeneratorTest {
     void testIsMementoLink() {
         final String url = "http://example.com/resource/memento";
         final TimemapGenerator svc = new DefaultTimemapGenerator();
-        final List<Link> links = asList(
+        final List<Link> links = List.of(
             fromUri(url).rel("memento").param("datetime", "Fri, 11 May 2018 15:29:25 GMT").build(),
             fromUri(url).rel("foo").param("datetime", "Fri, 11 May 2018 15:39:25 GMT").build(),
             fromUri(url).rel("memento").param("bar", "Fri, 11 May 2018 15:49:25 GMT").build());

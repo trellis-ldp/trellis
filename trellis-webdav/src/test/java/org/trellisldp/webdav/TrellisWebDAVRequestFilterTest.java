@@ -17,8 +17,6 @@ package org.trellisldp.webdav;
 
 import static jakarta.ws.rs.HttpMethod.POST;
 import static jakarta.ws.rs.HttpMethod.PUT;
-import static java.util.Collections.emptyList;
-import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.Mockito.*;
 import static org.mockito.MockitoAnnotations.openMocks;
@@ -35,6 +33,7 @@ import jakarta.ws.rs.core.UriBuilder;
 import jakarta.ws.rs.core.UriInfo;
 
 import java.net.URI;
+import java.util.List;
 
 import org.apache.commons.rdf.api.RDF;
 import org.junit.jupiter.api.BeforeEach;
@@ -91,7 +90,7 @@ class TrellisWebDAVRequestFilterTest {
         when(mockUriInfo.getBaseUriBuilder()).thenReturn(mockUriBuilder);
         when(mockUriInfo.getBaseUri()).thenReturn(URI.create("http://example.com/"));
         when(mockUriInfo.getPath()).thenReturn(PATH);
-        when(mockUriInfo.getPathSegments()).thenReturn(singletonList(mockPathSegment));
+        when(mockUriInfo.getPathSegments()).thenReturn(List.of(mockPathSegment));
         when(mockUriInfo.getQueryParameters()).thenReturn(new MultivaluedHashMap<>());
         when(mockPathSegment.getPath()).thenReturn(PATH);
 
@@ -150,7 +149,7 @@ class TrellisWebDAVRequestFilterTest {
     @Test
     void testTestPutUncontainedNoPaths() {
 
-        when(mockUriInfo.getPathSegments()).thenReturn(emptyList());
+        when(mockUriInfo.getPathSegments()).thenReturn(List.of());
 
         filter.filter(mockContext);
         verify(mockContext, never()).setMethod(POST);

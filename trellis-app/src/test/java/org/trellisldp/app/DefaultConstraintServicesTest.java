@@ -15,9 +15,9 @@
  */
 package org.trellisldp.app;
 
-import static java.util.Collections.emptyList;
-import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.trellisldp.constraint.LdpConstraintService;
@@ -26,13 +26,13 @@ class DefaultConstraintServicesTest {
 
     @Test
     void testEmptyServices() {
-        final ConstraintServices svcs = new DefaultConstraintServices(emptyList());
+        final ConstraintServices svcs = new DefaultConstraintServices(List.of());
         assertFalse(svcs.iterator().hasNext());
     }
 
     @Test
     void testSingleServices() {
-        final ConstraintServices svcs = new DefaultConstraintServices(singletonList(new LdpConstraintService()));
+        final ConstraintServices svcs = new DefaultConstraintServices(List.of(new LdpConstraintService()));
         assertTrue(svcs.iterator().hasNext());
     }
 }
