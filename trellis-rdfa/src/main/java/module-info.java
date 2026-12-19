@@ -23,7 +23,7 @@ module org.trellisldp.rdfa {
     requires jakarta.cdi;
     requires jakarta.inject;
     requires jakarta.annotation;
-    requires microprofile.config.api;
+    requires org.eclipse.microprofile.config;
     requires org.apache.commons.rdf.api;
     requires org.apache.jena.arq;
     requires org.apache.jena.core;

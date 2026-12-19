@@ -26,40 +26,4 @@
     <module>database</module>
   </modules>
 
-  <dependencyManagement>
-    <dependencies>
-      <dependency>
-        <groupId>org.junit</groupId>
-        <artifactId>junit-bom</artifactId>
-        <version>${junit.version}</version>
-        <type>pom</type>
-        <scope>import</scope>
-      </dependency>
-      <dependency>
-        <groupId>io.quarkus</groupId>
-        <artifactId>quarkus-bom</artifactId>
-        <version>${quarkus.version}</version>
-        <type>pom</type>
-        <scope>import</scope>
-      </dependency>
-      <!-- used by the aws profile of the applications -->
-      <dependency>
-        <groupId>io.quarkiverse.amazonservices</groupId>
-        <artifactId>quarkus-amazon-services-bom</artifactId>
-        <version>${quarkus-amazon-services.version}</version>
-        <type>pom</type>
-        <scope>import</scope>
-      </dependency>
-      <dependency>
-        <groupId>io.quarkiverse.httpproblem</groupId>
-        <artifactId>quarkus-http-problem</artifactId>
-        <version>${http-problem.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.trellisldp</groupId>
-        <artifactId>trellis-quarkus-common</artifactId>
-        <version>${project.version}</version>
-      </dependency>
-    </dependencies>
-  </dependencyManagement>
 </project>

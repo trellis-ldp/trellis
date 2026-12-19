@@ -22,7 +22,7 @@ module org.trellisldp.common {
     requires org.apache.commons.rdf.api;
     requires org.slf4j;
 
-    requires microprofile.config.api;
+    requires org.eclipse.microprofile.config;
     requires jakarta.cdi;
     requires jakarta.ws.rs;
     requires jakarta.xml.bind;

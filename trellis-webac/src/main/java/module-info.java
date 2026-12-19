@@ -31,7 +31,7 @@ module org.trellisldp.webac {
     requires jakarta.annotation;
     requires jakarta.xml.bind;
     requires jakarta.ws.rs;
-    requires microprofile.config.api;
+    requires org.eclipse.microprofile.config;
     requires static micrometer.core;
 
     uses org.trellisldp.api.ResourceService;

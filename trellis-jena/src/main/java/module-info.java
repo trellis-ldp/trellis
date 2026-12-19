@@ -28,7 +28,7 @@ module org.trellisldp.jena {
     requires jakarta.inject;
     requires jakarta.annotation;
     requires jakarta.json;
-    requires microprofile.config.api;
+    requires org.eclipse.microprofile.config;
     requires titanium.json.ld;
     requires org.slf4j;
 

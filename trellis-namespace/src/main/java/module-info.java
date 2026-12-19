@@ -23,7 +23,7 @@ module org.trellisldp.namespace {
     requires jakarta.cdi;
     requires jakarta.inject;
     requires jakarta.annotation;
-    requires microprofile.config.api;
+    requires org.eclipse.microprofile.config;
     requires org.slf4j;
 
     provides org.trellisldp.api.NamespaceService

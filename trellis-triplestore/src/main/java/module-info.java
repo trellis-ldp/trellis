@@ -27,8 +27,8 @@ module org.trellisldp.triplestore {
     requires jakarta.cdi;
     requires jakarta.inject;
     requires jakarta.annotation;
-    requires microprofile.config.api;
-    requires microprofile.health.api;
+    requires org.eclipse.microprofile.config;
+    requires org.eclipse.microprofile.health;
     requires org.apache.jena.rdfconnection;
     requires org.apache.jena.core;
     requires org.apache.jena.tdb2;
