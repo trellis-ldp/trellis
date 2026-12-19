@@ -177,7 +177,7 @@ class HttpUtilsTest {
     }
 
     @Test
-    void testSkolemize() throws Exception {
+    void testSkolemize() {
         final String baseUrl = "http://example.org/";
         final Literal literal = rdf.createLiteral("A title");
         final BlankNode bnode = rdf.createBlankNode("foo");
@@ -218,24 +218,23 @@ class HttpUtilsTest {
         when(mockResourceService.unskolemize(any(Literal.class))).then(returnsFirstArg());
 
         final IRI subject = rdf.createIRI("http://example.org/resource");
-        try (final Graph graph = rdf.createGraph()) {
-            graph.add(rdf.createTriple(subject, DC.title, literal));
-            graph.add(rdf.createTriple(subject, DC.subject, bnode));
-            graph.add(rdf.createTriple(bnode, DC.title, literal));
+        final Graph graph = rdf.createGraph();
+        graph.add(rdf.createTriple(subject, DC.title, literal));
+        graph.add(rdf.createTriple(subject, DC.subject, bnode));
+        graph.add(rdf.createTriple(bnode, DC.title, literal));
 
-            final List<Triple> triples = graph.stream()
-                .map(HttpUtils.skolemizeTriples(mockResourceService, "http://example.org/"))
-                .toList();
+        final List<Triple> triples = graph.stream()
+            .map(HttpUtils.skolemizeTriples(mockResourceService, "http://example.org/"))
+            .toList();
 
-            assertTrue(triples.stream().anyMatch(t -> t.getSubject().equals(identifier)),
-                    "subject not in triple stream!");
-            assertTrue(triples.stream().anyMatch(t -> t.getObject().equals(literal)), "Literal not in triple stream!");
-            assertTrue(triples.stream().anyMatch(t -> t.getSubject().ntriplesString()
-                        .startsWith("<" + TRELLIS_BNODE_PREFIX)), "Skolemized bnode not in triple stream!");
+        assertTrue(triples.stream().anyMatch(t -> t.getSubject().equals(identifier)),
+                "subject not in triple stream!");
+        assertTrue(triples.stream().anyMatch(t -> t.getObject().equals(literal)), "Literal not in triple stream!");
+        assertTrue(triples.stream().anyMatch(t -> t.getSubject().ntriplesString()
+                    .startsWith("<" + TRELLIS_BNODE_PREFIX)), "Skolemized bnode not in triple stream!");
 
-            assertAll(triples.stream().map(HttpUtils.unskolemizeTriples(mockResourceService, "http://example.org/"))
-                .map(t -> () -> assertTrue(graph.contains(t), "Graph doesn't include triple: " + t)));
-        }
+        assertAll(triples.stream().map(HttpUtils.unskolemizeTriples(mockResourceService, "http://example.org/"))
+            .map(t -> () -> assertTrue(graph.contains(t), "Graph doesn't include triple: " + t)));
     }
 
     @Test

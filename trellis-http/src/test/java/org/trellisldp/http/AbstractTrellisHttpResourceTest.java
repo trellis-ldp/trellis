@@ -436,7 +436,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     }
 
     @Test
-    void testGetBinaryBadConneg() throws IOException {
+    void testGetBinaryBadConneg() {
         try (final Response res = target(BINARY_PATH).request().header(ACCEPT, "text/turtle").get()) {
             assertEquals(SC_NOT_ACCEPTABLE, res.getStatus(), ERR_RESPONSE_CODE);
         }
@@ -2319,7 +2319,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     }
 
     @Test
-    void testPatchContentTypeWithCharset() throws IOException {
+    void testPatchContentTypeWithCharset() {
         try (final Response res = target(RESOURCE_PATH).request()
                 .method(PATCH, entity(INSERT_TITLE, APPLICATION_SPARQL_UPDATE + ";charset=utf-8"))) {
             assertEquals(SC_NO_CONTENT, res.getStatus(), ERR_RESPONSE_CODE);
@@ -2328,7 +2328,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     }
 
     @Test
-    void testPatchUnsupportedWildcardContentType() throws IOException {
+    void testPatchUnsupportedWildcardContentType() {
         try (final Response res = target(RESOURCE_PATH).request()
                 .method(PATCH, entity(INSERT_TITLE, "*/sparql-update"))) {
             assertEquals(SC_UNSUPPORTED_MEDIA_TYPE, res.getStatus(), ERR_RESPONSE_CODE);
@@ -2336,7 +2336,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
     }
 
     @Test
-    void testPatchUnsupportedWildcardContentSubtype() throws IOException {
+    void testPatchUnsupportedWildcardContentSubtype() {
         try (final Response res = target(RESOURCE_PATH).request()
                 .method(PATCH, entity(INSERT_TITLE, "application/*"))) {
             assertEquals(SC_UNSUPPORTED_MEDIA_TYPE, res.getStatus(), ERR_RESPONSE_CODE);

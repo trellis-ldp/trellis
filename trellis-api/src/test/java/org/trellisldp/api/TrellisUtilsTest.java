@@ -39,28 +39,25 @@ class TrellisUtilsTest {
     private static final long SIZE = 10000L;
 
     @Test
-    void testCollectGraph() throws Exception {
-        try (final Graph graph = generate(() -> rdf.createTriple(getIRI(), getIRI(), getIRI()))
-                .parallel().limit(SIZE).collect(toGraph())) {
-            assertTrue(SIZE >= graph.size(), "Generated graph has too many triples!");
-        }
+    void testCollectGraph() {
+        final Graph graph = generate(() -> rdf.createTriple(getIRI(), getIRI(), getIRI()))
+                .parallel().limit(SIZE).collect(toGraph());
+        assertTrue(SIZE >= graph.size(), "Generated graph has too many triples!");
     }
 
     @Test
-    void testCollectDataset() throws Exception {
-        try (final Dataset dataset = generate(() -> rdf.createQuad(getIRI(), getIRI(), getIRI(), getIRI()))
-                .parallel().limit(SIZE).collect(toDataset())) {
-            assertTrue(SIZE >= dataset.size(), "Generated dataset has too many triples!");
-        }
+    void testCollectDataset() {
+        final Dataset dataset = generate(() -> rdf.createQuad(getIRI(), getIRI(), getIRI(), getIRI()))
+                .parallel().limit(SIZE).collect(toDataset());
+        assertTrue(SIZE >= dataset.size(), "Generated dataset has too many triples!");
     }
 
     @Test
-    void testDatasetCollectorFinisher() throws Exception {
-        try (final Dataset dataset = generate(() -> rdf.createQuad(getIRI(), getIRI(), getIRI(), getIRI()))
-                .parallel().limit(SIZE).collect(toDataset())) {
-            final TrellisUtils.DatasetCollector collector = toDataset();
-            assertEquals(dataset, collector.finisher().apply(dataset), "Dataset finisher returns the wrong object!");
-        }
+    void testDatasetCollectorFinisher() {
+        final Dataset dataset = generate(() -> rdf.createQuad(getIRI(), getIRI(), getIRI(), getIRI()))
+                .parallel().limit(SIZE).collect(toDataset());
+        final TrellisUtils.DatasetCollector collector = toDataset();
+        assertEquals(dataset, collector.finisher().apply(dataset), "Dataset finisher returns the wrong object!");
     }
 
     @Test

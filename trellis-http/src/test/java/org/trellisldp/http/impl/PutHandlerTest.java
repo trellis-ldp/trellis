@@ -173,7 +173,7 @@ class PutHandlerTest extends BaseTestHandler {
     }
 
     @Test
-    void testPutLdpResourceContainerContained() throws IOException {
+    void testPutLdpResourceContainerContained() {
         when(mockTrellisRequest.getPath()).thenReturn(RESOURCE_NAME);
         when(mockTrellisRequest.getContentType()).thenReturn(TEXT_TURTLE);
         when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.Container.getIRIString()).rel(TYPE).build());
@@ -189,7 +189,7 @@ class PutHandlerTest extends BaseTestHandler {
     }
 
     @Test
-    void testPutLdpResourceContainerUncontained() throws IOException {
+    void testPutLdpResourceContainerUncontained() {
         when(mockTrellisRequest.getPath()).thenReturn(RESOURCE_NAME);
         when(mockTrellisRequest.getContentType()).thenReturn(TEXT_TURTLE);
         when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.Container.getIRIString()).rel(TYPE).build());

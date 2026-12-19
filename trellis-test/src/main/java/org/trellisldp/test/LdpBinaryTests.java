@@ -100,15 +100,14 @@ public interface LdpBinaryTests extends CommonTests {
 
     /**
      * Test fetching a binary description.
-     * @throws Exception if the RDF resource didn't close cleanly
      */
-    default void testGetBinaryDescription() throws Exception {
+    default void testGetBinaryDescription() {
         final EntityTag etag = getETag(getResourceLocation());
 
         // Fetch the description
         try (final Response res = target(getResourceLocation()).queryParam("ext", "description")
-                .request().accept(TEXT_TURTLE).get();
-             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE)) {
+                .request().accept(TEXT_TURTLE).get()) {
+            final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
                     assertAll("Check binary description", checkRdfResponse(res, LDP.RDFSource, TEXT_TURTLE_TYPE));
                     assertTrue(g.size() >= 0L, "Assert that the graph isn't empty");
                     assertFalse(res.getEntityTag().isWeak(), "Check for a strong ETag");
@@ -131,9 +130,8 @@ public interface LdpBinaryTests extends CommonTests {
 
     /**
      * Test modifying a binary's description via PATCH.
-     * @throws Exception if the RDF resource did not close cleanly
      */
-    default void testPatchBinaryDescription() throws Exception {
+    default void testPatchBinaryDescription() {
         final RDF rdf = RDFFactory.getInstance();
         final EntityTag descriptionETag;
         final long size;
@@ -145,8 +143,8 @@ public interface LdpBinaryTests extends CommonTests {
         }
 
         // Fetch the description
-        try (final Response res = target(descriptionLocation).request().accept(TEXT_TURTLE).get();
-             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE)) {
+        try (final Response res = target(descriptionLocation).request().accept(TEXT_TURTLE).get()) {
+            final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertAll("Check an LDP-NR description", checkRdfResponse(res, LDP.RDFSource, TEXT_TURTLE_TYPE));
             size = g.size();
             descriptionETag = res.getEntityTag();
@@ -164,8 +162,8 @@ public interface LdpBinaryTests extends CommonTests {
         await().until(() -> !descriptionETag.equals(getETag(descriptionLocation)));
 
         // Fetch the new description
-        try (final Response res = target(descriptionLocation).request().accept(TEXT_TURTLE).get();
-             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE)) {
+        try (final Response res = target(descriptionLocation).request().accept(TEXT_TURTLE).get()) {
+            final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertAll("Check the new LDP-NR description", checkRdfResponse(res, LDP.RDFSource, TEXT_TURTLE_TYPE));
             assertTrue(g.size() > size, "Check the graph size is greater than " + size);
             assertTrue(g.contains(rdf.createIRI(getResourceLocation()), DC.title, rdf.createLiteral("Title")),
@@ -182,13 +180,12 @@ public interface LdpBinaryTests extends CommonTests {
 
     /**
      * Test that the binary appears in the parent container.
-     * @throws Exception if the RDF resource did not close cleanly
      */
-    default void testBinaryIsInContainer() throws Exception {
+    default void testBinaryIsInContainer() {
         final RDF rdf = RDFFactory.getInstance();
         // Test the root container, verifying that the containment triple exists
-        try (final Response res = target().request().get();
-             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE)) {
+        try (final Response res = target().request().get()) {
+            final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertTrue(res.getMediaType().isCompatible(TEXT_TURTLE_TYPE), "Check that the container is RDF");
             assertTrue(g.contains(rdf.createIRI(getBaseURL()), LDP.contains,
                         rdf.createIRI(getResourceLocation())), "Check for an ldp:contains triple");

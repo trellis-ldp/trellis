@@ -31,9 +31,10 @@ import java.time.ZonedDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Dataset;
+import org.apache.commons.rdf.api.Graph;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.RDF;
 import org.apache.commons.rdf.api.Triple;
@@ -122,49 +123,45 @@ public interface MementoResourceTests extends MementoCommonTests {
 
     /**
      * Test the content of memento resources.
-     * @throws Exception if the RDF resources did not exit cleanly
      */
-    default void testMementoContent() throws Exception {
+    default void testMementoContent() {
         final RDF rdf = RDFFactory.getInstance();
-        try (final Dataset dataset = rdf.createDataset()) {
-            final Map<String, String> mementos = getMementos();
-            mementos.forEach((memento, date) -> {
-                try (final Response res = target(memento).request().get()) {
-                    assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(), "Check for a successful request");
-                    readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE).stream().forEach(triple ->
-                            dataset.add(rdf.createIRI(memento), triple.getSubject(), triple.getPredicate(),
-                                triple.getObject()));
-                }
-            });
+        final Map<IRI, Graph> graphs = new HashMap<>();
+        final Map<String, String> mementos = getMementos();
+        mementos.forEach((memento, date) -> {
+            try (final Response res = target(memento).request().get()) {
+                assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(), "Check for a successful request");
+                graphs.put(rdf.createIRI(memento), readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE));
+            }
+        });
 
-            final IRI subject = rdf.createIRI(getResourceLocation());
-            final List<IRI> urls = mementos.keySet().stream().sorted().map(rdf::createIRI).toList();
-            assertEquals(2L, urls.size(), "Check that two mementos were found");
-            assertTrue(dataset.getGraph(urls.get(0)).isPresent(), "Check that the first graph is present");
-            dataset.getGraph(urls.get(0)).ifPresent(g -> {
-                assertTrue(g.contains(subject, type, SKOS.Concept), "Check for a skos:Concept type");
-                assertTrue(g.contains(subject, SKOS.prefLabel, rdf.createLiteral("Resource Name", "eng")),
-                        "Check for a skos:prefLabel property");
-                assertTrue(g.contains(subject, DC.subject, rdf.createIRI("http://example.org/subject/1")),
-                        "Check for a dc:subject property");
-                assertEquals(2L, g.stream().map(Triple::getPredicate).filter(isEqual(type).negate()).count(),
-                        "Check for two non-type triples");
-            });
+        final IRI subject = rdf.createIRI(getResourceLocation());
+        final List<IRI> urls = mementos.keySet().stream().sorted().map(rdf::createIRI).toList();
+        assertEquals(2L, urls.size(), "Check that two mementos were found");
+        assertTrue(graphs.containsKey(urls.get(0)), "Check that the first graph is present");
+        Optional.ofNullable(graphs.get(urls.get(0))).ifPresent(g -> {
+            assertTrue(g.contains(subject, type, SKOS.Concept), "Check for a skos:Concept type");
+            assertTrue(g.contains(subject, SKOS.prefLabel, rdf.createLiteral("Resource Name", "eng")),
+                    "Check for a skos:prefLabel property");
+            assertTrue(g.contains(subject, DC.subject, rdf.createIRI("http://example.org/subject/1")),
+                    "Check for a dc:subject property");
+            assertEquals(2L, g.stream().map(Triple::getPredicate).filter(isEqual(type).negate()).count(),
+                    "Check for two non-type triples");
+        });
 
-            assertTrue(dataset.getGraph(urls.get(1)).isPresent(), "Check that the last graph is present");
-            dataset.getGraph(urls.get(1)).ifPresent(g -> {
-                assertTrue(g.contains(subject, type, SKOS.Concept), "Check for a skos:Concept type");
-                assertTrue(g.contains(subject, SKOS.prefLabel, rdf.createLiteral("Resource Name", "eng")),
-                        "Check for a skos:prefLabel property");
-                assertTrue(g.contains(subject, DC.subject, rdf.createIRI("http://example.org/subject/1")),
-                        "Check for a dc:subject property");
-                assertTrue(g.contains(subject, DC.title, rdf.createLiteral("Title")),
-                        "Check for a dc:title property");
-                assertTrue(g.contains(subject, DC.alternative, rdf.createLiteral("Alternative Title")),
-                        "Check for a dc:alternative property");
-                assertEquals(4L, g.stream().map(Triple::getPredicate).filter(isEqual(type).negate()).count(),
-                        "Check for four non-type triples");
-            });
-        }
+        assertTrue(graphs.containsKey(urls.get(1)), "Check that the last graph is present");
+        Optional.ofNullable(graphs.get(urls.get(1))).ifPresent(g -> {
+            assertTrue(g.contains(subject, type, SKOS.Concept), "Check for a skos:Concept type");
+            assertTrue(g.contains(subject, SKOS.prefLabel, rdf.createLiteral("Resource Name", "eng")),
+                    "Check for a skos:prefLabel property");
+            assertTrue(g.contains(subject, DC.subject, rdf.createIRI("http://example.org/subject/1")),
+                    "Check for a dc:subject property");
+            assertTrue(g.contains(subject, DC.title, rdf.createLiteral("Title")),
+                    "Check for a dc:title property");
+            assertTrue(g.contains(subject, DC.alternative, rdf.createLiteral("Alternative Title")),
+                    "Check for a dc:alternative property");
+            assertEquals(4L, g.stream().map(Triple::getPredicate).filter(isEqual(type).negate()).count(),
+                    "Check for four non-type triples");
+        });
     }
 }

@@ -37,11 +37,10 @@ class NoopResourceServiceTest {
     }
 
     @Test
-    void testReplaceResource() throws Exception {
+    void testReplaceResource() {
         final Metadata metadata = Metadata.builder(identifier).interactionModel(LDP.RDFSource).build();
-        try (final Dataset dataset = rdf.createDataset()) {
-            assertDoesNotThrow(() -> testService.replace(metadata, dataset));
-        }
+        final Dataset dataset = rdf.createDataset();
+        assertDoesNotThrow(() -> testService.replace(metadata, dataset));
     }
 
     @Test
@@ -51,10 +50,9 @@ class NoopResourceServiceTest {
     }
 
     @Test
-    void testAddResource() throws Exception {
-        try (final Dataset dataset = rdf.createDataset()) {
-            assertDoesNotThrow(() -> testService.add(identifier, dataset));
-        }
+    void testAddResource() {
+        final Dataset dataset = rdf.createDataset();
+        assertDoesNotThrow(() -> testService.add(identifier, dataset));
     }
 
     @Test
