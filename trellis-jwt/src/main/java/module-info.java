@@ -20,7 +20,7 @@ module org.trellisldp.jwt {
     requires jakarta.inject;
     requires jakarta.ws.rs;
     requires jakarta.annotation;
-    requires microprofile.config.api;
+    requires org.eclipse.microprofile.config;
     requires microprofile.jwt.auth.api;
     requires org.slf4j;
     requires org.trellisldp.common;

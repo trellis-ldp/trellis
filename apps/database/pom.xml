@@ -22,6 +22,7 @@
     <dependency>
       <groupId>org.trellisldp</groupId>
       <artifactId>trellis-quarkus-common</artifactId>
+      <version>${project.version}</version>
     </dependency>
     <dependency>
       <groupId>org.trellisldp</groupId>
@@ -68,12 +69,6 @@
       <scope>test</scope>
     </dependency>
     <dependency>
-      <!-- REST Assured 7 no longer includes a path engine, which the Quarkus test framework uses -->
-      <groupId>io.rest-assured</groupId>
-      <artifactId>json-path-gpath</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter-engine</artifactId>
       <scope>test</scope>
@@ -83,7 +78,7 @@
   <build>
     <plugins>
       <plugin>
-        <groupId>io.quarkus</groupId>
+        <groupId>io.quarkus.platform</groupId>
         <artifactId>quarkus-maven-plugin</artifactId>
       </plugin>
       <plugin>

@@ -27,7 +27,7 @@ module org.trellisldp.aws {
     requires jakarta.annotation;
     requires jakarta.cdi;
     requires jakarta.inject;
-    requires microprofile.config.api;
+    requires org.eclipse.microprofile.config;
     requires software.amazon.awssdk.awscore;
     requires software.amazon.awssdk.core;
     requires software.amazon.awssdk.services.s3;

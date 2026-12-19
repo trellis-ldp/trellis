@@ -27,7 +27,7 @@ module org.trellisldp.webdav {
     requires org.slf4j;
     requires static micrometer.core;
 
-    requires microprofile.config.api;
+    requires org.eclipse.microprofile.config;
     requires jakarta.cdi;
     requires jakarta.inject;
     requires jakarta.annotation;

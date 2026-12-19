@@ -30,8 +30,8 @@ module org.trellisldp.jdbc {
     requires jakarta.annotation;
     requires java.naming;
     requires java.sql;
-    requires microprofile.config.api;
-    requires microprofile.health.api;
+    requires org.eclipse.microprofile.config;
+    requires org.eclipse.microprofile.health;
 
     provides org.trellisldp.api.ResourceService
         with org.trellisldp.jdbc.DBResourceService;

@@ -28,7 +28,7 @@ module org.trellisldp.file {
     requires jakarta.cdi;
     requires jakarta.inject;
     requires jakarta.annotation;
-    requires microprofile.config.api;
+    requires org.eclipse.microprofile.config;
     requires org.apache.jena.core;
 
     opens org.trellisldp.file;
