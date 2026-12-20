@@ -4,6 +4,31 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      plugins:
+        patterns:
+          - "com.mycila:license-maven-plugin"
+          - "org.apache.maven.plugins:maven-assembly-plugin"
+          - "org.apache.maven.plugins:maven-checkstyle-plugin"
+          - "org.apache.maven.plugins:maven-clean-plugin"
+          - "org.apache.maven.plugins:maven-compiler-plugin"
+          - "org.apache.maven.plugins:maven-dependency-plugin"
+          - "org.apache.maven.plugins:maven-deploy-plugin"
+          - "org.apache.maven.plugins:maven-enforcer-plugin"
+          - "org.apache.maven.plugins:maven-failsafe-plugin"
+          - "org.apache.maven.plugins:maven-gpg-plugin"
+          - "org.apache.maven.plugins:maven-install-plugin"
+          - "org.apache.maven.plugins:maven-jar-plugin"
+          - "org.apache.maven.plugins:maven-javadoc-plugin"
+          - "org.apache.maven.plugins:maven-pmd-plugin"
+          - "org.apache.maven.plugins:maven-release-plugin"
+          - "org.apache.maven.plugins:maven-resources-plugin"
+          - "org.apache.maven.plugins:maven-site-plugin"
+          - "org.apache.maven.plugins:maven-source-plugin"
+          - "org.apache.maven.plugins:maven-surefire-plugin"
+          - "org.jacoco:jacoco-maven-plugin"
+          - "org.sonarsource.scanner.maven:sonar-maven-plugin"
+          - "org.sonatype.central:central-publishing-maven-plugin"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
