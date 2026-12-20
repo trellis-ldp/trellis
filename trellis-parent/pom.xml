@@ -21,7 +21,7 @@
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
     <!-- Quarkus platform: manages the Quarkus extensions and most other dependencies -->
-    <quarkus.platform.version>4.0.2</quarkus.platform.version>
+    <quarkus.platform.version>4.0.2.1</quarkus.platform.version>
 
     <!-- core dependencies -->
     <commons.rdf.version>0.5.0</commons.rdf.version>
