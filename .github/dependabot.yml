@@ -4,6 +4,14 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      plugins:
+        patterns:
+          - "com.mycila:license-maven-plugin"
+          - "org.apache.maven.plugins:*"
+          - "org.jacoco:jacoco-maven-plugin"
+          - "org.sonarsource.scanner.maven:sonar-maven-plugin"
+          - "org.sonatype.central:central-publishing-maven-plugin"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
