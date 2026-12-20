@@ -41,7 +41,7 @@
     <resources.plugin.version>3.5.0</resources.plugin.version>
     <sonar.plugin.version>5.9.0.7382</sonar.plugin.version>
     <source.plugin.version>3.4.0</source.plugin.version>
-    <surefire.plugin.version>3.6.1</surefire.plugin.version>
+    <surefire.plugin.version>3.7.0</surefire.plugin.version>
 
     <!-- tooling -->
     <checkstyle.tool.version>14.5.0</checkstyle.tool.version>
