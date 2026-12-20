@@ -17,7 +17,7 @@
 # memory limit. Add JVM options with JAVA_OPTS_APPEND (which replaces the defaults set below), or replace the
 # launcher's own options with JAVA_OPTS. Data is written to /deployments/data, which can be mounted as a volume.
 ###
-FROM registry.access.redhat.com/ubi9/openjdk-25-runtime:1.24
+FROM registry.access.redhat.com/ubi9/openjdk-25-runtime:1.24@sha256:408a999ab63b12697eb6d16d5c54b983733cb533309c5e861b0efa41d6d73693
 LABEL maintainer="Aaron Coburn <acoburn@apache.org>"
 LABEL org.opencontainers.image.source="https://github.com/trellis-ldp/trellis"
 
