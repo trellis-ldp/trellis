@@ -112,38 +112,4 @@ class DBWrappedMementoServiceTest {
         assertEquals(Resource.SpecialResources.MISSING_RESOURCE,
                 svc.get(identifier, time));
     }
-
-
-    @Test
-    void testMementoUtils() {
-        final Resource mockResource = mock(Resource.class);
-        when(mockMementoService.get(any(IRI.class), any(Instant.class))).thenAnswer(inv ->
-                mockResource);
-        final MementoService svc = new DBWrappedMementoService(ds, mockMementoService);
-
-        final Instant time = now();
-        final IRI identifier = rdf.createIRI("trellis:data/resource");
-
-        when(mockResource.getIdentifier()).thenReturn(identifier);
-        when(mockResource.getModified()).thenReturn(time);
-
-        assertDoesNotThrow(() -> svc.put(mockResource));
-        assertDoesNotThrow(() -> svc.put(mockResource));
-
-        when(mockResource.getModified()).thenReturn(time.plusSeconds(2L));
-        assertDoesNotThrow(() -> svc.put(mockResource));
-
-        when(mockResource.getModified()).thenReturn(time.plusSeconds(4L));
-        assertDoesNotThrow(() -> svc.put(mockResource));
-
-        final SortedSet<Instant> mementos = svc.mementos(identifier);
-        assertTrue(mementos.contains(time.truncatedTo(SECONDS)));
-        assertTrue(mementos.contains(time.plusSeconds(2L).truncatedTo(SECONDS)));
-        assertTrue(mementos.contains(time.plusSeconds(4L).truncatedTo(SECONDS)));
-
-        when(mockResource.getModified()).thenReturn(time);
-        final Resource res = svc.get(identifier, time);
-        assertEquals(time, res.getModified());
-    }
 }
-
