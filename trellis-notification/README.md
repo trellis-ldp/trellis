@@ -1,4 +1,7 @@
-# trellis-event-serialization
+# trellis-notification
+
+Notification support for Trellis: a reactive messaging `NotificationService` and a Jackson-based
+serialization service.
 
 A serialization service for a Trellis event stream. Specifically, this converts a Trellis Event into
 a serialized JSON-LD String.

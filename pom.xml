@@ -71,9 +71,8 @@
       <module>trellis-jena</module>
       <module>trellis-jwt</module>
       <module>trellis-namespace</module>
-      <module>trellis-notification-jackson</module>
+      <module>trellis-notification</module>
       <module>trellis-parent</module>
-      <module>trellis-reactive</module>
       <module>trellis-test</module>
       <module>trellis-triplestore</module>
       <module>trellis-vocabulary</module>
