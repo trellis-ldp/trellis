@@ -79,7 +79,6 @@
       <module>trellis-triplestore</module>
       <module>trellis-vocabulary</module>
       <module>trellis-webac</module>
-      <module>trellis-webdav</module>
       <module>apps</module>
       <module>report</module>
   </modules>
