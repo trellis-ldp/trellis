@@ -28,7 +28,6 @@ import static java.util.Arrays.stream;
 import static java.util.function.Predicate.isEqual;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toSet;
-import static org.apache.commons.rdf.api.RDFSyntax.RDFA;
 import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.Resource.SpecialResources.*;
@@ -250,31 +249,13 @@ public final class HttpUtils {
     }
 
     /**
-     * Get a default profile IRI from the syntax and/or identifier.
+     * Get a default JSON-LD profile IRI.
      *
-     * @param syntax the RDF syntax
-     * @param identifier the resource identifier
      * @param defaultJsonLdProfile a user-supplied default
      * @return a profile IRI usable by the output streamer
      */
-    public static IRI getDefaultProfile(final RDFSyntax syntax, final String identifier,
-            final String defaultJsonLdProfile) {
-        return getDefaultProfile(syntax, rdf.createIRI(identifier), defaultJsonLdProfile);
-    }
-
-    /**
-     * Get a default profile IRI from the syntax and/or identifier.
-     *
-     * @param syntax the RDF syntax
-     * @param identifier the resource identifier
-     * @param defaultJsonLdProfile a user-supplied default
-     * @return a profile IRI usable by the output streamer
-     */
-    public static IRI getDefaultProfile(final RDFSyntax syntax, final IRI identifier,
-            final String defaultJsonLdProfile) {
-        if (RDFA.equals(syntax)) {
-            return identifier;
-        } else if (defaultJsonLdProfile != null) {
+    public static IRI getDefaultProfile(final String defaultJsonLdProfile) {
+        if (defaultJsonLdProfile != null) {
             return rdf.createIRI(defaultJsonLdProfile);
         }
         return compacted;

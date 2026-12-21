@@ -26,7 +26,6 @@
     <!-- core dependencies -->
     <commons.rdf.version>0.5.0</commons.rdf.version>
     <jena.version>6.4.0</jena.version>
-    <mustache.version>0.9.14</mustache.version>
     <!-- keep aligned with the version used by Jena -->
     <titanium.version>1.7.0</titanium.version>
 
@@ -110,11 +109,6 @@
         <groupId>com.apicatalog</groupId>
         <artifactId>titanium-json-ld</artifactId>
         <version>${titanium.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.github.spullara.mustache.java</groupId>
-        <artifactId>compiler</artifactId>
-        <version>${mustache.version}</version>
       </dependency>
 
       <!-- test dependencies -->

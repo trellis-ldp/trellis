@@ -134,7 +134,7 @@ class HttpUtilsTest {
     @Test
     void testDefaultProfile() {
         final String defaultProfile = "http://example.com/profile";
-        final IRI profile = HttpUtils.getDefaultProfile(JSONLD, identifier, defaultProfile);
+        final IRI profile = HttpUtils.getDefaultProfile(defaultProfile);
         assertEquals(rdf.createIRI(defaultProfile), profile);
     }
 

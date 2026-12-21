@@ -35,7 +35,6 @@ import org.trellisldp.file.FileBinaryService;
 import org.trellisldp.file.FileMementoService;
 import org.trellisldp.jena.JenaIOService;
 import org.trellisldp.jena.NoopProfileCache;
-import org.trellisldp.rdfa.DefaultRdfaWriterService;
 
 @ExtendWith(WeldJunit5Extension.class)
 class CDIServiceBundlerTest {
@@ -46,7 +45,6 @@ class CDIServiceBundlerTest {
                                            BaseServiceBundler.class,
                                            CDIConstraintServices.class,
                                            DefaultIdentifierService.class,
-                                           DefaultRdfaWriterService.class,
                                            DefaultTimemapGenerator.class,
                                            FileBinaryService.class,
                                            FileMementoService.class,
