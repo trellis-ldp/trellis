@@ -13,13 +13,23 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-module org.trellisldp.reactive {
+module org.trellisldp.notification {
+    exports org.trellisldp.notification.jackson;
     exports org.trellisldp.reactive;
 
+    requires org.trellisldp.api;
+    requires org.trellisldp.vocabulary;
+    requires com.fasterxml.jackson.annotation;
+    requires tools.jackson.core;
+    requires tools.jackson.databind;
     requires jakarta.cdi;
     requires jakarta.inject;
     requires smallrye.reactive.messaging.api;
     requires org.slf4j;
     requires org.apache.commons.rdf.api;
-    requires org.trellisldp.api;
+
+    opens org.trellisldp.notification.jackson to tools.jackson.databind;
+
+    provides org.trellisldp.api.NotificationSerializationService
+        with org.trellisldp.notification.jackson.DefaultNotificationSerializationService;
 }

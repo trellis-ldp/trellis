@@ -10,12 +10,12 @@
   </parent>
 
   <groupId>org.trellisldp</groupId>
-  <artifactId>trellis-reactive</artifactId>
+  <artifactId>trellis-notification</artifactId>
   <version>0.20.1-SNAPSHOT</version>
-  <name>Trellis Notifications - Reactive Messaging</name>
+  <name>Trellis Notifications</name>
   <url>https://www.trellisldp.org</url>
   <description>
-      Trellis LDP Reactive messaging module
+      Trellis LDP notifications: Jackson serialization and reactive messaging
   </description>
   <packaging>jar</packaging>
 
@@ -23,6 +23,11 @@
     <dependency>
       <groupId>org.trellisldp</groupId>
       <artifactId>trellis-api</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.trellisldp</groupId>
+      <artifactId>trellis-vocabulary</artifactId>
       <version>${project.version}</version>
     </dependency>
     <dependency>
@@ -56,20 +61,20 @@
       <groupId>org.slf4j</groupId>
       <artifactId>slf4j-api</artifactId>
     </dependency>
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-annotations</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>tools.jackson.core</groupId>
+      <artifactId>jackson-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>tools.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+    </dependency>
 
     <!-- testing -->
-    <dependency>
-      <groupId>org.trellisldp</groupId>
-      <artifactId>trellis-vocabulary</artifactId>
-      <version>${project.version}</version>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.trellisldp</groupId>
-      <artifactId>trellis-notification-jackson</artifactId>
-      <version>${project.version}</version>
-      <scope>test</scope>
-    </dependency>
     <dependency>
       <groupId>org.mockito</groupId>
       <artifactId>mockito-core</artifactId>
