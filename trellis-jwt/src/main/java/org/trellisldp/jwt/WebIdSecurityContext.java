@@ -39,7 +39,7 @@ public class WebIdSecurityContext implements SecurityContext {
     public WebIdSecurityContext(final SecurityContext delegate, final JsonWebToken principal,
             final Set<String> admins) {
         this.delegate = delegate;
-        this.principal = principal != null ? new WebIdPrincipal(principal) : principal;
+        this.principal = principal != null ? new WebIdPrincipal(principal) : null;
         this.admins = admins;
     }
 
@@ -62,9 +62,11 @@ public class WebIdSecurityContext implements SecurityContext {
     public boolean isUserInRole(final String role) {
         if (principal != null) {
             if (TrellisRoles.ADMIN.equals(role)) {
-                return admins.contains(principal.getName());
+                // An immutable set (e.g. Set.of) throws a NullPointerException on contains(null)
+                return principal.getName() != null && admins.contains(principal.getName());
             }
-            return TrellisRoles.USER.equals(role) || principal.getGroups().contains(role);
+            final Set<String> groups = principal.getGroups();
+            return TrellisRoles.USER.equals(role) || groups != null && groups.contains(role);
         }
         return false;
     }
