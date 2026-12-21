@@ -62,7 +62,7 @@
       <groupId>io.quarkiverse.httpproblem</groupId>
       <artifactId>quarkus-http-problem</artifactId>
     </dependency>
-    <!-- JSON console logging, enabled in the container images -->
+    <!-- JSON console logging, off in the dev and test profiles -->
     <dependency>
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-logging-json</artifactId>

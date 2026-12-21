@@ -16,7 +16,6 @@
 # The image uses the run-java.sh launcher from the base image, which sizes the JVM heap from the container's
 # memory limit. Add JVM options with JAVA_OPTS_APPEND (which replaces the defaults set below), or replace the
 # launcher's own options with JAVA_OPTS. Data is written to /deployments/data, which can be mounted as a volume.
-# Logs are written to the console as JSON; set QUARKUS_LOG_CONSOLE_JSON_ENABLED=false for plain text.
 ###
 FROM registry.access.redhat.com/ubi10/openjdk-25-runtime:1.24@sha256:6110c805def9e7fffdece743564942e528cb713696e40f5c77c36870d707a4fb
 LABEL maintainer="Aaron Coburn <acoburn@apache.org>"
@@ -35,6 +34,5 @@ WORKDIR /deployments
 
 ENV JAVA_OPTS_APPEND="-Dquarkus.http.host=0.0.0.0 -Djava.util.logging.manager=org.jboss.logmanager.LogManager"
 ENV JAVA_APP_JAR="/deployments/quarkus-run.jar"
-ENV QUARKUS_LOG_CONSOLE_JSON_ENABLED=true
 
 ENTRYPOINT [ "/opt/jboss/container/java/run/run-java.sh" ]
