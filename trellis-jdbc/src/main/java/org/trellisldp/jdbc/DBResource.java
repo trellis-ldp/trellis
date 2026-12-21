@@ -309,7 +309,7 @@ public class DBResource implements Resource {
                 = "SELECT r2.ldp_is_member_of_relation, r2.ldp_membership_resource "
                 + "FROM resource AS r INNER JOIN resource AS r2 ON r.is_part_of = r2.subject "
                 + "WHERE r.subject = ? AND r2.ldp_inserted_content_relation = ? "
-                + "AND r2.ldp_is_member_of_relation IS NOT NULL";
+                + "AND r2.ldp_is_member_of_relation IS NOT NULL AND r2.ldp_membership_resource IS NOT NULL";
 
             return query(ds, query, rs -> rdf.createQuad(LDP.PreferMembership,
                             adjustIdentifier(getIdentifier(), getInteractionModel()),
