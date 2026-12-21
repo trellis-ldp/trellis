@@ -134,7 +134,8 @@ public class Forwarded {
     static Map<String, String> intoMap(final String data) {
         return stream(data.split(";")).map(item -> item.split("=")).filter(kv -> kv.length == 2)
             .filter(kv -> !kv[0].trim().isEmpty() && !kv[1].trim().isEmpty())
-            .collect(toMap(kv -> kv[0].trim().toLowerCase(ENGLISH), kv -> stripQuotes(kv[1].trim())));
+            .collect(toMap(kv -> kv[0].trim().toLowerCase(ENGLISH), kv -> stripQuotes(kv[1].trim()),
+                        (first, second) -> first));
     }
 
     static String stripQuotes(final String value) {

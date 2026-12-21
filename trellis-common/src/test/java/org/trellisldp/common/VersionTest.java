@@ -32,6 +32,12 @@ class VersionTest {
     }
 
     @Test
+    void testOutOfRangeVersion() {
+        assertNull(Version.valueOf("99999999999999999"), "Check parsing an out-of-range version");
+        assertNull(Version.valueOf("-99999999999999999"), "Check parsing an out-of-range version");
+    }
+
+    @Test
     void testInvalidVersion() {
         assertNull(Version.valueOf("blah"), "Check parsing an invalid version");
     }

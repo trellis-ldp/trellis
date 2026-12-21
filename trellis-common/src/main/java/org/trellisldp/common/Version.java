@@ -19,6 +19,7 @@ import static java.lang.Long.parseLong;
 import static java.time.Instant.ofEpochSecond;
 import static org.slf4j.LoggerFactory.getLogger;
 
+import java.time.DateTimeException;
 import java.time.Instant;
 
 import org.slf4j.Logger;
@@ -41,7 +42,7 @@ public record Version(Instant instant) {
     private static Instant parse(final String version) {
         try {
             return ofEpochSecond(parseLong(version.trim()));
-        } catch (final NumberFormatException ex) {
+        } catch (final NumberFormatException | DateTimeException ex) {
             LOGGER.debug("Unable to parse version string '{}': {}", version, ex.getMessage());
         }
         return null;

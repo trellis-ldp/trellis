@@ -30,6 +30,7 @@ import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 import static org.trellisldp.common.HttpConstants.PRECONDITION_REQUIRED;
 import static org.trellisldp.vocabulary.JSONLD.compacted;
 
+import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.NotAcceptableException;
 import jakarta.ws.rs.RedirectionException;
@@ -272,6 +273,20 @@ class HttpUtilsTest {
         final List<MediaType> types = List.of(APPLICATION_JSON_TYPE, TEXT_XML_TYPE,
                 new MediaType("application", "ld+json", singletonMap("profile", "first second")));
         assertEquals(rdf.createIRI("first"), HttpUtils.getProfile(types, JSONLD), "Incorrect json-ld profile!");
+    }
+
+    @Test
+    void testBlankProfile() {
+        final List<MediaType> types = List.of(new MediaType("application", "ld+json",
+                    singletonMap("profile", " ")));
+        assertNull(HttpUtils.getProfile(types, JSONLD), "Unexpected json-ld profile!");
+    }
+
+    @Test
+    void testInvalidIfNoneMatch() {
+        final EntityTag etag = new EntityTag("abc");
+        assertThrows(BadRequestException.class, () -> HttpUtils.checkIfNoneMatch("GET", "\"abc", etag));
+        assertThrows(BadRequestException.class, () -> HttpUtils.checkIfNoneMatch("PUT", "\"abc", etag));
     }
 
     @Test
