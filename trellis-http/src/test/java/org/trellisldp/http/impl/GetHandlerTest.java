@@ -43,7 +43,6 @@ import static java.util.Optional.of;
 import static java.util.function.Predicate.isEqual;
 import static org.apache.commons.rdf.api.RDFSyntax.JSONLD;
 import static org.apache.commons.rdf.api.RDFSyntax.NTRIPLES;
-import static org.apache.commons.rdf.api.RDFSyntax.RDFA;
 import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
@@ -313,22 +312,15 @@ class GetHandlerTest extends BaseTestHandler {
     }
 
     @Test
-    void testGetHTML() {
-        when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
-        when(mockTrellisRequest.getAcceptableMediaTypes())
-            .thenReturn(List.of(MediaType.valueOf(RDFA.mediaType())));
+    void testNotAcceptableHtml() {
+        when(mockTrellisRequest.getAcceptableMediaTypes()).thenReturn(List.of(TEXT_HTML_TYPE));
 
-        final GetConfiguration config = new GetConfiguration(false, true, true, null, null);
+        final GetConfiguration config = new GetConfiguration(false, true, true, null, BASE_URL);
         final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
-        try (final Response res = handler.getRepresentation(handler.standardHeaders(handler.initialize(mockResource)))
-                .build()) {
-            assertEquals(OK, res.getStatusInfo(), ERR_RESPONSE_CODE);
-            assertEquals(APPLICATION_SPARQL_UPDATE, res.getHeaderString(ACCEPT_PATCH), ERR_ACCEPT_PATCH);
-            assertTrue(TEXT_HTML_TYPE.isCompatible(res.getMediaType()), ERR_CONTENT_TYPE);
-            assertTrue(res.getMediaType().isCompatible(TEXT_HTML_TYPE), ERR_CONTENT_TYPE);
-            assertNull(res.getHeaderString(PREFERENCE_APPLIED), ERR_PREFERENCE_APPLIED);
-            assertNull(res.getHeaderString(ACCEPT_RANGES), ERR_ACCEPT_RANGES);
-            assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.Container));
+
+        try (final Response res = assertThrows(NotAcceptableException.class, () -> handler.initialize(mockResource),
+                "No error thrown when HTML is requested!").getResponse()) {
+            assertEquals(NOT_ACCEPTABLE, res.getStatusInfo(), ERR_RESPONSE_CODE);
         }
     }
 

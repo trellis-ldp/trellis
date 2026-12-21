@@ -18,7 +18,6 @@ package org.trellisldp.jena;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Objects.requireNonNull;
 import static org.apache.commons.rdf.api.RDFSyntax.NTRIPLES;
-import static org.apache.commons.rdf.api.RDFSyntax.RDFA;
 import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
 import static org.apache.jena.graph.GraphMemFactory.createDefaultGraph;
 import static org.apache.jena.riot.Lang.JSONLD;
@@ -93,7 +92,6 @@ import org.trellisldp.api.CacheService.TrellisProfileCache;
 import org.trellisldp.api.IOService;
 import org.trellisldp.api.NamespaceService;
 import org.trellisldp.api.NoopNamespaceService;
-import org.trellisldp.api.RDFaWriterService;
 import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.vocabulary.Trellis;
 
@@ -119,7 +117,7 @@ public class JenaIOService implements IOService {
     private static final String JSONLD_GRAPH = "@graph";
     private static final String JSONLD_VOCAB = "@vocab";
 
-    private final List<RDFSyntax> readable = List.of(TURTLE, RDFSyntax.JSONLD, NTRIPLES, RDFA);
+    private final List<RDFSyntax> readable = List.of(TURTLE, RDFSyntax.JSONLD, NTRIPLES);
     private final List<RDFSyntax> writable = List.of(TURTLE, RDFSyntax.JSONLD, NTRIPLES);
     private final List<RDFSyntax> updatable = List.of(SPARQL_UPDATE);
 
@@ -129,9 +127,6 @@ public class JenaIOService implements IOService {
 
     @Inject
     NamespaceService namespaceService;
-
-    @Inject
-    RDFaWriterService htmlSerializer;
 
     @Inject
     @TrellisProfileCache
@@ -175,10 +170,7 @@ public class JenaIOService implements IOService {
 
     @Override
     public List<RDFSyntax> supportedReadSyntaxes() {
-        if (htmlSerializer != null) {
-            return readable;
-        }
-        return readable.stream().filter(format -> !RDFA.equals(format)).toList();
+        return readable;
     }
 
     @Override
@@ -199,34 +191,30 @@ public class JenaIOService implements IOService {
         requireNonNull(syntax, "The RDF syntax value may not be null!");
 
         try {
-            if (RDFA.equals(syntax)) {
-                writeHTML(triples, output, baseUrl);
+            final Lang lang = JenaCommonsRDF.toJena(syntax).orElseThrow(() ->
+                    new TrellisRuntimeException("Invalid content type: " + syntax.mediaType()));
+
+            final RDFFormat format = defaultSerialization(lang);
+
+            if (format != null) {
+                LOGGER.debug("Writing stream-based RDF: {}", format);
+                final StreamRDF stream = getWriterStream(output, format, null);
+                stream.start();
+                namespaceService.getNamespaces().forEach(stream::prefix);
+                if (shouldUseRelativeIRIs(relativeIRIs, profiles)) {
+                    stream.base(baseUrl);
+                }
+                triples.map(JenaCommonsRDF::toJena).forEachOrdered(stream::triple);
+                stream.finish();
             } else {
-                final Lang lang = JenaCommonsRDF.toJena(syntax).orElseThrow(() ->
-                        new TrellisRuntimeException("Invalid content type: " + syntax.mediaType()));
-
-                final RDFFormat format = defaultSerialization(lang);
-
-                if (format != null) {
-                    LOGGER.debug("Writing stream-based RDF: {}", format);
-                    final StreamRDF stream = getWriterStream(output, format, null);
-                    stream.start();
-                    namespaceService.getNamespaces().forEach(stream::prefix);
-                    if (shouldUseRelativeIRIs(relativeIRIs, profiles)) {
-                        stream.base(baseUrl);
-                    }
-                    triples.map(JenaCommonsRDF::toJena).forEachOrdered(stream::triple);
-                    stream.finish();
+                LOGGER.debug("Writing buffered RDF: {}", lang);
+                final org.apache.jena.graph.Graph graph = createDefaultGraph();
+                graph.getPrefixMapping().setNsPrefixes(namespaceService.getNamespaces());
+                triples.map(JenaCommonsRDF::toJena).forEachOrdered(graph::add);
+                if (JSONLD.equals(lang)) {
+                    writeJsonLd(output, graph, profiles);
                 } else {
-                    LOGGER.debug("Writing buffered RDF: {}", lang);
-                    final org.apache.jena.graph.Graph graph = createDefaultGraph();
-                    graph.getPrefixMapping().setNsPrefixes(namespaceService.getNamespaces());
-                    triples.map(JenaCommonsRDF::toJena).forEachOrdered(graph::add);
-                    if (JSONLD.equals(lang)) {
-                        writeJsonLd(output, graph, profiles);
-                    } else {
-                        RDFDataMgr.write(output, graph, lang);
-                    }
+                    RDFDataMgr.write(output, graph, lang);
                 }
             }
         } catch (final AtlasException ex) {
@@ -285,14 +273,6 @@ public class JenaIOService implements IOService {
             execute(create(update, base), g);
         } catch (final UpdateException | QueryParseException ex) {
             throw new TrellisRuntimeException(ex);
-        }
-    }
-
-    private void writeHTML(final Stream<Triple> triples, final OutputStream output, final String context) {
-        if (htmlSerializer != null) {
-            htmlSerializer.write(triples, output, context);
-        } else {
-            write(triples, output, TURTLE, context);
         }
     }
 

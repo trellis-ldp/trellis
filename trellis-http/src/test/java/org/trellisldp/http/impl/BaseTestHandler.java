@@ -33,7 +33,6 @@ import static java.util.stream.Collectors.toSet;
 import static java.util.stream.Stream.concat;
 import static java.util.stream.Stream.of;
 import static org.apache.commons.rdf.api.RDFSyntax.JSONLD;
-import static org.apache.commons.rdf.api.RDFSyntax.RDFA;
 import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.AdditionalAnswers.returnsFirstArg;
@@ -235,7 +234,7 @@ class BaseTestHandler {
     }
 
     private void setUpIoService() {
-        when(mockIoService.supportedReadSyntaxes()).thenReturn(List.of(TURTLE, JSONLD, RDFA));
+        when(mockIoService.supportedReadSyntaxes()).thenReturn(List.of(TURTLE, JSONLD));
         when(mockIoService.supportedWriteSyntaxes()).thenReturn(List.of(TURTLE, JSONLD));
         when(mockIoService.supportedUpdateSyntaxes()).thenReturn(List.of(SPARQL_UPDATE));
     }

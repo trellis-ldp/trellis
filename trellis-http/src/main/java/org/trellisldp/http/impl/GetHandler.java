@@ -184,7 +184,7 @@ public class GetHandler extends BaseLdpHandler {
 
         // Standard HTTP Headers
         final Instant modified = getResource().getModified();
-        if (!RDFSyntax.RDFA.equals(syntax) && modified != null) {
+        if (modified != null) {
             builder.lastModified(from(modified));
         }
 
@@ -319,11 +319,9 @@ public class GetHandler extends BaseLdpHandler {
         final Prefer prefer = getRequest().getPrefer();
 
         // Check for a cache hit
-        if (!RDFSyntax.RDFA.equals(syntax)) {
-            final EntityTag etag = generateEtag(getResource().getRevision(), weakEtags);
-            checkCache(getResource().getModified(), etag);
-            builder.tag(etag);
-        }
+        final EntityTag etag = generateEtag(getResource().getRevision(), weakEtags);
+        checkCache(getResource().getModified(), etag);
+        builder.tag(etag);
         addAllowHeaders(builder);
 
         if (prefer != null) {

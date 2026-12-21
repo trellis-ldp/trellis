@@ -28,7 +28,6 @@ import static java.util.Arrays.stream;
 import static java.util.function.Predicate.isEqual;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toSet;
-import static org.apache.commons.rdf.api.RDFSyntax.RDFA;
 import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.Resource.SpecialResources.*;
@@ -272,9 +271,7 @@ public final class HttpUtils {
      */
     public static IRI getDefaultProfile(final RDFSyntax syntax, final IRI identifier,
             final String defaultJsonLdProfile) {
-        if (RDFA.equals(syntax)) {
-            return identifier;
-        } else if (defaultJsonLdProfile != null) {
+        if (defaultJsonLdProfile != null) {
             return rdf.createIRI(defaultJsonLdProfile);
         }
         return compacted;

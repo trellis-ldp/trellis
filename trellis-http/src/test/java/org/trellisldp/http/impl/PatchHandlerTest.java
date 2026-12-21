@@ -17,7 +17,6 @@ package org.trellisldp.http.impl;
 
 import static jakarta.ws.rs.core.Link.TYPE;
 import static jakarta.ws.rs.core.Link.fromUri;
-import static jakarta.ws.rs.core.MediaType.TEXT_HTML_TYPE;
 import static jakarta.ws.rs.core.Response.Status.BAD_REQUEST;
 import static jakarta.ws.rs.core.Response.Status.CREATED;
 import static jakarta.ws.rs.core.Response.Status.GONE;
@@ -26,7 +25,6 @@ import static jakarta.ws.rs.core.Response.Status.NO_CONTENT;
 import static jakarta.ws.rs.core.Response.Status.OK;
 import static java.util.Collections.emptySet;
 import static java.util.stream.Stream.of;
-import static org.apache.commons.rdf.api.RDFSyntax.RDFA;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
@@ -44,10 +42,8 @@ import static org.trellisldp.vocabulary.Trellis.UnsupportedInteractionModel;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.NotFoundException;
-import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
-import java.util.List;
 import java.util.Optional;
 
 import org.apache.commons.rdf.api.Dataset;
@@ -246,29 +242,6 @@ class PatchHandlerTest extends BaseTestHandler {
             assertNull(res.getHeaderString(ACCEPT_RANGES), "Unexpected Accept-Ranges header!");
             assertNull(res.getHeaderString(ACCEPT_POST), "Unexpected Accept-Post header!");
             assertAll("Check LDP type Link headers", checkLdpType(res, LDP.RDFSource));
-        }
-    }
-
-    @Test
-    void testPreferHTMLRepresentation() {
-        when(mockTrellisRequest.getContentType()).thenReturn(APPLICATION_SPARQL_UPDATE);
-        when(mockTrellisRequest.getPath()).thenReturn(RESOURCE_NAME);
-        when(mockTrellisRequest.getPrefer()).thenReturn(Prefer.valueOf(RETURN_REPRESENTATION));
-        when(mockTrellisRequest.getAcceptableMediaTypes())
-            .thenReturn(List.of(MediaType.valueOf(RDFA.mediaType())));
-
-        final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, INSERT, mockBundler, extensions,
-                false, null, null);
-        try (final Response res = patchHandler.updateResource(patchHandler.initialize(mockParent,
-                mockResource)).build()) {
-            assertEquals(OK, res.getStatusInfo(), ERR_RESPONSE_CODE);
-            assertEquals(RETURN_REPRESENTATION, res.getHeaderString(PREFERENCE_APPLIED),
-                    "Incorrect Preference-Applied header!");
-            assertTrue(TEXT_HTML_TYPE.isCompatible(res.getMediaType()), ERR_CONTENT_TYPE);
-            assertTrue(res.getMediaType().isCompatible(TEXT_HTML_TYPE), ERR_CONTENT_TYPE);
-            assertNull(res.getHeaderString(ACCEPT_POST), "Unexpected Accept-Post header!");
-            assertNull(res.getHeaderString(ACCEPT_RANGES), "Unexpected Accept-Ranges header!");
-            assertAll("Check LDP type link headers", checkLdpType(res, LDP.RDFSource));
         }
     }
 

@@ -76,7 +76,6 @@ import org.trellisldp.api.CacheService;
 import org.trellisldp.api.IOService;
 import org.trellisldp.api.NamespaceService;
 import org.trellisldp.api.RDFFactory;
-import org.trellisldp.api.RDFaWriterService;
 import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.vocabulary.Trellis;
 
@@ -103,9 +102,6 @@ class JenaIOServiceTest {
     private OutputStream mockOutputStream;
 
     @Mock
-    private RDFaWriterService mockRdfaWriterService;
-
-    @Mock
     private CacheService<String, String> mockCache;
 
     @Mock
@@ -119,7 +115,6 @@ class JenaIOServiceTest {
 
         service = new JenaIOService();
         service.namespaceService = mockNamespaceService;
-        service.htmlSerializer = mockRdfaWriterService;
         service.cache = mockCache;
         service.relativeIriConfig = Optional.empty();
         service.allowedContextsConfig = Optional.of(new String[]{"http://www.w3.org/ns/anno.jsonld"});
@@ -128,7 +123,6 @@ class JenaIOServiceTest {
 
         service2 = new JenaIOService();
         service2.namespaceService = mockNamespaceService;
-        service2.htmlSerializer = mockRdfaWriterService;
         service2.cache = mockCache;
         service2.relativeIriConfig = Optional.empty();
         service2.allowedContextsConfig = Optional.empty();
@@ -137,7 +131,6 @@ class JenaIOServiceTest {
 
         service3 = new JenaIOService();
         service3.namespaceService = mockNamespaceService;
-        service3.htmlSerializer = mockRdfaWriterService;
         service3.cache = mockCache;
         service3.relativeIriConfig = Optional.of(Boolean.TRUE);
         service3.allowedContextsConfig = Optional.empty();
@@ -413,17 +406,11 @@ class JenaIOServiceTest {
     }
 
     @Test
-    void testHtmlSerializer() {
+    void testRdfaNotWritable() {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
-        service.write(getComplexTriples(), out, RDFA, "http://example.org/");
-        verify(mockRdfaWriterService).write(any(), eq(out), eq("http://example.org/"));
-    }
-
-    @Test
-    void testHtmlSerializer2() {
-        final ByteArrayOutputStream out = new ByteArrayOutputStream();
-        service.write(getComplexTriples(), out, RDFA, null);
-        verify(mockRdfaWriterService).write(any(), eq(out), eq(null));
+        final Stream<Triple> triples = getComplexTriples();
+        assertThrows(TrellisRuntimeException.class, () -> service.write(triples, out, RDFA, "http://example.org/"),
+                "No exception thrown with unsupported RDFa syntax!");
     }
 
     @Test
@@ -546,10 +533,8 @@ class JenaIOServiceTest {
         assertTrue(service.supportedReadSyntaxes().contains(TURTLE), "Turtle not supported for reading!");
         assertTrue(service.supportedReadSyntaxes().contains(JSONLD), "JSON-LD not supported for reading!");
         assertTrue(service.supportedReadSyntaxes().contains(NTRIPLES), "N-Triples not supported for reading!");
-        assertTrue(service.supportedReadSyntaxes().contains(RDFA), "RDFa not supported for reading!");
+        assertFalse(service.supportedReadSyntaxes().contains(RDFA), "RDFa unexpectedly supported for reading!");
         assertFalse(service.supportedReadSyntaxes().contains(RDFXML), "RDF/XML unexpectedly supported for reading!");
-        assertFalse(JenaIOService.newJenaIOService().supportedReadSyntaxes().contains(RDFA),
-                "RDFa unexpectedly supported!");
     }
 
     @Test
