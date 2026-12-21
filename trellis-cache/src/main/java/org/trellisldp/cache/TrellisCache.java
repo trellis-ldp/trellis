@@ -16,6 +16,8 @@
 package org.trellisldp.cache;
 
 import com.google.common.cache.Cache;
+import com.google.common.cache.CacheLoader.InvalidCacheLoadException;
+import com.google.common.util.concurrent.UncheckedExecutionException;
 
 import java.util.concurrent.ExecutionException;
 import java.util.function.Function;
@@ -45,7 +47,10 @@ public class TrellisCache<K, V> implements CacheService<K, V> {
     public V get(final K key, final Function<K, V> mapper) {
         try {
             return cache.get(key, () -> mapper.apply(key));
-        } catch (final ExecutionException ex) {
+        } catch (final InvalidCacheLoadException ex) {
+            // The mapping function returned null: Guava does not cache null values
+            return null;
+        } catch (final ExecutionException | UncheckedExecutionException ex) {
             throw new TrellisRuntimeException("Error fetching " + key + " from cache", ex);
         }
     }

@@ -37,7 +37,8 @@ public interface CacheService<K, V> {
      *
      * @param key the key
      * @param mappingFunction attempts to compute a mapping for the specified key
-     * @return a value for that key, never {@code null}
+     * @return a value for that key, or {@code null} if the mapping function returns {@code null},
+     *         in which case nothing is cached
      */
     V get(K key, Function<K, V> mappingFunction);
 

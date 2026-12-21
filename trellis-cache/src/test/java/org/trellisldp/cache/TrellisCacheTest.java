@@ -45,6 +45,21 @@ class TrellisCacheTest {
     }
 
     @Test
+    void testCacheNullValue() {
+        final TrellisCache<String, String> cache = new TrellisCache<>(newBuilder().maximumSize(5).build());
+        assertNull(cache.get("missing", x -> null), "A null value should be returned, not cached!");
+        assertEquals("present", cache.get("missing", x -> "present"), "Null value was cached!");
+    }
+
+    @Test
+    void testCacheLoaderException() {
+        final TrellisCache<String, String> cache = new TrellisCache<>(newBuilder().maximumSize(5).build());
+        assertThrows(TrellisRuntimeException.class, () -> cache.get("bad", x -> {
+            throw new IllegalStateException("Expected exception");
+        }));
+    }
+
+    @Test
     void testCacheException() throws ExecutionException {
         when(mockCache.get(any(), any())).thenThrow(ExecutionException.class);
         final TrellisCache<String, String> cache = new TrellisCache<>(mockCache);
