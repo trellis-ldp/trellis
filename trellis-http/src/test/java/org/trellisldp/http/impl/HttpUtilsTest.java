@@ -33,6 +33,7 @@ import static org.trellisldp.vocabulary.JSONLD.compacted;
 import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.NotAcceptableException;
 import jakarta.ws.rs.RedirectionException;
+import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
@@ -117,6 +118,16 @@ class HttpUtilsTest {
         assertThrows(RedirectionException.class, () -> HttpUtils.checkIfModifiedSince("GET", time, timestamp1));
         final Instant timestamp2 = ofEpochSecond(1445412480);
         assertDoesNotThrow(() -> HttpUtils.checkIfModifiedSince("GET", time, timestamp2));
+    }
+
+    @Test
+    void testDateConditionsWithoutModified() {
+        final String time = "Wed, 21 Oct 2015 07:28:00 GMT";
+        final EntityTag etag = new EntityTag("abc");
+        assertDoesNotThrow(() -> HttpUtils.checkIfModifiedSince("GET", time, null));
+        assertDoesNotThrow(() -> HttpUtils.checkIfUnmodifiedSince(time, null));
+        assertFalse(HttpUtils.checkIfRange(time, etag, null), "Date-based If-Range matched a missing date!");
+        assertTrue(HttpUtils.checkIfRange("\"abc\"", etag, null), "Strong If-Range etag should still match!");
     }
 
     @Test

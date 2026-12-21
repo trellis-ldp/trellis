@@ -183,8 +183,9 @@ public class GetHandler extends BaseLdpHandler {
     public ResponseBuilder standardHeaders(final ResponseBuilder builder) {
 
         // Standard HTTP Headers
-        if (!RDFSyntax.RDFA.equals(syntax)) {
-            builder.lastModified(from(getResource().getModified()));
+        final Instant modified = getResource().getModified();
+        if (!RDFSyntax.RDFA.equals(syntax) && modified != null) {
+            builder.lastModified(from(modified));
         }
 
         if (syntax != null) {
@@ -203,8 +204,8 @@ public class GetHandler extends BaseLdpHandler {
         addLdpHeaders(builder, model);
 
         // Memento-related headers
-        if (isMemento) {
-            builder.header(MEMENTO_DATETIME, from(getResource().getModified()));
+        if (isMemento && modified != null) {
+            builder.header(MEMENTO_DATETIME, from(modified));
         }
 
         return builder;
@@ -306,7 +307,7 @@ public class GetHandler extends BaseLdpHandler {
             } else {
                 builder.header(ALLOW, join(",", GET, HEAD, OPTIONS, PUT, DELETE));
             }
-        } else if (getResource().getInteractionModel().equals(LDP.RDFSource)) {
+        } else if (LDP.RDFSource.equals(getResource().getInteractionModel())) {
             builder.header(ALLOW, join(",", GET, HEAD, OPTIONS, PATCH, PUT, DELETE));
         } else {
             builder.header(ALLOW, join(",", GET, HEAD, OPTIONS, PATCH, PUT, DELETE, POST));

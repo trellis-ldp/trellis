@@ -291,11 +291,11 @@ public final class HttpUtils {
      * Check for a conditional operation.
      * @param method the HTTP method
      * @param ifModifiedSince the If-Modified-Since header
-     * @param modified the resource modification date
+     * @param modified the resource modification date, if known
      */
     public static void checkIfModifiedSince(final String method, final String ifModifiedSince,
             final Instant modified) {
-        if (isGetOrHead(method)) {
+        if (modified != null && isGetOrHead(method)) {
             final Instant time = parseDate(ifModifiedSince);
             if (time != null && time.isAfter(modified.truncatedTo(SECONDS))) {
                 throw new RedirectionException(notModified().build());
@@ -306,11 +306,11 @@ public final class HttpUtils {
     /**
      * Check for a conditional operation.
      * @param ifUnmodifiedSince the If-Unmodified-Since header
-     * @param modified the resource modification date
+     * @param modified the resource modification date, if known
      */
     public static void checkIfUnmodifiedSince(final String ifUnmodifiedSince, final Instant modified) {
         final Instant time = parseDate(ifUnmodifiedSince);
-        if (time != null && modified.truncatedTo(SECONDS).isAfter(time)) {
+        if (time != null && modified != null && modified.truncatedTo(SECONDS).isAfter(time)) {
             throw new ClientErrorException(status(PRECONDITION_FAILED).build());
         }
     }
@@ -392,7 +392,7 @@ public final class HttpUtils {
             }
         }
         final Instant time = parseDate(value);
-        return time != null && time.equals(modified.truncatedTo(SECONDS));
+        return time != null && modified != null && time.equals(modified.truncatedTo(SECONDS));
     }
 
     private static boolean isGetOrHead(final String method) {
