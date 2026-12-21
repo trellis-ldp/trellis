@@ -87,7 +87,7 @@ public class Slug {
 
     private static String cleanSlugString(final String value) {
         // Remove any fragment URIs, query parameters and whitespace
-        final String base = value.split("#")[0].split("\\?")[0];
+        final String base = value.split("[#?]", 2)[0];
         // Remove any "unwise" characters plus '/'
         final String removed = UNWISE_CHARS + INVALID_CHARS + "/";
         final StringBuilder builder = new StringBuilder(base.length());

@@ -49,6 +49,12 @@ class SlugTest {
         assertEquals(SLUG_UNDERSCORE_VALUE, slug.getValue(), CHECK_SLUG_VALUE);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"#", "?", "%23", "%3F", "#foo", "?foo=bar"})
+    void testOnlyFragmentOrQuery(final String value) {
+        assertEquals("", Slug.valueOf(value).getValue(), CHECK_SLUG_VALUE);
+    }
+
     @Test
     void testHashUri() {
         final Slug slug = Slug.valueOf("slugValue#foo");

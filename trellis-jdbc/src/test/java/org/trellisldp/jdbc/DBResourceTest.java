@@ -349,6 +349,23 @@ class DBResourceTest {
     }
 
     @Test
+    void testDirectContainerInverseWithoutMembershipResource() {
+        final IRI dc = rdf.createIRI(TRELLIS_DATA_PREFIX + idService.getSupplier().get());
+        final IRI child = rdf.createIRI(dc.getIRIString() + "/" + idService.getSupplier().get());
+        final Dataset dcDataset = rdf.createDataset();
+        dcDataset.add(Trellis.PreferUserManaged, dc, LDP.isMemberOfRelation, DC.isPartOf);
+        assertDoesNotThrow(() -> {
+            svc.create(builder(dc).interactionModel(LDP.DirectContainer).container(root)
+                    .memberOfRelation(DC.isPartOf).build(), dcDataset);
+            svc.create(builder(child).interactionModel(LDP.RDFSource).container(dc).build(),
+                    rdf.createDataset());
+        });
+
+        final var res = svc.get(child);
+        assertEquals(0L, res.stream(LDP.PreferMembership).count());
+    }
+
+    @Test
     void testIndirectContainer() {
         final IRI iri = rdf.createIRI("http://example.com/#foo");
         final IRI member = rdf.createIRI(TRELLIS_DATA_PREFIX + idService.getSupplier().get());

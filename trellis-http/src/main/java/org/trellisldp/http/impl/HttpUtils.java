@@ -239,8 +239,11 @@ public final class HttpUtils {
         for (final MediaType type : acceptableTypes) {
             if (RDFSyntax.byMediaType(type.toString()).filter(isEqual(syntax)).isPresent() &&
                     type.getParameters().containsKey("profile")) {
-                final String profile = type.getParameters().get("profile").replaceAll("^\"+|\"+$", "");
-                return rdf.createIRI(profile.split(" ")[0].trim());
+                final String profile = type.getParameters().get("profile").replaceAll("^\"+|\"+$", "").trim();
+                if (profile.isEmpty()) {
+                    return null;
+                }
+                return rdf.createIRI(profile.split("\\s+")[0]);
             }
         }
         return null;
@@ -291,11 +294,11 @@ public final class HttpUtils {
      * Check for a conditional operation.
      * @param method the HTTP method
      * @param ifModifiedSince the If-Modified-Since header
-     * @param modified the resource modification date
+     * @param modified the resource modification date, if known
      */
     public static void checkIfModifiedSince(final String method, final String ifModifiedSince,
             final Instant modified) {
-        if (isGetOrHead(method)) {
+        if (modified != null && isGetOrHead(method)) {
             final Instant time = parseDate(ifModifiedSince);
             if (time != null && time.isAfter(modified.truncatedTo(SECONDS))) {
                 throw new RedirectionException(notModified().build());
@@ -306,11 +309,11 @@ public final class HttpUtils {
     /**
      * Check for a conditional operation.
      * @param ifUnmodifiedSince the If-Unmodified-Since header
-     * @param modified the resource modification date
+     * @param modified the resource modification date, if known
      */
     public static void checkIfUnmodifiedSince(final String ifUnmodifiedSince, final Instant modified) {
         final Instant time = parseDate(ifUnmodifiedSince);
-        if (time != null && modified.truncatedTo(SECONDS).isAfter(time)) {
+        if (time != null && modified != null && modified.truncatedTo(SECONDS).isAfter(time)) {
             throw new ClientErrorException(status(PRECONDITION_FAILED).build());
         }
     }
@@ -349,19 +352,32 @@ public final class HttpUtils {
             return;
         }
 
+        if ("*".equals(ifNoneMatch.trim())) {
+            throwNoneMatch(method);
+        }
+
         final Set<String> items = stream(ifNoneMatch.split(",")).map(String::trim).collect(toSet());
         final var etagDelegate = RuntimeDelegate.getInstance().createHeaderDelegate(EntityTag.class);
-        if (isGetOrHead(method)) {
-            if ("*".equals(ifNoneMatch) || items.stream().map(etagDelegate::fromString)
-                    .anyMatch(e -> e.equals(etag) || e.equals(new EntityTag(etag.getValue(), !etag.isWeak())))) {
-                throw new RedirectionException(notModified().build());
-            }
-        } else {
-            if ("*".equals(ifNoneMatch) || items.stream().map(etagDelegate::fromString).anyMatch(isEqual(etag))) {
-                throw new ClientErrorException(status(PRECONDITION_FAILED).build());
-            }
+        final Set<EntityTag> tags;
+        try {
+            tags = items.stream().map(etagDelegate::fromString).collect(toSet());
+        } catch (final IllegalArgumentException ex) {
+            throw new BadRequestException("Invalid If-None-Match header", ex);
         }
-     }
+
+        // GET and HEAD use the weak comparison function (RFC 9110, Section 13.1.2)
+        final EntityTag alternate = new EntityTag(etag.getValue(), !etag.isWeak());
+        if (tags.contains(etag) || (isGetOrHead(method) && tags.contains(alternate))) {
+            throwNoneMatch(method);
+        }
+    }
+
+    private static void throwNoneMatch(final String method) {
+        if (isGetOrHead(method)) {
+            throw new RedirectionException(notModified().build());
+        }
+        throw new ClientErrorException(status(PRECONDITION_FAILED).build());
+    }
 
     /**
      * Check whether the validator in an If-Range header matches the current representation.
@@ -392,7 +408,7 @@ public final class HttpUtils {
             }
         }
         final Instant time = parseDate(value);
-        return time != null && time.equals(modified.truncatedTo(SECONDS));
+        return time != null && modified != null && time.equals(modified.truncatedTo(SECONDS));
     }
 
     private static boolean isGetOrHead(final String method) {

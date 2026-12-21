@@ -37,6 +37,13 @@ class ForwardedTest {
     }
 
     @Test
+    void testForwardedDuplicateParameters() {
+        final Forwarded forwarded = Forwarded.valueOf("host=example.com;host=example.org;proto=https");
+        assertEquals(of("example.com"), forwarded.getHost());
+        assertEquals(of("https"), forwarded.getProto());
+    }
+
+    @Test
     void testForwardedWithQuotes() {
         final Forwarded forwarded =
             Forwarded.valueOf("BY=\"1.2.3.4\"; For=\"9.8.7.6\"; Host=\"example.com\"; Proto=\"http\"");

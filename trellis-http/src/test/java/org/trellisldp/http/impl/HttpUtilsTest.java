@@ -30,9 +30,11 @@ import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 import static org.trellisldp.common.HttpConstants.PRECONDITION_REQUIRED;
 import static org.trellisldp.vocabulary.JSONLD.compacted;
 
+import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.NotAcceptableException;
 import jakarta.ws.rs.RedirectionException;
+import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
@@ -117,6 +119,16 @@ class HttpUtilsTest {
         assertThrows(RedirectionException.class, () -> HttpUtils.checkIfModifiedSince("GET", time, timestamp1));
         final Instant timestamp2 = ofEpochSecond(1445412480);
         assertDoesNotThrow(() -> HttpUtils.checkIfModifiedSince("GET", time, timestamp2));
+    }
+
+    @Test
+    void testDateConditionsWithoutModified() {
+        final String time = "Wed, 21 Oct 2015 07:28:00 GMT";
+        final EntityTag etag = new EntityTag("abc");
+        assertDoesNotThrow(() -> HttpUtils.checkIfModifiedSince("GET", time, null));
+        assertDoesNotThrow(() -> HttpUtils.checkIfUnmodifiedSince(time, null));
+        assertFalse(HttpUtils.checkIfRange(time, etag, null), "Date-based If-Range matched a missing date!");
+        assertTrue(HttpUtils.checkIfRange("\"abc\"", etag, null), "Strong If-Range etag should still match!");
     }
 
     @Test
@@ -261,6 +273,20 @@ class HttpUtilsTest {
         final List<MediaType> types = List.of(APPLICATION_JSON_TYPE, TEXT_XML_TYPE,
                 new MediaType("application", "ld+json", singletonMap("profile", "first second")));
         assertEquals(rdf.createIRI("first"), HttpUtils.getProfile(types, JSONLD), "Incorrect json-ld profile!");
+    }
+
+    @Test
+    void testBlankProfile() {
+        final List<MediaType> types = List.of(new MediaType("application", "ld+json",
+                    singletonMap("profile", " ")));
+        assertNull(HttpUtils.getProfile(types, JSONLD), "Unexpected json-ld profile!");
+    }
+
+    @Test
+    void testInvalidIfNoneMatch() {
+        final EntityTag etag = new EntityTag("abc");
+        assertThrows(BadRequestException.class, () -> HttpUtils.checkIfNoneMatch("GET", "\"abc", etag));
+        assertThrows(BadRequestException.class, () -> HttpUtils.checkIfNoneMatch("PUT", "\"abc", etag));
     }
 
     @Test

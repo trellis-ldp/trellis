@@ -106,7 +106,9 @@ public class FileMementoService implements MementoService {
      * @param time the time to which the Memento corresponds
      */
     public void put(final Resource resource, final Instant time) {
-        if (enabled) {
+        if (resource.getIdentifier() == null || time == null) {
+            LOGGER.debug("Skipping memento for a resource without an identifier or modification time: {}", resource);
+        } else if (enabled) {
             final File resourceDir = FileUtils.getResourceDirectory(directory, resource.getIdentifier(), algorithm);
             if (!resourceDir.exists()) {
                 resourceDir.mkdirs();
@@ -122,7 +124,7 @@ public class FileMementoService implements MementoService {
             final File resourceDir = FileUtils.getResourceDirectory(directory, identifier, algorithm);
             final File file = FileUtils.getNquadsFile(resourceDir, mementoTime);
             if (file.exists()) {
-                return new FileResource(identifier, file, includeLdpType);
+                return load(identifier, file);
             }
             final SortedSet<Instant> allMementos = listMementos(identifier);
             if (allMementos.isEmpty()) {
@@ -133,11 +135,9 @@ public class FileMementoService implements MementoService {
                 // In this case, the requested Memento is earlier than the set of all existing Mementos.
                 // Based on RFC 7089, Section 4.5.3 https://tools.ietf.org/html/rfc7089#section-4.5.3
                 // the first extant memento should therefore be returned.
-                return new FileResource(identifier, FileUtils.getNquadsFile(resourceDir, allMementos.first()),
-                        includeLdpType);
+                return load(identifier, FileUtils.getNquadsFile(resourceDir, allMementos.first()));
             }
-            return new FileResource(identifier, FileUtils.getNquadsFile(resourceDir, possible.last()),
-                    includeLdpType);
+            return load(identifier, FileUtils.getNquadsFile(resourceDir, possible.last()));
         }
         return MISSING_RESOURCE;
     }
@@ -176,10 +176,27 @@ public class FileMementoService implements MementoService {
         try (final Stream<Path> files = FileUtils.uncheckedList(resourceDir.toPath())) {
             files.map(path -> path.getFileName().toString()).filter(name -> name.endsWith(NQUADS_EXTENSION))
                 .map(name -> name.substring(0, name.length() - NQUADS_EXTENSION.length()))
-                .map(Long::parseLong).map(Instant::ofEpochSecond).map(t -> t.truncatedTo(SECONDS))
-                .forEach(instants::add);
+                .flatMap(FileMementoService::parseTime).forEach(instants::add);
         }
 
         return unmodifiableSortedSet(instants);
+    }
+
+    private Resource load(final IRI identifier, final File file) {
+        final FileResource resource = new FileResource(identifier, file, includeLdpType);
+        if (resource.getModified() == null || resource.getInteractionModel() == null) {
+            LOGGER.warn("Ignoring incomplete memento file {} for {}", file, identifier);
+            return MISSING_RESOURCE;
+        }
+        return resource;
+    }
+
+    private static Stream<Instant> parseTime(final String seconds) {
+        try {
+            return Stream.of(Instant.ofEpochSecond(Long.parseLong(seconds)).truncatedTo(SECONDS));
+        } catch (final NumberFormatException ex) {
+            LOGGER.debug("Ignoring memento file with an invalid name: {}", seconds);
+            return Stream.empty();
+        }
     }
 }

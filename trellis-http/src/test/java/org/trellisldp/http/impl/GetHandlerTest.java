@@ -22,6 +22,8 @@ import static jakarta.ws.rs.HttpMethod.OPTIONS;
 import static jakarta.ws.rs.HttpMethod.PATCH;
 import static jakarta.ws.rs.HttpMethod.POST;
 import static jakarta.ws.rs.HttpMethod.PUT;
+import static jakarta.ws.rs.core.HttpHeaders.ALLOW;
+import static jakarta.ws.rs.core.HttpHeaders.IF_MODIFIED_SINCE;
 import static jakarta.ws.rs.core.HttpHeaders.LINK;
 import static jakarta.ws.rs.core.HttpHeaders.VARY;
 import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON_TYPE;
@@ -66,6 +68,8 @@ import jakarta.ws.rs.NotAcceptableException;
 import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.Link;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.MultivaluedHashMap;
+import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.Response;
 
 import java.time.Instant;
@@ -102,6 +106,37 @@ class GetHandlerTest extends BaseTestHandler {
 
     private final BinaryMetadata testBinary = BinaryMetadata.builder(rdf.createIRI("file:///testResource.txt"))
         .mimeType("text/plain").build();
+
+    @Test
+    void testGetLdprsWithoutModified() {
+        when(mockResource.getModified()).thenReturn(null);
+        when(mockTrellisRequest.getBaseUrl()).thenReturn("http://example.org");
+        final MultivaluedMap<String, String> headers = new MultivaluedHashMap<>();
+        headers.putSingle(IF_MODIFIED_SINCE, "Wed, 21 Oct 2015 07:28:00 GMT");
+        when(mockTrellisRequest.getHeaders()).thenReturn(headers);
+
+        final GetConfiguration config = new GetConfiguration(false, true, true, null, null);
+        final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
+        try (final Response res = handler.getRepresentation(handler.standardHeaders(handler.initialize(mockResource)))
+                .build()) {
+            assertEquals(OK, res.getStatusInfo(), ERR_RESPONSE_CODE);
+            assertNull(res.getLastModified(), ERR_LAST_MODIFIED);
+        }
+    }
+
+    @Test
+    void testGetWithoutInteractionModel() {
+        when(mockResource.getInteractionModel()).thenReturn(null);
+        when(mockTrellisRequest.getBaseUrl()).thenReturn("http://example.org");
+
+        final GetConfiguration config = new GetConfiguration(false, true, true, null, null);
+        final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
+        try (final Response res = handler.getRepresentation(handler.standardHeaders(handler.initialize(mockResource)))
+                .build()) {
+            assertEquals(OK, res.getStatusInfo(), ERR_RESPONSE_CODE);
+            assertNotNull(res.getHeaderString(ALLOW), "Missing Allow header!");
+        }
+    }
 
     @Test
     void testGetLdprs() {

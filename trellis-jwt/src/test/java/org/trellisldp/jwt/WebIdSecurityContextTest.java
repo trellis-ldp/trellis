@@ -25,6 +25,7 @@ import io.smallrye.jwt.auth.principal.DefaultJWTCallerPrincipal;
 import jakarta.ws.rs.core.SecurityContext;
 
 import java.util.List;
+import java.util.Set;
 
 import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.jose4j.jwt.JwtClaims;
@@ -37,6 +38,18 @@ class WebIdSecurityContextTest {
     void testNullPrincipal() {
         final SecurityContext ctx = new WebIdSecurityContext(null, null, emptySet());
         assertNull(ctx.getUserPrincipal());
+    }
+
+    @Test
+    void testTokenWithoutWebIdOrGroups() {
+        // e.g. the empty token injected for anonymous requests
+        final JsonWebToken token = mock(JsonWebToken.class);
+        final SecurityContext ctx = new WebIdSecurityContext(mock(SecurityContext.class), token,
+                Set.of("https://example.com/admin"));
+        assertNull(ctx.getUserPrincipal().getName());
+        assertFalse(ctx.isUserInRole(TrellisRoles.ADMIN));
+        assertTrue(ctx.isUserInRole(TrellisRoles.USER));
+        assertFalse(ctx.isUserInRole("other-role"));
     }
 
     @Test
