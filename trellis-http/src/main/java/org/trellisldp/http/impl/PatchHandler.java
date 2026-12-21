@@ -305,7 +305,7 @@ public class PatchHandler extends MutatingLdpHandler {
         if (profile != null) {
             return profile;
         }
-        return getDefaultProfile(outputSyntax, getIdentifier(), defaultJsonLdProfile);
+        return getDefaultProfile(defaultJsonLdProfile);
     }
 
     static Stream<ConstraintViolation> handleConstraintViolation(final ConstraintService service,

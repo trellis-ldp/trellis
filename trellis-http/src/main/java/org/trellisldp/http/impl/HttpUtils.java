@@ -249,28 +249,12 @@ public final class HttpUtils {
     }
 
     /**
-     * Get a default profile IRI from the syntax and/or identifier.
+     * Get a default JSON-LD profile IRI.
      *
-     * @param syntax the RDF syntax
-     * @param identifier the resource identifier
      * @param defaultJsonLdProfile a user-supplied default
      * @return a profile IRI usable by the output streamer
      */
-    public static IRI getDefaultProfile(final RDFSyntax syntax, final String identifier,
-            final String defaultJsonLdProfile) {
-        return getDefaultProfile(syntax, rdf.createIRI(identifier), defaultJsonLdProfile);
-    }
-
-    /**
-     * Get a default profile IRI from the syntax and/or identifier.
-     *
-     * @param syntax the RDF syntax
-     * @param identifier the resource identifier
-     * @param defaultJsonLdProfile a user-supplied default
-     * @return a profile IRI usable by the output streamer
-     */
-    public static IRI getDefaultProfile(final RDFSyntax syntax, final IRI identifier,
-            final String defaultJsonLdProfile) {
+    public static IRI getDefaultProfile(final String defaultJsonLdProfile) {
         if (defaultJsonLdProfile != null) {
             return rdf.createIRI(defaultJsonLdProfile);
         }

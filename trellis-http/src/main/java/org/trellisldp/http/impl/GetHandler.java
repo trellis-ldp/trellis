@@ -344,7 +344,7 @@ public class GetHandler extends BaseLdpHandler {
             triples = stream.map(Quad::asTriple)
                 .map(unskolemizeTriples(getServices().getResourceService(), getBaseUrl())).toList();
         }
-        final IRI jsonLdProfile = getJsonLdProfile(profile, syntax);
+        final IRI jsonLdProfile = getJsonLdProfile(profile);
         return builder.entity((StreamingOutput) out ->
                 getServices().getIOService().write(triples.stream(), out, syntax, getIdentifier(), jsonLdProfile));
     }
@@ -357,11 +357,11 @@ public class GetHandler extends BaseLdpHandler {
         return p;
     }
 
-    private IRI getJsonLdProfile(final IRI profile, final RDFSyntax syntax) {
+    private IRI getJsonLdProfile(final IRI profile) {
         if (profile != null) {
             return profile;
         }
-        return getDefaultProfile(syntax, getIdentifier(), defaultJsonLdProfile);
+        return getDefaultProfile(defaultJsonLdProfile);
     }
 
     private ResponseBuilder getLdpNr(final ResponseBuilder builder) {
