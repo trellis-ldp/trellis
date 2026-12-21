@@ -147,6 +147,12 @@ class S3MementoServiceTest {
     }
 
     @Test
+    void testPutMissingResource() {
+        assertDoesNotThrow(() -> service.put(MISSING_RESOURCE));
+        assertDoesNotThrow(() -> service.put(Resource.SpecialResources.DELETED_RESOURCE));
+    }
+
+    @Test
     void testInvalidIdentifier() {
         final IRI other = rdf.createIRI("https://example.com/resource");
         assertThrows(IllegalArgumentException.class, () -> service.mementos(other));

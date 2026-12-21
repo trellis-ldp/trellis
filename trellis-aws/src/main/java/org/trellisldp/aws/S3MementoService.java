@@ -117,6 +117,11 @@ public class S3MementoService implements MementoService {
 
     @Override
     public void put(final Resource resource) {
+        if (resource.getIdentifier() == null || resource.getInteractionModel() == null
+                || resource.getModified() == null) {
+            LOGGER.debug("Skipping memento for an incomplete resource: {}", resource);
+            return;
+        }
         final Map<String, String> metadata = new HashMap<>();
         metadata.put(S3Resource.INTERACTION_MODEL, resource.getInteractionModel().getIRIString());
         metadata.put(S3Resource.MODIFIED, resource.getModified().toString());

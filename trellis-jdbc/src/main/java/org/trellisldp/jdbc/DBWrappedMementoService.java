@@ -73,6 +73,10 @@ public class DBWrappedMementoService implements MementoService {
 
     @Override
     public void put(final Resource resource) {
+        if (resource.getIdentifier() == null || resource.getModified() == null) {
+            LOGGER.debug("Skipping memento for a resource without an identifier or modification time: {}", resource);
+            return;
+        }
         svc.put(resource);
         if (!(svc instanceof NoopMementoService)) {
             putTime(resource.getIdentifier(), resource.getModified());

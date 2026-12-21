@@ -19,6 +19,8 @@ import static java.io.File.separator;
 import static java.lang.System.lineSeparator;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.nio.file.Files.newBufferedWriter;
+import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
+import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static java.nio.file.StandardOpenOption.CREATE;
 import static java.nio.file.StandardOpenOption.TRUNCATE_EXISTING;
 import static java.nio.file.StandardOpenOption.WRITE;
@@ -182,9 +184,28 @@ public final class FileUtils {
      */
     public static void writeMemento(final File resourceDir, final Resource resource,
             final Instant time) {
-        try (final BufferedWriter writer = newBufferedWriter(
-                        getNquadsFile(resourceDir, time).toPath(), UTF_8, CREATE, WRITE,
-                        TRUNCATE_EXISTING)) {
+        final Path target = getNquadsFile(resourceDir, time).toPath();
+        // Write to a temporary file first, so that readers never see a partially written memento
+        final Path tmp;
+        try {
+            tmp = Files.createTempFile(resourceDir.toPath(), target.getFileName().toString(), ".tmp");
+        } catch (final IOException ex) {
+            throw new UncheckedIOException(
+                            "Error writing resource version for " + resource.getIdentifier().getIRIString(), ex);
+        }
+
+        try {
+            writeQuads(tmp, resource);
+            Files.move(tmp, target, REPLACE_EXISTING, ATOMIC_MOVE);
+        } catch (final IOException ex) {
+            uncheckedDeleteIfExists(tmp);
+            throw new UncheckedIOException(
+                            "Error writing resource version for " + resource.getIdentifier().getIRIString(), ex);
+        }
+    }
+
+    private static void writeQuads(final Path path, final Resource resource) throws IOException {
+        try (final BufferedWriter writer = newBufferedWriter(path, UTF_8, CREATE, WRITE, TRUNCATE_EXISTING)) {
 
             try (final Stream<String> quads = generateServerManaged(resource).map(FileUtils::serializeQuad)) {
                 final Iterator<String> lineIter = quads.iterator();
@@ -200,9 +221,6 @@ public final class FileUtils {
                     writer.write(lineiter.next() + lineSeparator());
                 }
             }
-        } catch (final IOException ex) {
-            throw new UncheckedIOException(
-                            "Error writing resource version for " + resource.getIdentifier().getIRIString(), ex);
         }
     }
 

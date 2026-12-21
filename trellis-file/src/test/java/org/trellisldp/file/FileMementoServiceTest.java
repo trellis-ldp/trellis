@@ -22,6 +22,7 @@ import static java.util.Optional.of;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 
@@ -31,6 +32,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.apache.commons.rdf.api.IRI;
@@ -55,11 +58,13 @@ class FileMementoServiceTest {
     @AfterAll
     static void cleanUp() throws IOException {
         final File dir = new File(FileMementoServiceTest.class.getResource("/versions").getFile()).getParentFile();
-        final File vDir = new File(dir, "versions2");
-        if (vDir.exists()) {
-            try (final Stream<Path> paths = Files.walk(vDir.toPath())) {
-                for (final Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
-                    Files.delete(path);
+        for (final String name : List.of("versions2", "versions3")) {
+            final File vDir = new File(dir, name);
+            if (vDir.exists()) {
+                try (final Stream<Path> paths = Files.walk(vDir.toPath())) {
+                    for (final Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                        Files.delete(path);
+                    }
                 }
             }
         }
@@ -105,6 +110,38 @@ class FileMementoServiceTest {
         // Delete the actual memento, memento should now be gone
         svc.delete(identifier, time);
         assertEquals(MISSING_RESOURCE, svc.get(identifier, time));
+    }
+
+    @Test
+    void testPutMissingResource() {
+        final FileMementoService svc = enabledService();
+        assertDoesNotThrow(() -> svc.put(MISSING_RESOURCE));
+        assertDoesNotThrow(() -> svc.put(DELETED_RESOURCE));
+    }
+
+    @Test
+    void testUnreadableMementoFiles() throws IOException {
+        final FileMementoService svc = enabledService();
+        final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + "damaged-resource");
+        final Instant time = parse("2019-08-16T14:21:01Z");
+        final File resourceDir = FileUtils.getResourceDirectory(new File(svc.directoryPath), identifier, "SHA-256");
+        assertTrue(resourceDir.mkdirs() || resourceDir.isDirectory());
+        Files.createFile(new File(resourceDir, time.getEpochSecond() + ".nq").toPath());
+        Files.createFile(new File(resourceDir, "notes.nq").toPath());
+
+        assertEquals(Set.of(time), svc.mementos(identifier), "Unexpected memento list!");
+        assertEquals(MISSING_RESOURCE, svc.get(identifier, time), "Empty memento file should be missing!");
+    }
+
+    private static FileMementoService enabledService() {
+        final File dir = new File(FileMementoServiceTest.class.getResource("/versions").getFile()).getParentFile();
+        final FileMementoService svc = new FileMementoService();
+        svc.directoryPath = new File(dir, "versions3").getAbsolutePath();
+        svc.algorithm = "SHA-256";
+        svc.includeLdpType = true;
+        svc.enabled = true;
+        svc.init();
+        return svc;
     }
 
     @Test

@@ -81,6 +81,14 @@ class DBWrappedMementoServiceTest {
     }
 
     @Test
+    void testPutMissingResource() {
+        final MementoService svc = new DBWrappedMementoService(ds, mockMementoService);
+        assertDoesNotThrow(() -> svc.put(Resource.SpecialResources.MISSING_RESOURCE));
+        assertDoesNotThrow(() -> svc.put(Resource.SpecialResources.DELETED_RESOURCE));
+        verify(mockMementoService, never()).put(any(Resource.class));
+    }
+
+    @Test
     void testNoArgCtor() {
         assertDoesNotThrow(() -> new DBWrappedMementoService());
     }
