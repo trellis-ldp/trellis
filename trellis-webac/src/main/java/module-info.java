@@ -33,8 +33,5 @@ module org.trellisldp.webac {
     requires org.eclipse.microprofile.config;
     requires static micrometer.core;
 
-    uses org.trellisldp.api.ResourceService;
-    uses org.trellisldp.api.IOService;
-
     opens org.trellisldp.webac;
 }

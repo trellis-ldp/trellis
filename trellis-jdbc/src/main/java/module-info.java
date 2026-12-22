@@ -32,10 +32,5 @@ module org.trellisldp.jdbc {
     requires org.eclipse.microprofile.config;
     requires org.eclipse.microprofile.health;
 
-    provides org.trellisldp.api.ResourceService
-        with org.trellisldp.jdbc.DBResourceService;
-
-    uses org.trellisldp.api.IdentifierService;
-
     opens org.trellisldp.jdbc;
 }

@@ -28,7 +28,4 @@ module org.trellisldp.notification {
     requires org.apache.commons.rdf.api;
 
     opens org.trellisldp.notification.jackson to tools.jackson.databind;
-
-    provides org.trellisldp.api.NotificationSerializationService
-        with org.trellisldp.notification.jackson.DefaultNotificationSerializationService;
 }
