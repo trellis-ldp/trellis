@@ -18,8 +18,6 @@ module org.trellisldp.file {
 
     requires transitive org.trellisldp.api;
 
-    requires tools.jackson.core;
-    requires tools.jackson.databind;
     requires org.apache.commons.rdf.api;
     requires org.apache.jena.commonsrdf;
     requires org.apache.jena.arq;
