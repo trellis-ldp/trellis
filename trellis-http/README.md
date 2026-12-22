@@ -77,3 +77,9 @@ _:b2    rdf:type                prov:Activity ;
 The `org.trellisldp.jena` package implements the Trellis IOService using [Apache Jena](https://jena.apache.org).
 This service handles all read (deserialization), write (serialization) and update (sparql-update)
 operations, converting InputStreams into RDF-based structures.
+
+### Remote JSON-LD documents
+
+Trellis never loads remote JSON-LD documents. A request body that refers to a remote `@context` is rejected with a
+`400 Bad Request` response, so contexts must be included in the request body. In an `Accept` header, only the profiles
+defined by JSON-LD (expanded, compacted and flattened) are recognized; any other JSON-LD profile is ignored.

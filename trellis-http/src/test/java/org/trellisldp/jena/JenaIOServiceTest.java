@@ -53,7 +53,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Stream;
 
 import org.apache.commons.rdf.api.Graph;
@@ -72,7 +71,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.function.Executable;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.trellisldp.api.CacheService;
 import org.trellisldp.api.IOService;
 import org.trellisldp.api.NamespaceService;
 import org.trellisldp.api.RDFFactory;
@@ -90,7 +88,7 @@ class JenaIOServiceTest {
 
     private final Map<String, String> namespaces = new HashMap<>();
 
-    private JenaIOService service, service2, service3;
+    private JenaIOService service, service3;
 
     @Mock
     private NamespaceService mockNamespaceService;
@@ -102,39 +100,21 @@ class JenaIOServiceTest {
     private OutputStream mockOutputStream;
 
     @Mock
-    private CacheService<String, String> mockCache;
-
-    @Mock
     private RDFSyntax mockSyntax;
 
     @BeforeEach
-    @SuppressWarnings("unchecked")
     void setUp() {
         namespaces.put("dcterms", DCTerms.NS);
         namespaces.put("rdf", uri);
 
         service = new JenaIOService();
         service.namespaceService = mockNamespaceService;
-        service.cache = mockCache;
         service.relativeIriConfig = Optional.empty();
-        service.allowedContextsConfig = Optional.of(new String[]{"http://www.w3.org/ns/anno.jsonld"});
-        service.allowedDomainsConfig = Optional.of(new String[]{"http://www.trellisldp.org/ns/"});
         service.init();
-
-        service2 = new JenaIOService();
-        service2.namespaceService = mockNamespaceService;
-        service2.cache = mockCache;
-        service2.relativeIriConfig = Optional.empty();
-        service2.allowedContextsConfig = Optional.empty();
-        service2.allowedDomainsConfig = Optional.of(new String[]{"http://www.w3.org/ns/"});
-        service2.init();
 
         service3 = new JenaIOService();
         service3.namespaceService = mockNamespaceService;
-        service3.cache = mockCache;
         service3.relativeIriConfig = Optional.of(Boolean.TRUE);
-        service3.allowedContextsConfig = Optional.empty();
-        service3.allowedDomainsConfig = Optional.empty();
         service3.init();
     }
 
@@ -187,30 +167,6 @@ class JenaIOServiceTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
-    void testJsonLdCustomSerializer() throws UnsupportedEncodingException {
-        when(mockNamespaceService.getNamespaces()).thenReturn(namespaces);
-        when(mockCache.get(anyString(), any(Function.class))).thenAnswer(inv -> {
-            final String key = inv.getArgument(0);
-            final Function<String, String> mapper = inv.getArgument(1);
-            return mapper.apply(key);
-        });
-
-        final ByteArrayOutputStream out = new ByteArrayOutputStream();
-        service.write(getTriples(), out, JSONLD, IDENTIFIER, rdf.createIRI("http://www.w3.org/ns/anno.jsonld"));
-        final String output = out.toString("UTF-8");
-        assertTrue(output.contains("\"dcterms:title\":\"A title\""), "missing dcterms:title!");
-        assertTrue(output.contains("\"type\":\"Text\""), "missing rdf:type Text!");
-        assertTrue(output.contains("\"@context\":"), "missing @context!");
-        assertTrue(output.contains("\"@context\":\"http://www.w3.org/ns/anno.jsonld\""), "Incorrect @context value!");
-        assertFalse(output.contains("\"@graph\":"), "unexpected @graph!");
-
-        final Graph graph = rdf.createGraph();
-        service.read(new ByteArrayInputStream(output.getBytes(UTF_8)), JSONLD, IDENTIFIER).forEach(graph::add);
-        assertTrue(validateGraph(graph), "Not all triples present in output graph!");
-    }
-
-    @Test
     void testJsonLdCustomSerializerNoopCache() throws UnsupportedEncodingException {
         when(mockNamespaceService.getNamespaces()).thenReturn(namespaces);
 
@@ -224,68 +180,12 @@ class JenaIOServiceTest {
         assertTrue(validateGraph(graph), "Not all triples present in output graph!");
     }
 
-
-    @Test
-    @SuppressWarnings("unchecked")
-    void testJsonLdCustomSerializer2() throws UnsupportedEncodingException {
-        when(mockNamespaceService.getNamespaces()).thenReturn(namespaces);
-        when(mockCache.get(anyString(), any(Function.class))).thenAnswer(inv -> {
-            final String key = inv.getArgument(0);
-            final Function<String, String> mapper = inv.getArgument(1);
-            return mapper.apply(key);
-        });
-
-        final ByteArrayOutputStream out = new ByteArrayOutputStream();
-        service2.write(getTriples(), out, JSONLD, IDENTIFIER, rdf.createIRI("http://www.w3.org/ns/anno.jsonld"));
-        final String output = out.toString("UTF-8");
-        assertTrue(output.contains("\"dcterms:title\":\"A title\""), "missing/incorrect dcterms:title!");
-        assertTrue(output.contains("\"type\":\"Text\""), "missing/incorrect rdf:type!");
-        assertTrue(output.contains("\"@context\":"), "missing @context!");
-        assertTrue(output.contains("\"@context\":\"http://www.w3.org/ns/anno.jsonld\""), "Incorrect @context value!");
-        assertFalse(output.contains("\"@graph\":"), "unexpected @graph!");
-
-        final Graph graph = rdf.createGraph();
-        service2.read(new ByteArrayInputStream(output.getBytes(UTF_8)), JSONLD, null).forEach(graph::add);
-        assertTrue(validateGraph(graph), "Not all triples present in output graph!");
-    }
-
     @Test
     void testJsonLdCustomUnrecognizedSerializer() throws UnsupportedEncodingException {
         when(mockNamespaceService.getNamespaces()).thenReturn(namespaces);
 
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         service.write(getTriples(), out, JSONLD, IDENTIFIER, rdf.createIRI("http://www.example.org/context.jsonld"));
-        final String output = out.toString("UTF-8");
-        final Graph graph = rdf.createGraph();
-        service.read(new ByteArrayInputStream(output.getBytes(UTF_8)), JSONLD, null).forEach(graph::add);
-        assertAll("Check compact serialization", checkCompactSerialization(output, graph));
-    }
-
-    @Test
-    void testJsonLdCustomUnrecognizedSerializer2() throws UnsupportedEncodingException {
-        when(mockNamespaceService.getNamespaces()).thenReturn(namespaces);
-
-        final ByteArrayOutputStream out = new ByteArrayOutputStream();
-        service2.write(getTriples(), out, JSONLD, IDENTIFIER, rdf.createIRI("http://www.example.org/context.jsonld"));
-        final String output = out.toString("UTF-8");
-        final Graph graph = rdf.createGraph();
-        service2.read(new ByteArrayInputStream(output.getBytes(UTF_8)), JSONLD, null).forEach(graph::add);
-        assertAll("Check compact serialization", checkCompactSerialization(output, graph));
-    }
-
-    @Test
-    @SuppressWarnings("unchecked")
-    void testJsonLdCustomUnrecognizedSerializer3() throws UnsupportedEncodingException {
-        when(mockNamespaceService.getNamespaces()).thenReturn(namespaces);
-        when(mockCache.get(anyString(), any(Function.class))).thenAnswer(inv -> {
-            final String key = inv.getArgument(0);
-            final Function<String, String> mapper = inv.getArgument(1);
-            return mapper.apply(key);
-        });
-
-        final ByteArrayOutputStream out = new ByteArrayOutputStream();
-        service.write(getTriples(), out, JSONLD, IDENTIFIER,
-                rdf.createIRI("http://www.trellisldp.org/ns/nonexistent.jsonld"));
         final String output = out.toString("UTF-8");
         final Graph graph = rdf.createGraph();
         service.read(new ByteArrayInputStream(output.getBytes(UTF_8)), JSONLD, null).forEach(graph::add);
@@ -452,6 +352,21 @@ class JenaIOServiceTest {
             final InputStream input = new ByteArrayInputStream(json.getBytes(UTF_8));
             assertThrows(TrellisRuntimeException.class, () -> service.read(input, JSONLD, IDENTIFIER),
                     "No read exception on invalid identifier: " + json);
+        }
+    }
+
+    @Test
+    void testJsonLdReadRemoteContext() {
+        for (final String location : List.of("http://www.w3.org/ns/anno.jsonld", "https://localhost/context", "context",
+                    "file:///etc/hostname")) {
+            for (final String context : List.of("\"" + location + "\"", "{\"@import\": \"" + location + "\"}")) {
+                final String json = "{\"@context\": " + context + ", \"@id\": \"\"}";
+                final InputStream input = new ByteArrayInputStream(json.getBytes(UTF_8));
+                final Exception ex = assertThrows(TrellisRuntimeException.class,
+                        () -> service.read(input, JSONLD, IDENTIFIER), "No exception for remote context: " + context);
+                assertTrue(ex.getMessage().contains("Remote JSON-LD documents are not supported"),
+                        "Unexpected error for remote context " + context + ": " + ex.getMessage());
+            }
         }
     }
 

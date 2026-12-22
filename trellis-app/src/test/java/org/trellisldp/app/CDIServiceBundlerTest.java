@@ -49,7 +49,6 @@ class CDIServiceBundlerTest {
                                            FileMementoService.class,
                                            JenaIOService.class,
                                            LdpConstraintService.class,
-                                           TestProfileCache.class,
                                            TestServices.class)
                                        .alternatives(
                                            DefaultTimemapGenerator.class,

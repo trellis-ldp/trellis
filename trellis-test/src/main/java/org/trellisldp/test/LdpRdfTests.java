@@ -22,7 +22,6 @@ import static org.apache.commons.rdf.api.RDFSyntax.NTRIPLES;
 import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.trellisldp.http.HttpConstants.SLUG;
 import static org.trellisldp.http.RdfMediaType.APPLICATION_LD_JSON_TYPE;
 import static org.trellisldp.http.RdfMediaType.APPLICATION_N_TRIPLES_TYPE;
@@ -36,13 +35,11 @@ import static org.trellisldp.test.TestUtils.readEntityAsGraph;
 import static org.trellisldp.test.TestUtils.readEntityAsJson;
 import static org.trellisldp.vocabulary.RDF.type;
 
-import jakarta.ws.rs.ProcessingException;
 import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.Response;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Stream;
 
 import org.apache.commons.rdf.api.Graph;
@@ -81,12 +78,6 @@ public interface LdpRdfTests extends CommonTests {
     String getResourceLocation();
 
     /**
-     * Return a set of valid JSON-LD profiles that the server supports.
-     * @return the JSON-LD profiles
-     */
-    Set<String> supportedJsonLdProfiles();
-
-    /**
      * Initialize the RDF tests.
      */
     default void setUp() {
@@ -111,6 +102,7 @@ public interface LdpRdfTests extends CommonTests {
                 this::testGetRDF,
                 this::testRdfContainment,
                 this::testPostJsonLd,
+                this::testPostJsonLdRemoteContext,
                 this::testPutReservedCharacters,
                 this::testInvalidRDF);
     }
@@ -175,37 +167,6 @@ public interface LdpRdfTests extends CommonTests {
             assertTrue(obj.containsKey("@type"), "Check for a @type property");
             assertTrue(obj.keySet().stream().anyMatch(key -> key.endsWith("hasBody")), "Check for a hasBody property");
             assertTrue(obj.keySet().stream().anyMatch(key -> key.endsWith("hasTarget")), "Check for a hasTarget prop");
-        }
-    }
-
-    /**
-     * Fetch a JSON-LD serialization with a custom profile.
-     */
-    default void testGetJsonLdAnnotationProfile() {
-
-        assumeTrue(supportedJsonLdProfiles().contains("http://www.w3.org/ns/anno.jsonld"),
-                "Support for the Web Annotation profile is not enabled.");
-
-        final String location = createAnnotationResource();
-
-        try (final Response res = target(location).request()
-                .accept("application/ld+json; profile=\"http://www.w3.org/ns/anno.jsonld\"").get()) {
-            assertAll("Check for custom JSONLD", checkRdfResponse(res, LDP.RDFSource, APPLICATION_LD_JSON_TYPE));
-            final Map<String, Object> obj = readEntityAsJson(res.getEntity(),
-                    new TypeReference<Map<String, Object>>(){});
-            assertTrue(obj.containsKey("@context"), "Check for a @context property");
-            assertEquals("http://www.w3.org/ns/anno.jsonld", obj.get("@context"), "Check the @context value");
-            assertEquals(location, obj.get("id"), "Check the id value");
-            if (obj.get("type") instanceof List) {
-                assertTrue(((List) obj.get("type")).contains("Annotation"), "Check the type value");
-            } else {
-                assertEquals("Annotation", obj.get("type"), "Check the type value");
-            }
-            assertEquals("http://example.org/post1", obj.get("body"), "Check the body value");
-            assertEquals("http://example.org/page1", obj.get("target"), "Check the target value");
-        } catch (final ProcessingException ex) {
-            // Error dereferencing JSON-LD profile
-            assumeTrue(false, "Error dereferencing JSON-LD profile");
         }
     }
 
@@ -362,6 +323,20 @@ public interface LdpRdfTests extends CommonTests {
         try (final Response res = target().request().header(SLUG, generateRandomValue(getClass().getSimpleName()))
                 .post(entity(rdf, APPLICATION_LD_JSON_TYPE))) {
             assertAll("Check POSTing an RDF resource", checkRdfResponse(res, LDP.RDFSource, null));
+        }
+    }
+
+    /**
+     * Verify that POSTing JSON-LD with a remote context is rejected.
+     */
+    default void testPostJsonLdRemoteContext() {
+        final String rdf = "{\"@context\": \"http://www.w3.org/ns/anno.jsonld\","
+            + " \"id\": \"\", \"type\": \"Annotation\"}";
+
+        try (final Response res = target().request().header(SLUG, generateRandomValue(getClass().getSimpleName()))
+                .post(entity(rdf, APPLICATION_LD_JSON_TYPE))) {
+            assertEquals(CLIENT_ERROR, res.getStatusInfo().getFamily(),
+                    "A remote JSON-LD context should produce a 4xx error");
         }
     }
 
