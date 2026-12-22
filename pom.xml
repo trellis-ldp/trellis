@@ -78,7 +78,6 @@
       <module>trellis-file</module>
       <module>trellis-http</module>
       <module>trellis-jdbc</module>
-      <module>trellis-jwt</module>
       <module>trellis-notification</module>
       <module>trellis-test</module>
       <module>trellis-triplestore</module>

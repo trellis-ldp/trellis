@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.trellisldp.jwt;
+package org.trellisldp.quarkus;
 
 import static java.util.Collections.emptySet;
 import static java.util.Collections.singleton;
