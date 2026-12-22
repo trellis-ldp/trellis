@@ -43,8 +43,6 @@ import java.util.Set;
 
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.RDF;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -105,24 +103,11 @@ class WebAcFilterTest {
     @Captor
     private ArgumentCaptor<AuthorizedModes> modesArgument;
 
-    @BeforeAll
-    static void setUpProperties() {
-        System.setProperty(WebAcFilter.CONFIG_WEBAC_READABLE_METHODS, "READ");
-        System.setProperty(WebAcFilter.CONFIG_WEBAC_WRITABLE_METHODS, "WRITE");
-        System.setProperty(WebAcFilter.CONFIG_WEBAC_APPENDABLE_METHODS, "APPEND");
-    }
-
-    @AfterAll
-    static void cleanUpProperties() {
-        System.clearProperty(WebAcFilter.CONFIG_WEBAC_READABLE_METHODS);
-        System.clearProperty(WebAcFilter.CONFIG_WEBAC_WRITABLE_METHODS);
-        System.clearProperty(WebAcFilter.CONFIG_WEBAC_APPENDABLE_METHODS);
-    }
-
     @Test
     void testFilterUnknownMethod() {
+        final Set<IRI> modes = new HashSet<>(Set.of(ACL.Read, ACL.Append));
         when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
-            .thenReturn(new AuthorizedModes(effectiveAcl, allModes));
+            .thenReturn(new AuthorizedModes(effectiveAcl, modes));
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockContext.getMethod()).thenReturn("FOO");
@@ -135,6 +120,10 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        assertThrows(NotAuthorizedException.class, () -> filter.filter(mockContext),
+                "Unknown method allowed without Write access!");
+
+        modes.add(ACL.Write);
         assertDoesNotThrow(() -> filter.filter(mockContext), "Exception thrown with unknown method!");
     }
 
@@ -208,11 +197,11 @@ class WebAcFilterTest {
     }
 
     @Test
-    void testFilterCustomRead() {
+    void testFilterReadHead() {
         final Set<IRI> modes = new HashSet<>();
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
-        when(mockContext.getMethod()).thenReturn("READ");
+        when(mockContext.getMethod()).thenReturn("HEAD");
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
         when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
         when(mockUriInfo.getPath()).thenReturn("");
@@ -326,7 +315,7 @@ class WebAcFilterTest {
     }
 
     @Test
-    void testFilterCustomWrite() {
+    void testFilterWritePatch() {
         final Set<IRI> modes = new HashSet<>();
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
@@ -338,7 +327,7 @@ class WebAcFilterTest {
         when(mockSecurityContext.isUserInRole(anyString())).thenReturn(false);
         when(mockPrincipal.getName()).thenReturn(WEBID);
 
-        when(mockContext.getMethod()).thenReturn("WRITE");
+        when(mockContext.getMethod()).thenReturn("PATCH");
         when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
             .thenReturn(new AuthorizedModes(effectiveAcl, modes));
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
@@ -372,45 +361,6 @@ class WebAcFilterTest {
         when(mockPrincipal.getName()).thenReturn(WEBID);
 
         when(mockContext.getMethod()).thenReturn("POST");
-        when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
-            .thenReturn(new AuthorizedModes(effectiveAcl, modes));
-        doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
-
-        final WebAcFilter filter = new WebAcFilter();
-        filter.accessService = mockWebAcService;
-        filter.resourceService = mockResourceService;
-        modes.add(ACL.Append);
-        assertDoesNotThrow(() -> filter.filter(mockContext), "Unexpected exception after adding Append ability!");
-
-        modes.add(ACL.Write);
-        assertDoesNotThrow(() -> filter.filter(mockContext), "Unexpected exception after adding Write ability!");
-
-        modes.remove(ACL.Append);
-        assertDoesNotThrow(() -> filter.filter(mockContext), "Unexpected exception after removing Append ability!");
-
-        modes.clear();
-        assertThrows(NotAuthorizedException.class, () -> filter.filter(mockContext),
-                "No expception thrown when not authorized!");
-
-        when(mockContext.getSecurityContext()).thenReturn(mockSecurityContext);
-        assertThrows(ForbiddenException.class, () -> filter.filter(mockContext),
-                "No exception thrown!");
-    }
-
-    @Test
-    void testFilterCustomAppend() {
-        final Set<IRI> modes = new HashSet<>();
-        when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
-        when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
-        when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
-        when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
-        when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
-        when(mockUriInfo.getPath()).thenReturn("");
-        when(mockSecurityContext.getUserPrincipal()).thenReturn(mockPrincipal);
-        when(mockSecurityContext.isUserInRole(anyString())).thenReturn(false);
-        when(mockPrincipal.getName()).thenReturn(WEBID);
-
-        when(mockContext.getMethod()).thenReturn("APPEND");
         when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
             .thenReturn(new AuthorizedModes(effectiveAcl, modes));
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
