@@ -15,12 +15,6 @@
  */
 package org.trellisldp.webac;
 
-import static java.lang.String.join;
-import static java.lang.annotation.ElementType.FIELD;
-import static java.lang.annotation.ElementType.METHOD;
-import static java.lang.annotation.ElementType.PARAMETER;
-import static java.lang.annotation.ElementType.TYPE;
-import static java.lang.annotation.RetentionPolicy.RUNTIME;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.emptySet;
 import static java.util.Collections.unmodifiableList;
@@ -62,7 +56,6 @@ import org.apache.jena.riot.RDFParser;
 import org.apache.jena.riot.RiotException;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
-import org.trellisldp.api.CacheService;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
@@ -129,10 +122,6 @@ public class WebAcService {
     @Inject
     ResourceService resourceService;
 
-    @Inject
-    @TrellisAuthorizationCache
-    CacheService<String, AuthorizedModes> cache;
-
     /**
      * Initializes the root ACL, if there is no root ACL.
      */
@@ -192,25 +181,12 @@ public class WebAcService {
         }
 
         LOGGER.debug("Looking up ACL for agent [{}] on resource [{}]", session.getAgent(), identifier);
-        final AuthorizedModes cachedModes = cache.get(generateCacheKey(identifier, session.getAgent()), k ->
-                getAuthz(identifier, session.getAgent()));
+        final AuthorizedModes authorizedModes = getAuthz(identifier, session.getAgent());
         return session.getDelegatedBy().map(delegate -> {
-                final Set<IRI> modes = new HashSet<>(cachedModes.accessModes());
-                final AuthorizedModes delegatedModes = cache.get(generateCacheKey(identifier, delegate),
-                            k -> getAuthz(identifier, delegate));
-                modes.retainAll(delegatedModes.accessModes());
-                return new AuthorizedModes(cachedModes.effectiveAcl(), modes);
-            }).orElse(cachedModes);
-    }
-
-    /**
-     * Generate a key suitable for cache lookups for the given arguments.
-     * @param identifier the resource identifier
-     * @param agent the agent identifier
-     * @return a key for cache lookups
-     */
-    public static String generateCacheKey(final IRI identifier, final IRI agent) {
-        return join("||", identifier.getIRIString(), agent.getIRIString());
+                final Set<IRI> modes = new HashSet<>(authorizedModes.accessModes());
+                modes.retainAll(getAuthz(identifier, delegate).accessModes());
+                return new AuthorizedModes(authorizedModes.effectiveAcl(), modes);
+            }).orElse(authorizedModes);
     }
 
     private AuthorizedModes getAuthz(final IRI identifier, final IRI agent) {
@@ -343,19 +319,6 @@ public class WebAcService {
     static Predicate<Authorization> getInheritedAuth(final IRI identifier) {
         return auth -> root.equals(identifier) || auth.getDefault().contains(identifier);
     }
-
-    /**
-     * A {@link CacheService} that can be used for authorization information.
-     *
-     * @author ajs6f
-     *
-     */
-    @java.lang.annotation.Documented
-    @java.lang.annotation.Retention(RUNTIME)
-    @java.lang.annotation.Target({TYPE, METHOD, FIELD, PARAMETER})
-    @jakarta.inject.Qualifier
-    public @interface TrellisAuthorizationCache { }
-
 
     static List<Authorization> getDefaultRootAuthorizations(final String resource) {
         return generateDefaultRootAuthorizationsDataset(resource)
