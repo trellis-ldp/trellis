@@ -16,15 +16,17 @@
 package org.trellisldp.webac;
 
 import static jakarta.ws.rs.HttpMethod.DELETE;
+import static jakarta.ws.rs.HttpMethod.GET;
+import static jakarta.ws.rs.HttpMethod.HEAD;
+import static jakarta.ws.rs.HttpMethod.OPTIONS;
+import static jakarta.ws.rs.HttpMethod.POST;
 import static jakarta.ws.rs.Priorities.AUTHORIZATION;
 import static jakarta.ws.rs.core.HttpHeaders.LINK;
 import static jakarta.ws.rs.core.Link.fromUri;
 import static jakarta.ws.rs.core.Response.Status.Family.SUCCESSFUL;
 import static jakarta.ws.rs.core.UriBuilder.fromPath;
-import static java.util.Arrays.asList;
 import static java.util.Arrays.stream;
 import static java.util.Collections.emptyList;
-import static java.util.Collections.singletonList;
 import static java.util.Optional.ofNullable;
 import static java.util.function.Predicate.isEqual;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
@@ -51,7 +53,6 @@ import jakarta.ws.rs.container.ContainerResponseFilter;
 import jakarta.ws.rs.core.Link;
 import jakarta.ws.rs.ext.Provider;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -87,28 +88,6 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
      */
     public static final String CONFIG_WEBAC_CHALLENGES = "trellis.webac.challenges";
 
-    /**
-     * The configuration key controlling with HTTP methods should apply to the acl:Read.
-     *
-     * <p>Values defined here will be in addition to GET, HEAD and OPTIONS. Multiple methods should
-     * be separated with commas.
-     */
-    public static final String CONFIG_WEBAC_READABLE_METHODS = "trellis.webac.readable-methods";
-    /**
-     * The configuration key controlling with HTTP methods should apply to the acl:Write.
-     *
-     * <p>Values defined here will be in addition to GET, HEAD and OPTIONS. Multiple methods should
-     * be separated with commas.
-     */
-    public static final String CONFIG_WEBAC_WRITABLE_METHODS = "trellis.webac.writable-methods";
-    /**
-     * The configuration key controlling with HTTP methods should apply to the acl:Append.
-     *
-     * <p>Values defined here will be in addition to GET, HEAD and OPTIONS. Multiple methods should
-     * be separated with commas.
-     */
-    public static final String CONFIG_WEBAC_APPENDABLE_METHODS = "trellis.webac.appendable-methods";
-
     /** The configuration key controlling the realm used in a WWW-Authenticate header, or 'trellis' by default. */
     public static final String CONFIG_WEBAC_REALM = "trellis.webac.realm";
 
@@ -122,9 +101,7 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
     public static final String SESSION_WEBAC_MODES = "trellis.webac.session-modes";
 
     private static final Logger LOGGER = getLogger(WebAcFilter.class);
-    private static final Set<String> readable = new HashSet<>(asList("GET", "HEAD", "OPTIONS"));
-    private static final Set<String> writable = new HashSet<>(asList("PUT", "PATCH", "DELETE"));
-    private static final Set<String> appendable = new HashSet<>(singletonList("POST"));
+    private static final Set<String> READABLE = Set.of(GET, HEAD, OPTIONS);
     private static final String SLASH = "/";
     private static final RDF rdf = RDFFactory.getInstance();
 
@@ -152,13 +129,6 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
                 .map(String::trim).map(ch -> buildChallenge(ch, realm, scope)).toList();
         this.baseUrl = config.getOptionalValue(CONFIG_HTTP_BASE_URL, String.class).orElse(null);
         this.enabled = config.getOptionalValue(CONFIG_WEBAC_ENABED, Boolean.class).orElse(Boolean.TRUE);
-
-        config.getOptionalValue(CONFIG_WEBAC_READABLE_METHODS, String.class).ifPresent(r ->
-                stream(r.split(",")).map(String::trim).map(String::toUpperCase).forEach(readable::add));
-        config.getOptionalValue(CONFIG_WEBAC_WRITABLE_METHODS, String.class).ifPresent(w ->
-                stream(w.split(",")).map(String::trim).map(String::toUpperCase).forEach(writable::add));
-        config.getOptionalValue(CONFIG_WEBAC_APPENDABLE_METHODS, String.class).ifPresent(a ->
-                stream(a.split(",")).map(String::trim).map(String::toUpperCase).forEach(appendable::add));
     }
 
     @Timed
@@ -185,14 +155,14 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
             verifyCanControl(modes.accessModes(), s, resourceIdentifier.getIRIString());
         // Everything else
         } else {
-            if (readable.contains(method) || reqRepresentation(prefer)) {
+            if (READABLE.contains(method) || reqRepresentation(prefer)) {
                 verifyCanRead(modes.accessModes(), s, resourceIdentifier.getIRIString());
             }
-            if (writable.contains(method)) {
-                verifyCanWrite(modes.accessModes(), s, resourceIdentifier.getIRIString());
-            }
-            if (appendable.contains(method)) {
+            if (POST.equals(method)) {
                 verifyCanAppend(modes.accessModes(), s, resourceIdentifier.getIRIString());
+            } else if (!READABLE.contains(method)) {
+                // Any other method, including an unknown one, needs write access
+                verifyCanWrite(modes.accessModes(), s, resourceIdentifier.getIRIString());
             }
         }
     }
