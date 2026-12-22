@@ -31,11 +31,4 @@ module org.trellisldp.file {
     requires org.apache.jena.core;
 
     opens org.trellisldp.file;
-
-    provides org.trellisldp.api.BinaryService
-        with org.trellisldp.file.FileBinaryService;
-    provides org.trellisldp.api.MementoService
-        with org.trellisldp.file.FileMementoService;
-    provides org.trellisldp.api.NamespaceService
-        with org.trellisldp.file.FileNamespaceService;
 }

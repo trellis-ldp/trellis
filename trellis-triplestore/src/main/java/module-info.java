@@ -31,9 +31,4 @@ module org.trellisldp.triplestore {
     requires org.apache.jena.rdfconnection;
     requires org.apache.jena.core;
     requires org.apache.jena.tdb2;
-
-    provides org.trellisldp.api.ResourceService
-        with org.trellisldp.triplestore.TriplestoreResourceService;
-
-    uses org.trellisldp.api.IdentifierService;
 }
