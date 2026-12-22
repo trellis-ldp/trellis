@@ -68,12 +68,6 @@
     <!-- testing -->
     <dependency>
       <groupId>org.trellisldp</groupId>
-      <artifactId>trellis-jena</artifactId>
-      <version>${project.version}</version>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.trellisldp</groupId>
       <artifactId>trellis-triplestore</artifactId>
       <version>${project.version}</version>
       <scope>test</scope>

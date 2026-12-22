@@ -18,15 +18,22 @@ module org.trellisldp.http {
     exports org.trellisldp.common;
     exports org.trellisldp.constraint;
     exports org.trellisldp.http;
+    exports org.trellisldp.jena;
 
     requires org.trellisldp.api;
 
     requires org.apache.commons.rdf.api;
+    requires org.apache.jena.arq;
+    requires org.apache.jena.base;
+    requires org.apache.jena.commonsrdf;
+    requires org.apache.jena.core;
     requires org.slf4j;
+    requires titanium.json.ld;
 
     requires jakarta.cdi;
     requires jakarta.inject;
     requires jakarta.annotation;
+    requires jakarta.json;
     requires jakarta.transaction;
     requires jakarta.ws.rs;
     requires jakarta.xml.bind;
@@ -38,9 +45,12 @@ module org.trellisldp.http {
     opens org.trellisldp.common;
     opens org.trellisldp.constraint;
     opens org.trellisldp.http;
+    opens org.trellisldp.jena;
 
     provides org.trellisldp.api.AuditService
         with org.trellisldp.audit.DefaultAuditService;
     provides org.trellisldp.api.ConstraintService
         with org.trellisldp.constraint.LdpConstraintService;
+    provides org.trellisldp.api.IOService
+        with org.trellisldp.jena.JenaIOService;
 }

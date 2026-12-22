@@ -1,6 +1,6 @@
 # trellis-http
 
-This module defines all of the HTTP interactions for a Trellis server. This module is independent of any particular service implementations.
+This module defines all of the HTTP interactions for a Trellis server. This module is independent of any particular persistence implementation.
 
 The interaction patterns defined here conform to the [W3C LDP](https://www.w3.org/TR/ldp/), [Memento](https://tools.ietf.org/html/rfc7089)
 and other specifications.
@@ -71,3 +71,9 @@ _:b2    rdf:type                prov:Activity ;
         prov:wasAssociatedWith  <https://example.com/user/1> ;
         prov:atTime      "2017-10-23T19:48:16.076Z"^^xsd:dateTime .
 ```
+
+## RDF processing
+
+The `org.trellisldp.jena` package implements the Trellis IOService using [Apache Jena](https://jena.apache.org).
+This service handles all read (deserialization), write (serialization) and update (sparql-update)
+operations, converting InputStreams into RDF-based structures.

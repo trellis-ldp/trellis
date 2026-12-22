@@ -109,11 +109,6 @@
       <artifactId>trellis-file</artifactId>
       <version>${project.version}</version>
     </dependency>
-    <dependency>
-      <groupId>org.trellisldp</groupId>
-      <artifactId>trellis-jena</artifactId>
-      <version>${project.version}</version>
-    </dependency>
 
     <!-- testing -->
     <dependency>
