@@ -10,16 +10,14 @@
     </description>
 
     <rule ref="category/java/bestpractices.xml">
-      <exclude name="JUnitTestContainsTooManyAsserts"/>
-      <exclude name="JUnitAssertionsShouldIncludeMessage"/>
+      <exclude name="UnitTestContainsTooManyAsserts"/>
+      <exclude name="UnitTestAssertionsShouldIncludeMessage"/>
     </rule>
     <rule ref="category/java/multithreading.xml">
       <exclude name="UseConcurrentHashMap"/>
     </rule>
     <rule ref="category/java/security.xml"/>
-    <rule ref="category/java/performance.xml">
-      <exclude name="SimplifyStartsWith"/>
-    </rule>
+    <rule ref="category/java/performance.xml"/>
     <rule ref="category/java/errorprone.xml">
       <exclude name="AvoidLiteralsInIfCondition"/>
       <exclude name="AvoidFieldNameMatchingTypeName"/>
