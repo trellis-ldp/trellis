@@ -27,13 +27,13 @@ import java.util.stream.Stream;
 import org.apache.commons.rdf.api.Dataset;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.simple.SimpleRDF;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.function.Executable;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.trellisldp.api.AuditService;
+import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Session;
 import org.trellisldp.vocabulary.AS;
 import org.trellisldp.vocabulary.PROV;
@@ -46,7 +46,7 @@ import org.trellisldp.vocabulary.XSD;
 @ExtendWith(MockitoExtension.class)
 class DefaultAuditServiceTest {
 
-    private static final RDF rdf = new SimpleRDF();
+    private static final RDF rdf = RDFFactory.getInstance();
 
     private final Instant created = now();
     private final IRI subject = rdf.createIRI("trellis:data/resource");

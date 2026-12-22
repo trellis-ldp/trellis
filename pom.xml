@@ -59,7 +59,6 @@
   <modules>
       <module>trellis-api</module>
       <module>trellis-app</module>
-      <module>trellis-audit</module>
       <module>trellis-aws</module>
       <module>trellis-bom</module>
       <module>trellis-cache</module>
