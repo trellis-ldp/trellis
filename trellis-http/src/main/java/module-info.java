@@ -46,11 +46,4 @@ module org.trellisldp.http {
     opens org.trellisldp.constraint;
     opens org.trellisldp.http;
     opens org.trellisldp.jena;
-
-    provides org.trellisldp.api.AuditService
-        with org.trellisldp.audit.DefaultAuditService;
-    provides org.trellisldp.api.ConstraintService
-        with org.trellisldp.constraint.LdpConstraintService;
-    provides org.trellisldp.api.IOService
-        with org.trellisldp.jena.JenaIOService;
 }
