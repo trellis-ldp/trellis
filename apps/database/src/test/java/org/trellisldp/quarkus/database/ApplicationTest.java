@@ -29,6 +29,7 @@ import io.restassured.response.Response;
 
 import java.net.URL;
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
@@ -53,6 +54,9 @@ class ApplicationTest {
 
     @TestHTTPResource(value = "/openapi", management = true)
     URL openapiUrl;
+
+    @TestHTTPResource("/")
+    URL rootUrl;
 
     @Test
     void healthCheckTest() {
@@ -164,6 +168,28 @@ class ApplicationTest {
         assertTrue(links.contains("<http://www.trellisldp.org/ns/trellis#InvalidProperty>; "
                     + "rel=\"http://www.w3.org/ns/ldp#constrainedBy\""), "Missing InvalidProperty constraint!");
         assertTrue(res.jsonPath().getString("detail").contains("http://www.trellisldp.org/ns/trellis#InvalidRange"));
+    }
+
+    @Test
+    void aclChangeTakesEffectImmediately() {
+        // Storage may outlive a test run, so each run uses a new resource
+        final String path = "acl-change-" + UUID.randomUUID();
+        given().contentType("text/turtle").body("<> <http://purl.org/dc/terms/title> \"Title\" .")
+            .when().put("/" + path).then().assertThat().statusCode(201);
+        get("/" + path).then().assertThat().statusCode(200);
+
+        // The replacement ACL no longer grants read access
+        given().contentType("text/turtle")
+            .body("""
+                PREFIX acl: <http://www.w3.org/ns/auth/acl#>
+                PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+                <#auth> a acl:Authorization ;
+                    acl:mode acl:Control ;
+                    acl:agentClass foaf:Agent ;
+                    acl:accessTo <%s%s> .
+                """.formatted(rootUrl, path))
+            .when().put("/" + path + "?ext=acl").then().assertThat().statusCode(204);
+        get("/" + path).then().assertThat().statusCode(401);
     }
 
     @Test

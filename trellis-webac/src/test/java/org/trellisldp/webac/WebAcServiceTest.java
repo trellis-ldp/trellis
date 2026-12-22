@@ -31,7 +31,6 @@ import static org.trellisldp.vocabulary.Trellis.PreferUserManaged;
 
 import java.util.HashSet;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Stream;
 
 import org.apache.commons.rdf.api.Dataset;
@@ -43,7 +42,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.mockito.Mock;
-import org.trellisldp.api.CacheService;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
@@ -109,29 +107,18 @@ class WebAcServiceTest {
     private Session mockSession;
 
     @Mock
-    private CacheService<String, AuthorizedModes> mockCache;
-
-    @Mock
     private Resource mockResource, mockChildResource, mockParentResource, mockRootResource, mockGroupResource,
             mockMemberResource;
 
     @BeforeEach
-    @SuppressWarnings("unchecked")
     void setUp() {
         openMocks(this);
 
         testService = new WebAcService();
         testService.resourceService = mockResourceService;
-        testService.cache = (key, f) -> f.apply(key);
         testService.defaultAuthResourceLocation = WebAcService.DEFAULT_ACL_LOCATION;
         testService.checkMembershipResources = true;
         testService.initialize();
-
-        when(mockCache.get(anyString(), any(Function.class))).thenAnswer(inv -> {
-            final String key = inv.getArgument(0);
-            final Function<String, String> mapper = inv.getArgument(1);
-            return mapper.apply(key);
-        });
 
         setUpResourceService();
 
@@ -352,7 +339,6 @@ class WebAcServiceTest {
     void testCanWrite6() {
         final WebAcService testService2 = new WebAcService();
         testService2.resourceService = mockResourceService;
-        testService2.cache = (key, f) -> f.apply(key);
         testService2.defaultAuthResourceLocation = WebAcService.DEFAULT_ACL_LOCATION;
         testService2.initializeRoot = true;
         testService2.initialize();
@@ -378,7 +364,6 @@ class WebAcServiceTest {
     void testCanWrite7() {
         final WebAcService testService2 = new WebAcService();
         testService2.resourceService = mockResourceService;
-        testService2.cache = (key, f) -> f.apply(key);
         testService2.defaultAuthResourceLocation = WebAcService.DEFAULT_ACL_LOCATION;
         testService2.initializeRoot = true;
         testService2.initialize();
@@ -784,53 +769,50 @@ class WebAcServiceTest {
     }
 
     @Test
-    void testCacheCanWrite1() {
-        final WebAcService testCacheService = new WebAcService();
-        testCacheService.resourceService = mockResourceService;
-        testCacheService.cache = mockCache;
-        testCacheService.defaultAuthResourceLocation = WebAcService.DEFAULT_ACL_LOCATION;
-        testCacheService.initializeRoot = true;
-        testCacheService.initialize();
+    void testInitializedRootCanWrite1() {
+        final WebAcService testService2 = new WebAcService();
+        testService2.resourceService = mockResourceService;
+        testService2.defaultAuthResourceLocation = WebAcService.DEFAULT_ACL_LOCATION;
+        testService2.initializeRoot = true;
+        testService2.initialize();
 
         when(mockSession.getAgent()).thenReturn(acoburnIRI);
-        assertAll("Check writability with cache", checkCannotWrite(testCacheService, nonexistentIRI),
-                checkCannotWrite(testCacheService, resourceIRI),
-                checkCannotWrite(testCacheService, childIRI),
-                checkCannotWrite(testCacheService, parentIRI),
-                checkCannotWrite(testCacheService, rootIRI));
+        assertAll("Check writability with an initialized root", checkCannotWrite(testService2, nonexistentIRI),
+                checkCannotWrite(testService2, resourceIRI),
+                checkCannotWrite(testService2, childIRI),
+                checkCannotWrite(testService2, parentIRI),
+                checkCannotWrite(testService2, rootIRI));
     }
 
     @Test
-    void testCacheCanWrite2() {
-        final WebAcService testCacheService = new WebAcService();
-        testCacheService.resourceService = mockResourceService;
-        testCacheService.cache = mockCache;
-        testCacheService.defaultAuthResourceLocation = WebAcService.DEFAULT_ACL_LOCATION;
-        testCacheService.initializeRoot = true;
-        testCacheService.initialize();
+    void testInitializedRootCanWrite2() {
+        final WebAcService testService2 = new WebAcService();
+        testService2.resourceService = mockResourceService;
+        testService2.defaultAuthResourceLocation = WebAcService.DEFAULT_ACL_LOCATION;
+        testService2.initializeRoot = true;
+        testService2.initialize();
 
         when(mockSession.getAgent()).thenReturn(addisonIRI);
-        assertAll("Check writability with cache", checkCanWrite(testCacheService, nonexistentIRI),
-                checkCanWrite(testCacheService, resourceIRI), checkCanWrite(testCacheService, childIRI),
-                checkCannotWrite(testCacheService, parentIRI),
-                checkCannotWrite(testCacheService, rootIRI));
+        assertAll("Check writability with an initialized root", checkCanWrite(testService2, nonexistentIRI),
+                checkCanWrite(testService2, resourceIRI), checkCanWrite(testService2, childIRI),
+                checkCannotWrite(testService2, parentIRI),
+                checkCannotWrite(testService2, rootIRI));
     }
 
     @Test
-    void testCacheCanWrite3() {
-        final WebAcService testCacheService = new WebAcService();
-        testCacheService.resourceService = mockResourceService;
-        testCacheService.cache = mockCache;
-        testCacheService.initializeRoot = true;
-        testCacheService.defaultAuthResourceLocation = WebAcService.DEFAULT_ACL_LOCATION;
-        testCacheService.initialize();
+    void testInitializedRootCanWrite3() {
+        final WebAcService testService2 = new WebAcService();
+        testService2.resourceService = mockResourceService;
+        testService2.initializeRoot = true;
+        testService2.defaultAuthResourceLocation = WebAcService.DEFAULT_ACL_LOCATION;
+        testService2.initialize();
 
         when(mockSession.getAgent()).thenReturn(agentIRI);
         when(mockSession.getDelegatedBy()).thenReturn(of(addisonIRI));
-        assertAll("Check delegated writability with cache", checkCanWrite(testCacheService, nonexistentIRI),
-                checkCanWrite(testCacheService, resourceIRI), checkCanWrite(testCacheService, childIRI),
-                checkCannotWrite(testCacheService, parentIRI),
-                checkCannotWrite(testCacheService, rootIRI));
+        assertAll("Check delegated writability with an initialized root", checkCanWrite(testService2, nonexistentIRI),
+                checkCanWrite(testService2, resourceIRI), checkCanWrite(testService2, childIRI),
+                checkCannotWrite(testService2, parentIRI),
+                checkCannotWrite(testService2, rootIRI));
     }
 
     @Test
