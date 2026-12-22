@@ -63,7 +63,6 @@
       <module>trellis-aws</module>
       <module>trellis-bom</module>
       <module>trellis-cache</module>
-      <module>trellis-constraint</module>
       <module>trellis-file</module>
       <module>trellis-http</module>
       <module>trellis-jdbc</module>

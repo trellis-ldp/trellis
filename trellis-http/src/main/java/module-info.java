@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 module org.trellisldp.http {
-    exports org.trellisldp.http;
     exports org.trellisldp.common;
+    exports org.trellisldp.constraint;
+    exports org.trellisldp.http;
 
     requires org.trellisldp.api;
 
@@ -32,6 +33,10 @@ module org.trellisldp.http {
     requires static micrometer.core;
     requires static org.eclipse.microprofile.openapi;
 
-    opens org.trellisldp.http;
     opens org.trellisldp.common;
+    opens org.trellisldp.constraint;
+    opens org.trellisldp.http;
+
+    provides org.trellisldp.api.ConstraintService
+        with org.trellisldp.constraint.LdpConstraintService;
 }
