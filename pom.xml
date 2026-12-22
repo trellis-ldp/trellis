@@ -161,43 +161,6 @@
         <artifactId>titanium-json-ld</artifactId>
         <version>${titanium.version}</version>
       </dependency>
-
-      <!-- test dependencies -->
-      <dependency>
-        <groupId>org.apache.commons</groupId>
-        <artifactId>commons-rdf-simple</artifactId>
-        <version>${commons.rdf.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.glassfish.jersey.core</groupId>
-        <artifactId>jersey-common</artifactId>
-        <version>${jersey.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.glassfish.jersey.core</groupId>
-        <artifactId>jersey-server</artifactId>
-        <version>${jersey.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.glassfish.jersey.inject</groupId>
-        <artifactId>jersey-hk2</artifactId>
-        <version>${jersey.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.glassfish.jersey.test-framework.providers</groupId>
-        <artifactId>jersey-test-framework-provider-grizzly2</artifactId>
-        <version>${jersey.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.jboss.weld</groupId>
-        <artifactId>weld-junit-jupiter</artifactId>
-        <version>${weld.junit.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.slf4j</groupId>
-        <artifactId>slf4j-simple</artifactId>
-        <version>${slf4j.version}</version>
-      </dependency>
     </dependencies>
   </dependencyManagement>
 
@@ -554,6 +517,7 @@
               <excludeArtifact>trellis-quarkus-triplestore</excludeArtifact>
               <excludeArtifact>trellis-quarkus-database</excludeArtifact>
               <excludeArtifact>trellis-report</excludeArtifact>
+              <excludeArtifact>trellis-test</excludeArtifact>
             </excludeArtifacts>
           </configuration>
         </plugin>
