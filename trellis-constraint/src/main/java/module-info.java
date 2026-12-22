@@ -17,7 +17,6 @@ module org.trellisldp.constraint {
     exports org.trellisldp.constraint;
 
     requires org.trellisldp.api;
-    requires org.trellisldp.vocabulary;
 
     requires jakarta.cdi;
     requires org.apache.commons.rdf.api;

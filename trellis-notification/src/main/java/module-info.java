@@ -18,7 +18,6 @@ module org.trellisldp.notification {
     exports org.trellisldp.reactive;
 
     requires org.trellisldp.api;
-    requires org.trellisldp.vocabulary;
     requires com.fasterxml.jackson.annotation;
     requires tools.jackson.core;
     requires tools.jackson.databind;

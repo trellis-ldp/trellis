@@ -17,7 +17,6 @@ module org.trellisldp.common {
     exports org.trellisldp.common;
 
     requires org.trellisldp.api;
-    requires org.trellisldp.vocabulary;
 
     requires org.apache.commons.rdf.api;
     requires org.slf4j;
