@@ -13,55 +13,40 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.trellisldp.jwt;
+package org.trellisldp.quarkus;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import io.quarkus.test.component.QuarkusComponentTest;
 import io.smallrye.jwt.auth.cdi.PrincipalProducer;
 import io.smallrye.jwt.auth.principal.DefaultJWTCallerPrincipal;
 
-import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.container.ContainerRequestContext;
-import jakarta.ws.rs.container.ContainerRequestFilter;
 import jakarta.ws.rs.core.SecurityContext;
 
-import org.jboss.weld.junit.jupiter.WeldInitiator;
-import org.jboss.weld.junit.jupiter.WeldJunit5Extension;
-import org.jboss.weld.junit.jupiter.WeldSetup;
 import org.jose4j.jwt.JwtClaims;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.Captor;
-import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
  * @author acoburn
  */
-@ExtendWith(WeldJunit5Extension.class)
-@ExtendWith(MockitoExtension.class)
+@QuarkusComponentTest({JwtAuthFilter.class, PrincipalProducer.class})
 class JwtAuthFilterTest {
 
-    @WeldSetup
-    private WeldInitiator weld = WeldInitiator.from(JwtAuthFilter.class, PrincipalProducer.class)
-                    .activate(RequestScoped.class).build();
+    private final ArgumentCaptor<SecurityContext> securityArgument = ArgumentCaptor.captor();
 
     @Inject
-    private PrincipalProducer producer;
+    PrincipalProducer producer;
 
     @Inject
-    private ContainerRequestFilter filter;
-
-    @Captor
-    private ArgumentCaptor<SecurityContext> securityArgument;
+    JwtAuthFilter filter;
 
     @Test
     void testJwtAuthFilter() {
         final ContainerRequestContext mockContext = mock(ContainerRequestContext.class);
-        assertNotNull(filter);
-        assertNotNull(producer);
 
         final String iss = "https://example.com/idp/";
         final String sub = "acoburn";
@@ -78,8 +63,6 @@ class JwtAuthFilterTest {
     @Test
     void testJwtAuthWebidFilter() {
         final ContainerRequestContext mockContext = mock(ContainerRequestContext.class);
-        assertNotNull(filter);
-        assertNotNull(producer);
 
         final String webid = "https://people.apache.org/~acoburn/#i";
         final String iss = "https://example.com/idp/";
@@ -98,8 +81,6 @@ class JwtAuthFilterTest {
     @Test
     void testJwtAuthNoTokenFilter() {
         final ContainerRequestContext mockContext = mock(ContainerRequestContext.class);
-        assertNotNull(filter);
-        assertNotNull(producer);
 
         assertDoesNotThrow(() -> filter.filter(mockContext));
         verify(mockContext).setSecurityContext(securityArgument.capture());
