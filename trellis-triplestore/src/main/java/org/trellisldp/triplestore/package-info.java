@@ -17,6 +17,6 @@
  * Trellis ResourceService implementation using a Triplestore.
  *
  * <p>This package provides a simple implementation of the
- * ResourceService interface.
+ * ResourceService interface, along with an in-memory NamespaceService.
  */
 package org.trellisldp.triplestore;
