@@ -4,9 +4,8 @@
 
   <parent>
     <groupId>org.trellisldp</groupId>
-    <artifactId>trellis-parent</artifactId>
+    <artifactId>trellis</artifactId>
     <version>0.20.1-SNAPSHOT</version>
-    <relativePath>../trellis-parent</relativePath>
   </parent>
 
   <groupId>org.trellisldp</groupId>
