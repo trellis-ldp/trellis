@@ -15,9 +15,6 @@
  */
 package org.trellisldp.quarkus;
 
-import static org.trellisldp.app.AppUtils.printBanner;
-
-import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.ApplicationPath;
 import jakarta.ws.rs.core.Application;
@@ -28,9 +25,4 @@ import jakarta.ws.rs.core.Application;
 @ApplicationPath("/")
 @ApplicationScoped
 public class TrellisApplication extends Application {
-
-    @PostConstruct
-    void init() {
-        printBanner("Trellis Application", "org/trellisldp/app/banner.txt");
-    }
 }
