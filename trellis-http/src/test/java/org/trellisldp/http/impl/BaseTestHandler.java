@@ -75,7 +75,6 @@ import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.BinaryService;
 import org.trellisldp.api.IOService;
 import org.trellisldp.api.MementoService;
-import org.trellisldp.api.NoopAuditService;
 import org.trellisldp.api.NoopMementoService;
 import org.trellisldp.api.NotificationService;
 import org.trellisldp.api.RDFFactory;
@@ -110,7 +109,7 @@ class BaseTestHandler {
     private static final Set<IRI> allInteractionModels = new HashSet<>(List.of(LDP.Resource, LDP.RDFSource,
             LDP.NonRDFSource, LDP.Container, LDP.BasicContainer, LDP.DirectContainer, LDP.IndirectContainer));
 
-    private final AuditService auditService = new NoopAuditService();
+    private final AuditService auditService = new AuditService() { };
     private final MementoService mementoService = new NoopMementoService();
 
     @Mock

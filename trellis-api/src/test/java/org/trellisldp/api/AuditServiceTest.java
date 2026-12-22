@@ -23,7 +23,7 @@ class AuditServiceTest {
 
     @Test
     void testNullAuditService() {
-        final AuditService svc = new NoopAuditService();
+        final AuditService svc = new AuditService() { };
         assertTrue(svc.creation(null, null).isEmpty(), "Audit triples were generated for a create event");
         assertTrue(svc.deletion(null, null).isEmpty(), "Audit triples were generated for a delete event");
         assertTrue(svc.update(null, null).isEmpty(), "Audit triples were generated for an update event");

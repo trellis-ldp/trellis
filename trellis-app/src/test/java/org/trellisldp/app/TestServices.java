@@ -15,6 +15,8 @@
  */
 package org.trellisldp.app;
 
+import static org.mockito.Mockito.mock;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 
@@ -27,11 +29,11 @@ class TestServices {
     NamespaceService namespaces = new NoopNamespaceService();
 
     @Produces
-    ResourceService resources = new NoopResourceService();
+    ResourceService resources = mock(ResourceService.class);
 
     @Produces
-    AuditService audit = new NoopAuditService();
+    AuditService audit = new AuditService() { };
 
     @Produces
-    NotificationService notifications = new NoopNotificationService();
+    NotificationService notifications = mock(NotificationService.class);
 }

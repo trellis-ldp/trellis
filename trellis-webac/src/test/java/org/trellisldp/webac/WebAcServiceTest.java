@@ -122,7 +122,7 @@ class WebAcServiceTest {
 
         testService = new WebAcService();
         testService.resourceService = mockResourceService;
-        testService.cache = new WebAcService.NoopAuthorizationCache();
+        testService.cache = (key, f) -> f.apply(key);
         testService.defaultAuthResourceLocation = WebAcService.DEFAULT_ACL_LOCATION;
         testService.checkMembershipResources = true;
         testService.initialize();
@@ -352,7 +352,7 @@ class WebAcServiceTest {
     void testCanWrite6() {
         final WebAcService testService2 = new WebAcService();
         testService2.resourceService = mockResourceService;
-        testService2.cache = new WebAcService.NoopAuthorizationCache();
+        testService2.cache = (key, f) -> f.apply(key);
         testService2.defaultAuthResourceLocation = WebAcService.DEFAULT_ACL_LOCATION;
         testService2.initializeRoot = true;
         testService2.initialize();
@@ -378,7 +378,7 @@ class WebAcServiceTest {
     void testCanWrite7() {
         final WebAcService testService2 = new WebAcService();
         testService2.resourceService = mockResourceService;
-        testService2.cache = new WebAcService.NoopAuthorizationCache();
+        testService2.cache = (key, f) -> f.apply(key);
         testService2.defaultAuthResourceLocation = WebAcService.DEFAULT_ACL_LOCATION;
         testService2.initializeRoot = true;
         testService2.initialize();
