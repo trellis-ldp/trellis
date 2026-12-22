@@ -90,15 +90,13 @@
       <scope>test</scope>
     </dependency>
     <dependency>
-      <groupId>org.jboss.weld</groupId>
-      <artifactId>weld-junit-jupiter</artifactId>
-      <version>${weld.junit.version}</version>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-junit</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
-      <groupId>org.slf4j</groupId>
-      <artifactId>slf4j-simple</artifactId>
-      <version>${slf4j.version}</version>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-messaging</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
