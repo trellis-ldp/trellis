@@ -13,19 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.trellisldp.api;
+package org.trellisldp.app;
 
 import java.util.function.Function;
 
+import org.trellisldp.api.CacheService;
+import org.trellisldp.api.CacheService.TrellisProfileCache;
+
 /**
- * A no-op (pass-through) cache service for Trellis.
- * @param <K> the type of key to use
- * @param <V> the type of value to cache
+ * A pass-through profile cache.
  */
-public class NoopCacheService<K, V> implements CacheService<K, V> {
+@TrellisProfileCache
+class TestProfileCache implements CacheService<String, String> {
 
     @Override
-    public V get(final K key, final Function<K, V> mappingFunction) {
+    public String get(final String key, final Function<String, String> mappingFunction) {
         return mappingFunction.apply(key);
     }
 }

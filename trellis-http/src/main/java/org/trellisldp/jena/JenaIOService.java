@@ -159,7 +159,7 @@ public class JenaIOService implements IOService {
      */
     public static IOService newJenaIOService() {
         final JenaIOService svc = new JenaIOService();
-        svc.cache = new NoopProfileCache();
+        svc.cache = (key, loader) -> loader.apply(key);
         svc.namespaceService = new NoopNamespaceService();
         svc.allowedDomainsConfig = Optional.empty();
         svc.allowedContextsConfig = Optional.empty();

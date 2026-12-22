@@ -34,7 +34,6 @@ import org.trellisldp.constraint.LdpConstraintService;
 import org.trellisldp.file.FileBinaryService;
 import org.trellisldp.file.FileMementoService;
 import org.trellisldp.jena.JenaIOService;
-import org.trellisldp.jena.NoopProfileCache;
 
 @ExtendWith(WeldJunit5Extension.class)
 class CDIServiceBundlerTest {
@@ -50,7 +49,7 @@ class CDIServiceBundlerTest {
                                            FileMementoService.class,
                                            JenaIOService.class,
                                            LdpConstraintService.class,
-                                           NoopProfileCache.class,
+                                           TestProfileCache.class,
                                            TestServices.class)
                                        .alternatives(
                                            DefaultTimemapGenerator.class,
