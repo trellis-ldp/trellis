@@ -15,12 +15,6 @@
  */
 package org.trellisldp.api;
 
-import static java.lang.annotation.ElementType.FIELD;
-import static java.lang.annotation.ElementType.METHOD;
-import static java.lang.annotation.ElementType.PARAMETER;
-import static java.lang.annotation.ElementType.TYPE;
-import static java.lang.annotation.RetentionPolicy.RUNTIME;
-
 import java.util.function.Function;
 
 /**
@@ -41,15 +35,4 @@ public interface CacheService<K, V> {
      *         in which case nothing is cached
      */
     V get(K key, Function<K, V> mappingFunction);
-
-    /**
-     * A {@link CacheService} used for JSON-LD profiles.
-     *
-     */
-    @java.lang.annotation.Documented
-    @java.lang.annotation.Retention(RUNTIME)
-    @java.lang.annotation.Target({TYPE, METHOD, FIELD, PARAMETER})
-    @jakarta.inject.Qualifier
-    @interface TrellisProfileCache { }
-
 }

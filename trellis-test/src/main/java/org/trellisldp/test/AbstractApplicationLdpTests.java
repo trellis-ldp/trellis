@@ -15,12 +15,9 @@
  */
 package org.trellisldp.test;
 
-import static java.util.Collections.emptySet;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
 import jakarta.ws.rs.client.Client;
-
-import java.util.Set;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,25 +39,8 @@ public abstract class AbstractApplicationLdpTests {
      */
     public abstract String getBaseURL();
 
-    /**
-     * Define whether the Web Annotation JSON-LD profile is supported.
-     *
-     * <p>Override this method, having it return {@code false}, if the custom
-     * JSON-LD profile test should be skipped.
-     *
-     * @return true if Web Annotation tests should be run; false otherwise
-     */
-    public Set<String> supportedJsonLdProfiles() {
-        return emptySet();
-    }
-
     public class RDFSerializationTests extends LdpCommonTests implements LdpRdfTests {
         private String resource;
-
-        @Override
-        public Set<String> supportedJsonLdProfiles() {
-            return AbstractApplicationLdpTests.this.supportedJsonLdProfiles();
-        }
 
         @Override
         public void setResourceLocation(final String location) {

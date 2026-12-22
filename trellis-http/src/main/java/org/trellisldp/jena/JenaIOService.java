@@ -30,15 +30,13 @@ import static org.trellisldp.api.Syntax.SPARQL_UPDATE;
 import static org.trellisldp.vocabulary.JSONLD.compacted;
 import static org.trellisldp.vocabulary.JSONLD.expanded;
 import static org.trellisldp.vocabulary.JSONLD.flattened;
-import static org.trellisldp.vocabulary.JSONLD.getNamespace;
 
 import com.apicatalog.jsonld.JsonLd;
 import com.apicatalog.jsonld.JsonLdError;
 import com.apicatalog.jsonld.JsonLdErrorCode;
 import com.apicatalog.jsonld.JsonLdOptions;
-import com.apicatalog.jsonld.document.Document;
 import com.apicatalog.jsonld.document.JsonDocument;
-import com.apicatalog.jsonld.loader.DocumentLoaderOptions;
+import com.apicatalog.jsonld.loader.DocumentLoader;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -58,7 +56,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
-import java.io.StringReader;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
@@ -70,10 +67,7 @@ import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.RDFSyntax;
 import org.apache.commons.rdf.api.Triple;
 import org.apache.jena.atlas.AtlasException;
-import org.apache.jena.atlas.web.HttpException;
-import org.apache.jena.atlas.web.TypedInputStream;
 import org.apache.jena.commonsrdf.JenaCommonsRDF;
-import org.apache.jena.http.HttpOp;
 import org.apache.jena.query.QueryParseException;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFDataMgr;
@@ -82,13 +76,12 @@ import org.apache.jena.riot.RDFParser;
 import org.apache.jena.riot.RiotException;
 import org.apache.jena.riot.system.StreamRDF;
 import org.apache.jena.riot.system.jsonld.JenaToTitanium;
+import org.apache.jena.riot.system.jsonld.TitaniumJsonLdOptions;
 import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.apache.jena.update.UpdateException;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
-import org.trellisldp.api.CacheService;
-import org.trellisldp.api.CacheService.TrellisProfileCache;
 import org.trellisldp.api.IOService;
 import org.trellisldp.api.NamespaceService;
 import org.trellisldp.api.NoopNamespaceService;
@@ -103,12 +96,6 @@ import org.trellisldp.vocabulary.Trellis;
 @ApplicationScoped
 public class JenaIOService implements IOService {
 
-    /** The configuration key listing valid JSON-LD profile documents. */
-    public static final String CONFIG_IO_JSONLD_PROFILES = "trellis.jena.jsonld-profiles";
-
-    /** The configuration key listing valid JSON-LD profile domains. */
-    public static final String CONFIG_IO_JSONLD_DOMAINS = "trellis.jena.jsonld-domains";
-
     /** The configuration key controling whether to use relative IRIs for Turtle serializations. */
     public static final String CONFIG_IO_RELATIVE_IRIS = "trellis.jena.relative-iris";
 
@@ -117,28 +104,20 @@ public class JenaIOService implements IOService {
     private static final String JSONLD_GRAPH = "@graph";
     private static final String JSONLD_VOCAB = "@vocab";
 
+    /** Remote documents are never loaded: a client must not be able to make the server send requests. */
+    private static final DocumentLoader NO_REMOTE_DOCUMENTS = (url, options) -> {
+        throw new JsonLdError(JsonLdErrorCode.LOADING_DOCUMENT_FAILED,
+                "Remote JSON-LD documents are not supported: " + url);
+    };
+
     private final List<RDFSyntax> readable = List.of(TURTLE, RDFSyntax.JSONLD, NTRIPLES);
     private final List<RDFSyntax> writable = List.of(TURTLE, RDFSyntax.JSONLD, NTRIPLES);
     private final List<RDFSyntax> updatable = List.of(SPARQL_UPDATE);
 
-    private Set<String> allowedContexts;
-    private Set<String> allowedContextDomains;
     private boolean relativeIRIs;
 
     @Inject
     NamespaceService namespaceService;
-
-    @Inject
-    @TrellisProfileCache
-    CacheService<String, String> cache;
-
-    @Inject
-    @ConfigProperty(name = CONFIG_IO_JSONLD_DOMAINS)
-    Optional<String[]> allowedDomainsConfig;
-
-    @Inject
-    @ConfigProperty(name = CONFIG_IO_JSONLD_PROFILES)
-    Optional<String[]> allowedContextsConfig;
 
     @Inject
     @ConfigProperty(name = CONFIG_IO_RELATIVE_IRIS)
@@ -146,8 +125,6 @@ public class JenaIOService implements IOService {
 
     @PostConstruct
     void init() {
-        allowedContexts = allowedContextsConfig.map(Set::of).orElseGet(Collections::emptySet);
-        allowedContextDomains = allowedDomainsConfig.map(Set::of).orElseGet(Collections::emptySet);
         relativeIRIs = relativeIriConfig.orElse(Boolean.FALSE);
 
         LOGGER.info("Using Jena IO Service");
@@ -159,10 +136,7 @@ public class JenaIOService implements IOService {
      */
     public static IOService newJenaIOService() {
         final JenaIOService svc = new JenaIOService();
-        svc.cache = (key, loader) -> loader.apply(key);
         svc.namespaceService = new NoopNamespaceService();
-        svc.allowedDomainsConfig = Optional.empty();
-        svc.allowedContextsConfig = Optional.empty();
         svc.relativeIriConfig = Optional.empty();
         svc.init();
         return svc;
@@ -238,7 +212,8 @@ public class JenaIOService implements IOService {
                 try (final JsonReader reader = Json.createReader(new ByteArrayInputStream(entity))) {
                     JsonLdInputValidator.validate(reader.readValue());
                 }
-                RDFParser.source(new ByteArrayInputStream(entity)).lang(lang).base(base).parse(graph);
+                RDFParser.source(new ByteArrayInputStream(entity)).lang(lang).base(base)
+                    .set(TitaniumJsonLdOptions.JSONLD_OPTIONS, new JsonLdOptions(NO_REMOTE_DOCUMENTS)).parse(graph);
             } else {
                 RDFParser.source(input).lang(lang).base(base).parse(graph);
             }
@@ -282,67 +257,22 @@ public class JenaIOService implements IOService {
             final JsonArray expandedJson = JenaToTitanium.convert(DatasetGraphFactory.wrap(graph),
                     new JsonLdOptions());
             final JsonDocument expandedDoc = JsonDocument.of(expandedJson);
-            final String profile = getCustomJsonLdProfile(profiles);
-            final JsonStructure custom = profile != null ? compactWithProfile(expandedDoc, profile) : null;
+            final IRI form = mergeProfiles(profiles);
 
             final JsonStructure result;
-            if (custom != null) {
-                result = custom;
+            if (expanded.equals(form)) {
+                result = expandedJson;
             } else {
-                final IRI form = mergeProfiles(profiles);
-                if (expanded.equals(form)) {
-                    result = expandedJson;
+                final JsonDocument context = JsonDocument.of(createJsonLdContext(graph.getPrefixMapping()));
+                if (flattened.equals(form)) {
+                    result = ensureGraph(JsonLd.flatten(expandedDoc).context(context).get());
                 } else {
-                    final JsonDocument context = JsonDocument.of(createJsonLdContext(graph.getPrefixMapping()));
-                    if (flattened.equals(form)) {
-                        result = ensureGraph(JsonLd.flatten(expandedDoc).context(context).get());
-                    } else {
-                        result = JsonLd.compact(expandedDoc, context).get();
-                    }
+                    result = JsonLd.compact(expandedDoc, context).get();
                 }
             }
             writeJson(output, result);
         } catch (final JsonLdError | JsonException ex) {
             throw new TrellisRuntimeException("Error serializing JSON-LD", ex);
-        }
-    }
-
-    /**
-     * Compact JSON-LD with a remote profile document, returning null if the profile cannot be used.
-     */
-    private JsonStructure compactWithProfile(final JsonDocument expandedDoc, final String profile) {
-        LOGGER.debug("Compacting JSON-LD with profile: {}", profile);
-        try {
-            final JsonObject compactedJson = JsonLd.compact(expandedDoc, URI.create(profile))
-                .loader(this::loadProfile).get();
-            // Titanium inlines the profile's context: refer to it by IRI instead
-            return Json.createObjectBuilder(compactedJson).add(JSONLD_CONTEXT, profile).build();
-        } catch (final JsonLdError | IllegalArgumentException ex) {
-            LOGGER.warn("Unable to use JSON-LD profile {}: {}", profile, ex.getMessage());
-            return null;
-        }
-    }
-
-    /**
-     * Load a remote JSON-LD document (such as a profile or a context that it references) via the profile cache.
-     */
-    private Document loadProfile(final URI url, final DocumentLoaderOptions options) throws JsonLdError {
-        final String location = url.toString();
-        final String document = cache.get(location, this::fetchProfile);
-        if (document == null) {
-            throw new JsonLdError(JsonLdErrorCode.LOADING_DOCUMENT_FAILED, "Unable to load " + location);
-        }
-        final Document doc = JsonDocument.of(new StringReader(document));
-        doc.setDocumentUrl(url);
-        return doc;
-    }
-
-    private String fetchProfile(final String location) {
-        try (final TypedInputStream res = HttpOp.httpGet(location)) {
-            return new String(res.getInputStream().readAllBytes(), UTF_8);
-        } catch (final IOException | HttpException ex) {
-            LOGGER.warn("Error fetching profile {}: {}", location, ex.getMessage());
-            return null;
         }
     }
 
@@ -398,23 +328,6 @@ public class JenaIOService implements IOService {
         prefixes.getNsPrefixMap().forEach((prefix, namespace) ->
                 context.add(prefix.isEmpty() ? JSONLD_VOCAB : prefix, namespace));
         return Json.createObjectBuilder().add(JSONLD_CONTEXT, context).build();
-    }
-
-    private String getCustomJsonLdProfile(final IRI... profiles) {
-        for (final IRI p : profiles) {
-            final String profile = p.getIRIString();
-            if (!profile.startsWith(getNamespace())) {
-                if (allowedContexts.contains(profile)) {
-                    return profile;
-                }
-                for (final String domain : allowedContextDomains) {
-                    if (profile.startsWith(domain)) {
-                        return profile;
-                    }
-                }
-            }
-        }
-        return null;
     }
 
     static IRI mergeProfiles(final IRI... profiles) {
