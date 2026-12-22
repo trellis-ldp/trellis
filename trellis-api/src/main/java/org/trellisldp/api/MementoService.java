@@ -69,4 +69,12 @@ public interface MementoService {
      * @throws TrellisRuntimeException if the Mementos could not be listed
      */
     SortedSet<Instant> mementos(IRI identifier);
+
+    /**
+     * Get whether this service stores Mementos.
+     * @return true if Mementos are stored; false if storing a Memento has no effect
+     */
+    default boolean isEnabled() {
+        return true;
+    }
 }
