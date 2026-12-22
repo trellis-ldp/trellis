@@ -65,7 +65,6 @@
       <module>trellis-http</module>
       <module>trellis-jdbc</module>
       <module>trellis-jwt</module>
-      <module>trellis-namespace</module>
       <module>trellis-notification</module>
       <module>trellis-parent</module>
       <module>trellis-test</module>
