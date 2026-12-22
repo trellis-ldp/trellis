@@ -27,11 +27,6 @@
       <version>${project.version}</version>
     </dependency>
     <dependency>
-      <groupId>org.trellisldp</groupId>
-      <artifactId>trellis-common</artifactId>
-      <version>${project.version}</version>
-    </dependency>
-    <dependency>
       <groupId>jakarta.annotation</groupId>
       <artifactId>jakarta.annotation-api</artifactId>
       <scope>provided</scope>

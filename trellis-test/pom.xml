@@ -32,7 +32,7 @@
     </dependency>
     <dependency>
       <groupId>org.trellisldp</groupId>
-      <artifactId>trellis-common</artifactId>
+      <artifactId>trellis-http</artifactId>
       <version>${project.version}</version>
     </dependency>
     <dependency>

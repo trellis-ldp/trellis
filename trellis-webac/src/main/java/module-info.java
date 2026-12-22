@@ -17,7 +17,7 @@ module org.trellisldp.webac {
     exports org.trellisldp.webac;
 
     requires org.trellisldp.api;
-    requires org.trellisldp.common;
+    requires org.trellisldp.http;
 
     requires org.apache.commons.rdf.api;
     requires org.apache.jena.core;

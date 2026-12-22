@@ -15,9 +15,9 @@
  */
 module org.trellisldp.http {
     exports org.trellisldp.http;
+    exports org.trellisldp.common;
 
     requires org.trellisldp.api;
-    requires org.trellisldp.common;
 
     requires org.apache.commons.rdf.api;
     requires org.slf4j;
@@ -30,5 +30,8 @@ module org.trellisldp.http {
     requires jakarta.xml.bind;
     requires org.eclipse.microprofile.config;
     requires static micrometer.core;
-    requires org.eclipse.microprofile.openapi;
+    requires static org.eclipse.microprofile.openapi;
+
+    opens org.trellisldp.http;
+    opens org.trellisldp.common;
 }
