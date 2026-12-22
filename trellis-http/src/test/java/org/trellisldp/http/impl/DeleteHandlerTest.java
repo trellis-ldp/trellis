@@ -22,14 +22,13 @@ import static java.util.Collections.emptySet;
 import static java.util.Optional.of;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
-import static org.trellisldp.common.HttpConstants.ACL;
-import static org.trellisldp.common.HttpConstants.CONFIG_HTTP_PURGE_BINARY_ON_DELETE;
-import static org.trellisldp.common.RdfMediaType.TEXT_TURTLE;
+import static org.trellisldp.http.HttpConstants.ACL;
+import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_PURGE_BINARY_ON_DELETE;
+import static org.trellisldp.http.RdfMediaType.TEXT_TURTLE;
 import static org.trellisldp.vocabulary.Trellis.UnsupportedInteractionModel;
 
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
-
 
 import org.apache.commons.rdf.api.Dataset;
 import org.apache.commons.rdf.api.IRI;
@@ -39,7 +38,7 @@ import org.trellisldp.api.AuditService;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.TrellisRuntimeException;
-import org.trellisldp.audit.DefaultAuditService;
+import org.trellisldp.http.DefaultAuditService;
 import org.trellisldp.vocabulary.LDP;
 
 /**

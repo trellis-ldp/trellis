@@ -20,8 +20,8 @@ import static jakarta.ws.rs.core.Response.Status.Family.SUCCESSFUL;
 import static jakarta.ws.rs.core.Response.Status.UNAUTHORIZED;
 import static jakarta.ws.rs.core.Response.Status.fromStatusCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.trellisldp.common.RdfMediaType.APPLICATION_SPARQL_UPDATE;
-import static org.trellisldp.common.RdfMediaType.TEXT_TURTLE;
+import static org.trellisldp.http.RdfMediaType.APPLICATION_SPARQL_UPDATE;
+import static org.trellisldp.http.RdfMediaType.TEXT_TURTLE;
 
 import jakarta.ws.rs.core.Response;
 

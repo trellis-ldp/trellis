@@ -16,13 +16,12 @@
 package org.trellisldp.http;
 
 import static org.mockito.MockitoAnnotations.openMocks;
-import static org.trellisldp.common.HttpConstants.CONFIG_HTTP_BASE_URL;
+import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_BASE_URL;
 
 import jakarta.ws.rs.core.Application;
 
 import org.glassfish.hk2.utilities.binding.AbstractBinder;
 import org.glassfish.jersey.server.ResourceConfig;
-import org.trellisldp.common.ServiceBundler;
 
 /**
  * @author acoburn

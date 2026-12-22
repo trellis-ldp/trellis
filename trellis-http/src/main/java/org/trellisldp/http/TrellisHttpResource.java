@@ -21,7 +21,7 @@ import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.Resource.SpecialResources.*;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 import static org.trellisldp.api.TrellisUtils.getContainer;
-import static org.trellisldp.common.HttpConstants.*;
+import static org.trellisldp.http.HttpConstants.*;
 
 import io.micrometer.core.annotation.Timed;
 
@@ -72,10 +72,6 @@ import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.StorageConflictException;
 import org.trellisldp.api.TrellisRuntimeException;
-import org.trellisldp.common.LdpResource;
-import org.trellisldp.common.ServiceBundler;
-import org.trellisldp.common.TrellisExtensions;
-import org.trellisldp.common.TrellisRequest;
 import org.trellisldp.http.impl.DeleteHandler;
 import org.trellisldp.http.impl.GetConfiguration;
 import org.trellisldp.http.impl.GetHandler;

@@ -28,11 +28,11 @@ import org.jboss.weld.junit.jupiter.WeldSetup;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.trellisldp.api.*;
-import org.trellisldp.common.DefaultTimemapGenerator;
-import org.trellisldp.common.ServiceBundler;
-import org.trellisldp.constraint.LdpConstraintService;
 import org.trellisldp.file.FileBinaryService;
 import org.trellisldp.file.FileMementoService;
+import org.trellisldp.http.DefaultTimemapGenerator;
+import org.trellisldp.http.LdpConstraintService;
+import org.trellisldp.http.ServiceBundler;
 import org.trellisldp.jena.JenaIOService;
 
 @ExtendWith(WeldJunit5Extension.class)

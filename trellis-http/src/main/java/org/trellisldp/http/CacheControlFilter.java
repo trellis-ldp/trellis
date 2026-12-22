@@ -29,7 +29,6 @@ import jakarta.ws.rs.core.CacheControl;
 import jakarta.ws.rs.ext.Provider;
 
 import org.eclipse.microprofile.config.Config;
-import org.trellisldp.common.LdpResource;
 
 /**
  * A {@link ContainerResponseFilter} that adds Cache-Control headers to all

@@ -23,8 +23,8 @@ import static java.time.Instant.now;
 import static java.time.ZoneOffset.UTC;
 import static java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.trellisldp.common.HttpConstants.ACCEPT_DATETIME;
-import static org.trellisldp.common.HttpConstants.MEMENTO_DATETIME;
+import static org.trellisldp.http.HttpConstants.ACCEPT_DATETIME;
+import static org.trellisldp.http.HttpConstants.MEMENTO_DATETIME;
 import static org.trellisldp.test.TestUtils.getLinks;
 
 import jakarta.ws.rs.core.Response;

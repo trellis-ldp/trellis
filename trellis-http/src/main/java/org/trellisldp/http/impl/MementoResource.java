@@ -35,14 +35,14 @@ import static java.util.stream.Collectors.joining;
 import static java.util.stream.Stream.concat;
 import static java.util.stream.Stream.empty;
 import static java.util.stream.Stream.of;
-import static org.trellisldp.common.HttpConstants.APPLICATION_LINK_FORMAT;
-import static org.trellisldp.common.HttpConstants.DATETIME;
-import static org.trellisldp.common.HttpConstants.FROM;
-import static org.trellisldp.common.HttpConstants.MEMENTO;
-import static org.trellisldp.common.HttpConstants.ORIGINAL;
-import static org.trellisldp.common.HttpConstants.TIMEGATE;
-import static org.trellisldp.common.HttpConstants.TIMEMAP;
-import static org.trellisldp.common.HttpConstants.UNTIL;
+import static org.trellisldp.http.HttpConstants.APPLICATION_LINK_FORMAT;
+import static org.trellisldp.http.HttpConstants.DATETIME;
+import static org.trellisldp.http.HttpConstants.FROM;
+import static org.trellisldp.http.HttpConstants.MEMENTO;
+import static org.trellisldp.http.HttpConstants.ORIGINAL;
+import static org.trellisldp.http.HttpConstants.TIMEGATE;
+import static org.trellisldp.http.HttpConstants.TIMEMAP;
+import static org.trellisldp.http.HttpConstants.UNTIL;
 import static org.trellisldp.http.impl.HttpUtils.getProfile;
 import static org.trellisldp.http.impl.HttpUtils.getSyntax;
 import static org.trellisldp.vocabulary.JSONLD.compacted;
@@ -63,9 +63,9 @@ import java.util.stream.Stream;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.RDFSyntax;
 import org.apache.commons.rdf.api.Triple;
-import org.trellisldp.common.AcceptDatetime;
-import org.trellisldp.common.ServiceBundler;
-import org.trellisldp.common.TrellisRequest;
+import org.trellisldp.http.AcceptDatetime;
+import org.trellisldp.http.ServiceBundler;
+import org.trellisldp.http.TrellisRequest;
 
 /**
  * @author acoburn

@@ -31,9 +31,9 @@ import static java.util.stream.Collectors.joining;
 import static java.util.stream.Stream.concat;
 import static java.util.stream.Stream.of;
 import static org.slf4j.LoggerFactory.getLogger;
-import static org.trellisldp.common.HttpConstants.ACCEPT_PATCH;
-import static org.trellisldp.common.HttpConstants.ACCEPT_POST;
-import static org.trellisldp.common.RdfMediaType.APPLICATION_SPARQL_UPDATE;
+import static org.trellisldp.http.HttpConstants.ACCEPT_PATCH;
+import static org.trellisldp.http.HttpConstants.ACCEPT_POST;
+import static org.trellisldp.http.RdfMediaType.APPLICATION_SPARQL_UPDATE;
 
 import jakarta.ws.rs.core.Response.ResponseBuilder;
 
@@ -44,8 +44,8 @@ import java.util.stream.Stream;
 import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.RDFSyntax;
 import org.slf4j.Logger;
-import org.trellisldp.common.ServiceBundler;
-import org.trellisldp.common.TrellisRequest;
+import org.trellisldp.http.ServiceBundler;
+import org.trellisldp.http.TrellisRequest;
 
 /**
  * The OPTIONS response builder.

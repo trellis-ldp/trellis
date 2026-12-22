@@ -32,7 +32,7 @@ import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.Resource.SpecialResources.*;
 import static org.trellisldp.api.TrellisUtils.normalizePath;
-import static org.trellisldp.common.HttpConstants.*;
+import static org.trellisldp.http.HttpConstants.*;
 import static org.trellisldp.vocabulary.JSONLD.compacted;
 
 import jakarta.ws.rs.BadRequestException;
@@ -69,8 +69,8 @@ import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
 import org.trellisldp.api.TrellisRuntimeException;
-import org.trellisldp.common.Prefer;
-import org.trellisldp.common.TrellisRequest;
+import org.trellisldp.http.Prefer;
+import org.trellisldp.http.TrellisRequest;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.Trellis;
 

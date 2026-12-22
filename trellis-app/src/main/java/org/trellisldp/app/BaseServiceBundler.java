@@ -19,7 +19,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import org.trellisldp.api.*;
-import org.trellisldp.common.*;
+import org.trellisldp.http.*;
 
 /**
  * A {@link ServiceBundler} that supplies components for a Trellis application from its fields.

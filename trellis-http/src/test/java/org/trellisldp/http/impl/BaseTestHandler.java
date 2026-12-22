@@ -41,8 +41,8 @@ import static org.mockito.MockitoAnnotations.openMocks;
 import static org.trellisldp.api.Syntax.SPARQL_UPDATE;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_BNODE_PREFIX;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
-import static org.trellisldp.common.HttpConstants.ACL;
-import static org.trellisldp.common.RdfMediaType.TEXT_TURTLE_TYPE;
+import static org.trellisldp.http.HttpConstants.ACL;
+import static org.trellisldp.http.RdfMediaType.TEXT_TURTLE_TYPE;
 
 import jakarta.ws.rs.core.Link;
 import jakarta.ws.rs.core.MultivaluedHashMap;
@@ -80,10 +80,10 @@ import org.trellisldp.api.NotificationService;
 import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
-import org.trellisldp.common.DefaultTimemapGenerator;
-import org.trellisldp.common.ServiceBundler;
-import org.trellisldp.common.TrellisRequest;
-import org.trellisldp.constraint.LdpConstraintService;
+import org.trellisldp.http.DefaultTimemapGenerator;
+import org.trellisldp.http.LdpConstraintService;
+import org.trellisldp.http.ServiceBundler;
+import org.trellisldp.http.TrellisRequest;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.Trellis;
 

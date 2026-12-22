@@ -14,9 +14,6 @@
  * limitations under the License.
  */
 module org.trellisldp.http {
-    exports org.trellisldp.audit;
-    exports org.trellisldp.common;
-    exports org.trellisldp.constraint;
     exports org.trellisldp.http;
     exports org.trellisldp.jena;
 
@@ -41,9 +38,6 @@ module org.trellisldp.http {
     requires static micrometer.core;
     requires static org.eclipse.microprofile.openapi;
 
-    opens org.trellisldp.audit;
-    opens org.trellisldp.common;
-    opens org.trellisldp.constraint;
     opens org.trellisldp.http;
     opens org.trellisldp.jena;
 }

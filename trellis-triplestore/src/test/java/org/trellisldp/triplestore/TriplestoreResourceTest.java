@@ -49,7 +49,7 @@ import org.trellisldp.api.AuditService;
 import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.Session;
-import org.trellisldp.audit.DefaultAuditService;
+import org.trellisldp.http.DefaultAuditService;
 import org.trellisldp.vocabulary.ACL;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.FOAF;

@@ -21,7 +21,7 @@ User-supplied RDF is validated against these rules.
 ## Audit
 
 A default implementation of an audit service for Trellis.
-The `org.trellisldp.audit` package generates audit-related data for
+The `DefaultAuditService` class generates audit-related data for
 standard create/update/delete operations using the PROV vocabulary.
 
 A client can retrieve these data with a Prefer header such as:
