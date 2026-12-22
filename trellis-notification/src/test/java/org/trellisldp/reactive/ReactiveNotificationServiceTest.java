@@ -26,14 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 
-import io.smallrye.config.inject.ConfigExtension;
-import io.smallrye.reactive.messaging.providers.MediatorFactory;
-import io.smallrye.reactive.messaging.providers.connectors.WorkerPoolRegistry;
-import io.smallrye.reactive.messaging.providers.extension.HealthCenter;
-import io.smallrye.reactive.messaging.providers.extension.MediatorManager;
-import io.smallrye.reactive.messaging.providers.extension.ReactiveMessagingExtension;
-import io.smallrye.reactive.messaging.providers.impl.InternalChannelRegistry;
-import io.smallrye.reactive.messaging.providers.wiring.Wiring;
+import io.quarkus.test.junit.QuarkusTest;
 
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
@@ -52,63 +45,30 @@ import java.util.concurrent.TimeoutException;
 
 import org.apache.commons.rdf.api.RDF;
 import org.apache.commons.rdf.simple.SimpleRDF;
-import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.reactive.messaging.Message;
-import org.jboss.weld.junit.jupiter.WeldInitiator;
-import org.jboss.weld.junit.jupiter.WeldJunit5Extension;
-import org.jboss.weld.junit.jupiter.WeldSetup;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.trellisldp.api.*;
-import org.trellisldp.notification.jackson.DefaultNotificationSerializationService;
 import org.trellisldp.vocabulary.AS;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.Trellis;
 
-@ExtendWith(WeldJunit5Extension.class)
-@ExtendWith(MockitoExtension.class)
+@QuarkusTest
 class ReactiveNotificationServiceTest {
 
     private static final RDF rdf = new SimpleRDF();
     private final Instant time = now();
 
-    @BeforeAll
-    static void initConfig() {
-        // The reactive messaging extension reads the configuration while the container is validated, which may
-        // happen before ConfigExtension creates it, so create it before the container starts.
-        ConfigProvider.getConfig();
-    }
-
-    @WeldSetup
-    private WeldInitiator weld = WeldInitiator.of(WeldInitiator.createWeld()
-                                       .beanClasses(
-                                           MediatorFactory.class,
-                                           MediatorManager.class,
-                                           HealthCenter.class,
-                                           InternalChannelRegistry.class,
-                                           TestCollector.class,
-                                           NotificationCollector.class,
-                                           ReactiveNotificationService.class,
-                                           WorkerPoolRegistry.class,
-                                           Wiring.class,
-                                           DefaultNotificationSerializationService.class)
-                                       .extensions(new ConfigExtension(), new ReactiveMessagingExtension()));
+    @Inject
+    TestCollector collector;
 
     @Inject
-    private TestCollector collector;
+    NotificationCollector notifications;
 
     @Inject
-    private NotificationCollector notifications;
+    ReactiveNotificationService service;
 
-    @Inject
-    private ReactiveNotificationService service;
-
-    @Mock
-    private Notification mockNotification;
+    private final Notification mockNotification = mock(Notification.class);
 
     @BeforeEach
     void setUp() {

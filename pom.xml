@@ -32,7 +32,6 @@
     <jersey.version>4.0.3</jersey.version>
     <!-- keep aligned with the slf4j-api version used by Quarkus -->
     <slf4j.version>2.0.20</slf4j.version>
-    <weld.junit.version>6.0.0.Final</weld.junit.version>
 
     <!-- plugins -->
     <assembly.plugin.version>3.8.0</assembly.plugin.version>
