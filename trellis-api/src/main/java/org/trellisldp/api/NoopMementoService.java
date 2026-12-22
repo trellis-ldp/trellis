@@ -48,4 +48,9 @@ public class NoopMementoService implements MementoService {
     public SortedSet<Instant> mementos(final IRI identifier) {
         return emptySortedSet();
     }
+
+    @Override
+    public boolean isEnabled() {
+        return false;
+    }
 }

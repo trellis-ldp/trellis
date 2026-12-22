@@ -17,6 +17,7 @@ package org.trellisldp.jdbc;
 
 import static java.time.Instant.now;
 import static java.time.temporal.ChronoUnit.SECONDS;
+import static java.util.Collections.emptySortedSet;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.condition.OS.WINDOWS;
 import static org.mockito.ArgumentMatchers.*;
@@ -53,6 +54,7 @@ class DBWrappedMementoServiceTest {
         final Resource mockResource = mock(Resource.class);
         when(mockMementoService.get(any(IRI.class), any(Instant.class))).thenAnswer(inv ->
                 mockResource);
+        when(mockMementoService.isEnabled()).thenReturn(true);
         final MementoService svc = new DBWrappedMementoService(ds, mockMementoService);
 
         final Instant time = now();
@@ -86,6 +88,27 @@ class DBWrappedMementoServiceTest {
         assertDoesNotThrow(() -> svc.put(Resource.SpecialResources.MISSING_RESOURCE));
         assertDoesNotThrow(() -> svc.put(Resource.SpecialResources.DELETED_RESOURCE));
         verify(mockMementoService, never()).put(any(Resource.class));
+    }
+
+    @Test
+    void testDisabledMementoService() {
+        final Instant time = now();
+        final IRI identifier = rdf.createIRI("trellis:data/disabled-mementos");
+        final Resource mockResource = mock(Resource.class);
+        when(mockResource.getIdentifier()).thenReturn(identifier);
+        when(mockResource.getModified()).thenReturn(time);
+
+        when(mockMementoService.isEnabled()).thenReturn(false);
+        when(mockMementoService.mementos(identifier)).thenReturn(emptySortedSet());
+        final MementoService svc = new DBWrappedMementoService(ds, mockMementoService);
+        assertFalse(svc.isEnabled());
+        svc.put(mockResource);
+        assertTrue(svc.mementos(identifier).isEmpty(), "Mementos listed while they are disabled!");
+
+        // Nothing is recorded in the database, so nothing is listed once Mementos are enabled
+        when(mockMementoService.isEnabled()).thenReturn(true);
+        assertTrue(svc.isEnabled());
+        assertTrue(svc.mementos(identifier).isEmpty(), "Memento time recorded while Mementos were disabled!");
     }
 
     @Test

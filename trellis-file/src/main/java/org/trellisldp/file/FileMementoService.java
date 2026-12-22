@@ -150,6 +150,11 @@ public class FileMementoService implements MementoService {
         return emptySortedSet();
     }
 
+    @Override
+    public boolean isEnabled() {
+        return enabled;
+    }
+
     /**
      * Delete a memento at the given time.
      *

@@ -76,5 +76,6 @@ class NoopMementoServiceTest {
     @Test
     void testMementos() {
         assertTrue(testService.mementos(identifier).isEmpty());
+        assertFalse(testService.isEnabled());
     }
 }

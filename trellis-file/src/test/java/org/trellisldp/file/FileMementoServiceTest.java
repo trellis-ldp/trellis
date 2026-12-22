@@ -115,6 +115,7 @@ class FileMementoServiceTest {
     @Test
     void testPutMissingResource() {
         final FileMementoService svc = enabledService();
+        assertTrue(svc.isEnabled());
         assertDoesNotThrow(() -> svc.put(MISSING_RESOURCE));
         assertDoesNotThrow(() -> svc.put(DELETED_RESOURCE));
     }
@@ -163,6 +164,7 @@ class FileMementoServiceTest {
         final Resource res = svc.get(identifier, time);
         assertEquals(MISSING_RESOURCE, res);
         assertDoesNotThrow(() -> svc.delete(identifier, time));
+        assertFalse(svc.isEnabled());
     }
 
     @Test

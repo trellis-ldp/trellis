@@ -78,20 +78,25 @@ public class DBWrappedMementoService implements MementoService {
             return;
         }
         svc.put(resource);
-        if (!(svc instanceof NoopMementoService)) {
+        if (svc.isEnabled()) {
             putTime(resource.getIdentifier(), resource.getModified());
         }
     }
 
     @Override
     public SortedSet<Instant> mementos(final IRI identifier) {
-        if (svc instanceof NoopMementoService) {
+        if (!svc.isEnabled()) {
             return svc.mementos(identifier);
         }
         final SortedSet<Instant> instants = new TreeSet<>();
         query(ds, "SELECT moment FROM memento WHERE subject = ?", rs -> rs.getLong(1), identifier.getIRIString())
             .forEach(moment -> instants.add(ofEpochSecond(moment)));
         return instants;
+    }
+
+    @Override
+    public boolean isEnabled() {
+        return svc.isEnabled();
     }
 
     private Instant getTime(final IRI identifier, final Instant instant) {
