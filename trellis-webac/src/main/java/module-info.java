@@ -18,7 +18,6 @@ module org.trellisldp.webac {
 
     requires org.trellisldp.api;
     requires org.trellisldp.common;
-    requires org.trellisldp.vocabulary;
 
     requires org.apache.commons.rdf.api;
     requires org.apache.jena.core;

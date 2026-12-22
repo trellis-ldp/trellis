@@ -15,6 +15,7 @@
  */
 module org.trellisldp.api {
     exports org.trellisldp.api;
+    exports org.trellisldp.vocabulary;
 
     requires jakarta.cdi;
     requires jakarta.inject;

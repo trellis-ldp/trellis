@@ -18,7 +18,6 @@ module org.trellisldp.app {
 
     requires org.trellisldp.api;
     requires org.trellisldp.common;
-    requires org.trellisldp.vocabulary;
 
     requires jakarta.inject;
     requires jakarta.cdi;

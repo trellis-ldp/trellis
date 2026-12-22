@@ -25,11 +25,6 @@
       <artifactId>trellis-api</artifactId>
       <version>${project.version}</version>
     </dependency>
-    <dependency>
-      <groupId>org.trellisldp</groupId>
-      <artifactId>trellis-vocabulary</artifactId>
-      <version>${project.version}</version>
-    </dependency>
     <!-- the application supplies the HTTP client implementation -->
     <dependency>
       <groupId>software.amazon.awssdk</groupId>

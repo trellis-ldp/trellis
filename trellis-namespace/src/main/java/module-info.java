@@ -17,7 +17,6 @@ module org.trellisldp.namespace {
     exports org.trellisldp.namespace;
 
     requires transitive org.trellisldp.api;
-    requires transitive org.trellisldp.vocabulary;
 
     requires org.apache.commons.rdf.api;
     requires jakarta.cdi;

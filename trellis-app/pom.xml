@@ -31,11 +31,6 @@
       <version>${project.version}</version>
     </dependency>
     <dependency>
-      <groupId>org.trellisldp</groupId>
-      <artifactId>trellis-vocabulary</artifactId>
-      <version>${project.version}</version>
-    </dependency>
-    <dependency>
       <groupId>jakarta.cdi</groupId>
       <artifactId>jakarta.cdi-api</artifactId>
       <scope>provided</scope>

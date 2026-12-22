@@ -75,7 +75,6 @@
       <module>trellis-parent</module>
       <module>trellis-test</module>
       <module>trellis-triplestore</module>
-      <module>trellis-vocabulary</module>
       <module>trellis-webac</module>
       <module>apps</module>
       <module>report</module>

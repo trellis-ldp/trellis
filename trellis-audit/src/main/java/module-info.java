@@ -17,7 +17,6 @@ module org.trellisldp.audit {
     exports org.trellisldp.audit;
 
     requires org.trellisldp.api;
-    requires org.trellisldp.vocabulary;
 
     requires jakarta.cdi;
     requires org.apache.commons.rdf.api;

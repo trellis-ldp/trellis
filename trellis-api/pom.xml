@@ -38,14 +38,18 @@
 
     <!-- testing -->
     <dependency>
-      <groupId>org.trellisldp</groupId>
-      <artifactId>trellis-vocabulary</artifactId>
-      <version>${project.version}</version>
+      <groupId>org.apache.jena</groupId>
+      <artifactId>jena-arq</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.apache.jena</groupId>
       <artifactId>jena-commonsrdf</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.eclipse.parsson</groupId>
+      <artifactId>parsson</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>

@@ -17,7 +17,6 @@ module org.trellisldp.file {
     exports org.trellisldp.file;
 
     requires transitive org.trellisldp.api;
-    requires transitive org.trellisldp.vocabulary;
 
     requires tools.jackson.core;
     requires tools.jackson.databind;

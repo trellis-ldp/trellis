@@ -17,7 +17,6 @@ module org.trellisldp.aws {
     exports org.trellisldp.aws;
 
     requires transitive org.trellisldp.api;
-    requires transitive org.trellisldp.vocabulary;
 
     requires org.apache.commons.rdf.api;
     requires org.apache.jena.arq;
