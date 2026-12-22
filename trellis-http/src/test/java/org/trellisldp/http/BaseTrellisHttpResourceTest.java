@@ -65,7 +65,6 @@ import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.BinaryService;
 import org.trellisldp.api.IOService;
 import org.trellisldp.api.MementoService;
-import org.trellisldp.api.NoopAuditService;
 import org.trellisldp.api.NotificationService;
 import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
@@ -105,7 +104,7 @@ abstract class BaseTrellisHttpResourceTest extends JerseyTest {
     static final String HUB = "http://hub.example.org/";
 
     private static final IOService ioService = JenaIOService.newJenaIOService();
-    private static final AuditService auditService = new NoopAuditService();
+    private static final AuditService auditService = new AuditService() { };
     private static final String USER_DELETED_PATH = "userdeleted";
     private static final String BINARY_MIME_TYPE = "text/plain";
     private static final IRI deletedIdentifier = rdf.createIRI(TRELLIS_DATA_PREFIX + DELETED_PATH);

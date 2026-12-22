@@ -47,7 +47,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
@@ -343,14 +342,6 @@ public class WebAcService {
 
     static Predicate<Authorization> getInheritedAuth(final IRI identifier) {
         return auth -> root.equals(identifier) || auth.getDefault().contains(identifier);
-    }
-
-    @TrellisAuthorizationCache
-    public static class NoopAuthorizationCache implements CacheService<String, AuthorizedModes> {
-        @Override
-        public AuthorizedModes get(final String key, final Function<String, AuthorizedModes> f) {
-            return f.apply(key);
-        }
     }
 
     /**
