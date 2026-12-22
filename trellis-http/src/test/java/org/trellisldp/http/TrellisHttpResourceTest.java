@@ -23,7 +23,7 @@ import static org.mockito.Mockito.*;
 import static org.mockito.MockitoAnnotations.openMocks;
 import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
-import static org.trellisldp.common.HttpConstants.CONFIG_HTTP_BASE_URL;
+import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_BASE_URL;
 
 import jakarta.ws.rs.core.Application;
 import jakarta.ws.rs.core.HttpHeaders;
@@ -47,8 +47,6 @@ import org.mockito.Mock;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.ResourceService;
 import org.trellisldp.api.TrellisRuntimeException;
-import org.trellisldp.common.ServiceBundler;
-import org.trellisldp.common.TrellisRequest;
 
 /**
  * @author acoburn

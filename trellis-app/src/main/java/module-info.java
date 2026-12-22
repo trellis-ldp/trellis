@@ -17,7 +17,7 @@ module org.trellisldp.app {
     exports org.trellisldp.app;
 
     requires org.trellisldp.api;
-    requires org.trellisldp.common;
+    requires org.trellisldp.http;
 
     requires jakarta.inject;
     requires jakarta.cdi;

@@ -28,13 +28,12 @@ import org.jboss.weld.junit.jupiter.WeldSetup;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.trellisldp.api.*;
-import org.trellisldp.common.DefaultTimemapGenerator;
-import org.trellisldp.common.ServiceBundler;
-import org.trellisldp.constraint.LdpConstraintService;
 import org.trellisldp.file.FileBinaryService;
 import org.trellisldp.file.FileMementoService;
+import org.trellisldp.http.DefaultTimemapGenerator;
+import org.trellisldp.http.LdpConstraintService;
+import org.trellisldp.http.ServiceBundler;
 import org.trellisldp.jena.JenaIOService;
-import org.trellisldp.jena.NoopProfileCache;
 
 @ExtendWith(WeldJunit5Extension.class)
 class CDIServiceBundlerTest {
@@ -50,7 +49,7 @@ class CDIServiceBundlerTest {
                                            FileMementoService.class,
                                            JenaIOService.class,
                                            LdpConstraintService.class,
-                                           NoopProfileCache.class,
+                                           TestProfileCache.class,
                                            TestServices.class)
                                        .alternatives(
                                            DefaultTimemapGenerator.class,

@@ -15,20 +15,29 @@
  */
 module org.trellisldp.http {
     exports org.trellisldp.http;
+    exports org.trellisldp.jena;
 
     requires org.trellisldp.api;
-    requires org.trellisldp.common;
 
     requires org.apache.commons.rdf.api;
+    requires org.apache.jena.arq;
+    requires org.apache.jena.base;
+    requires org.apache.jena.commonsrdf;
+    requires org.apache.jena.core;
     requires org.slf4j;
+    requires titanium.json.ld;
 
     requires jakarta.cdi;
     requires jakarta.inject;
     requires jakarta.annotation;
+    requires jakarta.json;
     requires jakarta.transaction;
     requires jakarta.ws.rs;
     requires jakarta.xml.bind;
     requires org.eclipse.microprofile.config;
     requires static micrometer.core;
-    requires org.eclipse.microprofile.openapi;
+    requires static org.eclipse.microprofile.openapi;
+
+    opens org.trellisldp.http;
+    opens org.trellisldp.jena;
 }

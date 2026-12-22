@@ -30,7 +30,7 @@ import java.util.Set;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.jose4j.jwt.JwtClaims;
 import org.junit.jupiter.api.Test;
-import org.trellisldp.common.TrellisRoles;
+import org.trellisldp.http.TrellisRoles;
 
 class WebIdSecurityContextTest {
 

@@ -21,7 +21,7 @@ import static jakarta.ws.rs.core.Response.Status.Family.SUCCESSFUL;
 import static jakarta.ws.rs.core.Response.Status.NOT_FOUND;
 import static jakarta.ws.rs.core.Response.Status.fromStatusCode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.trellisldp.common.RdfMediaType.APPLICATION_SPARQL_UPDATE;
+import static org.trellisldp.http.RdfMediaType.APPLICATION_SPARQL_UPDATE;
 
 import jakarta.ws.rs.core.Response;
 

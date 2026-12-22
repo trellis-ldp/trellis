@@ -22,8 +22,8 @@ import jakarta.enterprise.inject.Reserve;
 
 import org.trellisldp.api.MementoService;
 import org.trellisldp.api.NoopMementoService;
-import org.trellisldp.common.DefaultTimemapGenerator;
-import org.trellisldp.common.TimemapGenerator;
+import org.trellisldp.http.DefaultTimemapGenerator;
+import org.trellisldp.http.TimemapGenerator;
 
 @ApplicationScoped
 class ServiceProducers {

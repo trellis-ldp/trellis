@@ -57,8 +57,8 @@ import org.slf4j.Logger;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.Resource;
-import org.trellisldp.common.ServiceBundler;
-import org.trellisldp.common.TrellisRequest;
+import org.trellisldp.http.ServiceBundler;
+import org.trellisldp.http.TrellisRequest;
 import org.trellisldp.vocabulary.AS;
 import org.trellisldp.vocabulary.LDP;
 

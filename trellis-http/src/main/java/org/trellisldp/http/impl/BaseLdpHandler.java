@@ -34,8 +34,8 @@ import org.apache.commons.rdf.api.IRI;
 import org.apache.commons.rdf.api.RDF;
 import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
-import org.trellisldp.common.ServiceBundler;
-import org.trellisldp.common.TrellisRequest;
+import org.trellisldp.http.ServiceBundler;
+import org.trellisldp.http.TrellisRequest;
 
 /**
  * @author acoburn

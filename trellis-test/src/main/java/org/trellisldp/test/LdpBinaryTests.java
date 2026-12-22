@@ -22,10 +22,10 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.trellisldp.common.HttpConstants.SLUG;
-import static org.trellisldp.common.RdfMediaType.APPLICATION_SPARQL_UPDATE;
-import static org.trellisldp.common.RdfMediaType.TEXT_TURTLE;
-import static org.trellisldp.common.RdfMediaType.TEXT_TURTLE_TYPE;
+import static org.trellisldp.http.HttpConstants.SLUG;
+import static org.trellisldp.http.RdfMediaType.APPLICATION_SPARQL_UPDATE;
+import static org.trellisldp.http.RdfMediaType.TEXT_TURTLE;
+import static org.trellisldp.http.RdfMediaType.TEXT_TURTLE_TYPE;
 import static org.trellisldp.test.TestUtils.readEntityAsGraph;
 import static org.trellisldp.test.TestUtils.readEntityAsString;
 

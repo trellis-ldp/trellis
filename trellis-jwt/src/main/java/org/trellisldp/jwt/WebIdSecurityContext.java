@@ -21,7 +21,7 @@ import java.security.Principal;
 import java.util.Set;
 
 import org.eclipse.microprofile.jwt.JsonWebToken;
-import org.trellisldp.common.TrellisRoles;
+import org.trellisldp.http.TrellisRoles;
 
 /** A WebId-enabled SecurityContext implementation. */
 public class WebIdSecurityContext implements SecurityContext {

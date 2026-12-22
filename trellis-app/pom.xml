@@ -27,7 +27,7 @@
     </dependency>
     <dependency>
       <groupId>org.trellisldp</groupId>
-      <artifactId>trellis-common</artifactId>
+      <artifactId>trellis-http</artifactId>
       <version>${project.version}</version>
     </dependency>
     <dependency>
@@ -46,6 +46,11 @@
       <scope>provided</scope>
     </dependency>
     <dependency>
+      <groupId>jakarta.transaction</groupId>
+      <artifactId>jakarta.transaction-api</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
       <groupId>jakarta.ws.rs</groupId>
       <artifactId>jakarta.ws.rs-api</artifactId>
       <scope>provided</scope>
@@ -61,24 +66,6 @@
     </dependency>
 
     <!-- testing -->
-    <dependency>
-      <groupId>org.trellisldp</groupId>
-      <artifactId>trellis-audit</artifactId>
-      <version>${project.version}</version>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.trellisldp</groupId>
-      <artifactId>trellis-jena</artifactId>
-      <version>${project.version}</version>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.trellisldp</groupId>
-      <artifactId>trellis-constraint</artifactId>
-      <version>${project.version}</version>
-      <scope>test</scope>
-    </dependency>
     <dependency>
       <groupId>org.trellisldp</groupId>
       <artifactId>trellis-triplestore</artifactId>

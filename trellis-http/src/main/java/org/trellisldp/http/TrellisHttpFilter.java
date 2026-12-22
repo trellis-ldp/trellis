@@ -27,8 +27,8 @@ import static jakarta.ws.rs.core.HttpHeaders.LINK;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
-import static org.trellisldp.common.HttpConstants.*;
-import static org.trellisldp.common.TrellisExtensions.buildExtensionMapFromConfig;
+import static org.trellisldp.http.HttpConstants.*;
+import static org.trellisldp.http.TrellisExtensions.buildExtensionMapFromConfig;
 import static org.trellisldp.vocabulary.LDP.PreferContainment;
 import static org.trellisldp.vocabulary.LDP.PreferMembership;
 import static org.trellisldp.vocabulary.Trellis.PreferServerManaged;
@@ -47,11 +47,6 @@ import java.util.Map;
 
 import org.apache.commons.rdf.api.IRI;
 import org.eclipse.microprofile.config.Config;
-import org.trellisldp.common.AcceptDatetime;
-import org.trellisldp.common.LdpResource;
-import org.trellisldp.common.Prefer;
-import org.trellisldp.common.Range;
-import org.trellisldp.common.Version;
 
 @Provider
 @Priority(AUTHORIZATION - 20)

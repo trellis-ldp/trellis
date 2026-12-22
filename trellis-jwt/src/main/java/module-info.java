@@ -23,5 +23,5 @@ module org.trellisldp.jwt {
     requires org.eclipse.microprofile.config;
     requires microprofile.jwt.auth.api;
     requires org.slf4j;
-    requires org.trellisldp.common;
+    requires org.trellisldp.http;
 }

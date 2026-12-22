@@ -22,11 +22,11 @@ import static java.time.ZoneOffset.UTC;
 import static java.time.ZonedDateTime.ofInstant;
 import static java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.trellisldp.common.HttpConstants.DATETIME;
-import static org.trellisldp.common.HttpConstants.FROM;
-import static org.trellisldp.common.HttpConstants.MEMENTO;
-import static org.trellisldp.common.HttpConstants.TIMEMAP;
-import static org.trellisldp.common.HttpConstants.UNTIL;
+import static org.trellisldp.http.HttpConstants.DATETIME;
+import static org.trellisldp.http.HttpConstants.FROM;
+import static org.trellisldp.http.HttpConstants.MEMENTO;
+import static org.trellisldp.http.HttpConstants.TIMEMAP;
+import static org.trellisldp.http.HttpConstants.UNTIL;
 
 import jakarta.ws.rs.core.Link;
 

@@ -27,8 +27,6 @@ import jakarta.ws.rs.container.ContainerResponseContext;
 import jakarta.ws.rs.container.ContainerResponseFilter;
 import jakarta.ws.rs.ext.Provider;
 
-import org.trellisldp.common.LdpResource;
-
 /**
  * A {@link ContainerResponseFilter} that adds WebSub headers to all
  * {@code GET} responses.
