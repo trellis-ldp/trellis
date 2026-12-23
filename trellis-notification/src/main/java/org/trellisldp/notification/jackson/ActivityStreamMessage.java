@@ -16,6 +16,7 @@
 package org.trellisldp.notification.jackson;
 
 import static com.fasterxml.jackson.annotation.JsonInclude.Include.NON_ABSENT;
+import static com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -33,133 +34,51 @@ import org.trellisldp.vocabulary.AS;
  *
  * @see <a href="https://www.w3.org/TR/activitystreams-core/">Activity Streams 2.0</a>
  *
+ * @param context the JSON-LD context
+ * @param id the notification identifier
+ * @param type the notification types
+ * @param actor the actors associated with this notification
+ * @param object the resource that is the object of this notification
+ * @param published the created date
+ *
  * @author acoburn
  */
 @JsonInclude(NON_ABSENT)
-@JsonPropertyOrder({"@context","id", "type", "actor", "object", "published"})
-class ActivityStreamMessage {
+@JsonPropertyOrder({"@context", "id", "type", "actor", "object", "published"})
+record ActivityStreamMessage(@JsonProperty("@context") List<Object> context, String id, List<String> type,
+        @JsonInclude(NON_EMPTY) List<String> actor, NotificationResource object, String published) {
 
-    private List<Object> contexts = List.of("https://www.w3.org/ns/activitystreams",
+    private static final List<Object> CONTEXT = List.of("https://www.w3.org/ns/activitystreams",
             Map.of("state", Map.of("@id", "http://www.w3.org/2011/http-headers#etag")));
-    private String id;
-    private List<String> type;
-    private List<String> actor;
-    private NotificationResource object;
-    private String published;
 
     /**
      * The resource that is the object of a message.
+     *
+     * @param id the identifier
+     * @param type the resource types
+     * @param state the resource state
      */
     @JsonInclude(NON_ABSENT)
-    static class NotificationResource {
-        private final String id;
-        private final List<String> type;
-        private final String state;
-
-        /**
-         * Create a new resource for the notification.
-         *
-         * @param id the identifier
-         * @param type the types
-         * @param state the resource state
-         */
-        public NotificationResource(final String id, final List<String> type, final String state) {
-            this.id = id;
-            this.type = type.isEmpty() ? null : type;
-            this.state = state;
-        }
-
-        /**
-         * @return the identifier
-         */
-        public String getId() {
-            return id;
-        }
-
-        /**
-         * @return the resource types
-         */
-        public List<String> getType() {
-            return type;
-        }
-
-        /**
-         * @return the resource state
-         */
-        public String getState() {
-            return state;
-        }
-    }
+    record NotificationResource(String id, @JsonInclude(NON_EMPTY) List<String> type, String state) { }
 
     /**
-     * @return the JSON-LD context
-     */
-    @JsonProperty("@context")
-    public List<Object> getContext() {
-        return contexts;
-    }
-
-    /**
-     * @return the notification identifier
-     */
-    public String getId() {
-        return id;
-    }
-
-    /**
-     * @return the notification types
-     */
-    public List<String> getType() {
-        return type;
-    }
-
-    /**
-     * @return the actors associated with this notification
-     */
-    public List<String> getActor() {
-        return actor;
-    }
-
-    /**
-     * @return the resource that is the object of this notification
-     */
-    public NotificationResource getObject() {
-        return object;
-    }
-
-    /**
-     * @return the created date
-     */
-    @JsonProperty("published")
-    public String getPublished() {
-        return published;
-    }
-
-    /**
-     * Populate a ActivityStreamMessage from an notification.
+     * Create an ActivityStreamMessage from a notification.
      *
      * @param notification The notification
      * @return an ActivityStreamMessage
      */
-    public static ActivityStreamMessage from(final Notification notification) {
-
-        final ActivityStreamMessage msg = new ActivityStreamMessage();
-
-        msg.id = notification.getIdentifier().getURI();
-        msg.type = notification.getTypes().stream().map(Node::getURI)
+    static ActivityStreamMessage from(final Notification notification) {
+        final List<String> types = notification.getTypes().stream().map(Node::getURI)
             .map(type -> type.startsWith(AS.getNamespace()) ? type.substring(AS.getNamespace().length()) : type)
             .toList();
-
-        msg.published = notification.getCreated().toString();
-
         final List<String> actors = notification.getAgents().stream().map(Node::getURI).toList();
-        msg.actor = actors.isEmpty() ? null : actors;
+        final NotificationResource object = notification.getObject().map(Node::getURI)
+            .map(uri -> new NotificationResource(uri,
+                        notification.getObjectTypes().stream().map(Node::getURI).toList(),
+                        notification.getObjectState().orElse(null)))
+            .orElse(null);
 
-        notification.getObject().map(Node::getURI).ifPresent(object ->
-            msg.object = new NotificationResource(object,
-                notification.getObjectTypes().stream().map(Node::getURI).toList(),
-                notification.getObjectState().orElse(null)));
-
-        return msg;
+        return new ActivityStreamMessage(CONTEXT, notification.getIdentifier().getURI(), types, actors, object,
+                notification.getCreated().toString());
     }
 }
