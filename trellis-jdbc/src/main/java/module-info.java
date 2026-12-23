@@ -18,10 +18,8 @@ module org.trellisldp.jdbc {
 
     requires transitive org.trellisldp.api;
 
-    requires org.apache.commons.rdf.api;
     requires org.apache.jena.arq;
     requires org.apache.jena.core;
-    requires org.apache.jena.commonsrdf;
     requires org.slf4j;
 
     requires jakarta.cdi;

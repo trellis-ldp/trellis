@@ -18,7 +18,7 @@ package org.trellisldp.api;
 import java.time.Instant;
 import java.util.SortedSet;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 
 /**
  * An interface for a Memento subsystem. Mementos of {@link Resource}s may be made and retrieved using this service.
@@ -42,7 +42,7 @@ public interface MementoService {
      * or at other times as well, e.g. when {@link ResourceService#replace} is called.
      * @throws TrellisRuntimeException if the Memento could not be stored
      */
-    default void put(final ResourceService resourceService, final IRI identifier) {
+    default void put(final ResourceService resourceService, final Node identifier) {
         put(resourceService.get(identifier));
     }
 
@@ -60,7 +60,7 @@ public interface MementoService {
      * @return the fetched resource
      * @throws TrellisRuntimeException if the Memento could not be retrieved
      */
-    Resource get(IRI identifier, Instant time);
+    Resource get(Node identifier, Instant time);
 
     /**
      * Get the times for all of the Mementos of the given resource.
@@ -68,7 +68,7 @@ public interface MementoService {
      * @return a collection of Memento dateTimes
      * @throws TrellisRuntimeException if the Mementos could not be listed
      */
-    SortedSet<Instant> mementos(IRI identifier);
+    SortedSet<Instant> mementos(Node identifier);
 
     /**
      * Get whether this service stores Mementos.

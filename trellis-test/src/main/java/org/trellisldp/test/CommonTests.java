@@ -16,6 +16,7 @@
 package org.trellisldp.test;
 
 import static jakarta.ws.rs.core.Response.Status.Family.SUCCESSFUL;
+import static org.apache.jena.graph.NodeFactory.createLiteralLang;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.trellisldp.test.TestUtils.getLinks;
@@ -32,10 +33,9 @@ import java.net.URI;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Graph;
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
 import org.junit.jupiter.api.function.Executable;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.SKOS;
@@ -95,7 +95,7 @@ public interface CommonTests {
      * @param ldpType the expected type
      * @return the location of the new resource
      */
-    default String checkCreateResponseAssumptions(final Response res, final IRI ldpType) {
+    default String checkCreateResponseAssumptions(final Response res, final Node ldpType) {
         assumeTrue(SUCCESSFUL.equals(res.getStatusInfo().getFamily()),
                 "Creation of " + ldpType + " appears not to be supported");
         assumeTrue(getLinks(res).stream().anyMatch(hasType(ldpType)),
@@ -131,7 +131,7 @@ public interface CommonTests {
      * @param mediaType the media type, or null if no content-type is expected
      * @return a stream of testable assertions
      */
-    default Stream<Executable> checkRdfResponse(final Response res, final IRI ldpType, final MediaType mediaType) {
+    default Stream<Executable> checkRdfResponse(final Response res, final Node ldpType, final MediaType mediaType) {
         return Stream.of(
                 () -> assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(), "Check for a successful response"),
                 () -> assertTrue(mediaType == null || res.getMediaType().isCompatible(mediaType),
@@ -173,10 +173,10 @@ public interface CommonTests {
      * @param identifier the identifier
      * @return a stream of testable assertions
      */
-    default Stream<Executable> checkRdfGraph(final Graph graph, final IRI identifier) {
+    default Stream<Executable> checkRdfGraph(final Graph graph, final Node identifier) {
         return Stream.of(
                 () -> assertTrue(graph.contains(identifier, SKOS.prefLabel,
-                                                RDFFactory.getInstance().createLiteral(BASIC_CONTAINER_LABEL, ENG)),
+                                                createLiteralLang(BASIC_CONTAINER_LABEL, ENG)),
                                  "Check for the presence of a skos:prefLabel triple"),
                 () -> assertTrue(graph.contains(identifier, DC.description, null),
                                  "Check for the presence fo a dc:description triple"));

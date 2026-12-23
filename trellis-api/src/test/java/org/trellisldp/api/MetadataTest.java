@@ -18,12 +18,12 @@ package org.trellisldp.api;
 import static java.util.Collections.emptySet;
 import static java.util.Collections.singleton;
 import static java.util.Optional.of;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
 import org.junit.jupiter.api.Test;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.FOAF;
@@ -32,11 +32,10 @@ import org.trellisldp.vocabulary.Trellis;
 
 class MetadataTest {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-    private static final IRI identifier = rdf.createIRI("trellis:data/resource");
-    private static final IRI member = rdf.createIRI("trellis:data/member");
-    private static final IRI root = rdf.createIRI("trellis:data/");
-    private static final IRI agent = rdf.createIRI("https://example.com/agent#i");
+    private static final Node identifier = createURI("trellis:data/resource");
+    private static final Node member = createURI("trellis:data/member");
+    private static final Node root = createURI("trellis:data/");
+    private static final Node agent = createURI("https://example.com/agent#i");
 
     @Test
     void testMetadataIndirectContainer() {
@@ -82,7 +81,7 @@ class MetadataTest {
 
     @Test
     void testMetadataBinary() {
-        final BinaryMetadata binary = BinaryMetadata.builder(rdf.createIRI("http://example.com/binary")).build();
+        final BinaryMetadata binary = BinaryMetadata.builder(createURI("http://example.com/binary")).build();
         final Metadata metadata = Metadata.builder(identifier)
                 .interactionModel(LDP.NonRDFSource)
                 .container(root).binary(binary).metadataGraphNames(emptySet()).build();
@@ -119,7 +118,7 @@ class MetadataTest {
 
     @Test
     void testMetadataLdpNrResource() {
-        final IRI binaryId = rdf.createIRI("http://example.com/binary");
+        final Node binaryId = createURI("http://example.com/binary");
         final String mimeType = "text/plain";
         final String revision = "lh2RdovVvkK3xY7mBpxnMwk7bas";
         final BinaryMetadata binary = BinaryMetadata.builder(binaryId).mimeType(mimeType).build();

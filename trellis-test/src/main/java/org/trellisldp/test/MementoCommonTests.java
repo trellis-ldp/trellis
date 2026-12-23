@@ -38,8 +38,8 @@ import jakarta.ws.rs.core.Response;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Graph;
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
 import org.junit.jupiter.api.function.Executable;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.Memento;
@@ -100,7 +100,7 @@ public interface MementoCommonTests extends CommonTests {
         // POST an LDP-BC
         final String container;
         try (final Response res = target().request()
-                .header(LINK, fromUri(LDP.BasicContainer.getIRIString()).rel(TYPE).build())
+                .header(LINK, fromUri(LDP.BasicContainer.getURI()).rel(TYPE).build())
                 .header(SLUG, generateRandomValue(getClass().getSimpleName()))
                 .post(entity(containerContent, TEXT_TURTLE))) {
             assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(),
@@ -110,7 +110,7 @@ public interface MementoCommonTests extends CommonTests {
 
         // POST a LDP-NR
         try (final Response res = target(container).request()
-                .header(LINK, fromUri(LDP.NonRDFSource.getIRIString()).rel(TYPE).build())
+                .header(LINK, fromUri(LDP.NonRDFSource.getURI()).rel(TYPE).build())
                 .post(entity(binary, TEXT_PLAIN))) {
             assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(),
                     "Check for a valid response to POSTing an LDP-NR");
@@ -128,7 +128,7 @@ public interface MementoCommonTests extends CommonTests {
 
         // PUT a new LDP-NR
         try (final Response res = target(getBinaryLocation()).request()
-                .header(LINK, fromUri(LDP.NonRDFSource.getIRIString()).rel(TYPE).build())
+                .header(LINK, fromUri(LDP.NonRDFSource.getURI()).rel(TYPE).build())
                 .put(entity(binary + ".2", TEXT_PLAIN))) {
             assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(),
                     "Check for a valid response to PUTting an LDP-NR");
@@ -146,7 +146,7 @@ public interface MementoCommonTests extends CommonTests {
 
         // PUT a new LDP-NR
         try (final Response res = target(getBinaryLocation()).request()
-                .header(LINK, fromUri(LDP.NonRDFSource.getIRIString()).rel(TYPE).build())
+                .header(LINK, fromUri(LDP.NonRDFSource.getURI()).rel(TYPE).build())
                 .put(entity(binary + ".3", TEXT_PLAIN))) {
             assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(),
                     "Check for a valid response to PUTting an LDP-NR");
@@ -186,7 +186,7 @@ public interface MementoCommonTests extends CommonTests {
      * @param ldpType the LDP Resource type
      * @return a Stream of executable assertions
      */
-    default Stream<Executable> checkMementoLdpHeaders(final Response res, final IRI ldpType) {
+    default Stream<Executable> checkMementoLdpHeaders(final Response res, final Node ldpType) {
         return of(
                 () -> assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(), "Check for a successful response"),
                 () -> assertTrue(getLinks(res).stream().anyMatch(hasType(LDP.Resource)),
@@ -202,7 +202,7 @@ public interface MementoCommonTests extends CommonTests {
      * @param timemap the timemap location
      * @return a Stream of executable assertions
      */
-    default Stream<Executable> checkMementoTimeMapGraph(final Graph graph, final IRI original, final IRI timemap) {
+    default Stream<Executable> checkMementoTimeMapGraph(final Graph graph, final Node original, final Node timemap) {
         return of(
             () -> assertTrue(graph.contains(original, type, Memento.OriginalResource),
                 "Check for a memento:OriginalResource type"),
@@ -219,7 +219,7 @@ public interface MementoCommonTests extends CommonTests {
             () -> assertTrue(graph.contains(timemap, Time.hasEnd, null), "Check for the presence of time:hasEnd"),
 
             () -> assertTrue(graph.contains(null, type, Memento.Memento), "Check that the type is memento:Memento"),
-            () -> graph.stream(original, Memento.memento, null).map(x -> (IRI) x.getObject()).forEach(memento ->
+            () -> graph.stream(original, Memento.memento, null).map(x -> x.getObject()).forEach(memento ->
                 assertAll("Check memento properties", of(
                     () -> assertTrue(graph.contains(memento, type, Memento.Memento),
                                      "Check that the memento has the right type"),

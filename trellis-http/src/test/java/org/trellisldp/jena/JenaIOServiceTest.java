@@ -17,17 +17,15 @@ package org.trellisldp.jena;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.stream.Stream.of;
-import static org.apache.commons.rdf.api.RDFSyntax.JSONLD;
-import static org.apache.commons.rdf.api.RDFSyntax.NTRIPLES;
-import static org.apache.commons.rdf.api.RDFSyntax.RDFA;
-import static org.apache.commons.rdf.api.RDFSyntax.RDFXML;
-import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
-import static org.apache.jena.commonsrdf.JenaCommonsRDF.fromJena;
 import static org.apache.jena.graph.GraphMemFactory.createDefaultGraph;
 import static org.apache.jena.graph.NodeFactory.createBlankNode;
 import static org.apache.jena.graph.NodeFactory.createLiteralString;
 import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.apache.jena.graph.Triple.create;
+import static org.apache.jena.riot.Lang.JSONLD;
+import static org.apache.jena.riot.Lang.NTRIPLES;
+import static org.apache.jena.riot.Lang.RDFXML;
+import static org.apache.jena.riot.Lang.TURTLE;
 import static org.apache.jena.vocabulary.DCTerms.spatial;
 import static org.apache.jena.vocabulary.DCTerms.subject;
 import static org.apache.jena.vocabulary.DCTerms.title;
@@ -55,15 +53,13 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Graph;
-import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.api.RDFSyntax;
-import org.apache.commons.rdf.api.RDFTerm;
-import org.apache.commons.rdf.api.Triple;
-import org.apache.jena.commonsrdf.JenaCommonsRDF;
+import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
 import org.apache.jena.riot.Lang;
+import org.apache.jena.riot.LangBuilder;
 import org.apache.jena.riot.RDFDataMgr;
+import org.apache.jena.sparql.graph.GraphFactory;
 import org.apache.jena.vocabulary.DCTerms;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -73,7 +69,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.trellisldp.api.IOService;
 import org.trellisldp.api.NamespaceService;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.vocabulary.Trellis;
 
@@ -83,8 +78,8 @@ import org.trellisldp.vocabulary.Trellis;
 @ExtendWith(MockitoExtension.class)
 class JenaIOServiceTest {
 
-    private static final RDF rdf = RDFFactory.getInstance();
     private static final String IDENTIFIER = "http://example.com/resource";
+    private static final Lang RDFA = LangBuilder.create("RDFa", "text/html").build();
 
     private final Map<String, String> namespaces = new HashMap<>();
 
@@ -98,9 +93,6 @@ class JenaIOServiceTest {
 
     @Mock
     private OutputStream mockOutputStream;
-
-    @Mock
-    private RDFSyntax mockSyntax;
 
     @BeforeEach
     void setUp() {
@@ -125,7 +117,7 @@ class JenaIOServiceTest {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         service3.write(getTriples(), out, JSONLD, IDENTIFIER);
         final String output = out.toString("UTF-8");
-        final Graph graph = rdf.createGraph();
+        final Graph graph = GraphFactory.createDefaultGraph();
         service3.read(new ByteArrayInputStream(output.getBytes(UTF_8)), JSONLD, null).forEach(graph::add);
         assertAll("Check compact serialization", checkCompactSerialization(output, graph));
     }
@@ -137,7 +129,7 @@ class JenaIOServiceTest {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         service.write(getTriples(), out, JSONLD, IDENTIFIER, expanded);
         final String output = out.toString("UTF-8");
-        final Graph graph = rdf.createGraph();
+        final Graph graph = GraphFactory.createDefaultGraph();
         service.read(new ByteArrayInputStream(output.getBytes(UTF_8)), JSONLD, null).forEach(graph::add);
         assertAll("Check expanded serialization", checkExpandedSerialization(output, graph));
     }
@@ -149,7 +141,7 @@ class JenaIOServiceTest {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         service.write(getTriples(), out, JSONLD, IDENTIFIER, expanded, flattened);
         final String output = out.toString("UTF-8");
-        final Graph graph = rdf.createGraph();
+        final Graph graph = GraphFactory.createDefaultGraph();
         service.read(new ByteArrayInputStream(output.getBytes(UTF_8)), JSONLD, null).forEach(graph::add);
         assertAll("Check expanded serialization", checkExpandedSerialization(output, graph));
     }
@@ -161,7 +153,7 @@ class JenaIOServiceTest {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         service.write(getTriples(), out, JSONLD, IDENTIFIER, flattened, expanded);
         final String output = out.toString("UTF-8");
-        final Graph graph = rdf.createGraph();
+        final Graph graph = GraphFactory.createDefaultGraph();
         service.read(new ByteArrayInputStream(output.getBytes(UTF_8)), JSONLD, null).forEach(graph::add);
         assertAll("Check expanded serialization", checkFlattenedSerialization(output, graph));
     }
@@ -175,7 +167,7 @@ class JenaIOServiceTest {
 
         svc.write(getTriples(), out, JSONLD, IDENTIFIER);
         final String output = out.toString("UTF-8");
-        final Graph graph = rdf.createGraph();
+        final Graph graph = GraphFactory.createDefaultGraph();
         service.read(new ByteArrayInputStream(output.getBytes(UTF_8)), JSONLD, IDENTIFIER).forEach(graph::add);
         assertTrue(validateGraph(graph), "Not all triples present in output graph!");
     }
@@ -185,9 +177,9 @@ class JenaIOServiceTest {
         when(mockNamespaceService.getNamespaces()).thenReturn(namespaces);
 
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
-        service.write(getTriples(), out, JSONLD, IDENTIFIER, rdf.createIRI("http://www.example.org/context.jsonld"));
+        service.write(getTriples(), out, JSONLD, IDENTIFIER, createURI("http://www.example.org/context.jsonld"));
         final String output = out.toString("UTF-8");
-        final Graph graph = rdf.createGraph();
+        final Graph graph = GraphFactory.createDefaultGraph();
         service.read(new ByteArrayInputStream(output.getBytes(UTF_8)), JSONLD, null).forEach(graph::add);
         assertAll("Check compact serialization", checkCompactSerialization(output, graph));
     }
@@ -199,7 +191,7 @@ class JenaIOServiceTest {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         service.write(getTriples(), out, JSONLD, IDENTIFIER, compacted);
         final String output = out.toString("UTF-8");
-        final Graph graph = rdf.createGraph();
+        final Graph graph = GraphFactory.createDefaultGraph();
         service.read(new ByteArrayInputStream(output.getBytes(UTF_8)), JSONLD, null).forEach(graph::add);
         assertAll("Check compact serialization", checkCompactSerialization(output, graph));
     }
@@ -211,7 +203,7 @@ class JenaIOServiceTest {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         service.write(getTriples(), out, JSONLD, IDENTIFIER, flattened);
         final String output = out.toString("UTF-8");
-        final Graph graph = rdf.createGraph();
+        final Graph graph = GraphFactory.createDefaultGraph();
         service.read(new ByteArrayInputStream(output.getBytes(UTF_8)), JSONLD, null).forEach(graph::add);
         assertAll("Check flattened serialization", checkFlattenedSerialization(output, graph));
     }
@@ -223,7 +215,7 @@ class JenaIOServiceTest {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         service.write(getTriples(), out, JSONLD, IDENTIFIER, flattened, compacted);
         final String output = out.toString("UTF-8");
-        final Graph graph = rdf.createGraph();
+        final Graph graph = GraphFactory.createDefaultGraph();
         service.read(new ByteArrayInputStream(output.getBytes(UTF_8)), JSONLD, null).forEach(graph::add);
         assertAll("Check flattened serialization", checkFlattenedSerialization(output, graph));
     }
@@ -235,7 +227,7 @@ class JenaIOServiceTest {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         service.write(getTriples(), out, JSONLD, IDENTIFIER, flattened, expanded);
         final String output = out.toString("UTF-8");
-        final Graph graph = rdf.createGraph();
+        final Graph graph = GraphFactory.createDefaultGraph();
         service.read(new ByteArrayInputStream(output.getBytes(UTF_8)), JSONLD, null).forEach(graph::add);
         assertAll("Check flattened serialization", checkFlattenedSerialization(output, graph));
     }
@@ -247,7 +239,7 @@ class JenaIOServiceTest {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         service.write(getTriples(), out, JSONLD, IDENTIFIER, compacted, flattened);
         final String output = out.toString("UTF-8");
-        final Graph graph = rdf.createGraph();
+        final Graph graph = GraphFactory.createDefaultGraph();
         service.read(new ByteArrayInputStream(output.getBytes(UTF_8)), JSONLD, null).forEach(graph::add);
         assertAll("Check flattened serialization", checkCompactSerialization(output, graph));
     }
@@ -268,7 +260,7 @@ class JenaIOServiceTest {
         final ByteArrayInputStream in = new ByteArrayInputStream(out.toByteArray());
         final org.apache.jena.graph.Graph graph = createDefaultGraph();
         RDFDataMgr.read(graph, in, Lang.NTRIPLES);
-        assertTrue(validateGraph(fromJena(graph)), "Failed round-trip for N-Triples!");
+        assertTrue(validateGraph(graph), "Failed round-trip for N-Triples!");
     }
 
     @Test
@@ -280,7 +272,7 @@ class JenaIOServiceTest {
         final ByteArrayInputStream in = new ByteArrayInputStream(out.toByteArray());
         final org.apache.jena.graph.Graph graph = createDefaultGraph();
         RDFDataMgr.read(graph, in, Lang.RDFXML);
-        assertTrue(validateGraph(fromJena(graph)), "Failed round-trip for RDFXML!");
+        assertTrue(validateGraph(graph), "Failed round-trip for RDFXML!");
     }
 
     @Test
@@ -292,14 +284,14 @@ class JenaIOServiceTest {
         final ByteArrayInputStream in = new ByteArrayInputStream(out.toByteArray());
         final org.apache.jena.graph.Graph graph = createDefaultGraph();
         RDFDataMgr.read(graph, in, Lang.TURTLE);
-        assertTrue(validateGraph(fromJena(graph)), "Failed round-trip for Turtle!");
+        assertTrue(validateGraph(graph), "Failed round-trip for Turtle!");
     }
 
     @Test
     void testTurtleReaderWithContext() {
         when(mockNamespaceService.getNamespaces()).thenReturn(namespaces);
 
-        final Graph graph = rdf.createGraph();
+        final Graph graph = GraphFactory.createDefaultGraph();
         service.read(getClass().getResourceAsStream("/testRdf.ttl"), TURTLE, IDENTIFIER)
             .forEach(graph::add);
         assertTrue(validateGraph(graph), "Failed round-trip for Turtle using a context value!");
@@ -315,7 +307,7 @@ class JenaIOServiceTest {
 
     @Test
     void testUpdateError() {
-        final Graph graph = rdf.createGraph();
+        final Graph graph = GraphFactory.createDefaultGraph();
         getTriples().forEach(graph::add);
         assertEquals(3L, graph.size(), "Incorrect graph size!");
         assertThrows(TrellisRuntimeException.class, () ->
@@ -376,13 +368,13 @@ class JenaIOServiceTest {
             + " \"@vocab\": \"http://example.com/\"},"
             + " \"@id\": \"\", \"@type\": [\"dc:Agent\", \"Thing\", \"http://example.com/Type\"],"
             + " \"dc:subject\": {\"@id\": \"_:b0\", \"dc:title\": \"A title\"}, \"dc:relation\": {\"@id\": \"other\"}}";
-        final Graph graph = rdf.createGraph();
+        final Graph graph = GraphFactory.createDefaultGraph();
         service.read(new ByteArrayInputStream(json.getBytes(UTF_8)), JSONLD, IDENTIFIER).forEach(graph::add);
         assertEquals(6L, graph.size(), "Incorrect graph size!");
-        assertTrue(graph.contains(rdf.createIRI(IDENTIFIER), rdf.createIRI(uri + "type"),
-                    rdf.createIRI("http://example.com/Thing")), "Missing vocabulary-relative type!");
-        assertTrue(graph.contains(rdf.createIRI(IDENTIFIER), rdf.createIRI(DCTerms.relation.getURI()),
-                    rdf.createIRI(IDENTIFIER.substring(0, IDENTIFIER.lastIndexOf('/') + 1) + "other")),
+        assertTrue(graph.contains(createURI(IDENTIFIER), createURI(uri + "type"),
+                    createURI("http://example.com/Thing")), "Missing vocabulary-relative type!");
+        assertTrue(graph.contains(createURI(IDENTIFIER), createURI(DCTerms.relation.getURI()),
+                    createURI(IDENTIFIER.substring(0, IDENTIFIER.lastIndexOf('/') + 1) + "other")),
                 "Missing document-relative identifier!");
     }
 
@@ -397,7 +389,7 @@ class JenaIOServiceTest {
 
     @Test
     void testUpdate() {
-        final Graph graph = rdf.createGraph();
+        final Graph graph = GraphFactory.createDefaultGraph();
         getTriples().forEach(graph::add);
         assertEquals(3L, graph.size(), "Incorrect graph size!");
         service.update(graph, "DELETE WHERE { ?s <http://purl.org/dc/terms/title> ?o }", SPARQL_UPDATE, "test:info");
@@ -410,13 +402,13 @@ class JenaIOServiceTest {
                 "INSERT { <> <http://purl.org/dc/terms/title> \"Other title\" } WHERE {}", SPARQL_UPDATE,
                 "trellis:data/");
         assertEquals(1L, graph.size(), "Incorrect graph size after removing triples!");
-        assertEquals("<trellis:data/>", graph.stream().findFirst().map(Triple::getSubject)
-                .map(RDFTerm::ntriplesString).get(), "Incorrect graph subject from updates!");
+        assertEquals("trellis:data/", graph.stream().findFirst().map(Triple::getSubject)
+                .map(Node::getURI).get(), "Incorrect graph subject from updates!");
     }
 
     @Test
     void testUpdateInvalidSyntax() {
-        final Graph graph = rdf.createGraph();
+        final Graph graph = GraphFactory.createDefaultGraph();
         getTriples().forEach(graph::add);
         final String patch = "UpdateList <#> <http://example.org/vocab#preferredLanguages> 1..2 ( \"fr\" ) .";
         assertThrows(TrellisRuntimeException.class, () -> service.update(graph, patch, LD_PATCH, null),
@@ -425,21 +417,21 @@ class JenaIOServiceTest {
 
     @Test
     void testWriteInvalidSyntax() {
-        when(mockSyntax.mediaType()).thenReturn("fake/mediatype");
+        final Lang syntax = LangBuilder.create("Fake", "fake/mediatype").build();
 
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         final Stream<Triple> triples = getTriples();
-        assertThrows(TrellisRuntimeException.class, () -> service.write(triples, out, mockSyntax,
+        assertThrows(TrellisRuntimeException.class, () -> service.write(triples, out, syntax,
                     IDENTIFIER), "No exception thrown with invalid write syntax!");
     }
 
     @Test
     void testReadInvalidSyntax() {
-        when(mockSyntax.mediaType()).thenReturn("fake/mediatype");
+        final Lang syntax = LangBuilder.create("Fake", "fake/mediatype").build();
         final String output = "blah blah blah";
 
         final InputStream input = new ByteArrayInputStream(output.getBytes(UTF_8));
-        assertThrows(TrellisRuntimeException.class, () -> service.read(input, mockSyntax, null),
+        assertThrows(TrellisRuntimeException.class, () -> service.read(input, syntax, null),
                 "No exception thrown with invalid read syntax!");
     }
 
@@ -510,8 +502,7 @@ class JenaIOServiceTest {
         return of(
                 create(sub, title.asNode(), createLiteralString("A title")),
                 create(sub, spatial.asNode(), createURI("http://sws.geonames.org/4929022/")),
-                create(sub, type, Text.asNode()))
-            .map(JenaCommonsRDF::fromJena);
+                create(sub, type, Text.asNode()));
     }
 
     static Stream<Triple> getComplexTriples() {
@@ -522,8 +513,7 @@ class JenaIOServiceTest {
                 create(sub, subject.asNode(), bn),
                 create(bn, title.asNode(), createLiteralString("Other title")),
                 create(sub, spatial.asNode(), createURI("http://sws.geonames.org/4929022/")),
-                create(sub, type, Text.asNode()))
-            .map(JenaCommonsRDF::fromJena);
+                create(sub, type, Text.asNode()));
 
     }
 

@@ -60,9 +60,9 @@ import java.util.List;
 import java.util.SortedSet;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDFSyntax;
-import org.apache.commons.rdf.api.Triple;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
+import org.apache.jena.riot.Lang;
 import org.trellisldp.http.AcceptDatetime;
 import org.trellisldp.http.ServiceBundler;
 import org.trellisldp.http.TrellisRequest;
@@ -110,18 +110,18 @@ public final class MementoResource {
 
         final ResponseBuilder builder = ok().link(identifier, ORIGINAL + " " + TIMEGATE);
         builder.links(getMementoHeaders(identifier, mementos).map(this::filterLinkParams).toArray(Link[]::new))
-            .link(Resource.getIRIString(), TYPE).link(RDFSource.getIRIString(), TYPE)
+            .link(Resource.getURI(), TYPE).link(RDFSource.getURI(), TYPE)
             .header(ALLOW, join(",", GET, HEAD, OPTIONS));
 
-        final RDFSyntax syntax = getSyntax(trellis.getIOService(), acceptableTypes, APPLICATION_LINK_FORMAT);
+        final Lang syntax = getSyntax(trellis.getIOService(), acceptableTypes, APPLICATION_LINK_FORMAT);
 
         if (syntax != null) {
-            final IRI profile = getProfile(acceptableTypes, syntax);
-            final IRI jsonldProfile = profile != null ? profile : compacted;
+            final Node profile = getProfile(acceptableTypes, syntax);
+            final Node jsonldProfile = profile != null ? profile : compacted;
 
             // Prepare the TimeMap now; only the serialization is deferred until the response body is written
             final List<Triple> timemap = trellis.getTimemapGenerator().asRdf(identifier, allLinks).toList();
-            return builder.type(syntax.mediaType()).entity((StreamingOutput) out ->
+            return builder.type(syntax.getHeaderString()).entity((StreamingOutput) out ->
                 trellis.getIOService().write(timemap.stream(), out, syntax, baseUrl, jsonldProfile));
         }
 

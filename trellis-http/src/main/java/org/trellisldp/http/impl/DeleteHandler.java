@@ -26,7 +26,6 @@ import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_PURGE_BINARY_ON_DELETE;
 import static org.trellisldp.http.HttpConstants.DESCRIPTION;
-import static org.trellisldp.http.impl.HttpUtils.closeDataset;
 import static org.trellisldp.http.impl.HttpUtils.skolemizeQuads;
 import static org.trellisldp.vocabulary.Trellis.UnsupportedInteractionModel;
 
@@ -37,9 +36,10 @@ import jakarta.ws.rs.core.Response.ResponseBuilder;
 import java.util.Map;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Quad;
+import org.apache.jena.graph.Node;
+import org.apache.jena.sparql.core.DatasetGraph;
+import org.apache.jena.sparql.core.DatasetGraphFactory;
+import org.apache.jena.sparql.core.Quad;
 import org.slf4j.Logger;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.Metadata;
@@ -69,7 +69,7 @@ public class DeleteHandler extends MutatingLdpHandler {
      * @param baseUrl the base URL
      */
     public DeleteHandler(final TrellisRequest req, final ServiceBundler trellis,
-            final Map<String, IRI> extensions, final String baseUrl) {
+            final Map<String, Node> extensions, final String baseUrl) {
         super(req, trellis, extensions, baseUrl);
     }
 
@@ -97,7 +97,7 @@ public class DeleteHandler extends MutatingLdpHandler {
             throw new ClientErrorException(GONE);
         } else if (!supportsInteractionModel(LDP.Resource)) {
             throw new ClientErrorException(status(BAD_REQUEST)
-                .link(UnsupportedInteractionModel.getIRIString(), LDP.constrainedBy.getIRIString())
+                .link(UnsupportedInteractionModel.getURI(), LDP.constrainedBy.getURI())
                 .entity("Unsupported interaction model provided").type(TEXT_PLAIN_TYPE).build());
         }
 
@@ -119,8 +119,8 @@ public class DeleteHandler extends MutatingLdpHandler {
 
         LOGGER.debug("Deleting {}", getIdentifier());
 
-        final Dataset mutable = rdf.createDataset();
-        final Dataset immutable = rdf.createDataset();
+        final DatasetGraph mutable = DatasetGraphFactory.create();
+        final DatasetGraph immutable = DatasetGraphFactory.create();
 
         try {
             if (getExtensionGraphName() != null || DESCRIPTION.equals(getRequest().getExt())) {
@@ -132,12 +132,12 @@ public class DeleteHandler extends MutatingLdpHandler {
                     getResource().getRevision());
             return builder;
         } finally {
-            closeDataset(immutable);
-            closeDataset(mutable);
+            immutable.close();
+            mutable.close();
         }
     }
 
-    private void handleSubGraphDeletion(final Dataset mutable, final Dataset immutable) {
+    private void handleSubGraphDeletion(final DatasetGraph mutable, final DatasetGraph immutable) {
 
         // When deleting just an extension graph, keep the other graphs intact
         try (final Stream<Quad> quads = getResource().stream(getNonCurrentGraphNames())) {
@@ -160,7 +160,7 @@ public class DeleteHandler extends MutatingLdpHandler {
         handleResourceReplacement(metadata.build(), mutable, immutable);
     }
 
-    private void handleResourceDeletion(final Dataset immutable) {
+    private void handleResourceDeletion(final DatasetGraph immutable) {
         // Collect the audit data
         getServices().getAuditService().deletion(getResource().getIdentifier(), getSession()).stream()
             .map(skolemizeQuads(getServices().getResourceService(), getBaseUrl()))

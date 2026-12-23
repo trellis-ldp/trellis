@@ -15,13 +15,13 @@
  */
 package org.trellisldp.api;
 
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.trellisldp.vocabulary.Trellis.InvalidProperty;
 
 import java.util.List;
 
-import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.api.Triple;
+import org.apache.jena.graph.Triple;
 import org.junit.jupiter.api.Test;
 import org.trellisldp.vocabulary.LDP;
 
@@ -30,11 +30,10 @@ import org.trellisldp.vocabulary.LDP;
  */
 class ConstraintViolationTest {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-    private static final Triple triple = rdf.createTriple(rdf.createIRI("ex:subject"), LDP.contains,
-            rdf.createIRI("ex:object"));
-    private static final Triple triple2 = rdf.createTriple(rdf.createIRI("ex:subject"), LDP.contains,
-            rdf.createIRI("ex:object2"));
+    private static final Triple triple = Triple.create(createURI("ex:subject"), LDP.contains,
+            createURI("ex:object"));
+    private static final Triple triple2 = Triple.create(createURI("ex:subject"), LDP.contains,
+            createURI("ex:object2"));
 
     @Test
     void testSingleConstraint() {

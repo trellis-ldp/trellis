@@ -20,7 +20,7 @@ import jakarta.ws.rs.core.Link;
 import java.util.List;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Triple;
+import org.apache.jena.graph.Triple;
 
 /**
  * A service to generate a stream of Triples from a list of mementos.

@@ -25,7 +25,7 @@ module org.trellisldp.notification {
     requires jakarta.inject;
     requires smallrye.reactive.messaging.api;
     requires org.slf4j;
-    requires org.apache.commons.rdf.api;
+    requires org.apache.jena.core;
 
     opens org.trellisldp.notification.jackson to tools.jackson.databind;
 }

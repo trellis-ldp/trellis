@@ -17,7 +17,7 @@ package org.trellisldp.api;
 
 import java.io.InputStream;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 
 /**
  * The BinaryService provides methods for retrieving, modifying and checking
@@ -43,7 +43,7 @@ public interface BinaryService extends RetrievalService<Binary> {
      * @param identifier the binary object identifier
      * @throws TrellisRuntimeException if the content could not be deleted
      */
-    void purgeContent(IRI identifier);
+    void purgeContent(Node identifier);
 
     /**
      * Get a new identifier.
@@ -51,5 +51,5 @@ public interface BinaryService extends RetrievalService<Binary> {
      * @param identifier the associated resource identifier
      * @return a new identifier
      */
-    String generateIdentifier(IRI identifier);
+    String generateIdentifier(Node identifier);
 }

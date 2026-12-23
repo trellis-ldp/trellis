@@ -18,6 +18,8 @@ package org.trellisldp.webac;
 import static java.util.Collections.singleton;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
+import static org.apache.jena.graph.NodeFactory.createLiteralString;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -33,17 +35,17 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.Graph;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
+import org.apache.jena.sparql.core.DatasetGraph;
+import org.apache.jena.sparql.core.Quad;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.mockito.Mock;
 import org.trellisldp.api.Metadata;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
 import org.trellisldp.api.Session;
@@ -61,33 +63,31 @@ import org.trellisldp.vocabulary.VCARD;
  */
 class WebAcServiceTest {
 
-    private static final RDF rdf = RDFFactory.getInstance();
+    private static final Node memberIRI = createURI(TRELLIS_DATA_PREFIX + "member");
+    private static final Node nonexistentIRI = createURI(TRELLIS_DATA_PREFIX + "parent/child/nonexistent");
+    private static final Node resourceIRI = createURI(TRELLIS_DATA_PREFIX + "parent/child/resource");
+    private static final Node childIRI = createURI(TRELLIS_DATA_PREFIX + "parent/child");
+    private static final Node parentIRI = createURI(TRELLIS_DATA_PREFIX + "parent");
+    private static final Node rootIRI = createURI(TRELLIS_DATA_PREFIX);
 
-    private static final IRI memberIRI = rdf.createIRI(TRELLIS_DATA_PREFIX + "member");
-    private static final IRI nonexistentIRI = rdf.createIRI(TRELLIS_DATA_PREFIX + "parent/child/nonexistent");
-    private static final IRI resourceIRI = rdf.createIRI(TRELLIS_DATA_PREFIX + "parent/child/resource");
-    private static final IRI childIRI = rdf.createIRI(TRELLIS_DATA_PREFIX + "parent/child");
-    private static final IRI parentIRI = rdf.createIRI(TRELLIS_DATA_PREFIX + "parent");
-    private static final IRI rootIRI = rdf.createIRI(TRELLIS_DATA_PREFIX);
+    private static final Node authIRI1 = createURI(TRELLIS_DATA_PREFIX + "acl/public/auth1");
+    private static final Node authIRI2 = createURI(TRELLIS_DATA_PREFIX + "acl/public/auth2");
+    private static final Node authIRI3 = createURI(TRELLIS_DATA_PREFIX + "acl/public/auth3");
+    private static final Node authIRI4 = createURI(TRELLIS_DATA_PREFIX + "acl/public/auth4");
+    private static final Node authIRI5 = createURI(TRELLIS_DATA_PREFIX + "acl/private/auth5");
+    private static final Node authIRI6 = createURI(TRELLIS_DATA_PREFIX + "acl/private/auth6");
+    private static final Node authIRI7 = createURI(TRELLIS_DATA_PREFIX + "acl/public/auth7");
+    private static final Node authIRI8 = createURI(TRELLIS_DATA_PREFIX + "acl/private/auth8");
 
-    private static final IRI authIRI1 = rdf.createIRI(TRELLIS_DATA_PREFIX + "acl/public/auth1");
-    private static final IRI authIRI2 = rdf.createIRI(TRELLIS_DATA_PREFIX + "acl/public/auth2");
-    private static final IRI authIRI3 = rdf.createIRI(TRELLIS_DATA_PREFIX + "acl/public/auth3");
-    private static final IRI authIRI4 = rdf.createIRI(TRELLIS_DATA_PREFIX + "acl/public/auth4");
-    private static final IRI authIRI5 = rdf.createIRI(TRELLIS_DATA_PREFIX + "acl/private/auth5");
-    private static final IRI authIRI6 = rdf.createIRI(TRELLIS_DATA_PREFIX + "acl/private/auth6");
-    private static final IRI authIRI7 = rdf.createIRI(TRELLIS_DATA_PREFIX + "acl/public/auth7");
-    private static final IRI authIRI8 = rdf.createIRI(TRELLIS_DATA_PREFIX + "acl/private/auth8");
+    private static final Node addisonIRI = createURI("info:user/addison");
+    private static final Node acoburnIRI = createURI("info:user/acoburn");
+    private static final Node agentIRI = createURI("info:user/agent");
+    private static final Node browserIRI = createURI("info:user/browser");
 
-    private static final IRI addisonIRI = rdf.createIRI("info:user/addison");
-    private static final IRI acoburnIRI = rdf.createIRI("info:user/acoburn");
-    private static final IRI agentIRI = rdf.createIRI("info:user/agent");
-    private static final IRI browserIRI = rdf.createIRI("info:user/browser");
+    private static final Node groupIRI = createURI(TRELLIS_DATA_PREFIX + "group/test");
+    private static final Node groupIRI2 = createURI(TRELLIS_DATA_PREFIX + "group/test/");
 
-    private static final IRI groupIRI = rdf.createIRI(TRELLIS_DATA_PREFIX + "group/test");
-    private static final IRI groupIRI2 = rdf.createIRI(TRELLIS_DATA_PREFIX + "group/test/");
-
-    private static final Set<IRI> allModels = new HashSet<>();
+    private static final Set<Node> allModels = new HashSet<>();
 
     static {
         allModels.add(LDP.RDFSource);
@@ -161,11 +161,11 @@ class WebAcServiceTest {
 
     @Test
     void testInitializeError() {
-        when(mockResourceService.get(any(IRI.class))).thenThrow(new RuntimeException("Expected"));
+        when(mockResourceService.get(any(Node.class))).thenThrow(new RuntimeException("Expected"));
         testService.initializeRoot = true;
         // A storage error during root ACL initialization is logged, not fatal
         assertDoesNotThrow(testService::initialize);
-        verify(mockResourceService, never()).replace(any(Metadata.class), any(Dataset.class));
+        verify(mockResourceService, never()).replace(any(Metadata.class), any(DatasetGraph.class));
     }
 
     @Test
@@ -188,9 +188,9 @@ class WebAcServiceTest {
     @Test
     void testGetAuthorizationFromGraphError() {
         final Graph mockGraph = mock(Graph.class);
-        final IRI subject = rdf.createIRI("https://example.com/Subject");
+        final Node subject = createURI("https://example.com/Subject");
         when(mockGraph.stream()).thenAnswer(inv ->
-                Stream.of(rdf.createTriple(subject, RDFS.label, rdf.createLiteral("literal"))));
+                Stream.of(Triple.create(subject, RDFS.label, createLiteralString("literal"))));
         when(mockGraph.stream(eq(subject), any(), any())).thenThrow(new RuntimeException("Expected"));
         assertThrows(TrellisRuntimeException.class, () ->
                 WebAcService.getAuthorizationFromGraph(resourceIRI, mockGraph));
@@ -527,11 +527,11 @@ class WebAcServiceTest {
     @Test
     void testInheritance() {
         when(mockRootResource.stream(PreferAccessControl)).thenAnswer(inv -> Stream.of(
-                rdf.createQuad(PreferAccessControl, authIRI8, type, ACL.Authorization),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.agent, agentIRI),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.accessTo, rootIRI),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.mode, ACL.Append)));
+                Quad.create(PreferAccessControl, authIRI8, type, ACL.Authorization),
+                Quad.create(PreferAccessControl, authIRI8, ACL.agent, agentIRI),
+                Quad.create(PreferAccessControl, authIRI8, ACL.accessTo, rootIRI),
+                Quad.create(PreferAccessControl, authIRI8, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI8, ACL.mode, ACL.Append)));
 
         when(mockSession.getAgent()).thenReturn(agentIRI);
 
@@ -545,20 +545,20 @@ class WebAcServiceTest {
     @Test
     void testNoInheritance() {
         when(mockChildResource.stream(PreferAccessControl)).thenAnswer(inv -> Stream.of(
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.mode, ACL.Write),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.mode, ACL.Control),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.agent, agentIRI),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.accessTo, childIRI),
+                Quad.create(PreferAccessControl, authIRI2, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI2, ACL.mode, ACL.Write),
+                Quad.create(PreferAccessControl, authIRI2, ACL.mode, ACL.Control),
+                Quad.create(PreferAccessControl, authIRI2, ACL.agent, agentIRI),
+                Quad.create(PreferAccessControl, authIRI2, ACL.accessTo, childIRI),
 
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.mode, ACL.Write),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.mode, ACL.Control),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.agent, agentIRI),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.accessTo, childIRI),
+                Quad.create(PreferAccessControl, authIRI3, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI3, ACL.mode, ACL.Write),
+                Quad.create(PreferAccessControl, authIRI3, ACL.mode, ACL.Control),
+                Quad.create(PreferAccessControl, authIRI3, ACL.agent, agentIRI),
+                Quad.create(PreferAccessControl, authIRI3, ACL.accessTo, childIRI),
 
-                rdf.createQuad(PreferAccessControl, authIRI4, ACL.agent, agentIRI),
-                rdf.createQuad(PreferAccessControl, authIRI4, type, ACL.Authorization)));
+                Quad.create(PreferAccessControl, authIRI4, ACL.agent, agentIRI),
+                Quad.create(PreferAccessControl, authIRI4, type, ACL.Authorization)));
 
         assertAll("Test default ACL writability",
                 checkCannotWrite(resourceIRI),
@@ -570,18 +570,18 @@ class WebAcServiceTest {
     @Test
     void testInheritRoot() {
         when(mockRootResource.stream(PreferAccessControl)).thenAnswer(inv -> Stream.of(
-                rdf.createQuad(PreferAccessControl, authIRI8, type, ACL.Authorization),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.agent, agentIRI),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.accessTo, rootIRI),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.mode, ACL.Append)));
+                Quad.create(PreferAccessControl, authIRI8, type, ACL.Authorization),
+                Quad.create(PreferAccessControl, authIRI8, ACL.agent, agentIRI),
+                Quad.create(PreferAccessControl, authIRI8, ACL.accessTo, rootIRI),
+                Quad.create(PreferAccessControl, authIRI8, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI8, ACL.mode, ACL.Append)));
 
         when(mockChildResource.stream(PreferAccessControl)).thenAnswer(inv -> Stream.of(
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.mode, ACL.Write),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.mode, ACL.Control),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.agent, agentIRI),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.accessTo, childIRI)));
+                Quad.create(PreferAccessControl, authIRI2, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI2, ACL.mode, ACL.Write),
+                Quad.create(PreferAccessControl, authIRI2, ACL.mode, ACL.Control),
+                Quad.create(PreferAccessControl, authIRI2, ACL.agent, agentIRI),
+                Quad.create(PreferAccessControl, authIRI2, ACL.accessTo, childIRI)));
 
         when(mockSession.getAgent()).thenReturn(agentIRI);
 
@@ -597,18 +597,18 @@ class WebAcServiceTest {
     void testFoafAgent() {
         when(mockSession.getAgent()).thenReturn(Trellis.AnonymousAgent);
         when(mockChildResource.stream(PreferAccessControl)).thenAnswer(inv -> Stream.of(
-                rdf.createQuad(PreferAccessControl, authIRI1, type, ACL.Authorization),
-                rdf.createQuad(PreferAccessControl, authIRI1, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI1, ACL.agentClass, FOAF.Agent),
-                rdf.createQuad(PreferAccessControl, authIRI1, ACL.accessTo, childIRI),
-                rdf.createQuad(PreferAccessControl, authIRI1, ACL.default_, childIRI),
+                Quad.create(PreferAccessControl, authIRI1, type, ACL.Authorization),
+                Quad.create(PreferAccessControl, authIRI1, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI1, ACL.agentClass, FOAF.Agent),
+                Quad.create(PreferAccessControl, authIRI1, ACL.accessTo, childIRI),
+                Quad.create(PreferAccessControl, authIRI1, ACL.default_, childIRI),
 
-                rdf.createQuad(PreferAccessControl, authIRI3, type, ACL.Authorization),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.mode, ACL.Write),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.agentClass, FOAF.Agent),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.accessTo, childIRI),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.default_, childIRI)));
+                Quad.create(PreferAccessControl, authIRI3, type, ACL.Authorization),
+                Quad.create(PreferAccessControl, authIRI3, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI3, ACL.mode, ACL.Write),
+                Quad.create(PreferAccessControl, authIRI3, ACL.agentClass, FOAF.Agent),
+                Quad.create(PreferAccessControl, authIRI3, ACL.accessTo, childIRI),
+                Quad.create(PreferAccessControl, authIRI3, ACL.default_, childIRI)));
         assertAll("Test foaf:Agent writability",
                 checkCanWrite(nonexistentIRI),
                 checkCanWrite(resourceIRI),
@@ -639,17 +639,17 @@ class WebAcServiceTest {
     void testNotInherited() {
         when(mockParentResource.hasMetadata(PreferAccessControl)).thenReturn(true);
         when(mockParentResource.stream(PreferAccessControl)).thenAnswer(inv -> Stream.of(
-                    rdf.createQuad(PreferAccessControl, authIRI5, type, ACL.Authorization),
-                    rdf.createQuad(PreferAccessControl, authIRI5, ACL.accessTo, parentIRI),
-                    rdf.createQuad(PreferAccessControl, authIRI5, ACL.agent, agentIRI),
-                    rdf.createQuad(PreferAccessControl, authIRI5, ACL.mode, ACL.Read)));
+                    Quad.create(PreferAccessControl, authIRI5, type, ACL.Authorization),
+                    Quad.create(PreferAccessControl, authIRI5, ACL.accessTo, parentIRI),
+                    Quad.create(PreferAccessControl, authIRI5, ACL.agent, agentIRI),
+                    Quad.create(PreferAccessControl, authIRI5, ACL.mode, ACL.Read)));
 
         when(mockRootResource.stream(PreferAccessControl)).thenAnswer(inv -> Stream.of(
-                rdf.createQuad(PreferAccessControl, authIRI8, type, ACL.Authorization),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.mode, ACL.Write),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.agent, agentIRI),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.accessTo, rootIRI)));
+                Quad.create(PreferAccessControl, authIRI8, type, ACL.Authorization),
+                Quad.create(PreferAccessControl, authIRI8, ACL.mode, ACL.Write),
+                Quad.create(PreferAccessControl, authIRI8, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI8, ACL.agent, agentIRI),
+                Quad.create(PreferAccessControl, authIRI8, ACL.accessTo, rootIRI)));
 
         when(mockSession.getAgent()).thenReturn(agentIRI);
         assertAll("Test non-inheritance writability",
@@ -663,37 +663,37 @@ class WebAcServiceTest {
     void testGroup() {
         when(mockSession.getAgent()).thenReturn(acoburnIRI);
         when(mockGroupResource.stream(PreferUserManaged)).thenAnswer(inv -> Stream.of(
-                    rdf.createQuad(PreferUserManaged, authIRI1, VCARD.hasMember, acoburnIRI),
-                    rdf.createQuad(PreferUserManaged, groupIRI, VCARD.hasMember, addisonIRI),
-                    rdf.createQuad(PreferUserManaged, groupIRI, type, VCARD.Group),
-                    rdf.createQuad(PreferUserManaged, groupIRI, VCARD.hasMember, acoburnIRI)));
+                    Quad.create(PreferUserManaged, authIRI1, VCARD.hasMember, acoburnIRI),
+                    Quad.create(PreferUserManaged, groupIRI, VCARD.hasMember, addisonIRI),
+                    Quad.create(PreferUserManaged, groupIRI, type, VCARD.Group),
+                    Quad.create(PreferUserManaged, groupIRI, VCARD.hasMember, acoburnIRI)));
 
         when(mockChildResource.stream(PreferAccessControl)).thenAnswer(inv -> Stream.of(
-                rdf.createQuad(PreferAccessControl, authIRI2, type, ACL.Authorization),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.mode, ACL.Write),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.mode, ACL.Control),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.agentGroup, groupIRI),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.accessTo, childIRI),
+                Quad.create(PreferAccessControl, authIRI2, type, ACL.Authorization),
+                Quad.create(PreferAccessControl, authIRI2, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI2, ACL.mode, ACL.Write),
+                Quad.create(PreferAccessControl, authIRI2, ACL.mode, ACL.Control),
+                Quad.create(PreferAccessControl, authIRI2, ACL.agentGroup, groupIRI),
+                Quad.create(PreferAccessControl, authIRI2, ACL.accessTo, childIRI),
 
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.agentGroup, groupIRI),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.accessTo, childIRI),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.default_, childIRI),
+                Quad.create(PreferAccessControl, authIRI3, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI3, ACL.agentGroup, groupIRI),
+                Quad.create(PreferAccessControl, authIRI3, ACL.accessTo, childIRI),
+                Quad.create(PreferAccessControl, authIRI3, ACL.default_, childIRI),
 
-                rdf.createQuad(PreferAccessControl, authIRI4, ACL.agentGroup, groupIRI),
-                rdf.createQuad(PreferAccessControl, authIRI4, type, ACL.Authorization)));
+                Quad.create(PreferAccessControl, authIRI4, ACL.agentGroup, groupIRI),
+                Quad.create(PreferAccessControl, authIRI4, type, ACL.Authorization)));
 
         when(mockRootResource.stream(PreferAccessControl)).thenAnswer(inv -> Stream.of(
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.accessTo, rootIRI),
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.agent, addisonIRI),
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.mode, ACL.Append),
+                Quad.create(PreferAccessControl, authIRI5, ACL.accessTo, rootIRI),
+                Quad.create(PreferAccessControl, authIRI5, ACL.agent, addisonIRI),
+                Quad.create(PreferAccessControl, authIRI5, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI5, ACL.mode, ACL.Append),
 
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.agentGroup, groupIRI),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.accessTo, rootIRI),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.mode, ACL.Write)));
+                Quad.create(PreferAccessControl, authIRI8, ACL.agentGroup, groupIRI),
+                Quad.create(PreferAccessControl, authIRI8, ACL.accessTo, rootIRI),
+                Quad.create(PreferAccessControl, authIRI8, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI8, ACL.mode, ACL.Write)));
 
         assertAll("Test group readability", checkAllCanRead());
     }
@@ -702,49 +702,49 @@ class WebAcServiceTest {
     void testGroup2() {
         when(mockSession.getAgent()).thenReturn(acoburnIRI);
         when(mockGroupResource.stream(PreferUserManaged)).thenAnswer(inv -> Stream.of(
-                    rdf.createQuad(PreferUserManaged, authIRI1, VCARD.hasMember, acoburnIRI),
-                    rdf.createQuad(PreferUserManaged, groupIRI2, VCARD.hasMember, addisonIRI),
-                    rdf.createQuad(PreferUserManaged, groupIRI2, type, VCARD.Group),
-                    rdf.createQuad(PreferUserManaged, groupIRI2, VCARD.hasMember, acoburnIRI)));
+                    Quad.create(PreferUserManaged, authIRI1, VCARD.hasMember, acoburnIRI),
+                    Quad.create(PreferUserManaged, groupIRI2, VCARD.hasMember, addisonIRI),
+                    Quad.create(PreferUserManaged, groupIRI2, type, VCARD.Group),
+                    Quad.create(PreferUserManaged, groupIRI2, VCARD.hasMember, acoburnIRI)));
 
         when(mockChildResource.stream(PreferAccessControl)).thenAnswer(inv -> Stream.of(
-                rdf.createQuad(PreferAccessControl, authIRI2, type, ACL.Authorization),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.agentGroup, groupIRI2),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.accessTo, childIRI),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.mode, ACL.Write),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.mode, ACL.Control),
+                Quad.create(PreferAccessControl, authIRI2, type, ACL.Authorization),
+                Quad.create(PreferAccessControl, authIRI2, ACL.agentGroup, groupIRI2),
+                Quad.create(PreferAccessControl, authIRI2, ACL.accessTo, childIRI),
+                Quad.create(PreferAccessControl, authIRI2, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI2, ACL.mode, ACL.Write),
+                Quad.create(PreferAccessControl, authIRI2, ACL.mode, ACL.Control),
 
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.agentGroup, groupIRI2),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.accessTo, childIRI),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.default_, childIRI),
+                Quad.create(PreferAccessControl, authIRI3, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI3, ACL.agentGroup, groupIRI2),
+                Quad.create(PreferAccessControl, authIRI3, ACL.accessTo, childIRI),
+                Quad.create(PreferAccessControl, authIRI3, ACL.default_, childIRI),
 
-                rdf.createQuad(PreferAccessControl, authIRI4, ACL.agentGroup, groupIRI2),
-                rdf.createQuad(PreferAccessControl, authIRI4, type, ACL.Authorization)));
+                Quad.create(PreferAccessControl, authIRI4, ACL.agentGroup, groupIRI2),
+                Quad.create(PreferAccessControl, authIRI4, type, ACL.Authorization)));
 
         when(mockRootResource.stream(PreferAccessControl)).thenAnswer(inv -> Stream.of(
-                rdf.createQuad(PreferAccessControl, authIRI5, type, ACL.Authorization),
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.agent, addisonIRI),
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.accessTo, rootIRI),
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.mode, ACL.Append),
+                Quad.create(PreferAccessControl, authIRI5, type, ACL.Authorization),
+                Quad.create(PreferAccessControl, authIRI5, ACL.agent, addisonIRI),
+                Quad.create(PreferAccessControl, authIRI5, ACL.accessTo, rootIRI),
+                Quad.create(PreferAccessControl, authIRI5, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI5, ACL.mode, ACL.Append),
 
-                rdf.createQuad(PreferAccessControl, authIRI8, type, ACL.Authorization),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.agentGroup, groupIRI2),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.accessTo, rootIRI),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.mode, ACL.Write)));
+                Quad.create(PreferAccessControl, authIRI8, type, ACL.Authorization),
+                Quad.create(PreferAccessControl, authIRI8, ACL.agentGroup, groupIRI2),
+                Quad.create(PreferAccessControl, authIRI8, ACL.accessTo, rootIRI),
+                Quad.create(PreferAccessControl, authIRI8, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI8, ACL.mode, ACL.Write)));
         assertAll("Test group readability", checkAllCanRead());
     }
 
     @Test
     void testAuthenticatedUser() {
         when(mockRootResource.stream(PreferAccessControl)).thenAnswer(inv -> Stream.of(
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.accessTo, rootIRI),
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.agentClass, ACL.AuthenticatedAgent),
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.mode, ACL.Append)));
+                Quad.create(PreferAccessControl, authIRI5, ACL.accessTo, rootIRI),
+                Quad.create(PreferAccessControl, authIRI5, ACL.agentClass, ACL.AuthenticatedAgent),
+                Quad.create(PreferAccessControl, authIRI5, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI5, ACL.mode, ACL.Append)));
         when(mockSession.getAgent()).thenReturn(acoburnIRI);
         assertAll("Test authenticated user access",
                 checkCanRead(rootIRI),
@@ -756,10 +756,10 @@ class WebAcServiceTest {
     @Test
     void testUnauthenticatedUser() {
         when(mockRootResource.stream(PreferAccessControl)).thenAnswer(inv -> Stream.of(
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.accessTo, rootIRI),
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.agentClass, ACL.AuthenticatedAgent),
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.mode, ACL.Append)));
+                Quad.create(PreferAccessControl, authIRI5, ACL.accessTo, rootIRI),
+                Quad.create(PreferAccessControl, authIRI5, ACL.agentClass, ACL.AuthenticatedAgent),
+                Quad.create(PreferAccessControl, authIRI5, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI5, ACL.mode, ACL.Append)));
         when(mockSession.getAgent()).thenReturn(Trellis.AnonymousAgent);
         assertAll("Test unauthenticated user access",
                 checkCannotRead(rootIRI),
@@ -818,61 +818,61 @@ class WebAcServiceTest {
     @Test
     void testGenerateDefaultRootAclNonExistentResource() {
         final String resource = "org/trellisldp/webac/nonexistentResource.ttl";
-        final IRI rootAuth = rdf.createIRI(TRELLIS_DATA_PREFIX + "#auth");
-        final Dataset dataset = WebAcService.generateDefaultRootAuthorizationsDataset(resource);
-        assertEquals(7L, dataset.size());
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.mode, ACL.Read));
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.mode, ACL.Write));
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.mode, ACL.Append));
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.mode, ACL.Control));
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.default_, rootIRI));
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.accessTo, rootIRI));
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.agentClass, FOAF.Agent));
+        final Node rootAuth = createURI(TRELLIS_DATA_PREFIX + "#auth");
+        final DatasetGraph dataset = WebAcService.generateDefaultRootAuthorizationsDataset(resource);
+        assertEquals(7L, dataset.stream().count());
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Read));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Write));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Append));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Control));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.default_, rootIRI));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.accessTo, rootIRI));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.agentClass, FOAF.Agent));
     }
 
     @Test
     void testGenerateDefaultRootAclBadResource() {
         final String resource = "badTurtle.ttl";
-        final IRI rootAuth = rdf.createIRI(TRELLIS_DATA_PREFIX + "#auth");
-        final Dataset dataset = WebAcService.generateDefaultRootAuthorizationsDataset(resource);
-        assertEquals(7L, dataset.size());
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.mode, ACL.Read));
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.mode, ACL.Write));
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.mode, ACL.Append));
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.mode, ACL.Control));
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.default_, rootIRI));
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.accessTo, rootIRI));
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.agentClass, FOAF.Agent));
+        final Node rootAuth = createURI(TRELLIS_DATA_PREFIX + "#auth");
+        final DatasetGraph dataset = WebAcService.generateDefaultRootAuthorizationsDataset(resource);
+        assertEquals(7L, dataset.stream().count());
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Read));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Write));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Append));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Control));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.default_, rootIRI));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.accessTo, rootIRI));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.agentClass, FOAF.Agent));
     }
 
     @Test
     void testGenerateDefaultRootAclCustomExternalResource() {
         final String resource = WebAcServiceTest.class.getResource("/customAcl.ttl").getFile();
-        final IRI rootAuth = rdf.createIRI(TRELLIS_DATA_PREFIX + "#auth");
-        final Dataset dataset = WebAcService.generateDefaultRootAuthorizationsDataset(resource);
-        assertEquals(4L, dataset.size());
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.mode, ACL.Read));
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.default_, rootIRI));
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.accessTo, rootIRI));
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.agentClass, FOAF.Agent));
-        assertFalse(dataset.contains(of(PreferAccessControl), rootAuth, ACL.mode, ACL.Write));
-        assertFalse(dataset.contains(of(PreferAccessControl), rootAuth, ACL.mode, ACL.Append));
-        assertFalse(dataset.contains(of(PreferAccessControl), rootAuth, ACL.mode, ACL.Control));
+        final Node rootAuth = createURI(TRELLIS_DATA_PREFIX + "#auth");
+        final DatasetGraph dataset = WebAcService.generateDefaultRootAuthorizationsDataset(resource);
+        assertEquals(4L, dataset.stream().count());
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Read));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.default_, rootIRI));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.accessTo, rootIRI));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.agentClass, FOAF.Agent));
+        assertFalse(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Write));
+        assertFalse(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Append));
+        assertFalse(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Control));
     }
 
     @Test
     void testGenerateDefaultRootAclCustomResource() {
         final String resource = "customAcl.ttl";
-        final IRI rootAuth = rdf.createIRI(TRELLIS_DATA_PREFIX + "#auth");
-        final Dataset dataset = WebAcService.generateDefaultRootAuthorizationsDataset(resource);
-        assertEquals(4L, dataset.size());
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.mode, ACL.Read));
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.default_, rootIRI));
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.accessTo, rootIRI));
-        assertTrue(dataset.contains(of(PreferAccessControl), rootAuth, ACL.agentClass, FOAF.Agent));
-        assertFalse(dataset.contains(of(PreferAccessControl), rootAuth, ACL.mode, ACL.Write));
-        assertFalse(dataset.contains(of(PreferAccessControl), rootAuth, ACL.mode, ACL.Append));
-        assertFalse(dataset.contains(of(PreferAccessControl), rootAuth, ACL.mode, ACL.Control));
+        final Node rootAuth = createURI(TRELLIS_DATA_PREFIX + "#auth");
+        final DatasetGraph dataset = WebAcService.generateDefaultRootAuthorizationsDataset(resource);
+        assertEquals(4L, dataset.stream().count());
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Read));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.default_, rootIRI));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.accessTo, rootIRI));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.agentClass, FOAF.Agent));
+        assertFalse(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Write));
+        assertFalse(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Append));
+        assertFalse(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Control));
     }
 
     @Test
@@ -918,38 +918,38 @@ class WebAcServiceTest {
         when(mockChildResource.getInteractionModel()).thenReturn(LDP.RDFSource);
         when(mockChildResource.getMembershipResource()).thenReturn(empty());
         when(mockChildResource.stream(PreferAccessControl)).thenAnswer(inv -> Stream.of(
-                rdf.createQuad(PreferAccessControl, authIRI1, type, ACL.Authorization),
-                rdf.createQuad(PreferAccessControl, authIRI1, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI1, ACL.agent, addisonIRI),
-                rdf.createQuad(PreferAccessControl, authIRI1, ACL.default_, childIRI),
+                Quad.create(PreferAccessControl, authIRI1, type, ACL.Authorization),
+                Quad.create(PreferAccessControl, authIRI1, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI1, ACL.agent, addisonIRI),
+                Quad.create(PreferAccessControl, authIRI1, ACL.default_, childIRI),
 
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.mode, ACL.Write),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.mode, ACL.Control),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.agent, addisonIRI),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.agent, agentIRI),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.accessTo, childIRI),
-                rdf.createQuad(PreferAccessControl, authIRI2, ACL.default_, childIRI),
+                Quad.create(PreferAccessControl, authIRI2, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI2, ACL.mode, ACL.Write),
+                Quad.create(PreferAccessControl, authIRI2, ACL.mode, ACL.Control),
+                Quad.create(PreferAccessControl, authIRI2, ACL.agent, addisonIRI),
+                Quad.create(PreferAccessControl, authIRI2, ACL.agent, agentIRI),
+                Quad.create(PreferAccessControl, authIRI2, ACL.accessTo, childIRI),
+                Quad.create(PreferAccessControl, authIRI2, ACL.default_, childIRI),
 
-                rdf.createQuad(PreferAccessControl, authIRI3, type, PROV.Activity),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.mode, ACL.Write),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.mode, ACL.Control),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.agent, addisonIRI),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.agent, agentIRI),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.accessTo, childIRI),
-                rdf.createQuad(PreferAccessControl, authIRI3, ACL.default_, childIRI),
+                Quad.create(PreferAccessControl, authIRI3, type, PROV.Activity),
+                Quad.create(PreferAccessControl, authIRI3, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI3, ACL.mode, ACL.Write),
+                Quad.create(PreferAccessControl, authIRI3, ACL.mode, ACL.Control),
+                Quad.create(PreferAccessControl, authIRI3, ACL.agent, addisonIRI),
+                Quad.create(PreferAccessControl, authIRI3, ACL.agent, agentIRI),
+                Quad.create(PreferAccessControl, authIRI3, ACL.accessTo, childIRI),
+                Quad.create(PreferAccessControl, authIRI3, ACL.default_, childIRI),
 
-                rdf.createQuad(PreferAccessControl, authIRI4, ACL.agent, agentIRI),
-                rdf.createQuad(PreferAccessControl, authIRI4, type, ACL.Authorization),
+                Quad.create(PreferAccessControl, authIRI4, ACL.agent, agentIRI),
+                Quad.create(PreferAccessControl, authIRI4, type, ACL.Authorization),
 
-                rdf.createQuad(PreferAccessControl, authIRI7, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI7, ACL.mode, ACL.Write),
-                rdf.createQuad(PreferAccessControl, authIRI7, ACL.mode, ACL.Control),
-                rdf.createQuad(PreferAccessControl, authIRI7, ACL.agent, browserIRI),
-                rdf.createQuad(PreferAccessControl, authIRI7, ACL.accessTo, childIRI),
-                rdf.createQuad(PreferAccessControl, authIRI7, ACL.default_, childIRI),
-                rdf.createQuad(PreferAccessControl, authIRI7, ACL.origin, rdf.createIRI("https://example.com"))));
+                Quad.create(PreferAccessControl, authIRI7, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI7, ACL.mode, ACL.Write),
+                Quad.create(PreferAccessControl, authIRI7, ACL.mode, ACL.Control),
+                Quad.create(PreferAccessControl, authIRI7, ACL.agent, browserIRI),
+                Quad.create(PreferAccessControl, authIRI7, ACL.accessTo, childIRI),
+                Quad.create(PreferAccessControl, authIRI7, ACL.default_, childIRI),
+                Quad.create(PreferAccessControl, authIRI7, ACL.origin, createURI("https://example.com"))));
     }
 
     private void setUpRootResource() {
@@ -958,21 +958,21 @@ class WebAcServiceTest {
         when(mockRootResource.getInteractionModel()).thenReturn(LDP.BasicContainer);
         when(mockRootResource.getMembershipResource()).thenReturn(empty());
         when(mockRootResource.stream(PreferAccessControl)).thenAnswer(inv -> Stream.of(
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.accessTo, rootIRI),
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.agent, addisonIRI),
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.mode, ACL.Append),
+                Quad.create(PreferAccessControl, authIRI5, ACL.accessTo, rootIRI),
+                Quad.create(PreferAccessControl, authIRI5, ACL.agent, addisonIRI),
+                Quad.create(PreferAccessControl, authIRI5, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI5, ACL.mode, ACL.Append),
 
-                rdf.createQuad(PreferAccessControl, authIRI6, type, ACL.Authorization),
-                rdf.createQuad(PreferAccessControl, authIRI6, ACL.agent, acoburnIRI),
-                rdf.createQuad(PreferAccessControl, authIRI6, ACL.accessTo, rootIRI),
-                rdf.createQuad(PreferAccessControl, authIRI6, ACL.mode, ACL.Append),
+                Quad.create(PreferAccessControl, authIRI6, type, ACL.Authorization),
+                Quad.create(PreferAccessControl, authIRI6, ACL.agent, acoburnIRI),
+                Quad.create(PreferAccessControl, authIRI6, ACL.accessTo, rootIRI),
+                Quad.create(PreferAccessControl, authIRI6, ACL.mode, ACL.Append),
 
-                rdf.createQuad(PreferAccessControl, authIRI8, type, ACL.Authorization),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.agent, agentIRI),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.accessTo, rootIRI),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.mode, ACL.Write)));
+                Quad.create(PreferAccessControl, authIRI8, type, ACL.Authorization),
+                Quad.create(PreferAccessControl, authIRI8, ACL.agent, agentIRI),
+                Quad.create(PreferAccessControl, authIRI8, ACL.accessTo, rootIRI),
+                Quad.create(PreferAccessControl, authIRI8, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI8, ACL.mode, ACL.Write)));
     }
 
     private void setUpMemberResource() {
@@ -981,21 +981,21 @@ class WebAcServiceTest {
         when(mockMemberResource.getInteractionModel()).thenReturn(LDP.RDFSource);
         when(mockMemberResource.getMembershipResource()).thenReturn(empty());
         when(mockMemberResource.stream(PreferAccessControl)).thenAnswer(inv -> Stream.of(
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.accessTo, memberIRI),
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.agent, addisonIRI),
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI5, ACL.mode, ACL.Append),
+                Quad.create(PreferAccessControl, authIRI5, ACL.accessTo, memberIRI),
+                Quad.create(PreferAccessControl, authIRI5, ACL.agent, addisonIRI),
+                Quad.create(PreferAccessControl, authIRI5, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI5, ACL.mode, ACL.Append),
 
-                rdf.createQuad(PreferAccessControl, authIRI6, type, ACL.Authorization),
-                rdf.createQuad(PreferAccessControl, authIRI6, ACL.agent, acoburnIRI),
-                rdf.createQuad(PreferAccessControl, authIRI6, ACL.accessTo, memberIRI),
-                rdf.createQuad(PreferAccessControl, authIRI6, ACL.mode, ACL.Write),
+                Quad.create(PreferAccessControl, authIRI6, type, ACL.Authorization),
+                Quad.create(PreferAccessControl, authIRI6, ACL.agent, acoburnIRI),
+                Quad.create(PreferAccessControl, authIRI6, ACL.accessTo, memberIRI),
+                Quad.create(PreferAccessControl, authIRI6, ACL.mode, ACL.Write),
 
-                rdf.createQuad(PreferAccessControl, authIRI8, type, ACL.Authorization),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.agent, agentIRI),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.accessTo, memberIRI),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.mode, ACL.Read),
-                rdf.createQuad(PreferAccessControl, authIRI8, ACL.mode, ACL.Write)));
+                Quad.create(PreferAccessControl, authIRI8, type, ACL.Authorization),
+                Quad.create(PreferAccessControl, authIRI8, ACL.agent, agentIRI),
+                Quad.create(PreferAccessControl, authIRI8, ACL.accessTo, memberIRI),
+                Quad.create(PreferAccessControl, authIRI8, ACL.mode, ACL.Read),
+                Quad.create(PreferAccessControl, authIRI8, ACL.mode, ACL.Write)));
     }
 
     private void setUpResourceService() {
@@ -1009,52 +1009,52 @@ class WebAcServiceTest {
         when(mockResourceService.get(memberIRI)).thenAnswer(inv -> mockMemberResource);
     }
 
-    private Executable checkCannotRead(final IRI id) {
+    private Executable checkCannotRead(final Node id) {
         return () -> assertFalse(testService.getAccessModes(id, mockSession).contains(ACL.Read),
                 mockSession.getAgent() + " can Read from " + id);
     }
 
-    private Executable checkCanRead(final IRI id) {
+    private Executable checkCanRead(final Node id) {
         return () -> assertTrue(testService.getAccessModes(id, mockSession).contains(ACL.Read),
                 mockSession.getAgent() + " cannot Read from " + id);
     }
 
-    private Executable checkCannotWrite(final WebAcService svc, final IRI id) {
+    private Executable checkCannotWrite(final WebAcService svc, final Node id) {
         return () -> assertFalse(svc.getAccessModes(id, mockSession).contains(ACL.Write),
                 mockSession.getAgent() + " can Write to " + id);
     }
 
-    private Executable checkCanWrite(final WebAcService svc, final IRI id) {
+    private Executable checkCanWrite(final WebAcService svc, final Node id) {
         return () -> assertTrue(svc.getAccessModes(id, mockSession).contains(ACL.Write),
                 mockSession.getAgent() + " cannot Write to " + id);
     }
 
-    private Executable checkCannotWrite(final IRI id) {
+    private Executable checkCannotWrite(final Node id) {
         return () -> assertFalse(testService.getAccessModes(id, mockSession).contains(ACL.Write),
                 mockSession.getAgent() + " can Write to " + id);
     }
 
-    private Executable checkCanWrite(final IRI id) {
+    private Executable checkCanWrite(final Node id) {
         return () -> assertTrue(testService.getAccessModes(id, mockSession).contains(ACL.Write),
                 mockSession.getAgent() + " cannot Write to " + id);
     }
 
-    private Executable checkCannotControl(final IRI id) {
+    private Executable checkCannotControl(final Node id) {
         return () -> assertFalse(testService.getAccessModes(id, mockSession).contains(ACL.Control),
                 mockSession.getAgent() + " can Control " + id);
     }
 
-    private Executable checkCanControl(final IRI id) {
+    private Executable checkCanControl(final Node id) {
         return () -> assertTrue(testService.getAccessModes(id, mockSession).contains(ACL.Control),
                 mockSession.getAgent() + " cannot Control " + id);
     }
 
-    private Executable checkCannotAppend(final IRI id) {
+    private Executable checkCannotAppend(final Node id) {
         return () -> assertFalse(testService.getAccessModes(id, mockSession).contains(ACL.Append),
                 mockSession.getAgent() + " can Append to " + id);
     }
 
-    private Executable checkCanAppend(final IRI id) {
+    private Executable checkCanAppend(final Node id) {
         return () -> assertTrue(testService.getAccessModes(id, mockSession).contains(ACL.Append),
                 mockSession.getAgent() + " cannot Append to " + id);
     }

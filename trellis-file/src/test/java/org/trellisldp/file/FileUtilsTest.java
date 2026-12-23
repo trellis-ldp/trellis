@@ -16,6 +16,11 @@
 package org.trellisldp.file;
 
 import static java.time.Instant.now;
+import static org.apache.jena.graph.NodeFactory.createBlankNode;
+import static org.apache.jena.graph.NodeFactory.createLiteralDT;
+import static org.apache.jena.graph.NodeFactory.createLiteralLang;
+import static org.apache.jena.graph.NodeFactory.createLiteralString;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
@@ -27,14 +32,13 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Literal;
-import org.apache.commons.rdf.api.Quad;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.datatypes.xsd.XSDDatatype;
+import org.apache.jena.graph.Node;
+import org.apache.jena.sparql.core.Quad;
 import org.junit.jupiter.api.Test;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.LDP;
@@ -45,8 +49,6 @@ import org.trellisldp.vocabulary.Trellis;
  */
 class FileUtilsTest {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-
     @Test
     void testParseQuad() {
         final Optional<Quad> quad = FileUtils.parseQuad(
@@ -54,11 +56,10 @@ class FileUtilsTest {
                 + "\"Some title\" <http://www.trellisldp.org/ns/trellis#PreferUserManaged> .").findFirst();
         assertTrue(quad.isPresent(), "Quad isn't present in parsed string!");
         quad.ifPresent(q -> {
-            assertEquals("trellis:data/resource", ((IRI) q.getSubject()).getIRIString(), "Incorrect subject!");
+            assertEquals("trellis:data/resource", q.getSubject().getURI(), "Incorrect subject!");
             assertEquals(DC.title, q.getPredicate(), "Incorrect predicate!");
-            assertEquals("Some title", ((Literal) q.getObject()).getLexicalForm(), "Incorrect literal object!");
-            assertTrue(q.getGraphName().isPresent(), "Graph name isn't present!");
-            q.getGraphName().ifPresent(g -> assertEquals(Trellis.PreferUserManaged, g, "Incorrect graph name!"));
+            assertEquals("Some title", q.getObject().getLiteralLexicalForm(), "Incorrect literal object!");
+            assertEquals(Trellis.PreferUserManaged, q.getGraph(), "Incorrect graph name!");
         });
     }
 
@@ -70,11 +71,10 @@ class FileUtilsTest {
             .findFirst();
         assertTrue(quad.isPresent(), "Quad isn't present in parsed string!");
         quad.ifPresent(q -> {
-            assertEquals("trellis:data/resource", ((IRI) q.getSubject()).getIRIString(), "Incorrect subject!");
+            assertEquals("trellis:data/resource", q.getSubject().getURI(), "Incorrect subject!");
             assertEquals(DC.description, q.getPredicate(), "Incorrect predicate!");
-            assertEquals("A description", ((Literal) q.getObject()).getLexicalForm(), "Incorrect literal object!");
-            assertTrue(q.getGraphName().isPresent(), "Graph name isn't present!");
-            q.getGraphName().ifPresent(g -> assertEquals(Trellis.PreferUserManaged, g, "Incorrect graph name!"));
+            assertEquals("A description", q.getObject().getLiteralLexicalForm(), "Incorrect literal object!");
+            assertEquals(Trellis.PreferUserManaged, q.getGraph(), "Incorrect graph name!");
         });
     }
 
@@ -85,10 +85,10 @@ class FileUtilsTest {
                 + "\"A different title\" .").findFirst();
         assertTrue(quad.isPresent(), "Quad isn't present in parsed Triple string!");
         quad.ifPresent(q -> {
-            assertEquals("trellis:data/resource", ((IRI) q.getSubject()).getIRIString(), "Incorrect subject!");
+            assertEquals("trellis:data/resource", q.getSubject().getURI(), "Incorrect subject!");
             assertEquals(DC.title, q.getPredicate(), "Incorrect predicate!");
-            assertEquals("A different title", ((Literal) q.getObject()).getLexicalForm(), "Incorrect literal object!");
-            assertFalse(q.getGraphName().isPresent(), "Graph name shouldn't have been present!");
+            assertEquals("A different title", q.getObject().getLiteralLexicalForm(), "Incorrect literal object!");
+            assertTrue(q.isDefaultGraph(), "Graph name shouldn't have been present!");
         });
     }
 
@@ -99,8 +99,8 @@ class FileUtilsTest {
 
     @Test
     void testSerializeQuad() {
-        final Quad quad = rdf.createQuad(Trellis.PreferServerManaged, rdf.createIRI("trellis:data/resource"),
-                DC.subject, rdf.createIRI("http://example.org"));
+        final Quad quad = Quad.create(Trellis.PreferServerManaged, createURI("trellis:data/resource"),
+                DC.subject, createURI("http://example.org"));
         assertEquals("<trellis:data/resource> <http://purl.org/dc/terms/subject> <http://example.org> "
                 + "<http://www.trellisldp.org/ns/trellis#PreferServerManaged> .", FileUtils.serializeQuad(quad),
                 "Quad isn't serialized properly!");
@@ -108,11 +108,34 @@ class FileUtilsTest {
 
     @Test
     void testSerializeQuadDefaultGraph() {
-        final Quad quad = rdf.createQuad(null, rdf.createIRI("trellis:data/resource"),
-                DC.subject, rdf.createIRI("http://example.org"));
+        final Quad quad = Quad.create(Quad.defaultGraphIRI, createURI("trellis:data/resource"),
+                DC.subject, createURI("http://example.org"));
         assertEquals("<trellis:data/resource> <http://purl.org/dc/terms/subject> <http://example.org> .",
                 FileUtils.serializeQuad(quad),
                 "Triple isn't serialized properly!");
+    }
+
+    @Test
+    void testSerializeQuadTerms() {
+        final String prefix = "<trellis:data/resource> <http://purl.org/dc/terms/title> ";
+        final String graph = " <http://www.trellisldp.org/ns/trellis#PreferUserManaged> .";
+        final Node subject = createURI("trellis:data/resource");
+        final Map<Node, String> terms = Map.of(
+                createLiteralString("A \"quoted\"\nvalue\\"), "\"A \\\"quoted\\\"\\nvalue\\\\\"",
+                createLiteralLang("A title", "en"), "\"A title\"@en",
+                createLiteralDT("5", XSDDatatype.XSDinteger), "\"5\"^^<http://www.w3.org/2001/XMLSchema#integer>",
+                createURI("ex:object"), "<ex:object>");
+        terms.forEach((term, expected) -> {
+            final Quad quad = Quad.create(Trellis.PreferUserManaged, subject, DC.title, term);
+            assertEquals(prefix + expected + graph, FileUtils.serializeQuad(quad), "Incorrect N-Quads value!");
+            assertEquals(Optional.of(quad), FileUtils.parseQuad(FileUtils.serializeQuad(quad)).findFirst(),
+                    "Quad changed after being written and read!");
+        });
+
+        final String bnode = FileUtils.serializeQuad(Quad.create(Trellis.PreferUserManaged, createBlankNode("b0"),
+                    DC.title, createBlankNode("b1")));
+        assertTrue(bnode.matches("_:\\w+ <http://purl.org/dc/terms/title> _:\\w+" + graph),
+                "Bad blank nodes: " + bnode);
     }
 
     @Test
@@ -141,7 +164,7 @@ class FileUtilsTest {
 
     @Test
     void testWriteMementoBadDirectory() {
-        final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + "resource");
+        final Node identifier = createURI(TRELLIS_DATA_PREFIX + "resource");
         final File file = new File(getClass().getResource("/resource.nq").getFile());
         final Resource res = new FileResource(identifier, file, true);
         final File dir = new File(file.getParentFile(), "nonexistent");
@@ -152,8 +175,8 @@ class FileUtilsTest {
 
     @Test
     void testFilterServerManaged() {
-        final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + "resource");
-        assertFalse(FileUtils.filterServerManagedQuads(rdf.createQuad(Trellis.PreferServerManaged,
+        final Node identifier = createURI(TRELLIS_DATA_PREFIX + "resource");
+        assertFalse(FileUtils.filterServerManagedQuads(Quad.create(Trellis.PreferServerManaged,
                         identifier, type, LDP.Container), false));
     }
 }

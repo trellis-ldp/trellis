@@ -20,10 +20,10 @@ import java.io.OutputStream;
 import java.util.List;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Graph;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDFSyntax;
-import org.apache.commons.rdf.api.Triple;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
+import org.apache.jena.riot.Lang;
 
 /**
  * The IOService defines methods for reading, writing and updating RDF streams
@@ -42,7 +42,7 @@ public interface IOService {
      * @param context the context to resolve relative IRIs
      * @param profiles additional profile information used for output
      */
-    void write(Stream<Triple> triples, OutputStream output, RDFSyntax syntax, String context, IRI... profiles);
+    void write(Stream<Triple> triples, OutputStream output, Lang syntax, String context, Node... profiles);
 
     /**
      * Read an input stream into a stream of triples.
@@ -52,7 +52,7 @@ public interface IOService {
      * @param context the RDF context
      * @return a stream of triples
      */
-    Stream<Triple> read(InputStream input, RDFSyntax syntax, String context);
+    Stream<Triple> read(InputStream input, Lang syntax, String context);
 
     /**
      * Apply a Sparql-Update operation over a Graph.
@@ -62,26 +62,26 @@ public interface IOService {
      * @param syntax the RDF syntax
      * @param context the context to resolve relative IRIs
      */
-    void update(Graph graph, String update, RDFSyntax syntax, String context);
+    void update(Graph graph, String update, Lang syntax, String context);
 
     /**
      * Retrieve the set of valid syntaxes for read operations.
      *
      * @return the syntaxes for reading resources.
      */
-    List<RDFSyntax> supportedReadSyntaxes();
+    List<Lang> supportedReadSyntaxes();
 
     /**
      * Retrieve the set of valid syntaxes for write operations.
      *
      * @return the syntaxes for writing resources.
      */
-    List<RDFSyntax> supportedWriteSyntaxes();
+    List<Lang> supportedWriteSyntaxes();
 
     /**
      * Retrieve the set of valid syntaxes for update operations.
      *
      * @return the syntaxes for updating resources.
      */
-    List<RDFSyntax> supportedUpdateSyntaxes();
+    List<Lang> supportedUpdateSyntaxes();
 }

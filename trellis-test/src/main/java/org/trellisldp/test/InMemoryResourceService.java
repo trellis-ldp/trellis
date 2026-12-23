@@ -17,6 +17,7 @@ package org.trellisldp.test;
 
 import static java.time.Instant.now;
 import static java.util.Collections.emptySet;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.vocabulary.LDP.PreferContainment;
 import static org.trellisldp.vocabulary.LDP.contains;
@@ -29,15 +30,14 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Quad;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
+import org.apache.jena.sparql.core.DatasetGraph;
+import org.apache.jena.sparql.core.DatasetGraphFactory;
+import org.apache.jena.sparql.core.Quad;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.Metadata;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
 import org.trellisldp.api.TrellisUtils;
@@ -50,9 +50,6 @@ public class InMemoryResourceService implements ResourceService {
 
     private static final Logger LOG = LoggerFactory.getLogger(InMemoryResourceService.class);
 
-    private static final RDF rdfFactory = RDFFactory.getInstance();
-
-
     private static final AtomicLong serviceCounter = new AtomicLong();
 
     private final long serviceNumber = serviceCounter.getAndIncrement();
@@ -61,24 +58,24 @@ public class InMemoryResourceService implements ResourceService {
 
     private final AtomicLong idCounter = new AtomicLong();
 
-    private final Map<IRI, InMemoryResource> resources = new ConcurrentHashMap<>();
+    private final Map<Node, InMemoryResource> resources = new ConcurrentHashMap<>();
 
-    private final Map<IRI, Set<IRI>> containment = new ConcurrentHashMap<>();
+    private final Map<Node, Set<Node>> containment = new ConcurrentHashMap<>();
 
-    private final Map<IRI, Dataset> auditData = new ConcurrentHashMap<>();
+    private final Map<Node, DatasetGraph> auditData = new ConcurrentHashMap<>();
 
-    private static final Set<IRI> SUPPORTED_IXN_MODELS = Set.of(LDP.RDFSource, LDP.NonRDFSource,
+    private static final Set<Node> SUPPORTED_IXN_MODELS = Set.of(LDP.RDFSource, LDP.NonRDFSource,
             LDP.Container, LDP.BasicContainer);
 
     @Override
-    public Resource get(final IRI identifier) {
-        final IRI normalized = TrellisUtils.normalizeIdentifier(identifier);
+    public Resource get(final Node identifier) {
+        final Node normalized = TrellisUtils.normalizeIdentifier(identifier);
         if (resources.containsKey(normalized)) {
             LOG.debug("Retrieving resource: {}", normalized);
             final Resource resource = resources.get(normalized);
             getAudit(normalized).stream().peek(q -> LOG.debug("Retrieved audit tuple: {}", q))
                 .forEach(resource.dataset()::add);
-            final Set<IRI> contained = containment.getOrDefault(normalized, emptySet());
+            final Set<Node> contained = containment.getOrDefault(normalized, emptySet());
             contained.stream().map(c -> containmentQuad(c, identifier)).forEach(resource.dataset()::add);
             return resource;
         }
@@ -86,17 +83,17 @@ public class InMemoryResourceService implements ResourceService {
         return MISSING_RESOURCE;
     }
 
-    private static Quad containmentQuad(final IRI container, final IRI identifier) {
-        final IRI c = identifier.getIRIString().endsWith("/")
-            ? identifier : rdfFactory.createIRI(identifier.getIRIString() + "/");
-        return rdfFactory.createQuad(PreferContainment, c, contains, container);
+    private static Quad containmentQuad(final Node container, final Node identifier) {
+        final Node c = identifier.getURI().endsWith("/")
+            ? identifier : createURI(identifier.getURI() + "/");
+        return Quad.create(PreferContainment, c, contains, container);
     }
 
     @Override
-    public void replace(final Metadata metadata, final Dataset data) {
-        final IRI identifier = TrellisUtils.normalizeIdentifier(metadata.getIdentifier());
-        final IRI ixnModel = metadata.getInteractionModel();
-        final IRI container = metadata.getContainer().map(TrellisUtils::normalizeIdentifier).orElse(null);
+    public void replace(final Metadata metadata, final DatasetGraph data) {
+        final Node identifier = TrellisUtils.normalizeIdentifier(metadata.getIdentifier());
+        final Node ixnModel = metadata.getInteractionModel();
+        final Node container = metadata.getContainer().map(TrellisUtils::normalizeIdentifier).orElse(null);
         final BinaryMetadata binary = metadata.getBinary().orElse(null);
         final InMemoryResource newResource = new InMemoryResource(identifier, ixnModel, container, now(), data, binary);
         resources.put(identifier, newResource);
@@ -105,17 +102,17 @@ public class InMemoryResourceService implements ResourceService {
 
     @Override
     public void delete(final Metadata metadata) {
-        final IRI identifier = TrellisUtils.normalizeIdentifier(metadata.getIdentifier());
+        final Node identifier = TrellisUtils.normalizeIdentifier(metadata.getIdentifier());
         resources.remove(identifier);
         metadata.getContainer().map(this::getContained).ifPresent(contained -> contained.remove(identifier));
     }
 
-    private Set<IRI> getContained(final IRI container) {
+    private Set<Node> getContained(final Node container) {
         return containment.computeIfAbsent(container, dummy -> concurrentHashSet());
     }
 
-    private Dataset getAudit(final IRI identifier) {
-        return auditData.computeIfAbsent(identifier, dummy -> rdfFactory.createDataset());
+    private DatasetGraph getAudit(final Node identifier) {
+        return auditData.computeIfAbsent(identifier, dummy -> DatasetGraphFactory.create());
     }
 
     private static <T> Set<T> concurrentHashSet() {
@@ -123,18 +120,18 @@ public class InMemoryResourceService implements ResourceService {
     }
 
     @Override
-    public void add(final IRI identifier, final Dataset newData) {
+    public void add(final Node identifier, final DatasetGraph newData) {
         newData.stream().peek(q -> LOG.debug("Received audit tuple: {}", q))
             .forEach(getAudit(TrellisUtils.normalizeIdentifier(identifier))::add);
     }
 
     @Override
-    public void touch(final IRI identifier) {
+    public void touch(final Node identifier) {
         resources.get(TrellisUtils.normalizeIdentifier(identifier)).modified = now();
     }
 
     @Override
-    public Set<IRI> supportedInteractionModels() {
+    public Set<Node> supportedInteractionModels() {
         return SUPPORTED_IXN_MODELS;
     }
 
@@ -145,20 +142,20 @@ public class InMemoryResourceService implements ResourceService {
 
     private static final class InMemoryResource implements Resource {
 
-        private final IRI identifier;
+        private final Node identifier;
 
-        private final IRI ixnModel;
+        private final Node ixnModel;
 
-        private final IRI container;
+        private final Node container;
 
         private Instant modified;
 
-        private final Dataset dataset;
+        private final DatasetGraph dataset;
 
         private final BinaryMetadata binaryMetadata;
 
-        private InMemoryResource(final IRI identifier, final IRI ixnModel, final IRI container, final Instant modified,
-                        final Dataset dataset, final BinaryMetadata binaryMetadata) {
+        private InMemoryResource(final Node identifier, final Node ixnModel, final Node container,
+                        final Instant modified, final DatasetGraph dataset, final BinaryMetadata binaryMetadata) {
             this.identifier = identifier;
             this.ixnModel = ixnModel;
             this.container = container;
@@ -173,12 +170,12 @@ public class InMemoryResourceService implements ResourceService {
         }
 
         @Override
-        public IRI getIdentifier() {
+        public Node getIdentifier() {
             return identifier;
         }
 
         @Override
-        public IRI getInteractionModel() {
+        public Node getInteractionModel() {
             return ixnModel;
         }
 
@@ -188,7 +185,7 @@ public class InMemoryResourceService implements ResourceService {
         }
 
         @Override
-        public Optional<IRI> getContainer() {
+        public Optional<Node> getContainer() {
             return Optional.ofNullable(container);
         }
 
@@ -199,7 +196,7 @@ public class InMemoryResourceService implements ResourceService {
         }
 
         @Override
-        public Dataset dataset() {
+        public DatasetGraph dataset() {
             return dataset;
         }
     }

@@ -15,9 +15,9 @@
  */
 package org.trellisldp.vocabulary;
 
-import static org.trellisldp.vocabulary.VocabUtils.createIRI;
+import static org.apache.jena.graph.NodeFactory.createURI;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 
 /**
  * RDF Terms from the W3C SKOS Vocabulary.
@@ -32,40 +32,40 @@ public final class SKOS {
     private static final String URI = "http://www.w3.org/2004/02/skos/core#";
 
     /* Classes */
-    public static final IRI Concept = createIRI(getNamespace() + "Concept");
-    public static final IRI ConceptScheme = createIRI(getNamespace() + "ConceptScheme");
-    public static final IRI Collection = createIRI(getNamespace() + "Collection");
-    public static final IRI OrderedCollection = createIRI(getNamespace() + "OrderedCollection");
+    public static final Node Concept = createURI(getNamespace() + "Concept");
+    public static final Node ConceptScheme = createURI(getNamespace() + "ConceptScheme");
+    public static final Node Collection = createURI(getNamespace() + "Collection");
+    public static final Node OrderedCollection = createURI(getNamespace() + "OrderedCollection");
 
     /* Propreties */
-    public static final IRI inScheme = createIRI(getNamespace() + "inScheme");
-    public static final IRI hasTopConcept = createIRI(getNamespace() + "hasTopConcept");
-    public static final IRI topConceptOf = createIRI(getNamespace() + "topConceptOf");
-    public static final IRI prefLabel = createIRI(getNamespace() + "prefLabel");
-    public static final IRI altLabel = createIRI(getNamespace() + "altLabel");
-    public static final IRI hiddenLabel = createIRI(getNamespace() + "hiddenLabel");
-    public static final IRI notation = createIRI(getNamespace() + "notation");
-    public static final IRI note = createIRI(getNamespace() + "note");
-    public static final IRI changeNote = createIRI(getNamespace() + "changeNote");
-    public static final IRI definition = createIRI(getNamespace() + "definition");
-    public static final IRI editorialNote = createIRI(getNamespace() + "editorialNote");
-    public static final IRI example = createIRI(getNamespace() + "example");
-    public static final IRI historyNote = createIRI(getNamespace() + "historyNote");
-    public static final IRI scopeNote = createIRI(getNamespace() + "scopeNote");
-    public static final IRI semanticRelation = createIRI(getNamespace() + "semanticRelation");
-    public static final IRI broader = createIRI(getNamespace() + "broader");
-    public static final IRI narrower = createIRI(getNamespace() + "narrower");
-    public static final IRI related = createIRI(getNamespace() + "related");
-    public static final IRI broaderTransitive = createIRI(getNamespace() + "broaderTransitive");
-    public static final IRI narrowerTransitive = createIRI(getNamespace() + "narrowerTransitive");
-    public static final IRI member = createIRI(getNamespace() + "member");
-    public static final IRI memberList = createIRI(getNamespace() + "memberList");
-    public static final IRI mappingRelation = createIRI(getNamespace() + "mappingRelation");
-    public static final IRI broadMatch = createIRI(getNamespace() + "broadMatch");
-    public static final IRI narrowMatch = createIRI(getNamespace() + "narrowMatch");
-    public static final IRI relatedMatch = createIRI(getNamespace() + "relatedMatch");
-    public static final IRI exactMatch = createIRI(getNamespace() + "exactMatch");
-    public static final IRI closeMatch = createIRI(getNamespace() + "closeMatch");
+    public static final Node inScheme = createURI(getNamespace() + "inScheme");
+    public static final Node hasTopConcept = createURI(getNamespace() + "hasTopConcept");
+    public static final Node topConceptOf = createURI(getNamespace() + "topConceptOf");
+    public static final Node prefLabel = createURI(getNamespace() + "prefLabel");
+    public static final Node altLabel = createURI(getNamespace() + "altLabel");
+    public static final Node hiddenLabel = createURI(getNamespace() + "hiddenLabel");
+    public static final Node notation = createURI(getNamespace() + "notation");
+    public static final Node note = createURI(getNamespace() + "note");
+    public static final Node changeNote = createURI(getNamespace() + "changeNote");
+    public static final Node definition = createURI(getNamespace() + "definition");
+    public static final Node editorialNote = createURI(getNamespace() + "editorialNote");
+    public static final Node example = createURI(getNamespace() + "example");
+    public static final Node historyNote = createURI(getNamespace() + "historyNote");
+    public static final Node scopeNote = createURI(getNamespace() + "scopeNote");
+    public static final Node semanticRelation = createURI(getNamespace() + "semanticRelation");
+    public static final Node broader = createURI(getNamespace() + "broader");
+    public static final Node narrower = createURI(getNamespace() + "narrower");
+    public static final Node related = createURI(getNamespace() + "related");
+    public static final Node broaderTransitive = createURI(getNamespace() + "broaderTransitive");
+    public static final Node narrowerTransitive = createURI(getNamespace() + "narrowerTransitive");
+    public static final Node member = createURI(getNamespace() + "member");
+    public static final Node memberList = createURI(getNamespace() + "memberList");
+    public static final Node mappingRelation = createURI(getNamespace() + "mappingRelation");
+    public static final Node broadMatch = createURI(getNamespace() + "broadMatch");
+    public static final Node narrowMatch = createURI(getNamespace() + "narrowMatch");
+    public static final Node relatedMatch = createURI(getNamespace() + "relatedMatch");
+    public static final Node exactMatch = createURI(getNamespace() + "exactMatch");
+    public static final Node closeMatch = createURI(getNamespace() + "closeMatch");
 
     /**
      * get the namespace.

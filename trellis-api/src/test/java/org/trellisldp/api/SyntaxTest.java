@@ -19,42 +19,25 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.trellisldp.api.Syntax.LD_PATCH;
 import static org.trellisldp.api.Syntax.SPARQL_UPDATE;
 
-import org.apache.commons.rdf.api.RDFSyntax;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 class SyntaxTest {
 
     @Test
     void testSparqlUpdate() {
-        assertEquals("SPARQL-Update", SPARQL_UPDATE.name(), "Incorrect name for SPARQL-Update!");
-        assertEquals("SPARQL 1.1 Update", SPARQL_UPDATE.title(), "Incorrect title for SPARQL-Update!");
-        assertEquals("application/sparql-update", SPARQL_UPDATE.mediaType(), "Incorrect mediaType for SPARQL-Update!");
-        assertEquals(".ru", SPARQL_UPDATE.fileExtension(), "Incorrect file extension for SPARQL-Update!");
-        assertEquals("http://www.w3.org/TR/sparql11-update/", SPARQL_UPDATE.iri().getIRIString(),
-                "Incorrect IRI for SPARQL-Update!");
-        assertFalse(SPARQL_UPDATE.supportsDataset(), "SPARQL-Update shouldn't be supporting datasets!");
-        assertEquals(SPARQL_UPDATE.title(), SPARQL_UPDATE.toString(), "String version isn't the same as the title!");
+        assertEquals("SPARQL-Update", SPARQL_UPDATE.getName(), "Incorrect name for SPARQL-Update!");
+        assertEquals("application/sparql-update", SPARQL_UPDATE.getHeaderString(),
+                "Incorrect media type for SPARQL-Update!");
+        assertEquals(List.of("ru"), SPARQL_UPDATE.getFileExtensions(), "Incorrect extension for SPARQL-Update!");
         assertNotEquals(SPARQL_UPDATE, LD_PATCH, "SPARQL-Update equals LD-PATCH???");
-        final RDFSyntax sparqlUpdate = SPARQL_UPDATE;
-        assertNotEquals(SPARQL_UPDATE, "SPARQL Update", "non-Syntax comparison fails!");
-        assertEquals(SPARQL_UPDATE, sparqlUpdate, "SPARQL-Update doesn't act like a singleton!");
-        assertEquals(SPARQL_UPDATE.mediaType().hashCode(), SPARQL_UPDATE.hashCode(),
-                "SPARQL-Update has an unexpected hash code!");
     }
 
     @Test
     void testLDPatch() {
-        assertEquals("LD-Patch", LD_PATCH.name(), "Incorrect name for LD-Patch");
-        assertEquals("Linked Data Patch Format", LD_PATCH.title(), "Incorrect title for LD-Patch!");
-        assertEquals("text/ldpatch", LD_PATCH.mediaType(), "Incorrect mediaType for LD-Patch!");
-        assertEquals(".ldp", LD_PATCH.fileExtension(), "Incorrect extension for LD-Patch!");
-        assertEquals("http://www.w3.org/ns/formats/LD_Patch", LD_PATCH.iri().getIRIString(),
-                "Incorrect IRI for LD-Patch!");
-        assertFalse(LD_PATCH.supportsDataset(), "LD-Patch shouldn't be supporting datasets!");
-        assertEquals(LD_PATCH.title(), LD_PATCH.toString(), "LD-Patch string version isn't the same as the title");
-        assertNotEquals(LD_PATCH, SPARQL_UPDATE, "LD-Patch matches SPARQL-Update???");
-        final RDFSyntax ldPatch = LD_PATCH;
-        assertEquals(LD_PATCH, ldPatch, "LD-Patch doesn't act like a singleton!");
-        assertEquals(LD_PATCH.mediaType().hashCode(), LD_PATCH.hashCode(), "LD-Patch has unexpected hash code!");
+        assertEquals("LD-Patch", LD_PATCH.getName(), "Incorrect name for LD-Patch");
+        assertEquals("text/ldpatch", LD_PATCH.getHeaderString(), "Incorrect media type for LD-Patch!");
+        assertEquals(List.of("ldp"), LD_PATCH.getFileExtensions(), "Incorrect extension for LD-Patch!");
     }
 }

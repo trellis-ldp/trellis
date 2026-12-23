@@ -15,6 +15,8 @@
  */
 package org.trellisldp.http;
 
+import static org.apache.jena.graph.NodeFactory.createBlankNode;
+import static org.apache.jena.graph.NodeFactory.createLiteralDT;
 import static org.trellisldp.vocabulary.RDF.type;
 import static org.trellisldp.vocabulary.Trellis.PreferAudit;
 
@@ -23,22 +25,19 @@ import jakarta.enterprise.context.ApplicationScoped;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.apache.commons.rdf.api.BlankNode;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Quad;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.datatypes.xsd.XSDDatatype;
+import org.apache.jena.graph.Node;
+import org.apache.jena.sparql.core.Quad;
 import org.trellisldp.api.AuditService;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Session;
 import org.trellisldp.vocabulary.AS;
 import org.trellisldp.vocabulary.PROV;
-import org.trellisldp.vocabulary.XSD;
 
 /**
  * An {@link AuditService} that generates Audit-related {@link Quad}s for
  * various write operations.
  *
- * <p>This class makes use of the {@link PROV} vocabulary and {@link BlankNode}
+ * <p>This class makes use of the {@link PROV} vocabulary and blank {@link Node}
  * objects in a {@code http://www.trellisldp.org/ns/trellis#PreferAudit} named
  * graph.
  *
@@ -47,33 +46,31 @@ import org.trellisldp.vocabulary.XSD;
 @ApplicationScoped
 public class DefaultAuditService implements AuditService {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-
     @Override
-    public List<Quad> creation(final IRI subject, final Session session) {
+    public List<Quad> creation(final Node subject, final Session session) {
         return auditData(subject, session, List.of(PROV.Activity, AS.Create));
     }
 
     @Override
-    public List<Quad> deletion(final IRI subject, final Session session) {
+    public List<Quad> deletion(final Node subject, final Session session) {
         return auditData(subject, session, List.of(PROV.Activity, AS.Delete));
     }
 
     @Override
-    public List<Quad> update(final IRI subject, final Session session) {
+    public List<Quad> update(final Node subject, final Session session) {
         return auditData(subject, session, List.of(PROV.Activity, AS.Update));
     }
 
-    private List<Quad> auditData(final IRI subject, final Session session, final List<IRI> types) {
+    private List<Quad> auditData(final Node subject, final Session session, final List<Node> types) {
         final List<Quad> data = new ArrayList<>();
-        final BlankNode bnode = rdf.createBlankNode();
-        data.add(rdf.createQuad(PreferAudit, subject, PROV.wasGeneratedBy, bnode));
-        types.forEach(t -> data.add(rdf.createQuad(PreferAudit, bnode, type, t)));
-        data.add(rdf.createQuad(PreferAudit, bnode, PROV.wasAssociatedWith, session.getAgent()));
-        data.add(rdf.createQuad(PreferAudit, bnode, PROV.atTime,
-                    rdf.createLiteral(session.getCreated().toString(), XSD.dateTime)));
+        final Node bnode = createBlankNode();
+        data.add(Quad.create(PreferAudit, subject, PROV.wasGeneratedBy, bnode));
+        types.forEach(t -> data.add(Quad.create(PreferAudit, bnode, type, t)));
+        data.add(Quad.create(PreferAudit, bnode, PROV.wasAssociatedWith, session.getAgent()));
+        data.add(Quad.create(PreferAudit, bnode, PROV.atTime,
+                    createLiteralDT(session.getCreated().toString(), XSDDatatype.XSDdateTime)));
         session.getDelegatedBy().ifPresent(delegate ->
-                data.add(rdf.createQuad(PreferAudit, bnode, PROV.actedOnBehalfOf, delegate)));
+                data.add(Quad.create(PreferAudit, bnode, PROV.actedOnBehalfOf, delegate)));
         return data;
     }
 }

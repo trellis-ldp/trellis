@@ -18,8 +18,8 @@ package org.trellisldp.aws;
 import static java.util.Objects.requireNonNull;
 import static java.util.Optional.ofNullable;
 import static java.util.stream.Collectors.toUnmodifiableSet;
-import static org.apache.jena.commonsrdf.JenaCommonsRDF.fromJena;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
+import static org.trellisldp.api.TrellisUtils.createIRI;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -32,16 +32,15 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Quad;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFParser;
 import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.DatasetGraphFactory;
+import org.apache.jena.sparql.core.Quad;
 import org.trellisldp.api.BinaryMetadata;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
+import org.trellisldp.api.TrellisUtils;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.Trellis;
 
@@ -82,7 +81,6 @@ public class S3Resource implements Resource {
 
     static final String VERSION_SEPARATOR = "?version=";
 
-    private static final RDF rdf = RDFFactory.getInstance();
 
     private final S3Client client;
     private final String bucketName;
@@ -113,10 +111,10 @@ public class S3Resource implements Resource {
     }
 
     @Override
-    public IRI getIdentifier() {
+    public Node getIdentifier() {
         final String path = key.startsWith(prefix) ? key.substring(prefix.length()) : key;
         final int index = path.lastIndexOf(VERSION_SEPARATOR);
-        return rdf.createIRI(TRELLIS_DATA_PREFIX + (index >= 0 ? path.substring(0, index) : path));
+        return createIRI(TRELLIS_DATA_PREFIX + (index >= 0 ? path.substring(0, index) : path));
     }
 
     @Override
@@ -125,42 +123,42 @@ public class S3Resource implements Resource {
     }
 
     @Override
-    public IRI getInteractionModel() {
+    public Node getInteractionModel() {
         return iri(INTERACTION_MODEL).orElse(LDP.Resource);
     }
 
     @Override
-    public Optional<IRI> getContainer() {
+    public Optional<Node> getContainer() {
         return iri(CONTAINER);
     }
 
     @Override
-    public Optional<IRI> getMembershipResource() {
+    public Optional<Node> getMembershipResource() {
         return iri(MEMBERSHIP_RESOURCE);
     }
 
     @Override
-    public Optional<IRI> getMemberRelation() {
+    public Optional<Node> getMemberRelation() {
         return iri(MEMBER_RELATION);
     }
 
     @Override
-    public Optional<IRI> getMemberOfRelation() {
+    public Optional<Node> getMemberOfRelation() {
         return iri(MEMBER_OF_RELATION);
     }
 
     @Override
-    public Optional<IRI> getInsertedContentRelation() {
+    public Optional<Node> getInsertedContentRelation() {
         return iri(INSERTED_CONTENT_RELATION);
     }
 
     @Override
-    public Set<IRI> getMetadataGraphNames() {
+    public Set<Node> getMetadataGraphNames() {
         if (metadata.containsKey(HAS_ACL)) {
             return Set.of(Trellis.PreferAccessControl);
         }
         return value(METADATA_GRAPHS).map(graphs -> Arrays.stream(graphs.split(",")).filter(g -> !g.isEmpty())
-                .map(rdf::createIRI).collect(toUnmodifiableSet())).orElseGet(Set::of);
+                .map(TrellisUtils::createIRI).collect(toUnmodifiableSet())).orElseGet(Set::of);
     }
 
     @Override
@@ -178,9 +176,9 @@ public class S3Resource implements Resource {
         } catch (final IOException ex) {
             throw new UncheckedIOException("Error reading Memento from S3: " + key, ex);
         }
-        final Stream<Quad> quads = fromJena(dataset).stream().map(Quad.class::cast);
+        final Stream<Quad> quads = dataset.stream();
         if (includeLdpType) {
-            return Stream.concat(quads, Stream.of(rdf.createQuad(Trellis.PreferServerManaged, getIdentifier(),
+            return Stream.concat(quads, Stream.of(Quad.create(Trellis.PreferServerManaged, getIdentifier(),
                             org.trellisldp.vocabulary.RDF.type, getInteractionModel())));
         }
         return quads;
@@ -190,7 +188,7 @@ public class S3Resource implements Resource {
         return ofNullable(metadata.get(name));
     }
 
-    private Optional<IRI> iri(final String name) {
-        return value(name).map(rdf::createIRI);
+    private Optional<Node> iri(final String name) {
+        return value(name).map(TrellisUtils::createIRI);
     }
 }

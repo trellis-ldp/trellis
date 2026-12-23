@@ -31,7 +31,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
 import org.trellisldp.api.Binary;
@@ -106,12 +106,12 @@ public class S3BinaryService implements BinaryService {
     }
 
     @Override
-    public Binary get(final IRI identifier) {
+    public Binary get(final Node identifier) {
         return new S3Binary(client, bucketName, getKey(identifier));
     }
 
     @Override
-    public void purgeContent(final IRI identifier) {
+    public void purgeContent(final Node identifier) {
         client.deleteObject(DeleteObjectRequest.builder().bucket(bucketName).key(getKey(identifier)).build());
     }
 
@@ -135,7 +135,7 @@ public class S3BinaryService implements BinaryService {
     }
 
     @Override
-    public String generateIdentifier(final IRI identifier) {
+    public String generateIdentifier(final Node identifier) {
         return idSupplier.get();
     }
 
@@ -164,9 +164,9 @@ public class S3BinaryService implements BinaryService {
         }
     }
 
-    private String getKey(final IRI identifier) {
+    private String getKey(final Node identifier) {
         requireNonNull(identifier, "Identifier may not be null!");
-        final String id = identifier.getIRIString();
+        final String id = identifier.getURI();
         if (id.startsWith(PREFIX)) {
             return pathPrefix + id.substring(PREFIX.length());
         }

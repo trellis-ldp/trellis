@@ -17,6 +17,8 @@ package org.trellisldp.http;
 
 import static java.time.ZonedDateTime.parse;
 import static java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME;
+import static org.apache.jena.graph.NodeFactory.createLiteralDT;
+import static org.trellisldp.api.TrellisUtils.createIRI;
 import static org.trellisldp.http.HttpConstants.DATETIME;
 import static org.trellisldp.http.HttpConstants.FROM;
 import static org.trellisldp.http.HttpConstants.MEMENTO;
@@ -30,13 +32,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.api.Triple;
-import org.trellisldp.api.RDFFactory;
+import org.apache.jena.datatypes.xsd.XSDDatatype;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
 import org.trellisldp.vocabulary.Memento;
 import org.trellisldp.vocabulary.Time;
-import org.trellisldp.vocabulary.XSD;
 
 /**
  * A default TimemapGenerator.
@@ -45,21 +45,20 @@ import org.trellisldp.vocabulary.XSD;
 public class DefaultTimemapGenerator implements TimemapGenerator {
 
     private static final String TIME_IRI_PREFIX = "http://reference.data.gov.uk/id/gregorian-instant/";
-    private static final RDF rdf = RDFFactory.getInstance();
 
     @Override
     public Stream<Triple> asRdf(final String identifier, final List<Link> mementos) {
-        final IRI originalResource = rdf.createIRI(identifier);
+        final Node originalResource = createIRI(identifier);
         final List<Triple> descriptions = new ArrayList<>();
 
-        descriptions.add(rdf.createTriple(originalResource, type, Memento.OriginalResource));
-        descriptions.add(rdf.createTriple(originalResource, type, Memento.TimeGate));
-        descriptions.add(rdf.createTriple(originalResource, Memento.timegate, originalResource));
-        descriptions.add(rdf.createTriple(originalResource, Memento.timemap,
-                    rdf.createIRI(identifier + "?ext=timemap")));
+        descriptions.add(Triple.create(originalResource, type, Memento.OriginalResource));
+        descriptions.add(Triple.create(originalResource, type, Memento.TimeGate));
+        descriptions.add(Triple.create(originalResource, Memento.timegate, originalResource));
+        descriptions.add(Triple.create(originalResource, Memento.timemap,
+                    createIRI(identifier + "?ext=timemap")));
 
         mementos.stream().filter(link -> link.getRels().contains(MEMENTO))
-             .map(link -> rdf.createTriple(originalResource, Memento.memento, rdf.createIRI(link.getUri().toString())))
+             .map(link -> Triple.create(originalResource, Memento.memento, createIRI(link.getUri().toString())))
              .forEach(descriptions::add);
 
         return Stream.concat(descriptions.stream(),
@@ -68,32 +67,33 @@ public class DefaultTimemapGenerator implements TimemapGenerator {
 
     static Stream<Triple> buildTriplesFromLink(final Link link) {
         final String linkUri = link.getUri().toString();
-        final IRI iri = rdf.createIRI(linkUri);
+        final Node iri = createIRI(linkUri);
         final Stream.Builder<Triple> buffer = Stream.builder();
 
         // TimeMap triples
         if (link.getParams().containsKey(FROM)) {
-            buffer.add(rdf.createTriple(iri, type, Memento.TimeMap));
-            buffer.add(rdf.createTriple(iri, Time.hasBeginning, rdf.createIRI(TIME_IRI_PREFIX +
+            buffer.add(Triple.create(iri, type, Memento.TimeMap));
+            buffer.add(Triple.create(iri, Time.hasBeginning, createIRI(TIME_IRI_PREFIX +
                             parse(link.getParams().get(FROM), RFC_1123_DATE_TIME).toString())));
         }
         if (link.getParams().containsKey(UNTIL)) {
-            buffer.add(rdf.createTriple(iri, Time.hasEnd, rdf.createIRI(TIME_IRI_PREFIX +
+            buffer.add(Triple.create(iri, Time.hasEnd, createIRI(TIME_IRI_PREFIX +
                             parse(link.getParams().get(UNTIL), RFC_1123_DATE_TIME).toString())));
         }
 
         // Memento triples
         if (isMementoLink(link)) {
-            final IRI original = rdf.createIRI(linkUri.split("\\?")[0]);
-            final IRI timemapUrl = rdf.createIRI(linkUri.split("\\?")[0] + "?ext=timemap");
-            buffer.add(rdf.createTriple(iri, type, Memento.Memento));
-            buffer.add(rdf.createTriple(iri, Memento.original, original));
-            buffer.add(rdf.createTriple(iri, Memento.timegate, original));
-            buffer.add(rdf.createTriple(iri, Memento.timemap, timemapUrl));
-            buffer.add(rdf.createTriple(iri, Time.hasTime, rdf.createIRI(TIME_IRI_PREFIX +
+            final Node original = createIRI(linkUri.split("\\?")[0]);
+            final Node timemapUrl = createIRI(linkUri.split("\\?")[0] + "?ext=timemap");
+            buffer.add(Triple.create(iri, type, Memento.Memento));
+            buffer.add(Triple.create(iri, Memento.original, original));
+            buffer.add(Triple.create(iri, Memento.timegate, original));
+            buffer.add(Triple.create(iri, Memento.timemap, timemapUrl));
+            buffer.add(Triple.create(iri, Time.hasTime, createIRI(TIME_IRI_PREFIX +
                             parse(link.getParams().get(DATETIME), RFC_1123_DATE_TIME).toString())));
-            buffer.add(rdf.createTriple(iri, Memento.mementoDatetime, rdf.createLiteral(parse(
-                                link.getParams().get(DATETIME), RFC_1123_DATE_TIME).toString(), XSD.dateTime)));
+            buffer.add(Triple.create(iri, Memento.mementoDatetime, createLiteralDT(parse(
+                                link.getParams().get(DATETIME), RFC_1123_DATE_TIME).toString(),
+                            XSDDatatype.XSDdateTime)));
         }
         return buffer.build();
     }

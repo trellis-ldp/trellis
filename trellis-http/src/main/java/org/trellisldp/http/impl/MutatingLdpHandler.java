@@ -17,6 +17,7 @@ package org.trellisldp.http.impl;
 
 import static java.util.function.Predicate.isEqual;
 import static java.util.stream.Collectors.toSet;
+import static org.apache.jena.atlas.iterator.Iter.asStream;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_VERSIONING;
@@ -34,12 +35,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.Graph;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Quad;
-import org.apache.commons.rdf.api.RDFSyntax;
-import org.apache.commons.rdf.api.Triple;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
+import org.apache.jena.riot.Lang;
+import org.apache.jena.sparql.core.DatasetGraph;
+import org.apache.jena.sparql.core.Quad;
 import org.slf4j.Logger;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.ConstraintViolation;
@@ -55,7 +56,6 @@ import org.trellisldp.http.TrellisRequest;
 import org.trellisldp.vocabulary.AS;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.PROV;
-import org.trellisldp.vocabulary.RDF;
 import org.trellisldp.vocabulary.Trellis;
 
 /**
@@ -66,7 +66,7 @@ import org.trellisldp.vocabulary.Trellis;
 class MutatingLdpHandler extends BaseLdpHandler {
 
     private static final Logger LOGGER = getLogger(MutatingLdpHandler.class);
-    private static final Set<IRI> IGNORE = Set.of(LDP.PreferContainment, LDP.PreferMembership,
+    private static final Set<Node> IGNORE = Set.of(LDP.PreferContainment, LDP.PreferMembership,
             Trellis.PreferServerManaged, Trellis.PreferUserManaged);
 
     private final Session session;
@@ -84,7 +84,7 @@ class MutatingLdpHandler extends BaseLdpHandler {
      * @param baseUrl the base URL
      */
     protected MutatingLdpHandler(final TrellisRequest req, final ServiceBundler trellis,
-            final Map<String, IRI> extensions, final String baseUrl) {
+            final Map<String, Node> extensions, final String baseUrl) {
         this(req, trellis, extensions, baseUrl, null);
     }
 
@@ -98,7 +98,7 @@ class MutatingLdpHandler extends BaseLdpHandler {
      * @param entity the entity
      */
     protected MutatingLdpHandler(final TrellisRequest req, final ServiceBundler trellis,
-            final Map<String, IRI> extensions, final String baseUrl, final InputStream entity) {
+            final Map<String, Node> extensions, final String baseUrl, final InputStream entity) {
         super(req, trellis, extensions, baseUrl);
         this.entity = entity;
         this.session = HttpSession.from(req.getSecurityContext());
@@ -110,14 +110,14 @@ class MutatingLdpHandler extends BaseLdpHandler {
         this.parent = parent;
     }
 
-    protected IRI getParentIdentifier() {
+    protected Node getParentIdentifier() {
         if (parent != null) {
             return parent.getIdentifier();
         }
         return null;
     }
 
-    protected IRI getParentModel() {
+    protected Node getParentModel() {
         if (parent != null) {
             return parent.getInteractionModel();
         }
@@ -153,24 +153,23 @@ class MutatingLdpHandler extends BaseLdpHandler {
      * Get the internal IRI for the resource.
      * @return the resource IRI
      */
-    protected IRI getInternalId() {
+    protected Node getInternalId() {
         return getResource().getIdentifier();
     }
 
     /**
-     * Read an entity into the provided {@link Dataset}.
+     * Read an entity into the provided {@link DatasetGraph}.
      * @param graphName the target graph
      * @param syntax the entity syntax
      * @param dataset the dataset
      */
-    protected void readEntityIntoDataset(final IRI graphName, final RDFSyntax syntax, final Dataset dataset) {
+    protected void readEntityIntoDataset(final Node graphName, final Lang syntax, final DatasetGraph dataset) {
         try (final InputStream in = new ByteArrayInputStream(entity.readAllBytes())) {
             getServices().getIOService().read(in, syntax, getIdentifier())
                 .map(skolemizeTriples(getServices().getResourceService(), getBaseUrl()))
-                .filter(triple -> !RDF.type.equals(triple.getPredicate())
-                        || !triple.getObject().ntriplesString().startsWith("<" + LDP.getNamespace()))
+                .filter(triple -> !isLdpType(triple))
                 .filter(triple -> !LDP.contains.equals(triple.getPredicate())).map(triple ->
-                        rdf.createQuad(graphName, triple.getSubject(), triple.getPredicate(), triple.getObject()))
+                        Quad.create(graphName, triple.getSubject(), triple.getPredicate(), triple.getObject()))
                 .forEachOrdered(dataset::add);
         } catch (final IOException ex) {
             // The parser's message may describe its implementation, so it is logged rather than returned
@@ -178,7 +177,7 @@ class MutatingLdpHandler extends BaseLdpHandler {
             throw new BadRequestException("Unable to read the request body", ex);
         } catch (final TrellisRuntimeException ex) {
             LOGGER.debug("Invalid RDF in the request body: {}", ex.getMessage());
-            throw new BadRequestException("The request body is not valid " + syntax.title(), ex);
+            throw new BadRequestException("The request body is not valid " + syntax.getName(), ex);
         }
     }
 
@@ -189,10 +188,10 @@ class MutatingLdpHandler extends BaseLdpHandler {
      * @param resourceType the resource type
      * @param revision the resource revision
      */
-    protected void emitNotification(final IRI identifier, final IRI activityType,
-            final IRI resourceType, final String revision) {
+    protected void emitNotification(final Node identifier, final Node activityType,
+            final Node resourceType, final String revision) {
         // Always notify about updates for the resource in question
-        final IRI notificationResourceType = getExtensionGraphName() != null ? LDP.RDFSource : resourceType;
+        final Node notificationResourceType = getExtensionGraphName() != null ? LDP.RDFSource : resourceType;
         getServices().getNotificationService().emit(new SimpleNotification(getUrl(identifier, resourceType),
                     getSession().getAgent(), List.of(PROV.Activity, activityType),
                     ldpResourceTypes(notificationResourceType).toList(),
@@ -207,8 +206,8 @@ class MutatingLdpHandler extends BaseLdpHandler {
             // If this was a creation or deletion, and the parent is some form of container,
             // notify about the parent resource, too
             } else if (AS.Create.equals(activityType) || AS.Delete.equals(activityType)) {
-                final IRI model = getParentModel();
-                final IRI id = getParentIdentifier();
+                final Node model = getParentModel();
+                final Node id = getParentIdentifier();
                 if (isContainer(model)) {
                     getServices().getNotificationService().emit(new SimpleNotification(getUrl(id, model),
                                     getSession().getAgent(), List.of(PROV.Activity, AS.Update),
@@ -232,7 +231,7 @@ class MutatingLdpHandler extends BaseLdpHandler {
      * @param type the LDP interaction model
      * @param syntax the output syntax
      */
-    protected void checkConstraint(final Graph graph, final IRI type, final RDFSyntax syntax) {
+    protected void checkConstraint(final Graph graph, final Node type, final Lang syntax) {
         final List<ConstraintViolation> violations = new ArrayList<>();
         getServices().getConstraintServices().forEach(svc -> svc.constrainedBy(getInternalId(), type, graph)
                 .forEach(violations::add));
@@ -247,29 +246,28 @@ class MutatingLdpHandler extends BaseLdpHandler {
         }
     }
 
-    protected Metadata.Builder metadataBuilder(final IRI identifier, final IRI ixnModel, final Dataset mutable) {
+    protected Metadata.Builder metadataBuilder(final Node identifier, final Node ixnModel, final DatasetGraph mutable) {
         final Metadata.Builder builder = Metadata.builder(identifier).interactionModel(ixnModel)
             .agent(getSession().getAgent());
-        mutable.getGraph(Trellis.PreferUserManaged).ifPresent(graph -> {
-            graph.stream(null, LDP.membershipResource, null)
-                .filter(triple -> matchIdentifier(triple.getSubject(), identifier)).findFirst().map(Triple::getObject)
-                .filter(IRI.class::isInstance).map(IRI.class::cast).ifPresent(builder::membershipResource);
-            graph.stream(null, LDP.hasMemberRelation, null)
-                .filter(triple -> matchIdentifier(triple.getSubject(), identifier)).findFirst().map(Triple::getObject)
-                .filter(IRI.class::isInstance).map(IRI.class::cast).ifPresent(builder::memberRelation);
-            graph.stream(null, LDP.isMemberOfRelation, null)
-                .filter(triple -> matchIdentifier(triple.getSubject(), identifier)).findFirst().map(Triple::getObject)
-                .filter(IRI.class::isInstance).map(IRI.class::cast).ifPresent(builder::memberOfRelation);
-            graph.stream(null, LDP.insertedContentRelation, null)
-                .filter(triple -> matchIdentifier(triple.getSubject(), identifier)).findFirst().map(Triple::getObject)
-                .filter(IRI.class::isInstance).map(IRI.class::cast).ifPresent(builder::insertedContentRelation);
-        });
-        builder.metadataGraphNames(mutable.getGraphNames().filter(IRI.class::isInstance).map(IRI.class::cast)
+        final Graph graph = mutable.getGraph(Trellis.PreferUserManaged);
+        graph.stream(null, LDP.membershipResource, null)
+            .filter(triple -> matchIdentifier(triple.getSubject(), identifier)).findFirst().map(Triple::getObject)
+            .filter(Node::isURI).ifPresent(builder::membershipResource);
+        graph.stream(null, LDP.hasMemberRelation, null)
+            .filter(triple -> matchIdentifier(triple.getSubject(), identifier)).findFirst().map(Triple::getObject)
+            .filter(Node::isURI).ifPresent(builder::memberRelation);
+        graph.stream(null, LDP.isMemberOfRelation, null)
+            .filter(triple -> matchIdentifier(triple.getSubject(), identifier)).findFirst().map(Triple::getObject)
+            .filter(Node::isURI).ifPresent(builder::memberOfRelation);
+        graph.stream(null, LDP.insertedContentRelation, null)
+            .filter(triple -> matchIdentifier(triple.getSubject(), identifier)).findFirst().map(Triple::getObject)
+            .filter(Node::isURI).ifPresent(builder::insertedContentRelation);
+        builder.metadataGraphNames(asStream(mutable.listGraphNodes()).filter(Node::isURI)
                 .filter(name -> !IGNORE.contains(name)).collect(toSet()));
         return builder;
     }
 
-    protected void createOrReplace(final Metadata metadata, final Dataset mutable, final Dataset immutable) {
+    protected void createOrReplace(final Metadata metadata, final DatasetGraph mutable, final DatasetGraph immutable) {
         if (getResource() == null) {
             LOGGER.debug("Creating new resource {}", metadata.getIdentifier());
             handleResourceCreation(metadata, mutable, immutable);
@@ -279,13 +277,14 @@ class MutatingLdpHandler extends BaseLdpHandler {
         }
     }
 
-    protected void handleResourceCreation(final Metadata metadata, final Dataset mutable, final Dataset immutable) {
+    protected void handleResourceCreation(final Metadata metadata, final DatasetGraph mutable,
+            final DatasetGraph immutable) {
         getServices().getResourceService().create(metadata, mutable);
         getServices().getResourceService().add(metadata.getIdentifier(), immutable);
     }
 
-    protected void handleResourceReplacement(final Metadata metadata, final Dataset mutable,
-            final Dataset immutable) {
+    protected void handleResourceReplacement(final Metadata metadata, final DatasetGraph mutable,
+            final DatasetGraph immutable) {
         getServices().getResourceService().replace(metadata, mutable);
         getServices().getResourceService().add(metadata.getIdentifier(), immutable);
     }
@@ -306,7 +305,7 @@ class MutatingLdpHandler extends BaseLdpHandler {
      * Emit update notifications for the membership resource, if it exists.
      */
     private void emitMembershipUpdateNotification() {
-        final IRI membershipResource = parent.getMembershipResource().map(TrellisUtils::normalizeIdentifier)
+        final Node membershipResource = parent.getMembershipResource().map(TrellisUtils::normalizeIdentifier)
             .orElse(null);
         if (membershipResource != null) {
             getServices().getResourceService().touch(membershipResource);
@@ -324,8 +323,8 @@ class MutatingLdpHandler extends BaseLdpHandler {
     /*
      * Convert an internal identifier to an external identifier, suitable for notifications.
      */
-    private String getUrl(final IRI identifier, final IRI interactionModel) {
-        final String url = getServices().getResourceService().toExternal(identifier, getBaseUrl()).getIRIString();
+    private String getUrl(final Node identifier, final Node interactionModel) {
+        final String url = getServices().getResourceService().toExternal(identifier, getBaseUrl()).getURI();
         final String modifiedUrl = url + (!url.endsWith("/") && isContainer(interactionModel) ? "/" : "");
         final String ext = getRequest().getExt();
         return ext != null ? modifiedUrl + "?ext=" + ext : modifiedUrl;

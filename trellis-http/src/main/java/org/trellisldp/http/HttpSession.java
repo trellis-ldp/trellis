@@ -19,6 +19,7 @@ import static java.time.Instant.now;
 import static java.util.Optional.ofNullable;
 import static java.util.UUID.randomUUID;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_SESSION_PREFIX;
+import static org.trellisldp.api.TrellisUtils.createIRI;
 import static org.trellisldp.vocabulary.Trellis.AnonymousAgent;
 
 import jakarta.ws.rs.core.SecurityContext;
@@ -26,9 +27,7 @@ import jakarta.ws.rs.core.SecurityContext;
 import java.time.Instant;
 import java.util.Optional;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
-import org.trellisldp.api.RDFFactory;
+import org.apache.jena.graph.Node;
 import org.trellisldp.api.Session;
 import org.trellisldp.vocabulary.Trellis;
 
@@ -37,11 +36,9 @@ import org.trellisldp.vocabulary.Trellis;
  */
 public class HttpSession implements Session {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-
-    private final IRI identifier = rdf.createIRI(TRELLIS_SESSION_PREFIX + randomUUID());
-    private final IRI agent;
-    private final IRI delegatedBy;
+    private final Node identifier = createIRI(TRELLIS_SESSION_PREFIX + randomUUID());
+    private final Node agent;
+    private final Node delegatedBy;
     private final Instant created;
 
     /**
@@ -50,7 +47,7 @@ public class HttpSession implements Session {
      * @param agent the agent
      * @param delegatedBy the delegatedBy value
      */
-    public HttpSession(final IRI agent, final IRI delegatedBy) {
+    public HttpSession(final Node agent, final Node delegatedBy) {
         this.agent = agent;
         this.delegatedBy = delegatedBy;
         this.created = now();
@@ -61,7 +58,7 @@ public class HttpSession implements Session {
      *
      * @param agent the agent
      */
-    public HttpSession(final IRI agent) {
+    public HttpSession(final Node agent) {
         this(agent, null);
     }
 
@@ -73,17 +70,17 @@ public class HttpSession implements Session {
     }
 
     @Override
-    public IRI getIdentifier() {
+    public Node getIdentifier() {
         return identifier;
     }
 
     @Override
-    public IRI getAgent() {
+    public Node getAgent() {
         return agent;
     }
 
     @Override
-    public Optional<IRI> getDelegatedBy() {
+    public Optional<Node> getDelegatedBy() {
         return ofNullable(delegatedBy);
     }
 
@@ -99,7 +96,7 @@ public class HttpSession implements Session {
      */
     public static Session from(final SecurityContext security) {
         if (security != null && security.getUserPrincipal() != null && security.getUserPrincipal().getName() != null) {
-            final IRI webid = rdf.createIRI(security.getUserPrincipal().getName());
+            final Node webid = createIRI(security.getUserPrincipal().getName());
             if (security.isUserInRole(TrellisRoles.ADMIN)) {
                 return new HttpSession(Trellis.AdministratorAgent, webid);
             }

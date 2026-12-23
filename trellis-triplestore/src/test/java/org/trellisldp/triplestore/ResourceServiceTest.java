@@ -15,14 +15,12 @@
  */
 package org.trellisldp.triplestore;
 
-import static org.apache.jena.commonsrdf.JenaCommonsRDF.toJena;
 import static org.apache.jena.query.DatasetFactory.wrap;
 
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.RDF;
 import org.apache.jena.rdfconnection.RDFConnection;
+import org.apache.jena.sparql.core.DatasetGraph;
+import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.trellisldp.api.DefaultIdentifierService;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.ResourceService;
 import org.trellisldp.test.AbstractResourceServiceTests;
 
@@ -31,10 +29,8 @@ import org.trellisldp.test.AbstractResourceServiceTests;
  */
 public class ResourceServiceTest extends AbstractResourceServiceTests {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-
-    private final Dataset dataset = rdf.createDataset();
-    private final RDFConnection rdfConnection = RDFConnection.connect(wrap(toJena(dataset)));
+    private final DatasetGraph dataset = DatasetGraphFactory.create();
+    private final RDFConnection rdfConnection = RDFConnection.connect(wrap(dataset));
     private final ResourceService svc = buildResourceService(rdfConnection);
 
     @Override

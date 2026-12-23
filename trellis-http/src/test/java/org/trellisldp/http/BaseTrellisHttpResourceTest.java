@@ -22,11 +22,12 @@ import static java.util.Collections.emptySortedSet;
 import static java.util.Collections.singleton;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
-import static org.mockito.AdditionalAnswers.returnsFirstArg;
+import static org.apache.jena.graph.NodeFactory.createLiteralDT;
+import static org.apache.jena.graph.NodeFactory.createLiteralString;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.mockito.Mockito.*;
 import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
-import static org.trellisldp.api.TrellisUtils.TRELLIS_BNODE_PREFIX;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 import static org.trellisldp.vocabulary.RDF.type;
 import static org.trellisldp.vocabulary.Trellis.PreferAccessControl;
@@ -45,11 +46,9 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.BlankNode;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Literal;
-import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.api.RDFTerm;
+import org.apache.jena.datatypes.xsd.XSDDatatype;
+import org.apache.jena.graph.Node;
+import org.apache.jena.sparql.core.Quad;
 import org.glassfish.jersey.client.ClientConfig;
 import org.glassfish.jersey.client.HttpUrlConnectorProvider;
 import org.glassfish.jersey.test.JerseyTest;
@@ -66,21 +65,18 @@ import org.trellisldp.api.BinaryService;
 import org.trellisldp.api.IOService;
 import org.trellisldp.api.MementoService;
 import org.trellisldp.api.NotificationService;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
 import org.trellisldp.jena.JenaIOService;
 import org.trellisldp.vocabulary.ACL;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.LDP;
-import org.trellisldp.vocabulary.XSD;
 
 import tools.jackson.databind.ObjectMapper;
 
 abstract class BaseTrellisHttpResourceTest extends JerseyTest {
 
     static final int TIMESTAMP = 1496262729;
-    static final RDF rdf = RDFFactory.getInstance();
     static final Instant time = ofEpochSecond(TIMESTAMP);
     static final ObjectMapper MAPPER = new ObjectMapper();
     static final String RANDOM_VALUE = "randomValue";
@@ -91,24 +87,24 @@ abstract class BaseTrellisHttpResourceTest extends JerseyTest {
     static final String NON_EXISTENT_PATH = "nonexistent";
     static final String DELETED_PATH = "deleted";
     static final String NEW_RESOURCE = RESOURCE_PATH + "/newresource";
-    static final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_PATH);
-    static final IRI identifierWithSpace = rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_WITH_SPACE_PATH);
-    static final IRI root = rdf.createIRI(TRELLIS_DATA_PREFIX);
-    static final IRI binaryIdentifier = rdf.createIRI(TRELLIS_DATA_PREFIX + BINARY_PATH);
-    static final IRI binaryInternalIdentifier = rdf.createIRI("file:///some/file");
-    static final IRI newresourceIdentifier = rdf.createIRI(TRELLIS_DATA_PREFIX + NEW_RESOURCE);
-    static final IRI childIdentifier = rdf.createIRI(TRELLIS_DATA_PREFIX + CHILD_PATH);
+    static final Node identifier = createURI(TRELLIS_DATA_PREFIX + RESOURCE_PATH);
+    static final Node identifierWithSpace = createURI(TRELLIS_DATA_PREFIX + RESOURCE_WITH_SPACE_PATH);
+    static final Node root = createURI(TRELLIS_DATA_PREFIX);
+    static final Node binaryIdentifier = createURI(TRELLIS_DATA_PREFIX + BINARY_PATH);
+    static final Node binaryInternalIdentifier = createURI("file:///some/file");
+    static final Node newresourceIdentifier = createURI(TRELLIS_DATA_PREFIX + NEW_RESOURCE);
+    static final Node childIdentifier = createURI(TRELLIS_DATA_PREFIX + CHILD_PATH);
     static final String HUB = "http://hub.example.org/";
 
     private static final IOService ioService = JenaIOService.newJenaIOService();
     private static final AuditService auditService = new AuditService() { };
     private static final String USER_DELETED_PATH = "userdeleted";
     private static final String BINARY_MIME_TYPE = "text/plain";
-    private static final IRI deletedIdentifier = rdf.createIRI(TRELLIS_DATA_PREFIX + DELETED_PATH);
-    private static final IRI userDeletedIdentifier = rdf.createIRI(TRELLIS_DATA_PREFIX + USER_DELETED_PATH);
-    private static final Set<IRI> allInteractionModels = new HashSet<>(List.of(LDP.Resource, LDP.RDFSource,
+    private static final Node deletedIdentifier = createURI(TRELLIS_DATA_PREFIX + DELETED_PATH);
+    private static final Node userDeletedIdentifier = createURI(TRELLIS_DATA_PREFIX + USER_DELETED_PATH);
+    private static final Set<Node> allInteractionModels = new HashSet<>(List.of(LDP.Resource, LDP.RDFSource,
             LDP.NonRDFSource, LDP.Container, LDP.BasicContainer, LDP.DirectContainer, LDP.IndirectContainer));
-    private static final IRI nonexistentIdentifier = rdf.createIRI(TRELLIS_DATA_PREFIX + NON_EXISTENT_PATH);
+    private static final Node nonexistentIdentifier = createURI(TRELLIS_DATA_PREFIX + NON_EXISTENT_PATH);
     private static final String BASE_URL = "http://example.org/";
     private static final BinaryMetadata testBinary = BinaryMetadata.builder(binaryInternalIdentifier)
             .mimeType(BINARY_MIME_TYPE).build();
@@ -201,8 +197,8 @@ abstract class BaseTrellisHttpResourceTest extends JerseyTest {
         doAnswer(inv -> mockResource).when(mockResourceService).get(identifier);
         doAnswer(inv -> mockResourceWithSpace).when(mockResourceService).get(identifierWithSpace);
         doAnswer(inv -> MISSING_RESOURCE).when(mockResourceService)
-            .get(rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_WITH_SPACE_PATH + "/" + RANDOM_VALUE));
-        doAnswer(inv -> mockResource).when(mockResourceService).get(rdf.createIRI(TRELLIS_DATA_PREFIX + "resource"));
+            .get(createURI(TRELLIS_DATA_PREFIX + RESOURCE_WITH_SPACE_PATH + "/" + RANDOM_VALUE));
+        doAnswer(inv -> mockResource).when(mockResourceService).get(createURI(TRELLIS_DATA_PREFIX + "resource"));
         doAnswer(inv -> mockRootResource).when(mockResourceService).get(root);
         doAnswer(inv -> MISSING_RESOURCE).when(mockResourceService).get(childIdentifier);
         when(mockResourceService.supportedInteractionModels()).thenReturn(allInteractionModels);
@@ -212,26 +208,22 @@ abstract class BaseTrellisHttpResourceTest extends JerseyTest {
         doAnswer(inv -> DELETED_RESOURCE).when(mockResourceService).get(deletedIdentifier);
         doAnswer(inv -> DELETED_RESOURCE).when(mockResourceService).get(userDeletedIdentifier);
         when(mockResourceService.generateIdentifier()).thenReturn(RANDOM_VALUE);
-        when(mockResourceService.unskolemize(any(IRI.class))).thenCallRealMethod();
-        when(mockResourceService.toInternal(any(RDFTerm.class), any())).thenCallRealMethod();
-        when(mockResourceService.toExternal(any(RDFTerm.class), any())).thenCallRealMethod();
-        when(mockResourceService.unskolemize(any(Literal.class))).then(returnsFirstArg());
-        when(mockResourceService.skolemize(any(Literal.class))).then(returnsFirstArg());
-        when(mockResourceService.skolemize(any(IRI.class))).then(returnsFirstArg());
-        when(mockResourceService.skolemize(any(BlankNode.class))).thenAnswer(inv ->
-                rdf.createIRI(TRELLIS_BNODE_PREFIX + ((BlankNode) inv.getArgument(0)).uniqueReference()));
+        when(mockResourceService.unskolemize(any(Node.class))).thenCallRealMethod();
+        when(mockResourceService.toInternal(any(Node.class), any())).thenCallRealMethod();
+        when(mockResourceService.toExternal(any(Node.class), any())).thenCallRealMethod();
+        when(mockResourceService.skolemize(any(Node.class))).thenCallRealMethod();
         when(mockResource.stream()).thenAnswer(inv -> Stream.of(
-                rdf.createQuad(PreferUserManaged, identifier, DC.title, rdf.createLiteral("A title")),
-                rdf.createQuad(PreferAudit, identifier, DC.created,
-                    rdf.createLiteral("2017-04-01T10:15:00Z", XSD.dateTime)),
-                rdf.createQuad(PreferAccessControl, identifier, type, ACL.Authorization),
-                rdf.createQuad(PreferAccessControl, identifier, ACL.mode, ACL.Control)));
+                Quad.create(PreferUserManaged, identifier, DC.title, createLiteralString("A title")),
+                Quad.create(PreferAudit, identifier, DC.created,
+                    createLiteralDT("2017-04-01T10:15:00Z", XSDDatatype.XSDdateTime)),
+                Quad.create(PreferAccessControl, identifier, type, ACL.Authorization),
+                Quad.create(PreferAccessControl, identifier, ACL.mode, ACL.Control)));
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
         doCallRealMethod().when(mockResource).stream(anyCollection());
     }
 
     private void setUpMementoService() {
-        when(mockMementoService.get(any(IRI.class), any(Instant.class)))
+        when(mockMementoService.get(any(Node.class), any(Instant.class)))
             .thenAnswer(inv -> mockVersionedResource);
         when(mockMementoService.get(eq(identifierWithSpace), any(Instant.class)))
             .thenAnswer(inv -> MISSING_RESOURCE);
@@ -243,12 +235,12 @@ abstract class BaseTrellisHttpResourceTest extends JerseyTest {
             .thenAnswer(inv -> MISSING_RESOURCE);
         when(mockMementoService.get(eq(userDeletedIdentifier), any(Instant.class)))
             .thenAnswer(inv -> DELETED_RESOURCE);
-        when(mockMementoService.get(rdf.createIRI(TRELLIS_DATA_PREFIX + RANDOM_VALUE), MAX))
+        when(mockMementoService.get(createURI(TRELLIS_DATA_PREFIX + RANDOM_VALUE), MAX))
             .thenAnswer(inv -> MISSING_RESOURCE);
         when(mockMementoService.get(eq(binaryIdentifier), any(Instant.class)))
             .thenReturn(mockBinaryVersionedResource);
 
-        when(mockMementoService.mementos(any(IRI.class))).thenReturn(emptySortedSet());
+        when(mockMementoService.mementos(any(Node.class))).thenReturn(emptySortedSet());
         when(mockMementoService.mementos(identifier))
                 .thenReturn(new TreeSet<>(List.of(
                     ofEpochSecond(TIMESTAMP - 2000), ofEpochSecond(TIMESTAMP - 1000), time)));
@@ -256,7 +248,7 @@ abstract class BaseTrellisHttpResourceTest extends JerseyTest {
                 ofEpochSecond(TIMESTAMP - 2000), ofEpochSecond(TIMESTAMP - 1000), time)));
         when(mockMementoService.mementos(deletedIdentifier)).thenReturn(emptySortedSet());
         when(mockMementoService.mementos(userDeletedIdentifier)).thenReturn(emptySortedSet());
-        doCallRealMethod().when(mockMementoService).put(any(ResourceService.class), any(IRI.class));
+        doCallRealMethod().when(mockMementoService).put(any(ResourceService.class), any(Node.class));
     }
 
     private void setUpBinaryService() {
@@ -270,7 +262,7 @@ abstract class BaseTrellisHttpResourceTest extends JerseyTest {
             ((InputStream) inv.getArguments()[1]).readAllBytes();
             return null;
         }).when(mockBinaryService).setContent(any(BinaryMetadata.class), any(InputStream.class));
-        when(mockBinaryService.generateIdentifier(any(IRI.class))).thenReturn(RANDOM_VALUE);
+        when(mockBinaryService.generateIdentifier(any(Node.class))).thenReturn(RANDOM_VALUE);
     }
 
     private void setUpResources() {

@@ -28,12 +28,12 @@ import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.http.HttpConstants.PREFERENCE_APPLIED;
 import static org.trellisldp.http.Prefer.PREFER_REPRESENTATION;
-import static org.trellisldp.http.impl.HttpUtils.closeDataset;
 import static org.trellisldp.http.impl.HttpUtils.constraintViolation;
 import static org.trellisldp.http.impl.HttpUtils.exists;
 import static org.trellisldp.http.impl.HttpUtils.getDefaultProfile;
 import static org.trellisldp.http.impl.HttpUtils.getProfile;
 import static org.trellisldp.http.impl.HttpUtils.getSyntax;
+import static org.trellisldp.http.impl.HttpUtils.isLdpType;
 import static org.trellisldp.http.impl.HttpUtils.ldpResourceTypes;
 import static org.trellisldp.http.impl.HttpUtils.skolemizeTriples;
 import static org.trellisldp.http.impl.HttpUtils.unskolemizeTriples;
@@ -55,12 +55,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.Graph;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Quad;
-import org.apache.commons.rdf.api.RDFSyntax;
-import org.apache.commons.rdf.api.Triple;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
+import org.apache.jena.riot.Lang;
+import org.apache.jena.sparql.core.DatasetGraph;
+import org.apache.jena.sparql.core.DatasetGraphFactory;
+import org.apache.jena.sparql.core.Quad;
+import org.apache.jena.sparql.graph.GraphFactory;
 import org.slf4j.Logger;
 import org.trellisldp.api.ConstraintService;
 import org.trellisldp.api.ConstraintViolation;
@@ -73,7 +75,6 @@ import org.trellisldp.http.ServiceBundler;
 import org.trellisldp.http.TrellisRequest;
 import org.trellisldp.vocabulary.AS;
 import org.trellisldp.vocabulary.LDP;
-import org.trellisldp.vocabulary.RDF;
 
 /**
  * The PATCH response builder.
@@ -85,11 +86,11 @@ public class PatchHandler extends MutatingLdpHandler {
     private static final Logger LOGGER = getLogger(PatchHandler.class);
 
     private final String updateBody;
-    private final RDFSyntax syntax;
+    private final Lang syntax;
     private final String preference;
     private final String defaultJsonLdProfile;
     private final boolean supportsCreate;
-    private final IRI internalId;
+    private final Node internalId;
 
     /**
      * Create a handler for PATCH operations.
@@ -103,7 +104,7 @@ public class PatchHandler extends MutatingLdpHandler {
      * @param baseUrl the base URL
      */
     public PatchHandler(final TrellisRequest req, final String updateBody, final ServiceBundler trellis,
-            final Map<String, IRI> extensions, final boolean supportsCreate, final String defaultJsonLdProfile,
+            final Map<String, Node> extensions, final boolean supportsCreate, final String defaultJsonLdProfile,
             final String baseUrl) {
         super(req, trellis, extensions, baseUrl);
 
@@ -136,7 +137,7 @@ public class PatchHandler extends MutatingLdpHandler {
             throw new BadRequestException("Missing body for update");
         } else if (!supportsInteractionModel(LDP.RDFSource)) {
             throw new BadRequestException(status(BAD_REQUEST)
-                .link(UnsupportedInteractionModel.getIRIString(), LDP.constrainedBy.getIRIString())
+                .link(UnsupportedInteractionModel.getURI(), LDP.constrainedBy.getURI())
                 .entity("Unsupported interaction model provided").type(TEXT_PLAIN_TYPE).build());
         } else if (syntax == null) {
             // Get the incoming syntax and check that the underlying I/O service supports it
@@ -176,19 +177,19 @@ public class PatchHandler extends MutatingLdpHandler {
             getLinkTypes(getLdpType()).forEach(type -> builder.link(type, Link.TYPE));
         }
 
-        final Dataset mutable = rdf.createDataset();
-        final Dataset immutable = rdf.createDataset();
+        final DatasetGraph mutable = DatasetGraphFactory.create();
+        final DatasetGraph immutable = DatasetGraphFactory.create();
 
         try {
             return assembleResponse(mutable, immutable, builder);
         } finally {
-            closeDataset(mutable);
-            closeDataset(immutable);
+            mutable.close();
+            immutable.close();
         }
     }
 
     @Override
-    protected IRI getInternalId() {
+    protected Node getInternalId() {
         return getResource() != null ? getResource().getIdentifier() : internalId;
     }
 
@@ -200,10 +201,10 @@ public class PatchHandler extends MutatingLdpHandler {
             + (getExtensionGraphName() != null ? "?ext=" + getRequest().getExt() : "");
     }
 
-    private List<Triple> updateGraph(final RDFSyntax syntax, final IRI graphName) {
-        final List<Triple> triples;
+    private List<Triple> updateGraph(final Lang syntax, final Node graphName) {
         // Update existing graph
-        try (final Graph graph = rdf.createGraph()) {
+        final Graph graph = GraphFactory.createDefaultGraph();
+        try {
             if (getResource() != null) {
                 try (final Stream<Quad> stream = getResource().stream(graphName)) {
                     stream.map(Quad::asTriple)
@@ -213,25 +214,21 @@ public class PatchHandler extends MutatingLdpHandler {
             }
 
             getServices().getIOService().update(graph, updateBody, syntax, getIdentifier());
-            triples = graph.stream().filter(triple -> !RDF.type.equals(triple.getPredicate())
-                || !triple.getObject().ntriplesString().startsWith("<" + LDP.getNamespace()))
-                .map(Triple.class::cast).toList();
-        } catch (final Exception ex) {
-            throw new TrellisRuntimeException("Error closing graph", ex);
+            return graph.stream().filter(triple -> !isLdpType(triple)).toList();
+        } catch (final RuntimeException ex) {
+            throw new TrellisRuntimeException("Error updating graph", ex);
         }
-
-        return triples;
     }
 
-    private IRI getLdpType() {
+    private Node getLdpType() {
         return getResource() != null ? getResource().getInteractionModel() : LDP.RDFSource;
     }
 
-    private ResponseBuilder assembleResponse(final Dataset mutable,
-            final Dataset immutable, final ResponseBuilder builder) {
+    private ResponseBuilder assembleResponse(final DatasetGraph mutable,
+            final DatasetGraph immutable, final ResponseBuilder builder) {
 
-        final IRI ext = getExtensionGraphName();
-        final IRI graphName = ext != null ? ext : PreferUserManaged;
+        final Node ext = getExtensionGraphName();
+        final Node graphName = ext != null ? ext : PreferUserManaged;
 
         // Put triples in buffer, short-circuit on exception
         final List<Triple> triples;
@@ -240,11 +237,11 @@ public class PatchHandler extends MutatingLdpHandler {
         } catch (final TrellisRuntimeException ex) {
             // The parser's message may describe its implementation, so it is logged rather than returned
             LOGGER.debug("Invalid update in the request body: {}", ex.getMessage());
-            throw new BadRequestException("The request body is not a valid " + syntax.title(), ex);
+            throw new BadRequestException("The request body is not a valid " + syntax.getName(), ex);
         }
 
         triples.stream().map(skolemizeTriples(getServices().getResourceService(), getBaseUrl()))
-            .map(triple -> rdf.createQuad(graphName, triple.getSubject(), triple.getPredicate(), triple.getObject()))
+            .map(triple -> Quad.create(graphName, triple.getSubject(), triple.getPredicate(), triple.getObject()))
             .forEachOrdered(mutable::add);
 
         // Check any constraints on the resulting dataset
@@ -255,7 +252,7 @@ public class PatchHandler extends MutatingLdpHandler {
 
         // Short-ciruit if there is a constraint violation
         if (!violations.isEmpty()) {
-            throw constraintViolation(violations, getServices().getIOService(), RDFSyntax.TURTLE, getIdentifier());
+            throw constraintViolation(violations, getServices().getIOService(), Lang.TURTLE, getIdentifier());
         }
 
         // When updating one particular graph, be sure to add the other category to the dataset
@@ -285,23 +282,23 @@ public class PatchHandler extends MutatingLdpHandler {
         emitNotification(metadata.getIdentifier(), getResource() == null ? AS.Create : AS.Update, getLdpType(),
                 metadata.getRevision().orElse(null));
 
-        final RDFSyntax outputSyntax = getSyntax(getServices().getIOService(),
+        final Lang outputSyntax = getSyntax(getServices().getIOService(),
                 getRequest().getAcceptableMediaTypes(), null);
         if (preference != null) {
-            final IRI profile = getResponseProfile(outputSyntax);
+            final Node profile = getResponseProfile(outputSyntax);
             // Prepare the representation now; only the serialization is deferred until the body is written
             final List<Triple> representation = triples.stream()
                 .map(unskolemizeTriples(getServices().getResourceService(), getBaseUrl())).toList();
             return builder.header(PREFERENCE_APPLIED, "return=representation")
-                .type(outputSyntax.mediaType()).entity((StreamingOutput) out ->
+                .type(outputSyntax.getHeaderString()).entity((StreamingOutput) out ->
                     getServices().getIOService().write(representation.stream(), out, outputSyntax, getIdentifier(),
                         profile));
         }
         return builder.status(getResource() == null ? CREATED : NO_CONTENT);
     }
 
-    private IRI getResponseProfile(final RDFSyntax outputSyntax) {
-        final IRI profile = getProfile(getRequest().getAcceptableMediaTypes(), outputSyntax);
+    private Node getResponseProfile(final Lang outputSyntax) {
+        final Node profile = getProfile(getRequest().getAcceptableMediaTypes(), outputSyntax);
         if (profile != null) {
             return profile;
         }
@@ -309,17 +306,16 @@ public class PatchHandler extends MutatingLdpHandler {
     }
 
     static Stream<ConstraintViolation> handleConstraintViolation(final ConstraintService service,
-            final IRI identifier, final Dataset dataset, final IRI graphName, final IRI interactionModel) {
-        final IRI model = PreferUserManaged.equals(graphName) ? interactionModel : LDP.RDFSource;
-        return dataset.getGraph(graphName).map(Stream::of).orElseGet(Stream::empty)
-                .flatMap(g -> service.constrainedBy(identifier, model, g));
+            final Node identifier, final DatasetGraph dataset, final Node graphName, final Node interactionModel) {
+        final Node model = PreferUserManaged.equals(graphName) ? interactionModel : LDP.RDFSource;
+        return service.constrainedBy(identifier, model, dataset.getGraph(graphName));
     }
 
-    static Stream<String> getLinkTypes(final IRI ldpType) {
+    static Stream<String> getLinkTypes(final Node ldpType) {
         if (LDP.NonRDFSource.equals(ldpType)) {
-            return ldpResourceTypes(LDP.RDFSource).map(IRI::getIRIString);
+            return ldpResourceTypes(LDP.RDFSource).map(Node::getURI);
         }
-        return ldpResourceTypes(ldpType).map(IRI::getIRIString);
+        return ldpResourceTypes(ldpType).map(Node::getURI);
     }
 
     static String getPreference(final Prefer prefer) {
@@ -329,10 +325,10 @@ public class PatchHandler extends MutatingLdpHandler {
         return null;
     }
 
-    static boolean supportsContentType(final RDFSyntax syntax, final String contentType) {
+    static boolean supportsContentType(final Lang syntax, final String contentType) {
         if (contentType != null) {
             final MediaType mediaType = MediaType.valueOf(contentType);
-            return mediaType.isCompatible(MediaType.valueOf(syntax.mediaType())) &&
+            return mediaType.isCompatible(MediaType.valueOf(syntax.getHeaderString())) &&
                 !mediaType.isWildcardSubtype() && !mediaType.isWildcardType();
         }
         return false;

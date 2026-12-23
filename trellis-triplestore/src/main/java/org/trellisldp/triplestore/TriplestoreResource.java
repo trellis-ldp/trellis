@@ -22,14 +22,14 @@ import static java.util.stream.Collectors.toSet;
 import static java.util.stream.Stream.builder;
 import static java.util.stream.Stream.concat;
 import static java.util.stream.Stream.of;
-import static org.apache.jena.commonsrdf.JenaCommonsRDF.toJena;
 import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.apache.jena.graph.Triple.create;
-import static org.apache.jena.vocabulary.RDF.type;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.Resource.SpecialResources.*;
+import static org.trellisldp.api.TrellisUtils.createIRI;
 import static org.trellisldp.api.TrellisUtils.normalizeIdentifier;
 import static org.trellisldp.triplestore.TriplestoreUtils.*;
+import static org.trellisldp.vocabulary.RDF.type;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -41,14 +41,11 @@ import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Literal;
-import org.apache.commons.rdf.api.Quad;
-import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.api.RDFTerm;
+import org.apache.jena.graph.Node;
 import org.apache.jena.query.Query;
 import org.apache.jena.rdf.model.RDFNode;
 import org.apache.jena.rdfconnection.RDFConnection;
+import org.apache.jena.sparql.core.Quad;
 import org.apache.jena.sparql.core.Var;
 import org.apache.jena.sparql.syntax.ElementGroup;
 import org.apache.jena.sparql.syntax.ElementNamedGraph;
@@ -56,7 +53,6 @@ import org.apache.jena.sparql.syntax.ElementOptional;
 import org.apache.jena.sparql.syntax.ElementPathBlock;
 import org.slf4j.Logger;
 import org.trellisldp.api.BinaryMetadata;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.LDP;
@@ -68,16 +64,15 @@ import org.trellisldp.vocabulary.Trellis;
 public class TriplestoreResource implements Resource {
 
     private static final Logger LOGGER = getLogger(TriplestoreResource.class);
-    private static final RDF rdf = RDFFactory.getInstance();
-    private static final Set<IRI> containerTypes = Set.of(LDP.Container, LDP.BasicContainer, LDP.DirectContainer,
+    private static final Set<Node> containerTypes = Set.of(LDP.Container, LDP.BasicContainer, LDP.DirectContainer,
             LDP.IndirectContainer);
 
-    private final IRI identifier;
+    private final Node identifier;
     private final RDFConnection rdfConnection;
     private final boolean includeLdpType;
-    private final Map<IRI, String> extensions = new HashMap<>();
-    private final Map<IRI, RDFTerm> data = new HashMap<>();
-    private final Map<IRI, Supplier<Stream<Quad>>> graphMapper = new HashMap<>();
+    private final Map<Node, String> extensions = new HashMap<>();
+    private final Map<Node, Node> data = new HashMap<>();
+    private final Map<Node, Supplier<Stream<Quad>>> graphMapper = new HashMap<>();
 
     /**
      * Create a Triplestore-based Resource.
@@ -86,8 +81,8 @@ public class TriplestoreResource implements Resource {
      * @param extensions a map of extensions
      * @param includeLdpType whether to include the LDP interaction model in the response
      */
-    public TriplestoreResource(final RDFConnection rdfConnection, final IRI identifier,
-            final Map<String, IRI> extensions, final boolean includeLdpType) {
+    public TriplestoreResource(final RDFConnection rdfConnection, final Node identifier,
+            final Map<String, Node> extensions, final boolean includeLdpType) {
         this.identifier = identifier;
         this.rdfConnection = rdfConnection;
         this.includeLdpType = includeLdpType;
@@ -117,8 +112,8 @@ public class TriplestoreResource implements Resource {
      * @param includeLdpType whether to include the LDP type in the body of the RDF
      * @return a new completion stage with a {@link Resource}, if one exists
      */
-    public static Resource findResource(final RDFConnection rdfConnection, final IRI identifier,
-            final Map<String, IRI> extensions, final boolean includeLdpType) {
+    public static Resource findResource(final RDFConnection rdfConnection, final Node identifier,
+            final Map<String, Node> extensions, final boolean includeLdpType) {
         final TriplestoreResource res = new TriplestoreResource(rdfConnection, normalizeIdentifier(identifier),
                 extensions, includeLdpType);
         res.fetchData();
@@ -173,18 +168,18 @@ public class TriplestoreResource implements Resource {
         q.addResultVar(binaryObject);
 
         final ElementPathBlock epb1 = new ElementPathBlock();
-        epb1.addTriple(create(toJena(identifier), PREDICATE, OBJECT));
+        epb1.addTriple(create(identifier, PREDICATE, OBJECT));
 
         final ElementPathBlock epb2 = new ElementPathBlock();
-        epb2.addTriple(create(toJena(identifier), toJena(DC.hasPart), binarySubject));
-        epb2.addTriple(create(toJena(identifier), type.asNode(), toJena(LDP.NonRDFSource)));
+        epb2.addTriple(create(identifier, DC.hasPart, binarySubject));
+        epb2.addTriple(create(identifier, type, LDP.NonRDFSource));
         epb2.addTriple(create(binarySubject, binaryPredicate, binaryObject));
 
         final ElementGroup elg = new ElementGroup();
         elg.addElement(epb1);
         elg.addElement(new ElementOptional(epb2));
 
-        q.setQueryPattern(new ElementNamedGraph(toJena(Trellis.PreferServerManaged), elg));
+        q.setQueryPattern(new ElementNamedGraph(Trellis.PreferServerManaged, elg));
 
         rdfConnection.querySelect(q, qs -> {
             final RDFNode s = qs.get("binarySubject");
@@ -196,7 +191,7 @@ public class TriplestoreResource implements Resource {
     }
 
     @Override
-    public Optional<IRI> getContainer() {
+    public Optional<Node> getContainer() {
         return asIRI(DC.isPartOf);
     }
 
@@ -207,38 +202,38 @@ public class TriplestoreResource implements Resource {
     }
 
     @Override
-    public Stream<Quad> stream(final Collection<IRI> graphNames) {
+    public Stream<Quad> stream(final Collection<Node> graphNames) {
         return concat(graphNames.stream().filter(graphMapper::containsKey).map(graphMapper::get).flatMap(Supplier::get),
                 graphNames.stream().filter(extensions::containsKey).flatMap(this::fetchExtensionQuads));
     }
 
     @Override
-    public IRI getIdentifier() {
+    public Node getIdentifier() {
         return identifier;
     }
 
     @Override
-    public IRI getInteractionModel() {
-        return asIRI(org.trellisldp.vocabulary.RDF.type).orElse(null);
+    public Node getInteractionModel() {
+        return asIRI(type).orElse(null);
     }
 
     @Override
-    public Optional<IRI> getMembershipResource() {
+    public Optional<Node> getMembershipResource() {
         return asIRI(LDP.membershipResource);
     }
 
     @Override
-    public Optional<IRI> getMemberRelation() {
+    public Optional<Node> getMemberRelation() {
         return asIRI(LDP.hasMemberRelation);
     }
 
     @Override
-    public Optional<IRI> getMemberOfRelation() {
+    public Optional<Node> getMemberOfRelation() {
         return asIRI(LDP.isMemberOfRelation);
     }
 
     @Override
-    public Optional<IRI> getInsertedContentRelation() {
+    public Optional<Node> getInsertedContentRelation() {
         return asIRI(LDP.insertedContentRelation);
     }
 
@@ -254,7 +249,7 @@ public class TriplestoreResource implements Resource {
     }
 
     @Override
-    public boolean hasMetadata(final IRI graph) {
+    public boolean hasMetadata(final Node graph) {
         if (Trellis.PreferAccessControl.equals(graph)) {
             return fetchAclQuads().findAny().isPresent();
         } else if (Trellis.PreferAudit.equals(graph)) {
@@ -264,8 +259,8 @@ public class TriplestoreResource implements Resource {
     }
 
     @Override
-    public Set<IRI> getMetadataGraphNames() {
-        final Set<IRI> graphs = new HashSet<>(extensions.keySet().stream().filter(this::hasMetadata).collect(toSet()));
+    public Set<Node> getMetadataGraphNames() {
+        final Set<Node> graphs = new HashSet<>(extensions.keySet().stream().filter(this::hasMetadata).collect(toSet()));
         if (hasMetadata(Trellis.PreferAccessControl)) {
             graphs.add(Trellis.PreferAccessControl);
         }
@@ -283,7 +278,7 @@ public class TriplestoreResource implements Resource {
      * WHERE { GRAPH fromGraphName { ?subject ?predicate ?object } }
      * </code></pre>
      */
-    private Stream<Quad> fetchAllFromGraph(final String fromGraphName, final IRI toGraphName) {
+    private Stream<Quad> fetchAllFromGraph(final String fromGraphName, final Node toGraphName) {
         final Query q = new Query();
         q.setQuerySelectType();
         q.addResultVar(SUBJECT);
@@ -299,7 +294,7 @@ public class TriplestoreResource implements Resource {
         q.setQueryPattern(elg);
 
         final Stream.Builder<Quad> builder = builder();
-        rdfConnection.querySelect(q, qs -> builder.accept(rdf.createQuad(toGraphName,
+        rdfConnection.querySelect(q, qs -> builder.accept(Quad.create(toGraphName,
                         getSubject(qs), getPredicate(qs), getObject(qs))));
         return builder.build();
     }
@@ -313,7 +308,7 @@ public class TriplestoreResource implements Resource {
      * </code></pre>
     */
     private Stream<Quad> fetchAuditQuads() {
-        return fetchAllFromGraph(identifier.getIRIString() + "?ext=audit", Trellis.PreferAudit);
+        return fetchAllFromGraph(identifier.getURI() + "?ext=audit", Trellis.PreferAudit);
     }
 
     /**
@@ -325,7 +320,7 @@ public class TriplestoreResource implements Resource {
      * </code></pre>
     */
     private Stream<Quad> fetchAclQuads() {
-        return fetchAllFromGraph(identifier.getIRIString() + "?ext=acl", Trellis.PreferAccessControl);
+        return fetchAllFromGraph(identifier.getURI() + "?ext=acl", Trellis.PreferAccessControl);
     }
 
     private Stream<Quad> fetchMembershipQuads() {
@@ -363,25 +358,25 @@ public class TriplestoreResource implements Resource {
         q.addResultVar(OBJECT);
 
         final ElementPathBlock epb1 = new ElementPathBlock();
-        epb1.addTriple(create(s, toJena(LDP.member), toJena(identifier)));
-        epb1.addTriple(create(s, toJena(LDP.membershipResource), SUBJECT));
-        epb1.addTriple(create(s, type.asNode(), toJena(LDP.IndirectContainer)));
-        epb1.addTriple(create(s, toJena(LDP.hasMemberRelation), PREDICATE));
-        epb1.addTriple(create(s, toJena(LDP.insertedContentRelation), o));
-        epb1.addTriple(create(res, toJena(DC.isPartOf), s));
+        epb1.addTriple(create(s, LDP.member, identifier));
+        epb1.addTriple(create(s, LDP.membershipResource, SUBJECT));
+        epb1.addTriple(create(s, type, LDP.IndirectContainer));
+        epb1.addTriple(create(s, LDP.hasMemberRelation, PREDICATE));
+        epb1.addTriple(create(s, LDP.insertedContentRelation, o));
+        epb1.addTriple(create(res, DC.isPartOf, s));
 
         final ElementPathBlock epb2 = new ElementPathBlock();
         epb2.addTriple(create(res, o, OBJECT));
 
         final ElementGroup elg = new ElementGroup();
-        elg.addElement(new ElementNamedGraph(toJena(Trellis.PreferServerManaged), epb1));
+        elg.addElement(new ElementNamedGraph(Trellis.PreferServerManaged, epb1));
         elg.addElement(new ElementNamedGraph(res, epb2));
 
         q.setQueryPattern(elg);
 
         final Stream.Builder<Quad> builder = builder();
         rdfConnection.querySelect(q, qs ->
-            builder.accept(rdf.createQuad(LDP.PreferMembership, getSubject(qs), getPredicate(qs), getObject(qs))));
+            builder.accept(Quad.create(LDP.PreferMembership, getSubject(qs), getPredicate(qs), getObject(qs))));
         return builder.build();
     }
 
@@ -412,14 +407,14 @@ public class TriplestoreResource implements Resource {
         final Var s = Var.alloc("s");
 
         final ElementPathBlock epb = new ElementPathBlock();
-        epb.addTriple(create(s, toJena(LDP.member), toJena(identifier)));
-        epb.addTriple(create(s, toJena(LDP.membershipResource), SUBJECT));
-        epb.addTriple(create(s, toJena(LDP.hasMemberRelation), PREDICATE));
-        epb.addTriple(create(s, toJena(LDP.insertedContentRelation), toJena(LDP.MemberSubject)));
-        epb.addTriple(create(OBJECT, toJena(DC.isPartOf), s));
-        epb.addTriple(create(OBJECT, type.asNode(), TYPE));
+        epb.addTriple(create(s, LDP.member, identifier));
+        epb.addTriple(create(s, LDP.membershipResource, SUBJECT));
+        epb.addTriple(create(s, LDP.hasMemberRelation, PREDICATE));
+        epb.addTriple(create(s, LDP.insertedContentRelation, LDP.MemberSubject));
+        epb.addTriple(create(OBJECT, DC.isPartOf, s));
+        epb.addTriple(create(OBJECT, type, TYPE));
 
-        final ElementNamedGraph ng = new ElementNamedGraph(toJena(Trellis.PreferServerManaged), epb);
+        final ElementNamedGraph ng = new ElementNamedGraph(Trellis.PreferServerManaged, epb);
 
         final ElementGroup elg = new ElementGroup();
         elg.addElement(ng);
@@ -427,8 +422,8 @@ public class TriplestoreResource implements Resource {
         q.setQueryPattern(elg);
 
         final Stream.Builder<Quad> builder = builder();
-        rdfConnection.querySelect(q, qs -> builder.accept(rdf.createQuad(LDP.PreferMembership,
-                        getSubject(qs), getPredicate(qs), adjustIdentifier((IRI) getObject(qs), getType(qs)))));
+        rdfConnection.querySelect(q, qs -> builder.accept(Quad.create(LDP.PreferMembership,
+                        getSubject(qs), getPredicate(qs), adjustIdentifier(getObject(qs), getType(qs)))));
         return builder.build();
     }
 
@@ -456,13 +451,13 @@ public class TriplestoreResource implements Resource {
         q.addResultVar(TYPE);
 
         final ElementPathBlock epb = new ElementPathBlock();
-        epb.addTriple(create(toJena(identifier), toJena(DC.isPartOf), SUBJECT));
-        epb.addTriple(create(SUBJECT, toJena(LDP.isMemberOfRelation), PREDICATE));
-        epb.addTriple(create(SUBJECT, toJena(LDP.membershipResource), OBJECT));
-        epb.addTriple(create(SUBJECT, toJena(LDP.insertedContentRelation), toJena(LDP.MemberSubject)));
-        epb.addTriple(create(OBJECT, type.asNode(), TYPE));
+        epb.addTriple(create(identifier, DC.isPartOf, SUBJECT));
+        epb.addTriple(create(SUBJECT, LDP.isMemberOfRelation, PREDICATE));
+        epb.addTriple(create(SUBJECT, LDP.membershipResource, OBJECT));
+        epb.addTriple(create(SUBJECT, LDP.insertedContentRelation, LDP.MemberSubject));
+        epb.addTriple(create(OBJECT, type, TYPE));
 
-        final ElementNamedGraph ng = new ElementNamedGraph(toJena(Trellis.PreferServerManaged), epb);
+        final ElementNamedGraph ng = new ElementNamedGraph(Trellis.PreferServerManaged, epb);
 
         final ElementGroup elg = new ElementGroup();
         elg.addElement(ng);
@@ -470,9 +465,9 @@ public class TriplestoreResource implements Resource {
         q.setQueryPattern(elg);
 
         final Stream.Builder<Quad> builder = builder();
-        final IRI ixnModel = getInteractionModel();
-        final IRI subject = adjustIdentifier(identifier, ixnModel);
-        rdfConnection.querySelect(q, qs -> builder.accept(rdf.createQuad(LDP.PreferMembership, subject,
+        final Node ixnModel = getInteractionModel();
+        final Node subject = adjustIdentifier(identifier, ixnModel);
+        rdfConnection.querySelect(q, qs -> builder.accept(Quad.create(LDP.PreferMembership, subject,
                         getPredicate(qs), getObject(qs))));
         return builder.build();
     }
@@ -491,35 +486,35 @@ public class TriplestoreResource implements Resource {
      * </code></pre>
      */
     private Stream<Quad> fetchContainmentQuads() {
-        final IRI model = getInteractionModel();
-        if (model != null && model.getIRIString().endsWith("Container")) {
+        final Node model = getInteractionModel();
+        if (model != null && model.getURI().endsWith("Container")) {
             final Query q = new Query();
             q.setQuerySelectType();
             q.addResultVar(OBJECT);
             q.addResultVar(TYPE);
 
             final ElementPathBlock epb = new ElementPathBlock();
-            epb.addTriple(create(OBJECT, toJena(DC.isPartOf), toJena(identifier)));
-            epb.addTriple(create(OBJECT, type.asNode(), TYPE));
+            epb.addTriple(create(OBJECT, DC.isPartOf, identifier));
+            epb.addTriple(create(OBJECT, type, TYPE));
 
-            final ElementNamedGraph ng = new ElementNamedGraph(toJena(Trellis.PreferServerManaged), epb);
+            final ElementNamedGraph ng = new ElementNamedGraph(Trellis.PreferServerManaged, epb);
 
             final ElementGroup elg = new ElementGroup();
             elg.addElement(ng);
             q.setQueryPattern(elg);
 
             final Stream.Builder<Quad> builder = builder();
-            final IRI ixnModel = getInteractionModel();
-            final IRI subject = adjustIdentifier(identifier, ixnModel);
-            rdfConnection.querySelect(q, qs -> builder.accept(rdf.createQuad(LDP.PreferContainment,
-                            subject, LDP.contains, adjustIdentifier((IRI) getObject(qs), getType(qs)))));
+            final Node ixnModel = getInteractionModel();
+            final Node subject = adjustIdentifier(identifier, ixnModel);
+            rdfConnection.querySelect(q, qs -> builder.accept(Quad.create(LDP.PreferContainment,
+                            subject, LDP.contains, adjustIdentifier(getObject(qs), getType(qs)))));
             return builder.build();
         }
         return Stream.empty();
     }
 
-    private Stream<Quad> fetchExtensionQuads(final IRI graphName) {
-        return fetchAllFromGraph(identifier.getIRIString() + "?ext=" + extensions.get(graphName), graphName);
+    private Stream<Quad> fetchExtensionQuads(final Node graphName) {
+        return fetchAllFromGraph(identifier.getURI() + "?ext=" + extensions.get(graphName), graphName);
     }
 
     /**
@@ -531,31 +526,31 @@ public class TriplestoreResource implements Resource {
      * </code></pre>
      */
     private Stream<Quad> fetchUserQuads() {
-        return fetchAllFromGraph(identifier.getIRIString(), Trellis.PreferUserManaged);
+        return fetchAllFromGraph(identifier.getURI(), Trellis.PreferUserManaged);
     }
 
     private Stream<Quad> fetchServerQuads() {
         if (includeLdpType) {
-            final IRI ixnModel = getInteractionModel();
-            return of(rdf.createQuad(Trellis.PreferServerManaged, adjustIdentifier(identifier, ixnModel),
-                            org.trellisldp.vocabulary.RDF.type, ixnModel));
+            final Node ixnModel = getInteractionModel();
+            return of(Quad.create(Trellis.PreferServerManaged, adjustIdentifier(identifier, ixnModel),
+                            type, ixnModel));
         }
         return Stream.empty();
     }
 
-    private static IRI adjustIdentifier(final IRI identifier, final IRI type) {
-        if (containerTypes.contains(type) && !identifier.getIRIString().endsWith("/")) {
-            return rdf.createIRI(identifier.getIRIString() + "/");
+    private static Node adjustIdentifier(final Node identifier, final Node type) {
+        if (containerTypes.contains(type) && !identifier.getURI().endsWith("/")) {
+            return createIRI(identifier.getURI() + "/");
         }
         return identifier;
     }
 
-    private Optional<IRI> asIRI(final IRI predicate) {
-        return ofNullable(data.get(predicate)).filter(IRI.class::isInstance).map(IRI.class::cast);
+    private Optional<Node> asIRI(final Node predicate) {
+        return ofNullable(data.get(predicate)).filter(Node::isURI);
     }
 
-    private Optional<String> asLiteral(final IRI predicate) {
-        return ofNullable(data.get(predicate)).filter(Literal.class::isInstance).map(Literal.class::cast)
-            .map(Literal::getLexicalForm);
+    private Optional<String> asLiteral(final Node predicate) {
+        return ofNullable(data.get(predicate)).filter(Node::isLiteral)
+            .map(Node::getLiteralLexicalForm);
     }
 }

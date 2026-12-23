@@ -18,6 +18,7 @@ package org.trellisldp.jdbc;
 import static java.time.Instant.now;
 import static java.time.temporal.ChronoUnit.SECONDS;
 import static java.util.Collections.emptySortedSet;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.condition.OS.WINDOWS;
 import static org.mockito.ArgumentMatchers.*;
@@ -28,8 +29,7 @@ import java.util.SortedSet;
 
 import javax.sql.DataSource;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,13 +37,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.trellisldp.api.MementoService;
 import org.trellisldp.api.NoopMementoService;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 
 @DisabledOnOs(WINDOWS)
 @ExtendWith(MockitoExtension.class)
 class DBWrappedMementoServiceTest {
-    private static final RDF rdf = RDFFactory.getInstance();
     private static final DataSource ds = DBTestUtils.setupDatabase();
 
     @Mock
@@ -52,13 +50,13 @@ class DBWrappedMementoServiceTest {
     @Test
     void testMementoService() {
         final Resource mockResource = mock(Resource.class);
-        when(mockMementoService.get(any(IRI.class), any(Instant.class))).thenAnswer(inv ->
+        when(mockMementoService.get(any(Node.class), any(Instant.class))).thenAnswer(inv ->
                 mockResource);
         when(mockMementoService.isEnabled()).thenReturn(true);
         final MementoService svc = new DBWrappedMementoService(ds, mockMementoService);
 
         final Instant time = now();
-        final IRI identifier = rdf.createIRI("trellis:data/resource");
+        final Node identifier = createURI("trellis:data/resource");
 
         when(mockResource.getIdentifier()).thenReturn(identifier);
         when(mockResource.getModified()).thenReturn(time);
@@ -93,7 +91,7 @@ class DBWrappedMementoServiceTest {
     @Test
     void testDisabledMementoService() {
         final Instant time = now();
-        final IRI identifier = rdf.createIRI("trellis:data/disabled-mementos");
+        final Node identifier = createURI("trellis:data/disabled-mementos");
         final Resource mockResource = mock(Resource.class);
         when(mockResource.getIdentifier()).thenReturn(identifier);
         when(mockResource.getModified()).thenReturn(time);
@@ -121,7 +119,7 @@ class DBWrappedMementoServiceTest {
         final MementoService svc = new DBWrappedMementoService(ds, new NoopMementoService());
 
         final Instant time = now();
-        final IRI identifier = rdf.createIRI("trellis:data/resource");
+        final Node identifier = createURI("trellis:data/resource");
 
         final Resource mockResource = mock(Resource.class);
 

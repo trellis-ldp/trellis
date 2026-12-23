@@ -16,6 +16,7 @@
 package org.trellisldp.api;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -23,8 +24,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -36,8 +36,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class BinaryServiceTest {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-
     @Mock
     private BinaryService mockBinaryService;
 
@@ -46,7 +44,7 @@ class BinaryServiceTest {
 
     @Test
     void testGetContent() throws IOException {
-        final IRI identifier = rdf.createIRI("trellis:data/resource");
+        final Node identifier = createURI("trellis:data/resource");
         final ByteArrayInputStream inputStream = new ByteArrayInputStream("FooBar".getBytes(UTF_8));
         when(mockBinaryService.get(identifier)).thenAnswer(inv -> mockBinary);
         when(mockBinary.getContent(anyLong(), anyLong())).thenReturn(inputStream);

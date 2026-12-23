@@ -25,7 +25,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 import org.trellisldp.api.Binary;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.BinaryService;
@@ -35,7 +35,6 @@ import org.trellisldp.api.BinaryService;
  */
 public class InMemoryBinaryService implements BinaryService {
 
-
     private static final AtomicLong serviceCounter = new AtomicLong();
 
     private final long serviceNumber = serviceCounter.getAndIncrement();
@@ -44,10 +43,10 @@ public class InMemoryBinaryService implements BinaryService {
 
     private final AtomicLong idCounter = new AtomicLong();
 
-    private final Map<IRI, Binary> data = new ConcurrentHashMap<>();
+    private final Map<Node, Binary> data = new ConcurrentHashMap<>();
 
     @Override
-    public Binary get(final IRI identifier) {
+    public Binary get(final Node identifier) {
         return data.get(identifier);
     }
 
@@ -62,12 +61,12 @@ public class InMemoryBinaryService implements BinaryService {
     }
 
     @Override
-    public void purgeContent(final IRI identifier) {
+    public void purgeContent(final Node identifier) {
         data.remove(identifier);
     }
 
     @Override
-    public String generateIdentifier(final IRI identifier) {
+    public String generateIdentifier(final Node identifier) {
         return idPrefix + idCounter.getAndIncrement();
     }
 

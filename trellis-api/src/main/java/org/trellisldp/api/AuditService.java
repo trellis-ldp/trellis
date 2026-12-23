@@ -19,8 +19,8 @@ import static java.util.Collections.emptyList;
 
 import java.util.List;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Quad;
+import org.apache.jena.graph.Node;
+import org.apache.jena.sparql.core.Quad;
 
 /**
  * A service for producing audit-related {@link Quad} values for creation,
@@ -37,7 +37,7 @@ public interface AuditService {
      * @param session the session data
      * @return the list of quads
      */
-    default List<Quad> creation(final IRI identifier, final Session session) {
+    default List<Quad> creation(final Node identifier, final Session session) {
         return emptyList();
     }
 
@@ -48,7 +48,7 @@ public interface AuditService {
      * @param session the session data
      * @return the list of quads
      */
-    default List<Quad> deletion(final IRI identifier, final Session session) {
+    default List<Quad> deletion(final Node identifier, final Session session) {
         return emptyList();
     }
 
@@ -59,7 +59,7 @@ public interface AuditService {
      * @param session the session data
      * @return the list of quads
      */
-    default List<Quad> update(final IRI identifier, final Session session) {
+    default List<Quad> update(final Node identifier, final Session session) {
         return emptyList();
     }
 }

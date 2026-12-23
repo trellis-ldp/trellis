@@ -18,12 +18,12 @@ package org.trellisldp.api;
 import java.time.Instant;
 import java.util.Optional;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 
 /**
  * This interface represents a user's session when interacting with a Trellis resource.
  *
- * <p>Users, groups and delegates are represented as {@link IRI}s.
+ * <p>Users, groups and delegates are represented as {@link Node}s.
  *
  * @author acoburn
  */
@@ -34,21 +34,21 @@ public interface Session {
      *
      * @return a session identifier
      */
-    IRI getIdentifier();
+    Node getIdentifier();
 
     /**
      * Get an agent identifier.
      *
      * @return an identifier for a user/agent
      */
-    IRI getAgent();
+    Node getAgent();
 
     /**
      * Get the user that delegated access, if one exists.
      *
      * @return the user who delegated access
      */
-    default Optional<IRI> getDelegatedBy() {
+    default Optional<Node> getDelegatedBy() {
         return Optional.empty();
     }
 

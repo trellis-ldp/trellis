@@ -18,8 +18,11 @@ package org.trellisldp.test;
 import static jakarta.ws.rs.client.Entity.entity;
 import static jakarta.ws.rs.core.Response.Status.Family.CLIENT_ERROR;
 import static java.util.function.Predicate.isEqual;
-import static org.apache.commons.rdf.api.RDFSyntax.NTRIPLES;
-import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
+import static org.apache.jena.graph.NodeFactory.createLiteralLang;
+import static org.apache.jena.graph.NodeFactory.createLiteralString;
+import static org.apache.jena.graph.NodeFactory.createURI;
+import static org.apache.jena.riot.Lang.NTRIPLES;
+import static org.apache.jena.riot.Lang.TURTLE;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.trellisldp.http.HttpConstants.SLUG;
@@ -42,12 +45,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Graph;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.api.Triple;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
 import org.junit.jupiter.api.function.Executable;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.SKOS;
@@ -199,18 +200,17 @@ public interface LdpRdfTests extends CommonTests {
      * Test fetching an RDF resource.
      */
     default void testGetRDF() {
-        final RDF rdf = RDFFactory.getInstance();
         // Fetch the new resource
         try (final Response res = target(getResourceLocation()).request().get()) {
             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertAll("Check an LDP-RS resource", checkRdfResponse(res, LDP.RDFSource, TEXT_TURTLE_TYPE));
             assertEquals(2L, g.stream().map(Triple::getPredicate).filter(isEqual(type).negate()).count(),
                     "Check the size of the resulting graph, absent any type triples");
-            final IRI identifier = rdf.createIRI(getResourceLocation());
+            final Node identifier = createURI(getResourceLocation());
             assertTrue(g.contains(identifier, type, SKOS.Concept), "Check for a rdf:type triple");
-            assertTrue(g.contains(identifier, SKOS.prefLabel, rdf.createLiteral("Resource Name", "eng")),
+            assertTrue(g.contains(identifier, SKOS.prefLabel, createLiteralLang("Resource Name", "eng")),
                     "Check for a skos:prefLabel triple");
-            assertTrue(g.contains(identifier, DC.subject, rdf.createIRI("http://example.org/subject/1")),
+            assertTrue(g.contains(identifier, DC.subject, createURI("http://example.org/subject/1")),
                     "Check for a dc:subject triple");
             assertFalse(res.getEntityTag().isWeak(), "Check that the ETag is strong");
         }
@@ -220,7 +220,6 @@ public interface LdpRdfTests extends CommonTests {
      * Test modifying an RDF document via PATCH.
      */
     default void testPatchRDF() {
-        final RDF rdf = RDFFactory.getInstance();
         final EntityTag initialETag = getETag(getResourceLocation());
 
         // Patch the resource
@@ -240,7 +239,7 @@ public interface LdpRdfTests extends CommonTests {
             assertAll("Check an updated resource", checkRdfResponse(res, LDP.RDFSource, APPLICATION_N_TRIPLES_TYPE));
             assertEquals(3L, g.stream().map(Triple::getPredicate).filter(isEqual(type).negate()).count(),
                     "Check the graph size");
-            assertTrue(g.contains(rdf.createIRI(getResourceLocation()), DC.title, rdf.createLiteral("Title")),
+            assertTrue(g.contains(createURI(getResourceLocation()), DC.title, createLiteralString("Title")),
                     "Check for a dc:title triple");
             assertFalse(res.getEntityTag().isWeak(), "Check that the ETag is strong");
             assertNotEquals(initialETag, res.getEntityTag(), "Compare the first and second ETags");
@@ -261,7 +260,7 @@ public interface LdpRdfTests extends CommonTests {
             assertAll("Check an updated resource", checkRdfResponse(res, LDP.RDFSource, APPLICATION_N_TRIPLES_TYPE));
             assertEquals(2L, g.stream().map(Triple::getPredicate).filter(isEqual(type).negate()).count(),
                     "Check the graph size, absent any type triples");
-            assertFalse(g.contains(rdf.createIRI(getResourceLocation()), DC.title, rdf.createLiteral("Title")),
+            assertFalse(g.contains(createURI(getResourceLocation()), DC.title, createLiteralString("Title")),
                     "Check for a dc:title triple");
             assertFalse(res.getEntityTag().isWeak(), "Check that the ETag is strong");
             assertNotEquals(etag2, res.getEntityTag(), "Compare the second and third ETags");
@@ -272,13 +271,12 @@ public interface LdpRdfTests extends CommonTests {
      * Verify that the correct containment triples exist.
      */
     default void testRdfContainment() {
-        final RDF rdf = RDFFactory.getInstance();
         // Test the root container, verifying that the containment triple exists
         try (final Response res = target().request().get()) {
             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertTrue(res.getMediaType().isCompatible(TEXT_TURTLE_TYPE), "Check that the container is RDF");
-            assertTrue(g.contains(rdf.createIRI(getBaseURL()), LDP.contains,
-                    rdf.createIRI(getResourceLocation())), "Check for an ldp:contains property");
+            assertTrue(g.contains(createURI(getBaseURL()), LDP.contains,
+                    createURI(getResourceLocation())), "Check for an ldp:contains property");
         }
     }
 
@@ -286,7 +284,6 @@ public interface LdpRdfTests extends CommonTests {
      * Verify that reserved characters are properly escaped.
      */
     default void testPutReservedCharacters() {
-        final RDF rdf = RDFFactory.getInstance();
         final String content = getResourceAsString(SIMPLE_RESOURCE);
         final String path = getResourceLocation() + "-%5B-%5D-%3A-%3F-%23-%60-%20-%5E-%25-%22-%7C";
 
@@ -300,15 +297,15 @@ public interface LdpRdfTests extends CommonTests {
         try (final Response res = target(getBaseURL()).request().get()) {
             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertTrue(res.getMediaType().isCompatible(TEXT_TURTLE_TYPE), "Check that the container is RDF");
-            assertTrue(g.contains(rdf.createIRI(getBaseURL()), LDP.contains,
-                    rdf.createIRI(path)), "Check for an ldp:contains property");
+            assertTrue(g.contains(createURI(getBaseURL()), LDP.contains,
+                    createURI(path)), "Check for an ldp:contains property");
         }
 
         // Test the child resource
         try (final Response res = target(path).request().get()) {
             final Graph g = readEntityAsGraph(res.getEntity(), path, TURTLE);
             assertTrue(res.getMediaType().isCompatible(TEXT_TURTLE_TYPE), "Check that the container is RDF");
-            assertTrue(g.contains(rdf.createIRI(path), DC.subject, rdf.createIRI("http://example.org/subject/1")),
+            assertTrue(g.contains(createURI(path), DC.subject, createURI("http://example.org/subject/1")),
                     "Check for an ldp:contains property");
         }
     }

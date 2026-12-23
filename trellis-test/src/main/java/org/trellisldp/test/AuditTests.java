@@ -22,7 +22,8 @@ import static jakarta.ws.rs.core.Link.fromUri;
 import static jakarta.ws.rs.core.Response.Status.Family.SUCCESSFUL;
 import static java.util.function.Predicate.isEqual;
 import static java.util.stream.Stream.of;
-import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
+import static org.apache.jena.graph.NodeFactory.createURI;
+import static org.apache.jena.riot.Lang.TURTLE;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.trellisldp.http.HttpConstants.SLUG;
 import static org.trellisldp.http.RdfMediaType.APPLICATION_SPARQL_UPDATE;
@@ -37,12 +38,9 @@ import jakarta.ws.rs.core.Response;
 
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.BlankNodeOrIRI;
-import org.apache.commons.rdf.api.Graph;
-import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.api.Triple;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Triple;
 import org.junit.jupiter.api.function.Executable;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.vocabulary.AS;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.PROV;
@@ -71,7 +69,7 @@ public interface AuditTests extends CommonTests {
      * Set up the test infrastructure.
      */
     default void setUp() {
-        final String jwt = "Bearer " + Jwt.claims().claim("webid", Trellis.AdministratorAgent.getIRIString()).sign();
+        final String jwt = "Bearer " + Jwt.claims().claim("webid", Trellis.AdministratorAgent.getURI()).sign();
 
         final String user1 = "Bearer " + Jwt.claims().claim("webid", "https://people.apache.org/~acoburn/#i").sign();
 
@@ -82,7 +80,7 @@ public interface AuditTests extends CommonTests {
 
         // POST an LDP-BC
         try (final Response res = target().request()
-                .header(LINK, fromUri(LDP.BasicContainer.getIRIString()).rel("type").build())
+                .header(LINK, fromUri(LDP.BasicContainer.getURI()).rel("type").build())
                 .header(SLUG, generateRandomValue(getClass().getSimpleName()))
                 .header(AUTHORIZATION, jwt).post(entity(containerContent, TEXT_TURTLE))) {
             assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(), "Confirm a successful POST response");
@@ -132,7 +130,7 @@ public interface AuditTests extends CommonTests {
      */
     default void testOmitAuditTriples() {
         try (final Response res = target(getResourceLocation()).request().header("Prefer",
-                    "return=representation; omit=\"" + Trellis.PreferAudit.getIRIString() + "\"").get()) {
+                    "return=representation; omit=\"" + Trellis.PreferAudit.getURI() + "\"").get()) {
             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertEquals(2L, g.stream().map(Triple::getPredicate).filter(isEqual(type).negate()).count(),
                     "Check that the graph has only 2 triples");
@@ -143,25 +141,24 @@ public interface AuditTests extends CommonTests {
      * Check the presence of audit triples.
      */
     default void testAuditTriples() {
-        final RDF rdf = RDFFactory.getInstance();
         try (final Response res = target(getResourceLocation()).request().header("Prefer",
-                    "return=representation; include=\"" + Trellis.PreferAudit.getIRIString() + "\"").get()) {
+                    "return=representation; include=\"" + Trellis.PreferAudit.getURI() + "\"").get()) {
             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
-            assertEquals(3L, g.stream(rdf.createIRI(getResourceLocation()), PROV.wasGeneratedBy, null).count(),
+            assertEquals(3L, g.stream(createURI(getResourceLocation()), PROV.wasGeneratedBy, null).count(),
                     "Check for the presence of audit triples in the graph");
             assertAll("Check the graph triples",
-                    g.stream(rdf.createIRI(getResourceLocation()), PROV.wasGeneratedBy, null).flatMap(triple -> of(
-                        () -> assertTrue(g.contains((BlankNodeOrIRI) triple.getObject(), type, PROV.Activity),
+                    g.stream(createURI(getResourceLocation()), PROV.wasGeneratedBy, null).flatMap(triple -> of(
+                        () -> assertTrue(g.contains(triple.getObject(), type, PROV.Activity),
                                          "Verify that the prov:activity type is present for the resource"),
-                        () -> assertTrue(g.contains((BlankNodeOrIRI) triple.getObject(), PROV.atTime, null),
+                        () -> assertTrue(g.contains(triple.getObject(), PROV.atTime, null),
                                          "Verify that the prov:atTime property is present for the resource"),
-                        () -> assertEquals(4L, g.stream((BlankNodeOrIRI) triple.getObject(), null, null).count(),
+                        () -> assertEquals(4L, g.stream(triple.getObject(), null, null).count(),
                                          "Verify that we have the right number of triples for the resource"))));
             assertTrue(g.contains(null, PROV.wasAssociatedWith, Trellis.AdministratorAgent), "Verify agent 1");
             assertTrue(g.contains(null, PROV.wasAssociatedWith,
-                        rdf.createIRI("https://madison.example.com/profile#me")), "Verify agent 2");
+                        createURI("https://madison.example.com/profile#me")), "Verify agent 2");
             assertTrue(g.contains(null, PROV.wasAssociatedWith,
-                        rdf.createIRI("https://people.apache.org/~acoburn/#i")), "Verify agent 3");
+                        createURI("https://people.apache.org/~acoburn/#i")), "Verify agent 3");
             assertEquals(2L, g.stream(null, type, AS.Update).count(), "Count the number of update events");
             assertEquals(1L, g.stream(null, type, AS.Create).count(), "Count the number of create events");
             assertEquals(11L, g.stream().map(Triple::getPredicate).filter(isEqual(type).negate()).count(),

@@ -25,11 +25,12 @@ import static java.nio.file.StandardOpenOption.CREATE;
 import static java.nio.file.StandardOpenOption.TRUNCATE_EXISTING;
 import static java.nio.file.StandardOpenOption.WRITE;
 import static java.util.Objects.requireNonNull;
-import static java.util.function.Predicate.isEqual;
 import static java.util.stream.IntStream.range;
 import static java.util.stream.Stream.empty;
 import static java.util.stream.Stream.of;
-import static org.apache.jena.commonsrdf.JenaCommonsRDF.fromJena;
+import static org.apache.jena.graph.NodeFactory.createLiteralDT;
+import static org.apache.jena.graph.NodeFactory.createLiteralString;
+import static org.apache.jena.riot.out.NodeFmtLib.strNT;
 import static org.apache.jena.riot.tokens.TokenizerText.fromString;
 import static org.apache.jena.sparql.core.Quad.create;
 import static org.apache.jena.sparql.core.Quad.defaultGraphIRI;
@@ -53,31 +54,25 @@ import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.StringJoiner;
 import java.util.stream.Stream;
 import java.util.zip.CRC32;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Quad;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.datatypes.xsd.XSDDatatype;
 import org.apache.jena.graph.Node;
 import org.apache.jena.riot.tokens.Token;
+import org.apache.jena.sparql.core.Quad;
 import org.slf4j.Logger;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.LDP;
-import org.trellisldp.vocabulary.XSD;
 
 /**
  * File-based utilities.
  */
 public final class FileUtils {
 
-
     private static final Logger LOGGER = getLogger(FileUtils.class);
-    private static final RDF rdf = RDFFactory.getInstance();
 
     private static final String SEP = " ";
 
@@ -94,11 +89,11 @@ public final class FileUtils {
      * @param algorithm the digest algorithm
      * @return a directory
      */
-    public static File getResourceDirectory(final File baseDirectory, final IRI identifier, final String algorithm) {
+    public static File getResourceDirectory(final File baseDirectory, final Node identifier, final String algorithm) {
         requireNonNull(baseDirectory, "The baseDirectory may not be null!");
         requireNonNull(identifier, "The identifier may not be null!");
         requireNonNull(algorithm, "The algorithm may not be null!");
-        final String id = identifier.getIRIString();
+        final String id = identifier.getURI();
         final StringJoiner joiner = new StringJoiner(separator);
         final CRC32 hasher = new CRC32();
         hasher.update(id.getBytes(UTF_8));
@@ -128,9 +123,9 @@ public final class FileUtils {
             .toList();
 
         if (nodes.size() == 3) {
-            return of(fromJena(create(defaultGraphIRI, nodes.get(0), nodes.get(1), nodes.get(2))));
+            return of(create(defaultGraphIRI, nodes.get(0), nodes.get(1), nodes.get(2)));
         } else if (nodes.size() == 4) {
-            return of(fromJena(create(nodes.get(3), nodes.get(0), nodes.get(1), nodes.get(2))));
+            return of(create(nodes.get(3), nodes.get(0), nodes.get(1), nodes.get(2)));
         } else {
             LOGGER.debug("Skipping invalid data value: {}", line);
             return empty();
@@ -144,7 +139,7 @@ public final class FileUtils {
      * @return true if the quad should be kept, false otherwise
      */
     public static boolean filterServerManagedQuads(final Quad quad, final boolean includeLdpType) {
-        if (quad.getGraphName().equals(Optional.of(PreferServerManaged))) {
+        if (PreferServerManaged.equals(quad.getGraph())) {
             return quad.getPredicate().equals(type) && includeLdpType;
         }
         return true;
@@ -191,7 +186,7 @@ public final class FileUtils {
             tmp = Files.createTempFile(resourceDir.toPath(), target.getFileName().toString(), ".tmp");
         } catch (final IOException ex) {
             throw new UncheckedIOException(
-                            "Error writing resource version for " + resource.getIdentifier().getIRIString(), ex);
+                            "Error writing resource version for " + resource.getIdentifier().getURI(), ex);
         }
 
         try {
@@ -200,7 +195,7 @@ public final class FileUtils {
         } catch (final IOException ex) {
             uncheckedDeleteIfExists(tmp);
             throw new UncheckedIOException(
-                            "Error writing resource version for " + resource.getIdentifier().getIRIString(), ex);
+                            "Error writing resource version for " + resource.getIdentifier().getURI(), ex);
         }
     }
 
@@ -298,8 +293,9 @@ public final class FileUtils {
      * @return a serialization of the quad
      */
     public static String serializeQuad(final Quad quad) {
-        return quad.getSubject() + SEP + quad.getPredicate() + SEP + quad.getObject() + SEP
-            + quad.getGraphName().map(g -> g + " .").orElse(".");
+        final String triple = strNT(quad.getSubject()) + SEP + strNT(quad.getPredicate()) + SEP
+            + strNT(quad.getObject()) + SEP;
+        return quad.getGraph() == null || quad.isDefaultGraph() ? triple + "." : triple + strNT(quad.getGraph()) + " .";
     }
 
     /**
@@ -315,41 +311,41 @@ public final class FileUtils {
     private static Stream<Quad> generateServerManaged(final Resource resource) {
         final List<Quad> quads = new ArrayList<>();
 
-        quads.add(rdf.createQuad(PreferServerManaged, resource.getIdentifier(), type, resource.getInteractionModel()));
-        quads.add(rdf.createQuad(PreferServerManaged, resource.getIdentifier(), DC.modified,
-                    rdf.createLiteral(resource.getModified().toString(), XSD.dateTime)));
+        quads.add(Quad.create(PreferServerManaged, resource.getIdentifier(), type, resource.getInteractionModel()));
+        quads.add(Quad.create(PreferServerManaged, resource.getIdentifier(), DC.modified,
+                    createLiteralDT(resource.getModified().toString(), XSDDatatype.XSDdateTime)));
 
         resource.getBinaryMetadata().ifPresent(b -> {
-            quads.add(rdf.createQuad(PreferServerManaged, resource.getIdentifier(), DC.hasPart, b.getIdentifier()));
-            b.getMimeType().map(mimeType -> rdf.createQuad(PreferServerManaged, b.getIdentifier(), DC.format,
-                rdf.createLiteral(mimeType))).ifPresent(quads::add);
+            quads.add(Quad.create(PreferServerManaged, resource.getIdentifier(), DC.hasPart, b.getIdentifier()));
+            b.getMimeType().map(mimeType -> Quad.create(PreferServerManaged, b.getIdentifier(), DC.format,
+                createLiteralString(mimeType))).ifPresent(quads::add);
         });
 
         resource.getContainer()
-            .map(iri -> rdf.createQuad(PreferServerManaged, resource.getIdentifier(), DC.isPartOf, iri))
+            .map(iri -> Quad.create(PreferServerManaged, resource.getIdentifier(), DC.isPartOf, iri))
             .ifPresent(quads::add);
 
         resource.getMemberOfRelation()
-            .map(iri -> rdf.createQuad(PreferServerManaged, resource.getIdentifier(), LDP.isMemberOfRelation, iri))
+            .map(iri -> Quad.create(PreferServerManaged, resource.getIdentifier(), LDP.isMemberOfRelation, iri))
             .ifPresent(quads::add);
 
         resource.getMemberRelation()
-            .map(iri -> rdf.createQuad(PreferServerManaged, resource.getIdentifier(), LDP.hasMemberRelation, iri))
+            .map(iri -> Quad.create(PreferServerManaged, resource.getIdentifier(), LDP.hasMemberRelation, iri))
             .ifPresent(quads::add);
 
         resource.getMembershipResource()
-            .map(iri -> rdf.createQuad(PreferServerManaged, resource.getIdentifier(), LDP.membershipResource, iri))
+            .map(iri -> Quad.create(PreferServerManaged, resource.getIdentifier(), LDP.membershipResource, iri))
             .ifPresent(quads::add);
 
         resource.getInsertedContentRelation()
-            .map(iri -> rdf.createQuad(PreferServerManaged, resource.getIdentifier(), LDP.insertedContentRelation, iri))
+            .map(iri -> Quad.create(PreferServerManaged, resource.getIdentifier(), LDP.insertedContentRelation, iri))
             .ifPresent(quads::add);
 
         return quads.stream();
     }
 
     private static boolean notServerManaged(final Quad quad) {
-        return quad.getGraphName().filter(isEqual(PreferServerManaged)).isEmpty();
+        return !PreferServerManaged.equals(quad.getGraph());
     }
 
     private FileUtils() {

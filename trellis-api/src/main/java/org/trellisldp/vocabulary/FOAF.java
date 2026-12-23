@@ -15,9 +15,9 @@
  */
 package org.trellisldp.vocabulary;
 
-import static org.trellisldp.vocabulary.VocabUtils.createIRI;
+import static org.apache.jena.graph.NodeFactory.createURI;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 
 /**
  * RDF Terms from the FOAF Vocabulary.
@@ -32,31 +32,31 @@ public final class FOAF {
     private static final String URI = "http://xmlns.com/foaf/0.1/";
 
     /* Classes */
-    public static final IRI Agent = createIRI(getNamespace() + "Agent");
-    public static final IRI Document = createIRI(getNamespace() + "Document");
-    public static final IRI Group = createIRI(getNamespace() + "Group");
-    public static final IRI Image = createIRI(getNamespace() + "Image");
-    public static final IRI Organization = createIRI(getNamespace() + "Organization");
-    public static final IRI Person = createIRI(getNamespace() + "Person");
-    public static final IRI Project = createIRI(getNamespace() + "Project");
+    public static final Node Agent = createURI(getNamespace() + "Agent");
+    public static final Node Document = createURI(getNamespace() + "Document");
+    public static final Node Group = createURI(getNamespace() + "Group");
+    public static final Node Image = createURI(getNamespace() + "Image");
+    public static final Node Organization = createURI(getNamespace() + "Organization");
+    public static final Node Person = createURI(getNamespace() + "Person");
+    public static final Node Project = createURI(getNamespace() + "Project");
 
     /* Properties */
-    public static final IRI age = createIRI(getNamespace() + "age");
-    public static final IRI familyName = createIRI(getNamespace() + "familyName");
-    public static final IRI givenName = createIRI(getNamespace() + "givenName");
-    public static final IRI homepage = createIRI(getNamespace() + "homepage");
-    public static final IRI img = createIRI(getNamespace() + "img");
-    public static final IRI isPrimaryTopicOf = createIRI(getNamespace() + "isPrimaryTopicOf");
-    public static final IRI knows = createIRI(getNamespace() + "knows");
-    public static final IRI made = createIRI(getNamespace() + "made");
-    public static final IRI maker = createIRI(getNamespace() + "maker");
-    public static final IRI member = createIRI(getNamespace() + "member");
-    public static final IRI mbox = createIRI(getNamespace() + "mbox");
-    public static final IRI name = createIRI(getNamespace() + "name");
-    public static final IRI page = createIRI(getNamespace() + "page");
-    public static final IRI primaryTopic = createIRI(getNamespace() + "primaryTopic");
-    public static final IRI title = createIRI(getNamespace() + "title");
-    public static final IRI weblog = createIRI(getNamespace() + "weblog");
+    public static final Node age = createURI(getNamespace() + "age");
+    public static final Node familyName = createURI(getNamespace() + "familyName");
+    public static final Node givenName = createURI(getNamespace() + "givenName");
+    public static final Node homepage = createURI(getNamespace() + "homepage");
+    public static final Node img = createURI(getNamespace() + "img");
+    public static final Node isPrimaryTopicOf = createURI(getNamespace() + "isPrimaryTopicOf");
+    public static final Node knows = createURI(getNamespace() + "knows");
+    public static final Node made = createURI(getNamespace() + "made");
+    public static final Node maker = createURI(getNamespace() + "maker");
+    public static final Node member = createURI(getNamespace() + "member");
+    public static final Node mbox = createURI(getNamespace() + "mbox");
+    public static final Node name = createURI(getNamespace() + "name");
+    public static final Node page = createURI(getNamespace() + "page");
+    public static final Node primaryTopic = createURI(getNamespace() + "primaryTopic");
+    public static final Node title = createURI(getNamespace() + "title");
+    public static final Node weblog = createURI(getNamespace() + "weblog");
 
     /**
      * get the namespace.

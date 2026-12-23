@@ -45,7 +45,7 @@ import jakarta.ws.rs.ext.Provider;
 import java.util.List;
 import java.util.Map;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 import org.eclipse.microprofile.config.Config;
 
 @Provider
@@ -56,7 +56,7 @@ public class TrellisHttpFilter implements ContainerRequestFilter {
     private final String invalidChars;
 
     private List<String> mutatingMethods;
-    private Map<String, IRI> extensions;
+    private Map<String, Node> extensions;
 
     /**
      * Create a simple pre-matching filter.
@@ -81,7 +81,7 @@ public class TrellisHttpFilter implements ContainerRequestFilter {
      * Set the extension map.
      * @param extensions a map of named graph extensions
      */
-    public void setExtensions(final Map<String, IRI> extensions) {
+    public void setExtensions(final Map<String, Node> extensions) {
         this.extensions = extensions;
     }
 
@@ -101,9 +101,9 @@ public class TrellisHttpFilter implements ContainerRequestFilter {
         final String ext = ctx.getUriInfo().getQueryParameters().getFirst(EXT);
         if (ext != null && extensions.containsKey(ext) && GET.equals(ctx.getMethod())) {
             ctx.getHeaders().putSingle(PREFER, new Prefer(Prefer.PREFER_REPRESENTATION,
-                        singletonList(extensions.get(ext).getIRIString()),
-                        asList(PreferServerManaged.getIRIString(), PreferUserManaged.getIRIString(),
-                            PreferContainment.getIRIString(), PreferMembership.getIRIString()), null, null).toString());
+                        singletonList(extensions.get(ext).getURI()),
+                        asList(PreferServerManaged.getURI(), PreferUserManaged.getURI(),
+                            PreferContainment.getURI(), PreferMembership.getURI()), null, null).toString());
         }
     }
 

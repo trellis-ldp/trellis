@@ -17,15 +17,12 @@ package org.trellisldp.triplestore;
 
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
-import static org.apache.jena.commonsrdf.JenaCommonsRDF.fromJena;
 import static org.apache.jena.graph.Triple.create;
 
 import java.util.Optional;
 
-import org.apache.commons.rdf.api.BlankNodeOrIRI;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDFTerm;
-import org.apache.commons.rdf.api.Triple;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
 import org.apache.jena.query.QuerySolution;
 import org.apache.jena.rdf.model.RDFNode;
 import org.apache.jena.sparql.core.Var;
@@ -40,25 +37,25 @@ final class TriplestoreUtils {
     public static final Var OBJECT = Var.alloc("object");
     public static final Var TYPE = Var.alloc("type");
 
-    public static BlankNodeOrIRI getSubject(final QuerySolution qs) {
-        return (BlankNodeOrIRI) fromJena(qs.get("subject").asNode());
+    public static Node getSubject(final QuerySolution qs) {
+        return qs.get("subject").asNode();
     }
 
-    public static IRI getPredicate(final QuerySolution qs) {
-        return (IRI) fromJena(qs.get("predicate").asNode());
+    public static Node getPredicate(final QuerySolution qs) {
+        return qs.get("predicate").asNode();
     }
 
-    public static RDFTerm getObject(final QuerySolution qs) {
-        return fromJena(qs.get("object").asNode());
+    public static Node getObject(final QuerySolution qs) {
+        return qs.get("object").asNode();
     }
 
-    public static IRI getType(final QuerySolution qs) {
-        return (IRI) fromJena(qs.get("type").asNode());
+    public static Node getType(final QuerySolution qs) {
+        return qs.get("type").asNode();
     }
 
     public static Optional<Triple> nodesToTriple(final RDFNode s, final RDFNode p, final RDFNode o) {
         if (s != null && p != null && o != null) {
-            return of(fromJena(create(s.asNode(), p.asNode(), o.asNode())));
+            return of(create(s.asNode(), p.asNode(), o.asNode()));
         }
         return empty();
     }

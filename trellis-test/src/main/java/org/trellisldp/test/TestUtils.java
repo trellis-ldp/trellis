@@ -18,6 +18,7 @@ package org.trellisldp.test;
 import static jakarta.ws.rs.core.HttpHeaders.LINK;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.time.Instant.now;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.awaitility.Awaitility.await;
 import static org.trellisldp.vocabulary.RDF.type;
 
@@ -34,11 +35,11 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Predicate;
 
-import org.apache.commons.rdf.api.Graph;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDFSyntax;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
+import org.apache.jena.riot.Lang;
+import org.apache.jena.sparql.graph.GraphFactory;
 import org.trellisldp.api.IOService;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.jena.JenaIOService;
 import org.trellisldp.vocabulary.AS;
 import org.trellisldp.vocabulary.LDP;
@@ -80,8 +81,8 @@ public final class TestUtils {
      * @return the graph
      */
     public static Graph readEntityAsGraph(final Object entity, final String baseURL,
-            final RDFSyntax syntax) {
-        final Graph g = RDFFactory.getInstance().createGraph();
+            final Lang syntax) {
+        final Graph g = GraphFactory.createDefaultGraph();
         getIOService().read((InputStream) entity, syntax, baseURL).forEach(g::add);
         return g;
     }
@@ -115,9 +116,9 @@ public final class TestUtils {
      * @param iri the IRI
      * @return true if present; false otherwise
      */
-    public static Predicate<Link> hasConstrainedBy(final IRI iri) {
-        return link -> LDP.constrainedBy.getIRIString().equals(link.getRel())
-            && iri.getIRIString().equals(link.getUri().toString());
+    public static Predicate<Link> hasConstrainedBy(final Node iri) {
+        return link -> LDP.constrainedBy.getURI().equals(link.getRel())
+            && iri.getURI().equals(link.getUri().toString());
     }
 
     /**
@@ -125,8 +126,8 @@ public final class TestUtils {
      * @param iri the IRI
      * @return true if present; false otherwise
      */
-    public static Predicate<Link> hasType(final IRI iri) {
-        return link -> "type".equals(link.getRel()) && iri.getIRIString().equals(link.getUri().toString());
+    public static Predicate<Link> hasType(final Node iri) {
+        return link -> "type".equals(link.getRel()) && iri.getURI().equals(link.getUri().toString());
     }
 
     /**
@@ -164,9 +165,9 @@ public final class TestUtils {
      * @param ldpType the LDP type of the resource
      * @return a predicate function
      */
-    public static Predicate<Graph> checkEventGraph(final String resource, final IRI agent, final IRI activity,
-            final IRI ldpType) {
-        final IRI objectIRI = RDFFactory.getInstance().createIRI(resource);
+    public static Predicate<Graph> checkEventGraph(final String resource, final Node agent, final Node activity,
+            final Node ldpType) {
+        final Node objectIRI = createURI(resource);
         return g -> g.contains(null, AS.object, objectIRI)
                         && g.contains(null, AS.actor, agent)
                         && g.contains(null, type, PROV.Activity)
@@ -183,9 +184,9 @@ public final class TestUtils {
      * @param ldpType the LDP type of the resource
      * @return a predicate function
      */
-    public static Predicate<Graph> checkEventGraph(final String resource, final String agent, final IRI activity,
-            final IRI ldpType) {
-        return checkEventGraph(resource, RDFFactory.getInstance().createIRI(agent), activity, ldpType);
+    public static Predicate<Graph> checkEventGraph(final String resource, final String agent, final Node activity,
+            final Node ldpType) {
+        return checkEventGraph(resource, createURI(agent), activity, ldpType);
     }
 
     /**

@@ -19,10 +19,8 @@ module org.trellisldp.http {
 
     requires org.trellisldp.api;
 
-    requires org.apache.commons.rdf.api;
     requires org.apache.jena.arq;
     requires org.apache.jena.base;
-    requires org.apache.jena.commonsrdf;
     requires org.apache.jena.core;
     requires org.slf4j;
     requires titanium.json.ld;

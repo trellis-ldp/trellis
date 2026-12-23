@@ -127,7 +127,7 @@ public class TrellisRequest {
             final Link link = Link.valueOf(header);
             if (Link.TYPE.equals(link.getRel())) {
                 final String uri = link.getUri().toString();
-                if (uri.startsWith(LDP.getNamespace()) && !uri.equals(LDP.Resource.getIRIString())) {
+                if (uri.startsWith(LDP.getNamespace()) && !uri.equals(LDP.Resource.getURI())) {
                     return link;
                 }
             }

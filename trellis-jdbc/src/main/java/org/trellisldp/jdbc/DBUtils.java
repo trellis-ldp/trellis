@@ -15,14 +15,10 @@
  */
 package org.trellisldp.jdbc;
 
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Literal;
-import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.api.RDFTerm;
+import static org.trellisldp.api.TrellisUtils.createIRI;
+
+import org.apache.jena.graph.Node;
 import org.trellisldp.api.BinaryMetadata;
-import org.trellisldp.api.RDFFactory;
-import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.vocabulary.LDP;
 
 /**
@@ -30,44 +26,36 @@ import org.trellisldp.vocabulary.LDP;
  */
 final class DBUtils {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-
-    static String getObjectValue(final RDFTerm term) {
-        if (term instanceof IRI iri) {
-            return iri.getIRIString();
-        } else if (term instanceof Literal literal) {
-            return literal.getLexicalForm();
+    static String getObjectValue(final Node term) {
+        if (term.isURI()) {
+            return term.getURI();
+        } else if (term.isLiteral()) {
+            return term.getLiteralLexicalForm();
         }
         return null;
     }
 
-    static String getObjectLang(final RDFTerm term) {
-        if (term instanceof Literal literal) {
-            return literal.getLanguageTag().orElse(null);
+    static String getObjectLang(final Node term) {
+        if (term.isLiteral()) {
+            // Jena uses an empty string for literals without a language tag
+            final String lang = term.getLiteralLanguage();
+            return lang.isEmpty() ? null : lang;
         }
         return null;
     }
 
-    static String getObjectDatatype(final RDFTerm term) {
-        if (term instanceof Literal literal) {
-            return literal.getDatatype().getIRIString();
+    static String getObjectDatatype(final Node term) {
+        if (term.isLiteral()) {
+            return term.getLiteralDatatypeURI();
         }
         return null;
     }
 
-    static BinaryMetadata getBinaryMetadata(final IRI ixnModel, final String location, final String format) {
+    static BinaryMetadata getBinaryMetadata(final Node ixnModel, final String location, final String format) {
         if (LDP.NonRDFSource.equals(ixnModel) && location != null) {
-            return BinaryMetadata.builder(rdf.createIRI(location)).mimeType(format).build();
+            return BinaryMetadata.builder(createIRI(location)).mimeType(format).build();
         }
         return null;
-    }
-
-    static void closeDataset(final Dataset dataset) {
-        try {
-            dataset.close();
-        } catch (final Exception ex) {
-            throw new TrellisRuntimeException("Error closing dataset", ex);
-        }
     }
 
     private DBUtils() {

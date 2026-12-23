@@ -20,6 +20,7 @@ import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.Resource.SpecialResources.*;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
+import static org.trellisldp.api.TrellisUtils.createIRI;
 import static org.trellisldp.api.TrellisUtils.getContainer;
 import static org.trellisldp.http.HttpConstants.*;
 
@@ -56,9 +57,9 @@ import java.io.InputStream;
 import java.util.Map;
 import java.util.Optional;
 
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
+import org.apache.jena.sparql.core.DatasetGraph;
+import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
@@ -68,10 +69,8 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
 import org.slf4j.Logger;
 import org.trellisldp.api.Metadata;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.StorageConflictException;
-import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.http.impl.DeleteHandler;
 import org.trellisldp.http.impl.GetConfiguration;
 import org.trellisldp.http.impl.GetHandler;
@@ -95,13 +94,12 @@ public class TrellisHttpResource {
 
     private static final Logger LOGGER = getLogger(TrellisHttpResource.class);
 
-    protected static final RDF rdf = RDFFactory.getInstance();
 
     @Schema(name = "LinkedDataResource", description = "A Linked Data Resource")
     public static class LinkedDataResource {
     }
 
-    protected final Map<String, IRI> extensions;
+    protected final Map<String, Node> extensions;
     protected final String defaultJsonLdProfile;
     protected final boolean weakEtags;
     protected final boolean includeMementoDates;
@@ -157,21 +155,17 @@ public class TrellisHttpResource {
      */
     @PostConstruct
     public void initialize() {
-        final IRI root = rdf.createIRI(TRELLIS_DATA_PREFIX);
-        try (final Dataset dataset = rdf.createDataset()) {
-            LOGGER.debug("Preparing to initialize Trellis at {}", root);
-            try {
-                initialize(root, services.getResourceService().get(root), dataset);
-            } catch (final RuntimeException err) {
-                LOGGER.warn("Unable to auto-initialize Trellis: {}. See DEBUG log for more info", err.getMessage());
-                LOGGER.debug("Error auto-initializing Trellis", err);
-            }
-        } catch (final Exception ex) {
-            throw new TrellisRuntimeException("Error initializing Trellis HTTP layer", ex);
+        final Node root = createIRI(TRELLIS_DATA_PREFIX);
+        LOGGER.debug("Preparing to initialize Trellis at {}", root);
+        try {
+            initialize(root, services.getResourceService().get(root), DatasetGraphFactory.create());
+        } catch (final RuntimeException err) {
+            LOGGER.warn("Unable to auto-initialize Trellis: {}. See DEBUG log for more info", err.getMessage());
+            LOGGER.debug("Error auto-initializing Trellis", err);
         }
     }
 
-    private void initialize(final IRI id, final Resource res, final Dataset dataset) {
+    private void initialize(final Node id, final Resource res, final DatasetGraph dataset) {
         if (MISSING_RESOURCE.equals(res) || DELETED_RESOURCE.equals(res)) {
             LOGGER.info("Initializing root container: {}", id);
             services.getResourceService().create(Metadata.builder(id).interactionModel(LDP.BasicContainer)
@@ -279,7 +273,7 @@ public class TrellisHttpResource {
                          content = @Content(mediaType = "application/sparql-update")) final String body) {
         final TrellisRequest req = new TrellisRequest(request, uriInfo, headers, security);
         final String urlBase = getBaseUrl(req);
-        final IRI identifier = services.getResourceService().getResourceIdentifier(urlBase, req.getPath());
+        final Node identifier = services.getResourceService().getResourceIdentifier(urlBase, req.getPath());
         final PatchHandler patchHandler = new PatchHandler(req, body, services, extensions, supportsCreateOnPatch,
                 defaultJsonLdProfile, urlBase);
 
@@ -308,7 +302,7 @@ public class TrellisHttpResource {
     public Response deleteResource() {
         final TrellisRequest req = new TrellisRequest(request, uriInfo, headers, security);
         final String urlBase = getBaseUrl(req);
-        final IRI identifier = services.getResourceService().getResourceIdentifier(urlBase, req.getPath());
+        final Node identifier = services.getResourceService().getResourceIdentifier(urlBase, req.getPath());
         final DeleteHandler deleteHandler = new DeleteHandler(req, services, extensions, urlBase);
 
         try {
@@ -345,8 +339,8 @@ public class TrellisHttpResource {
         final String identifier = getIdentifier(req);
         final String separator = path.isEmpty() ? "" : "/";
 
-        final IRI parent = services.getResourceService().getResourceIdentifier(urlBase, path);
-        final IRI child = services.getResourceService().getResourceIdentifier(urlBase, path + separator + identifier);
+        final Node parent = services.getResourceService().getResourceIdentifier(urlBase, path);
+        final Node child = services.getResourceService().getResourceIdentifier(urlBase, path + separator + identifier);
         final PostHandler postHandler = new PostHandler(req, parent, identifier, body, services, extensions, urlBase);
 
         try {
@@ -385,7 +379,7 @@ public class TrellisHttpResource {
             final InputStream body) {
         final TrellisRequest req = new TrellisRequest(request, uriInfo, headers, security);
         final String urlBase = getBaseUrl(req);
-        final IRI identifier = services.getResourceService().getResourceIdentifier(urlBase, req.getPath());
+        final Node identifier = services.getResourceService().getResourceIdentifier(urlBase, req.getPath());
         final PutHandler putHandler = new PutHandler(req, body, services, extensions, preconditionRequired,
                 createUncontained, urlBase);
 
@@ -398,7 +392,7 @@ public class TrellisHttpResource {
         }
     }
 
-    private Resource getParent(final IRI identifier) {
+    private Resource getParent(final Node identifier) {
         return getContainer(identifier).map(services.getResourceService()::get).orElse(MISSING_RESOURCE);
     }
 
@@ -408,7 +402,7 @@ public class TrellisHttpResource {
 
     private ResponseBuilder fetchResource(final TrellisRequest req) {
         final String urlBase = getBaseUrl(req);
-        final IRI identifier = services.getResourceService().getResourceIdentifier(urlBase, req.getPath());
+        final Node identifier = services.getResourceService().getResourceIdentifier(urlBase, req.getPath());
         final GetConfiguration config = new GetConfiguration(req.getVersion() != null,
                 weakEtags, includeMementoDates, defaultJsonLdProfile, urlBase);
         final GetHandler getHandler = new GetHandler(req, services, extensions, config);

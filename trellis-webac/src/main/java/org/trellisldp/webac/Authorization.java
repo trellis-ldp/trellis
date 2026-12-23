@@ -22,17 +22,15 @@ import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.mapping;
 import static java.util.stream.Collectors.toSet;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
+import static org.trellisldp.api.TrellisUtils.createIRI;
 
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
 
-import org.apache.commons.rdf.api.BlankNodeOrIRI;
-import org.apache.commons.rdf.api.Graph;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.api.Triple;
-import org.trellisldp.api.RDFFactory;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
 import org.trellisldp.vocabulary.ACL;
 
 /**
@@ -53,12 +51,11 @@ import org.trellisldp.vocabulary.ACL;
  */
 public class Authorization {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-    private static final Set<IRI> predicates = Set.of(ACL.agent, ACL.agentClass, ACL.agentGroup,
+    private static final Set<Node> predicates = Set.of(ACL.agent, ACL.agentClass, ACL.agentGroup,
                 ACL.mode, ACL.accessTo, ACL.default_);
 
-    private final BlankNodeOrIRI identifier;
-    private final Map<IRI, Set<IRI>> dataMap;
+    private final Node identifier;
+    private final Map<Node, Set<Node>> dataMap;
 
     /**
      * Create an Authorization object from a graph and an identifier.
@@ -67,7 +64,7 @@ public class Authorization {
      * @param graph the graph
      * @return the Authorization object
      */
-    public static Authorization from(final BlankNodeOrIRI identifier, final Graph graph) {
+    public static Authorization from(final Node identifier, final Graph graph) {
         return new Authorization(identifier, graph);
     }
 
@@ -77,26 +74,26 @@ public class Authorization {
      * @param identifier the subject IRI
      * @param graph the RDF graph
      */
-    public Authorization(final BlankNodeOrIRI identifier, final Graph graph) {
+    public Authorization(final Node identifier, final Graph graph) {
         this.identifier = requireNonNull(identifier, "The Authorization identifier may not be null!");
         requireNonNull(graph, "The input graph may not be null!");
 
         this.dataMap = graph.stream(identifier, null, null)
             .filter(triple -> predicates.contains(triple.getPredicate()))
-            .filter(triple -> triple.getObject() instanceof IRI)
+            .filter(triple -> triple.getObject().isURI())
             .collect(groupingBy(Triple::getPredicate, mapping(Authorization::normalizeIdentifier,
                             collectingAndThen(toSet(), Collections::unmodifiableSet))));
     }
 
-    static IRI normalizeIdentifier(final Triple triple) {
-        if (triple.getObject() instanceof IRI iri) {
+    static Node normalizeIdentifier(final Triple triple) {
+        if (triple.getObject().isURI()) {
             if (triple.getPredicate().equals(ACL.accessTo) || triple.getPredicate().equals(ACL.default_)) {
-                final String obj = iri.getIRIString();
+                final String obj = triple.getObject().getURI();
                 if (obj.endsWith("/") && !obj.equals(TRELLIS_DATA_PREFIX)) {
-                    return rdf.createIRI(obj.substring(0, obj.length() - 1));
+                    return createIRI(obj.substring(0, obj.length() - 1));
                 }
             }
-            return (IRI) triple.getObject();
+            return triple.getObject();
         }
         return null;
     }
@@ -106,7 +103,7 @@ public class Authorization {
      *
      * @return the identifier
      */
-    public BlankNodeOrIRI getIdentifier() {
+    public Node getIdentifier() {
         return identifier;
     }
 
@@ -115,7 +112,7 @@ public class Authorization {
      *
      * @return the Agent values
      */
-    public Set<IRI> getAgent() {
+    public Set<Node> getAgent() {
         return dataMap.getOrDefault(ACL.agent, emptySet());
     }
 
@@ -124,7 +121,7 @@ public class Authorization {
      *
      * @return the Agent class values
      */
-    public Set<IRI> getAgentClass() {
+    public Set<Node> getAgentClass() {
         return dataMap.getOrDefault(ACL.agentClass, emptySet());
     }
 
@@ -133,7 +130,7 @@ public class Authorization {
      *
      * @return the Agent groups values
      */
-    public Set<IRI> getAgentGroup() {
+    public Set<Node> getAgentGroup() {
         return dataMap.getOrDefault(ACL.agentGroup, emptySet());
     }
 
@@ -142,7 +139,7 @@ public class Authorization {
      *
      * @return the access mode values
      */
-    public Set<IRI> getMode() {
+    public Set<Node> getMode() {
         return dataMap.getOrDefault(ACL.mode, emptySet());
     }
 
@@ -151,7 +148,7 @@ public class Authorization {
      *
      * @return the accessTo values
      */
-    public Set<IRI> getAccessTo() {
+    public Set<Node> getAccessTo() {
         return dataMap.getOrDefault(ACL.accessTo, emptySet());
     }
 
@@ -160,7 +157,7 @@ public class Authorization {
      *
      * @return the resource identifiers
      */
-    public Set<IRI> getDefault() {
+    public Set<Node> getDefault() {
         return dataMap.getOrDefault(ACL.default_, emptySet());
     }
 }

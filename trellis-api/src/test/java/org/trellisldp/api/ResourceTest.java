@@ -18,14 +18,18 @@ package org.trellisldp.api;
 import static java.util.Collections.singleton;
 import static java.util.stream.Stream.empty;
 import static java.util.stream.Stream.of;
+import static org.apache.jena.graph.NodeFactory.createLiteralString;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.vocabulary.Trellis.PreferUserManaged;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import java.util.Set;
+
+import org.apache.jena.graph.Node;
+import org.apache.jena.sparql.core.Quad;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -39,21 +43,19 @@ import org.trellisldp.vocabulary.Trellis;
 @ExtendWith(MockitoExtension.class)
 class ResourceTest {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-
-    private final IRI prefer = rdf.createIRI("http://example.org/prefer/Custom");
+    private final Node prefer = createURI("http://example.org/prefer/Custom");
 
     @Mock
     private Resource mockResource;
 
     @Test
     void testResource() {
-        doCallRealMethod().when(mockResource).stream(any(IRI.class));
+        doCallRealMethod().when(mockResource).stream(any(Node.class));
         doCallRealMethod().when(mockResource).stream(anyCollection());
         doCallRealMethod().when(mockResource).getMembershipResource();
         doCallRealMethod().when(mockResource).getMemberRelation();
         doCallRealMethod().when(mockResource).getMemberOfRelation();
-        doCallRealMethod().when(mockResource).hasMetadata(any(IRI.class));
+        doCallRealMethod().when(mockResource).hasMetadata(any(Node.class));
         doCallRealMethod().when(mockResource).getMetadataGraphNames();
         doCallRealMethod().when(mockResource).getBinaryMetadata();
         doCallRealMethod().when(mockResource).getRevision();
@@ -73,18 +75,33 @@ class ResourceTest {
 
     @Test
     void testResourceWithQuads() {
-        final IRI subject = rdf.createIRI("ex:subject");
+        final Node subject = createURI("ex:subject");
 
-        doCallRealMethod().when(mockResource).stream(any(IRI.class));
+        doCallRealMethod().when(mockResource).stream(any(Node.class));
         doCallRealMethod().when(mockResource).stream(anyCollection());
         doCallRealMethod().when(mockResource).dataset();
         when(mockResource.stream()).thenAnswer((x) -> of(
-                    rdf.createQuad(prefer, subject, DC.title, rdf.createLiteral("A title")),
-                    rdf.createQuad(PreferUserManaged, subject, DC.title, rdf.createLiteral("Other title"))));
+                    Quad.create(prefer, subject, DC.title, createLiteralString("A title")),
+                    Quad.create(PreferUserManaged, subject, DC.title, createLiteralString("Other title"))));
 
         assertEquals(1L, mockResource.stream(prefer).count(), "Resource stream has wrong number of triples!");
         assertEquals(1L, mockResource.stream(singleton(prefer)).count(), "Resource has wrong number of triples!");
-        assertEquals(2L, mockResource.dataset().size());
+        assertEquals(2L, mockResource.dataset().stream().count());
+    }
+
+    @Test
+    void testStreamIgnoresQuadsWithoutNamedGraph() {
+        final Node subject = createURI("ex:subject");
+
+        doCallRealMethod().when(mockResource).stream(any(Node.class));
+        doCallRealMethod().when(mockResource).stream(anyCollection());
+        when(mockResource.stream()).thenAnswer(x -> of(
+                    Quad.create(null, subject, DC.title, createLiteralString("No graph")),
+                    Quad.create(Quad.defaultGraphIRI, subject, DC.title, createLiteralString("Default graph")),
+                    Quad.create(PreferUserManaged, subject, DC.title, createLiteralString("A title"))));
+
+        assertEquals(1L, mockResource.stream(PreferUserManaged).count(), "Wrong number of quads in the stream!");
+        assertEquals(1L, mockResource.stream(Set.of(PreferUserManaged)).count(), "Null graph name isn't ignored!");
     }
 
     @Test

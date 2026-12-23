@@ -15,21 +15,17 @@
  */
 package org.trellisldp.triplestore;
 
-import static org.apache.jena.commonsrdf.JenaCommonsRDF.toJena;
 import static org.apache.jena.query.DatasetFactory.wrap;
 import static org.junit.jupiter.api.Assertions.*;
 
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.RDF;
 import org.apache.jena.rdfconnection.RDFConnection;
+import org.apache.jena.sparql.core.DatasetGraph;
+import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.eclipse.microprofile.health.HealthCheck;
 import org.eclipse.microprofile.health.HealthCheckResponse;
 import org.junit.jupiter.api.Test;
-import org.trellisldp.api.RDFFactory;
 
 class TriplestoreHealthCheckTest {
-
-    private static final RDF rdf = RDFFactory.getInstance();
 
     @Test
     void testUnhealthyDefault() {
@@ -39,16 +35,16 @@ class TriplestoreHealthCheckTest {
 
     @Test
     void testHealthy() {
-        final Dataset dataset = rdf.createDataset();
-        final RDFConnection rdfConnection = RDFConnection.connect(wrap(toJena(dataset)));
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        final RDFConnection rdfConnection = RDFConnection.connect(wrap(dataset));
         final HealthCheck check = new TriplestoreHealthCheck(rdfConnection);
         assertEquals(HealthCheckResponse.Status.UP, check.call().getStatus(), "RDFConnection isn't healthy!");
     }
 
     @Test
     void testUnhealthy() {
-        final Dataset dataset = rdf.createDataset();
-        final RDFConnection rdfConnection = RDFConnection.connect(wrap(toJena(dataset)));
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        final RDFConnection rdfConnection = RDFConnection.connect(wrap(dataset));
         rdfConnection.close();
         final HealthCheck check = new TriplestoreHealthCheck(rdfConnection);
         assertEquals(HealthCheckResponse.Status.DOWN, check.call().getStatus(),

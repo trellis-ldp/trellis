@@ -17,6 +17,7 @@ package org.trellisldp.http;
 
 import static java.time.Instant.now;
 import static java.util.Optional.of;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -27,9 +28,7 @@ import jakarta.ws.rs.core.SecurityContext;
 import java.security.Principal;
 import java.time.Instant;
 
-import org.apache.commons.rdf.api.RDF;
 import org.junit.jupiter.api.Test;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Session;
 import org.trellisldp.vocabulary.Trellis;
 
@@ -38,15 +37,13 @@ import org.trellisldp.vocabulary.Trellis;
  */
 class HttpSessionTest {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-
     @Test
     void testHttpSession() {
         final Instant time = now();
         final Session session = new HttpSession();
         assertEquals(Trellis.AnonymousAgent, session.getAgent(), "Incorrect agent in default session!");
         assertFalse(session.getDelegatedBy().isPresent(), "Unexpected delegatedBy property!");
-        assertTrue(session.getIdentifier().getIRIString().startsWith(TRELLIS_SESSION_PREFIX), "ID has wrong prefix!");
+        assertTrue(session.getIdentifier().getURI().startsWith(TRELLIS_SESSION_PREFIX), "ID has wrong prefix!");
         final Session session2 = new HttpSession();
         assertNotEquals(session.getIdentifier(), session2.getIdentifier(), "Session identifiers aren't unique!");
         assertFalse(session.getCreated().isBefore(time), "Session date precedes its creation!");
@@ -65,7 +62,7 @@ class HttpSessionTest {
 
         final Session session = HttpSession.from(mockSecurityContext);
         assertEquals(Trellis.AdministratorAgent, session.getAgent(), "Incorrect agent in admin session");
-        assertEquals(of(rdf.createIRI(agent)), session.getDelegatedBy(), "Incorrect delegate");
+        assertEquals(of(createURI(agent)), session.getDelegatedBy(), "Incorrect delegate");
     }
 
     @Test
@@ -79,7 +76,7 @@ class HttpSessionTest {
         when(mockSecurityContext.isUserInRole(TrellisRoles.ADMIN)).thenReturn(false);
 
         final Session session = HttpSession.from(mockSecurityContext);
-        assertEquals(rdf.createIRI(agent), session.getAgent(), "Incorrect agent in admin session");
+        assertEquals(createURI(agent), session.getAgent(), "Incorrect agent in admin session");
         assertFalse(session.getDelegatedBy().isPresent(), "Incorrect delegate");
     }
 

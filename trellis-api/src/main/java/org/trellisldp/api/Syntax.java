@@ -15,92 +15,25 @@
  */
 package org.trellisldp.api;
 
-import java.util.Locale;
-
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.api.RDFSyntax;
+import org.apache.jena.riot.Lang;
+import org.apache.jena.riot.LangBuilder;
 
 /**
  * Additional RDF Syntax definitions.
  */
 public final class Syntax {
 
-    private static final RDF rdf = RDFFactory.getInstance();
+    /**
+     * SPARQL-Update syntax.
+     */
+    public static final Lang SPARQL_UPDATE = LangBuilder.create("SPARQL-Update", "application/sparql-update")
+        .addFileExtensions("ru").build();
 
-    public static final RDFSyntax SPARQL_UPDATE = new TrellisSyntax("SPARQL-Update", "SPARQL 1.1 Update",
-            "application/sparql-update", ".ru", "http://www.w3.org/TR/sparql11-update/", false);
-
-    public static final RDFSyntax LD_PATCH = new TrellisSyntax("LD-Patch", "Linked Data Patch Format", "text/ldpatch",
-            ".ldp", "http://www.w3.org/ns/formats/LD_Patch", false);
-
-    static class TrellisSyntax implements RDFSyntax {
-
-        private final String name;
-        private final String title;
-        private final String mediaType;
-        private final String fileExtension;
-        private final boolean supportsDataset;
-        private final IRI iri;
-
-        public TrellisSyntax(final String name, final String title, final String mediaType, final String fileExtension,
-                final String iri, final boolean supportsDataset) {
-            this.name = name;
-            this.title = title;
-            this.mediaType = mediaType.toLowerCase(Locale.ROOT);
-            this.fileExtension = fileExtension.toLowerCase(Locale.ROOT);
-            this.supportsDataset = supportsDataset;
-            this.iri = rdf.createIRI(iri);
-        }
-
-        @Override
-        public String mediaType() {
-            return mediaType;
-        }
-
-        @Override
-        public String fileExtension() {
-            return fileExtension;
-        }
-
-        @Override
-        public boolean supportsDataset() {
-            return supportsDataset;
-        }
-
-        @Override
-        public String title() {
-            return title;
-        }
-
-        @Override
-        public String name() {
-            return name;
-        }
-
-        @Override
-        public IRI iri() {
-            return iri;
-        }
-
-        @Override
-        public boolean equals(final Object obj) {
-            if (obj == this) {
-                return true;
-            }
-            return obj instanceof RDFSyntax other && mediaType.equalsIgnoreCase(other.mediaType());
-        }
-
-        @Override
-        public int hashCode() {
-            return mediaType.hashCode();
-        }
-
-        @Override
-        public String toString() {
-            return title;
-        }
-    }
+    /**
+     * LD-Patch syntax.
+     */
+    public static final Lang LD_PATCH = LangBuilder.create("LD-Patch", "text/ldpatch")
+        .addFileExtensions("ldp").build();
 
     private Syntax() {
         // prevent instantiation

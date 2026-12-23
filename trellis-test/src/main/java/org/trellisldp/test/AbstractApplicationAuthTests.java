@@ -285,7 +285,7 @@ public abstract class AbstractApplicationAuthTests {
 
             // POST an LDP-BC
             try (final Response res = target().request()
-                    .header(LINK, fromUri(LDP.BasicContainer.getIRIString()).rel(TYPE).build())
+                    .header(LINK, fromUri(LDP.BasicContainer.getURI()).rel(TYPE).build())
                     .header(SLUG, generateRandomValue(getClass().getSimpleName()))
                     .header(AUTHORIZATION, jwt).post(entity(containerContent, TEXT_TURTLE))) {
                 assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(), "Check response for Auth container");
@@ -308,7 +308,7 @@ public abstract class AbstractApplicationAuthTests {
 
             // POST a public container
             try (final Response res = target(container).request()
-                    .header(LINK, fromUri(LDP.BasicContainer.getIRIString()).rel(TYPE).build())
+                    .header(LINK, fromUri(LDP.BasicContainer.getURI()).rel(TYPE).build())
                     .header(AUTHORIZATION, jwt).post(entity(containerContent, TEXT_TURTLE))) {
                 assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(), "Check POST response for 'public' container");
                 setPublicContainer(res.getLocation().toString());
@@ -345,7 +345,7 @@ public abstract class AbstractApplicationAuthTests {
 
             // POST a protected container
             try (final Response res = target(container).request()
-                    .header(LINK, fromUri(LDP.BasicContainer.getIRIString()).rel(TYPE).build())
+                    .header(LINK, fromUri(LDP.BasicContainer.getURI()).rel(TYPE).build())
                     .header(AUTHORIZATION, jwt).post(entity(containerContent, TEXT_TURTLE))) {
                 assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(), "Check response for 'protected' container");
                 setProtectedContainer(res.getLocation().toString());
@@ -384,7 +384,7 @@ public abstract class AbstractApplicationAuthTests {
 
             // POST a private container
             try (final Response res = target(container).request()
-                    .header(LINK, fromUri(LDP.BasicContainer.getIRIString()).rel(TYPE).build())
+                    .header(LINK, fromUri(LDP.BasicContainer.getURI()).rel(TYPE).build())
                     .header(AUTHORIZATION, jwt).post(entity(containerContent, TEXT_TURTLE))) {
                 assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(), "Create 'private' container");
                 setPrivateContainer(res.getLocation().toString());
@@ -437,7 +437,7 @@ public abstract class AbstractApplicationAuthTests {
 
             // POST a group-controlled container
             try (final Response res = target(container).request()
-                    .header(LINK, fromUri(LDP.BasicContainer.getIRIString()).rel(TYPE).build())
+                    .header(LINK, fromUri(LDP.BasicContainer.getURI()).rel(TYPE).build())
                     .header(AUTHORIZATION, jwt).post(entity(containerContent, TEXT_TURTLE))) {
                 assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(), "Check 'group' container");
                 setGroupContainer(res.getLocation().toString());
@@ -475,7 +475,7 @@ public abstract class AbstractApplicationAuthTests {
 
             // POST a container with a default ACL
             try (final Response res = target(container).request()
-                    .header(LINK, fromUri(LDP.BasicContainer.getIRIString()).rel(TYPE).build())
+                    .header(LINK, fromUri(LDP.BasicContainer.getURI()).rel(TYPE).build())
                     .header(AUTHORIZATION, jwt).post(entity(containerContent, TEXT_TURTLE))) {
                 assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(), "Check 'default' ACL container");
                 defaultContainer = res.getLocation().toString();

@@ -218,7 +218,7 @@ class ApplicationTest {
     void invalidRdfProblemHidesParserDetails() {
         final JsonPath problem = given().contentType("text/turtle").body("<> <http://example.com/p").when()
             .post("/").then().assertThat().statusCode(400).contentType(PROBLEM_JSON).extract().jsonPath();
-        assertEquals("The request body is not valid RDF 1.1 Turtle", problem.getString("detail"));
+        assertEquals("The request body is not valid Turtle", problem.getString("detail"));
     }
 
     @Test
@@ -226,6 +226,6 @@ class ApplicationTest {
         final JsonPath problem = given().contentType("application/sparql-update")
             .body("NOT AN UPDATE".getBytes(UTF_8)).when().patch("/").then().assertThat()
             .statusCode(400).contentType(PROBLEM_JSON).extract().jsonPath();
-        assertEquals("The request body is not a valid SPARQL 1.1 Update", problem.getString("detail"));
+        assertEquals("The request body is not a valid SPARQL-Update", problem.getString("detail"));
     }
 }

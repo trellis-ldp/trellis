@@ -18,9 +18,7 @@ module org.trellisldp.triplestore {
 
     requires transitive org.trellisldp.api;
 
-    requires org.apache.commons.rdf.api;
     requires org.apache.jena.arq;
-    requires org.apache.jena.commonsrdf;
     requires org.slf4j;
 
     requires jakarta.cdi;

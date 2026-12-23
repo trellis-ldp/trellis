@@ -32,7 +32,7 @@ import java.io.UncheckedIOException;
 import java.net.URI;
 import java.util.function.Supplier;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 import org.apache.jena.util.URIref;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
@@ -84,12 +84,12 @@ public class FileBinaryService implements BinaryService {
     }
 
     @Override
-    public Binary get(final IRI identifier) {
+    public Binary get(final Node identifier) {
         return new FileBinary(getFileFromIdentifier(identifier));
     }
 
     @Override
-    public void purgeContent(final IRI identifier) {
+    public void purgeContent(final Node identifier) {
         try {
             delete(getFileFromIdentifier(identifier).toPath());
         } catch (final IOException ex) {
@@ -112,13 +112,13 @@ public class FileBinaryService implements BinaryService {
     }
 
     @Override
-    public String generateIdentifier(final IRI identifier) {
+    public String generateIdentifier(final Node identifier) {
         return idSupplier.get();
     }
 
-    private File getFileFromIdentifier(final IRI identifier) {
+    private File getFileFromIdentifier(final Node identifier) {
         requireNonNull(identifier, "Identifier may not be null!");
-        final String iriString = identifier.getIRIString();
+        final String iriString = identifier.getURI();
         if (!iriString.startsWith("file:"))
             throw new IllegalArgumentException("Could not create File object from IRI: " + identifier);
         final String schemeSpecificPart = URI.create(URIref.encode(iriString)).getSchemeSpecificPart();

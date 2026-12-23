@@ -19,7 +19,7 @@ import static java.util.Collections.unmodifiableSet;
 
 import java.util.Set;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 
 /**
  * The effective ACL and the access modes it grants.
@@ -27,7 +27,7 @@ import org.apache.commons.rdf.api.IRI;
  * @param effectiveAcl the effective ACL, which may be null
  * @param accessModes the access modes
  */
-public record AuthorizedModes(IRI effectiveAcl, Set<IRI> accessModes) {
+public record AuthorizedModes(Node effectiveAcl, Set<Node> accessModes) {
 
     /**
      * Create an object with the effective ACL and the corresponding access modes.

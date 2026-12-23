@@ -16,12 +16,12 @@
 package org.trellisldp.vocabulary;
 
 import static java.util.Collections.unmodifiableMap;
-import static org.trellisldp.vocabulary.VocabUtils.createIRI;
+import static org.apache.jena.graph.NodeFactory.createURI;
 
 import java.util.HashMap;
 import java.util.Map;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 
 /**
  * RDF Terms from the LDP Vocabulary.
@@ -36,50 +36,50 @@ public final class LDP {
     private static final String URI = "http://www.w3.org/ns/ldp#";
 
     /* Superclass mapping */
-    private static final Map<IRI, IRI> superclassOf;
+    private static final Map<Node, Node> superclassOf;
 
     /* Classes */
-    public static final IRI BasicContainer = createIRI(getNamespace() + "BasicContainer");
-    public static final IRI Container = createIRI(getNamespace() + "Container");
-    public static final IRI DirectContainer = createIRI(getNamespace() + "DirectContainer");
-    public static final IRI IndirectContainer = createIRI(getNamespace() + "IndirectContainer");
-    public static final IRI NonRDFSource = createIRI(getNamespace() + "NonRDFSource");
-    public static final IRI Resource = createIRI(getNamespace() + "Resource");
-    public static final IRI RDFSource = createIRI(getNamespace() + "RDFSource");
+    public static final Node BasicContainer = createURI(getNamespace() + "BasicContainer");
+    public static final Node Container = createURI(getNamespace() + "Container");
+    public static final Node DirectContainer = createURI(getNamespace() + "DirectContainer");
+    public static final Node IndirectContainer = createURI(getNamespace() + "IndirectContainer");
+    public static final Node NonRDFSource = createURI(getNamespace() + "NonRDFSource");
+    public static final Node Resource = createURI(getNamespace() + "Resource");
+    public static final Node RDFSource = createURI(getNamespace() + "RDFSource");
 
     /* Properties */
-    public static final IRI contains = createIRI(getNamespace() + "contains");
-    public static final IRI hasMemberRelation = createIRI(getNamespace() + "hasMemberRelation");
-    public static final IRI inbox = createIRI(getNamespace() + "inbox");
-    public static final IRI insertedContentRelation = createIRI(getNamespace() + "insertedContentRelation");
-    public static final IRI isMemberOfRelation = createIRI(getNamespace() + "isMemberOfRelation");
-    public static final IRI member = createIRI(getNamespace() + "member");
-    public static final IRI membershipResource = createIRI(getNamespace() + "membershipResource");
+    public static final Node contains = createURI(getNamespace() + "contains");
+    public static final Node hasMemberRelation = createURI(getNamespace() + "hasMemberRelation");
+    public static final Node inbox = createURI(getNamespace() + "inbox");
+    public static final Node insertedContentRelation = createURI(getNamespace() + "insertedContentRelation");
+    public static final Node isMemberOfRelation = createURI(getNamespace() + "isMemberOfRelation");
+    public static final Node member = createURI(getNamespace() + "member");
+    public static final Node membershipResource = createURI(getNamespace() + "membershipResource");
 
     /* Prefer-related Classes */
-    public static final IRI PreferContainment = createIRI(getNamespace() + "PreferContainment");
-    public static final IRI PreferMembership = createIRI(getNamespace() + "PreferMembership");
-    public static final IRI PreferMinimalContainer = createIRI(getNamespace() + "PreferMinimalContainer");
+    public static final Node PreferContainment = createURI(getNamespace() + "PreferContainment");
+    public static final Node PreferMembership = createURI(getNamespace() + "PreferMembership");
+    public static final Node PreferMinimalContainer = createURI(getNamespace() + "PreferMinimalContainer");
 
     /* Paging Classes */
-    public static final IRI PageSortCriterion = createIRI(getNamespace() + "PageSortCriterion");
-    public static final IRI Ascending = createIRI(getNamespace() + "Ascending");
-    public static final IRI Descending = createIRI(getNamespace() + "Descending");
-    public static final IRI Page = createIRI(getNamespace() + "Page");
+    public static final Node PageSortCriterion = createURI(getNamespace() + "PageSortCriterion");
+    public static final Node Ascending = createURI(getNamespace() + "Ascending");
+    public static final Node Descending = createURI(getNamespace() + "Descending");
+    public static final Node Page = createURI(getNamespace() + "Page");
 
     /* Paging Properties */
-    public static final IRI constrainedBy = createIRI(getNamespace() + "constrainedBy");
-    public static final IRI pageSortCriteria = createIRI(getNamespace() + "pageSortCriteria");
-    public static final IRI pageSortPredicate = createIRI(getNamespace() + "pageSortPredicate");
-    public static final IRI pageSortOrder = createIRI(getNamespace() + "pageSortOrder");
-    public static final IRI pageSortCollation = createIRI(getNamespace() + "pageSortCollation");
-    public static final IRI pageSequence = createIRI(getNamespace() + "pageSequence");
+    public static final Node constrainedBy = createURI(getNamespace() + "constrainedBy");
+    public static final Node pageSortCriteria = createURI(getNamespace() + "pageSortCriteria");
+    public static final Node pageSortPredicate = createURI(getNamespace() + "pageSortPredicate");
+    public static final Node pageSortOrder = createURI(getNamespace() + "pageSortOrder");
+    public static final Node pageSortCollation = createURI(getNamespace() + "pageSortCollation");
+    public static final Node pageSequence = createURI(getNamespace() + "pageSequence");
 
     /* Other Classes */
-    public static final IRI MemberSubject = createIRI(getNamespace() + "MemberSubject");
+    public static final Node MemberSubject = createURI(getNamespace() + "MemberSubject");
 
     static {
-        final Map<IRI, IRI> data = new HashMap<>();
+        final Map<Node, Node> data = new HashMap<>();
         data.put(NonRDFSource, Resource);
         data.put(RDFSource, Resource);
         data.put(Container, RDFSource);
@@ -103,7 +103,7 @@ public final class LDP {
      * @param type the type
      * @return the superclass or null if none exists.
      */
-    public static IRI getSuperclassOf(final IRI type) {
+    public static Node getSuperclassOf(final Node type) {
         return superclassOf.get(type);
     }
 

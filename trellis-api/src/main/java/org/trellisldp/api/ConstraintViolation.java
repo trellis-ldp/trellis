@@ -16,11 +16,12 @@
 package org.trellisldp.api;
 
 import static java.util.Collections.singletonList;
+import static org.apache.jena.riot.out.NodeFmtLib.strNT;
 
 import java.util.List;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Triple;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
 
 /**
  * A constraint violation in an RDF graph.
@@ -29,7 +30,7 @@ import org.apache.commons.rdf.api.Triple;
  * @param triples the triples that violate the constraint
  * @author acoburn
  */
-public record ConstraintViolation(IRI constraint, List<Triple> triples) {
+public record ConstraintViolation(Node constraint, List<Triple> triples) {
 
     /**
      * Create a new constraint violation with a single triple.
@@ -37,12 +38,16 @@ public record ConstraintViolation(IRI constraint, List<Triple> triples) {
      * @param constraint the constraint IRI
      * @param triple the triple
      */
-    public ConstraintViolation(final IRI constraint, final Triple triple) {
+    public ConstraintViolation(final Node constraint, final Triple triple) {
         this(constraint, singletonList(triple));
     }
 
     @Override
     public String toString() {
-        return constraint.getIRIString() + ": " + triples;
+        return constraint.getURI() + ": " + triples.stream().map(ConstraintViolation::serialize).toList();
+    }
+
+    private static String serialize(final Triple triple) {
+        return strNT(triple.getSubject()) + " " + strNT(triple.getPredicate()) + " " + strNT(triple.getObject()) + " .";
     }
 }

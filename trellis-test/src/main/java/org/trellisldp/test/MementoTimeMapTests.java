@@ -16,9 +16,10 @@
 package org.trellisldp.test;
 
 import static jakarta.ws.rs.core.Response.Status.Family.SUCCESSFUL;
-import static org.apache.commons.rdf.api.RDFSyntax.JSONLD;
-import static org.apache.commons.rdf.api.RDFSyntax.NTRIPLES;
-import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
+import static org.apache.jena.graph.NodeFactory.createURI;
+import static org.apache.jena.riot.Lang.JSONLD;
+import static org.apache.jena.riot.Lang.NTRIPLES;
+import static org.apache.jena.riot.Lang.TURTLE;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.trellisldp.http.HttpConstants.APPLICATION_LINK_FORMAT;
 import static org.trellisldp.http.RdfMediaType.APPLICATION_LD_JSON_TYPE;
@@ -32,9 +33,7 @@ import jakarta.ws.rs.core.Response;
 
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.RDF;
 import org.junit.jupiter.api.function.Executable;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.vocabulary.LDP;
 
 /**
@@ -110,7 +109,6 @@ public interface MementoTimeMapTests extends MementoCommonTests {
      * Test content negotiation on timemap resource: turtle.
      */
     default void testTimeMapConnegTurtle() {
-        final RDF rdf = RDFFactory.getInstance();
         try (final Response res = target(getResourceLocation() + TIMEMAP_QUERY_ARG).request().accept("text/turtle")
                 .get()) {
             assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(), "Check for a valid turtle response");
@@ -118,8 +116,8 @@ public interface MementoTimeMapTests extends MementoCommonTests {
             assertTrue(TEXT_TURTLE_TYPE.isCompatible(res.getMediaType()), "Check for a TURTLE-compatible response");
             assertAll("Check memento timemap graph", checkMementoTimeMapGraph(
                         readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE),
-                        rdf.createIRI(getResourceLocation()),
-                        rdf.createIRI(getResourceLocation() + TIMEMAP_QUERY_ARG)));
+                        createURI(getResourceLocation()),
+                        createURI(getResourceLocation() + TIMEMAP_QUERY_ARG)));
         }
     }
 
@@ -127,7 +125,6 @@ public interface MementoTimeMapTests extends MementoCommonTests {
      * Test content negotiation on timemap resource: json-ld.
      */
     default void testTimeMapConnegJsonLd() {
-        final RDF rdf = RDFFactory.getInstance();
         try (final Response res = target(getResourceLocation() + TIMEMAP_QUERY_ARG).request()
                 .accept("application/ld+json").get()) {
             assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(), "Check for a valid jsonld response");
@@ -135,8 +132,8 @@ public interface MementoTimeMapTests extends MementoCommonTests {
             assertTrue(APPLICATION_LD_JSON_TYPE.isCompatible(res.getMediaType()), "Check for a JSONLD-compat response");
             assertAll("Check memento timemap graph", checkMementoTimeMapGraph(
                         readEntityAsGraph(res.getEntity(), getBaseURL(), JSONLD),
-                        rdf.createIRI(getResourceLocation()),
-                        rdf.createIRI(getResourceLocation() + TIMEMAP_QUERY_ARG)));
+                        createURI(getResourceLocation()),
+                        createURI(getResourceLocation() + TIMEMAP_QUERY_ARG)));
         }
     }
 
@@ -144,7 +141,6 @@ public interface MementoTimeMapTests extends MementoCommonTests {
      * Test content negotiation on timemap resource: n-triples.
      */
     default void testTimeMapConnegNTriples() {
-        final RDF rdf = RDFFactory.getInstance();
         try (final Response res = target(getResourceLocation() + TIMEMAP_QUERY_ARG).request()
                 .accept("application/n-triples").get()) {
             assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(), "Check for a valid ntriples response");
@@ -152,8 +148,8 @@ public interface MementoTimeMapTests extends MementoCommonTests {
             assertTrue(APPLICATION_N_TRIPLES_TYPE.isCompatible(res.getMediaType()), "Check for an n-triples response2");
             assertAll("Check memento timemap graph", checkMementoTimeMapGraph(
                         readEntityAsGraph(res.getEntity(), getBaseURL(), NTRIPLES),
-                        rdf.createIRI(getResourceLocation()),
-                        rdf.createIRI(getResourceLocation() + TIMEMAP_QUERY_ARG)));
+                        createURI(getResourceLocation()),
+                        createURI(getResourceLocation() + TIMEMAP_QUERY_ARG)));
         }
     }
 

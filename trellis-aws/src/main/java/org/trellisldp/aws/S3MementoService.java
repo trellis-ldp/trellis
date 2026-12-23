@@ -40,14 +40,12 @@ import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Quad;
-import org.apache.jena.commonsrdf.JenaCommonsRDF;
 import org.apache.jena.graph.Node;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFDataMgr;
 import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.DatasetGraphFactory;
+import org.apache.jena.sparql.core.Quad;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
 import org.trellisldp.api.MementoService;
@@ -85,9 +83,9 @@ public class S3MementoService implements MementoService {
     public static final String CONFIG_AWS_LDP_TYPE = "trellis.aws.ldp-type";
 
     private static final Logger LOGGER = getLogger(S3MementoService.class);
-    private static final Set<String> IGNORE = Set.of(Trellis.PreferUserManaged.getIRIString(),
-            Trellis.PreferServerManaged.getIRIString(), LDP.PreferContainment.getIRIString(),
-            LDP.PreferMembership.getIRIString());
+    private static final Set<String> IGNORE = Set.of(Trellis.PreferUserManaged.getURI(),
+            Trellis.PreferServerManaged.getURI(), LDP.PreferContainment.getURI(),
+            LDP.PreferMembership.getURI());
     private static final int NOT_FOUND = 404;
 
     private final S3Client client;
@@ -123,24 +121,24 @@ public class S3MementoService implements MementoService {
             return;
         }
         final Map<String, String> metadata = new HashMap<>();
-        metadata.put(S3Resource.INTERACTION_MODEL, resource.getInteractionModel().getIRIString());
+        metadata.put(S3Resource.INTERACTION_MODEL, resource.getInteractionModel().getURI());
         metadata.put(S3Resource.MODIFIED, resource.getModified().toString());
-        resource.getContainer().ifPresent(c -> metadata.put(S3Resource.CONTAINER, c.getIRIString()));
+        resource.getContainer().ifPresent(c -> metadata.put(S3Resource.CONTAINER, c.getURI()));
         resource.getBinaryMetadata().ifPresent(b -> {
-            metadata.put(S3Resource.BINARY_LOCATION, b.getIdentifier().getIRIString());
+            metadata.put(S3Resource.BINARY_LOCATION, b.getIdentifier().getURI());
             b.getMimeType().ifPresent(m -> metadata.put(S3Resource.BINARY_TYPE, m));
         });
         resource.getMembershipResource().ifPresent(m -> metadata.put(S3Resource.MEMBERSHIP_RESOURCE,
-                    m.getIRIString()));
-        resource.getMemberRelation().ifPresent(m -> metadata.put(S3Resource.MEMBER_RELATION, m.getIRIString()));
+                    m.getURI()));
+        resource.getMemberRelation().ifPresent(m -> metadata.put(S3Resource.MEMBER_RELATION, m.getURI()));
         resource.getMemberOfRelation().ifPresent(m -> metadata.put(S3Resource.MEMBER_OF_RELATION,
-                    m.getIRIString()));
+                    m.getURI()));
         resource.getInsertedContentRelation().ifPresent(m -> metadata.put(S3Resource.INSERTED_CONTENT_RELATION,
-                    m.getIRIString()));
+                    m.getURI()));
 
         final DatasetGraph dataset = DatasetGraphFactory.create();
         try (final Stream<Quad> quads = resource.stream()) {
-            quads.map(JenaCommonsRDF::toJena).forEachOrdered(dataset::add);
+            quads.forEachOrdered(dataset::add);
         }
         metadata.put(S3Resource.METADATA_GRAPHS, stream(spliteratorUnknownSize(dataset.listGraphNodes(), 0), false)
                 .filter(Node::isURI).map(Node::getURI).filter(g -> !IGNORE.contains(g)).sorted()
@@ -156,12 +154,12 @@ public class S3MementoService implements MementoService {
     }
 
     @Override
-    public Resource get(final IRI identifier, final Instant time) {
+    public Resource get(final Node identifier, final Instant time) {
         final Instant mementoTime = time.truncatedTo(SECONDS);
         return fetch(getKey(identifier, mementoTime)).orElseGet(() -> nearest(identifier, mementoTime));
     }
 
-    private Resource nearest(final IRI identifier, final Instant mementoTime) {
+    private Resource nearest(final Node identifier, final Instant mementoTime) {
         LOGGER.debug("Fetching mementos for {}", identifier);
         final SortedSet<Instant> allMementos = mementos(identifier);
         if (allMementos.isEmpty()) {
@@ -174,7 +172,7 @@ public class S3MementoService implements MementoService {
     }
 
     @Override
-    public SortedSet<Instant> mementos(final IRI identifier) {
+    public SortedSet<Instant> mementos(final Node identifier) {
         final SortedSet<Instant> versions = new TreeSet<>();
         final String keyPrefix = getKey(identifier);
         String token = null;
@@ -211,16 +209,16 @@ public class S3MementoService implements MementoService {
         }
     }
 
-    private String getKey(final IRI identifier) {
+    private String getKey(final Node identifier) {
         requireNonNull(identifier, "Identifier may not be null!");
-        final String id = identifier.getIRIString();
+        final String id = identifier.getURI();
         if (!id.startsWith(TRELLIS_DATA_PREFIX)) {
             throw new IllegalArgumentException("Invalid resource identifier: " + identifier);
         }
         return pathPrefix + id.substring(TRELLIS_DATA_PREFIX.length()) + S3Resource.VERSION_SEPARATOR;
     }
 
-    private String getKey(final IRI identifier, final Instant time) {
+    private String getKey(final Node identifier, final Instant time) {
         return getKey(identifier) + time.truncatedTo(SECONDS).getEpochSecond();
     }
 }

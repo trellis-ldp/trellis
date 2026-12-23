@@ -17,15 +17,14 @@ package org.trellisldp.file;
 
 import static java.time.Instant.parse;
 import static java.util.Optional.of;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 
 import java.io.File;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
 import org.junit.jupiter.api.Test;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.LDP;
@@ -36,11 +35,9 @@ import org.trellisldp.vocabulary.Trellis;
  */
 class FileResourceTest {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-
     @Test
     void testResource() {
-        final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + "resource");
+        final Node identifier = createURI(TRELLIS_DATA_PREFIX + "resource");
         final File file = new File(getClass().getResource("/resource.nq").getFile());
         assertTrue(file.exists(), "Resource file doesn't exist!");
         final Resource res = new FileResource(identifier, file, true);
@@ -54,7 +51,7 @@ class FileResourceTest {
         assertFalse(res.getInsertedContentRelation().isPresent(), "Unexpected ldp:insertedContentRelation value!");
         assertFalse(res.getBinaryMetadata().isPresent(), "Unexpected binary present!");
         assertFalse(res.hasMetadata(Trellis.PreferAccessControl), "Unexpected ACL present!");
-        assertTrue(res.hasMetadata(rdf.createIRI("http://example.com/ns/Extensions")), "Missing extension metadata");
+        assertTrue(res.hasMetadata(createURI("http://example.com/ns/Extensions")), "Missing extension metadata");
         assertFalse(res.getContainer().isPresent(), "Unexpected parent resource!");
         assertEquals(3L, res.stream(LDP.PreferContainment).count(), "Incorrect containment count!");
         assertEquals(3L, res.stream(Trellis.PreferUserManaged).count(), "Incorrect user triple count!");
@@ -64,7 +61,7 @@ class FileResourceTest {
 
     @Test
     void testBinary() {
-        final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + "binary");
+        final Node identifier = createURI(TRELLIS_DATA_PREFIX + "binary");
         final File file = new File(getClass().getResource("/binary.nq").getFile());
         assertTrue(file.exists(), "Resource file doesn't exist!");
         final Resource res = new FileResource(identifier, file, true);
@@ -79,7 +76,7 @@ class FileResourceTest {
         assertTrue(res.getBinaryMetadata().isPresent(), "Missing binary metadata!");
         res.getBinaryMetadata().ifPresent(binary -> {
             assertEquals(of("text/plain"), binary.getMimeType(), "Incorrect binary mime type!");
-            assertEquals(rdf.createIRI("file:///path/to/binary"), binary.getIdentifier(), "Incorrect binary id!");
+            assertEquals(createURI("file:///path/to/binary"), binary.getIdentifier(), "Incorrect binary id!");
         });
         assertFalse(res.getContainer().isPresent(), "Unexpected parent resource!");
         assertFalse(res.hasMetadata(Trellis.PreferAccessControl), "Unexpected ACL present!");
@@ -91,7 +88,7 @@ class FileResourceTest {
 
     @Test
     void testInvalidFile() {
-        final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + "resource");
+        final Node identifier = createURI(TRELLIS_DATA_PREFIX + "resource");
         final File dir = new File(getClass().getResource("/resource.nq").getFile()).getParentFile();
         final File file = new File(dir, "nonexistent");
         assertFalse(file.exists(), "Non-existent file shouldn't exist!");
@@ -103,7 +100,7 @@ class FileResourceTest {
 
     @Test
     void testIndirectContainer() {
-        final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + "resource");
+        final Node identifier = createURI(TRELLIS_DATA_PREFIX + "resource");
         final File file = new File(getClass().getResource("/ldpic.nq").getFile());
         assertTrue(file.exists(), "Resource file doesn't exist!");
         final Resource res = new FileResource(identifier, file, true);
@@ -113,7 +110,7 @@ class FileResourceTest {
         assertEquals(LDP.IndirectContainer, res.getInteractionModel(), "Incorrect interaction model!");
         assertTrue(res.getMembershipResource().isPresent(), "Missing ldp:membershipResource!");
         res.getMembershipResource().ifPresent(rel ->
-                assertEquals(rdf.createIRI(TRELLIS_DATA_PREFIX + "members"), rel, "Incorrect ldp:membershipResource!"));
+                assertEquals(createURI(TRELLIS_DATA_PREFIX + "members"), rel, "Incorrect ldp:membershipResource!"));
         assertTrue(res.getMemberRelation().isPresent(), "Missing ldp:memberRelation!");
         res.getMemberRelation().ifPresent(rel -> assertEquals(DC.subject, rel, "Incorrect ldp:memberRelation!"));
         assertTrue(res.getInsertedContentRelation().isPresent(), "Missing ldp:insertedContentRelation!");
@@ -130,7 +127,7 @@ class FileResourceTest {
 
     @Test
     void testDirectContainer() {
-        final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + "resource");
+        final Node identifier = createURI(TRELLIS_DATA_PREFIX + "resource");
         final File file = new File(getClass().getResource("/ldpdc.nq").getFile());
         assertTrue(file.exists(), "Resource file doesn't exist!");
         final Resource res = new FileResource(identifier, file, true);
@@ -140,7 +137,7 @@ class FileResourceTest {
         assertEquals(LDP.DirectContainer, res.getInteractionModel(), "Incorrect interaction model!");
         assertTrue(res.getMembershipResource().isPresent(), "Missing ldp:membershipResource!");
         res.getMembershipResource().ifPresent(rel ->
-                assertEquals(rdf.createIRI(TRELLIS_DATA_PREFIX + "members"), rel, "Incorrect ldp:membershipResource!"));
+                assertEquals(createURI(TRELLIS_DATA_PREFIX + "members"), rel, "Incorrect ldp:membershipResource!"));
         assertFalse(res.getMemberRelation().isPresent(), "Unexpected ldp:memberRelation!");
         assertFalse(res.getInsertedContentRelation().isPresent(), "Unexpected ldp:insertedContentRelation!");
         assertTrue(res.getMemberOfRelation().isPresent(), "Missing ldp:isMemberOfRelation!");

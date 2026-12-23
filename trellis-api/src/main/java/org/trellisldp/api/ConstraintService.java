@@ -17,8 +17,8 @@ package org.trellisldp.api;
 
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Graph;
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
 
 /**
  * The ConstraintService defines rules that constrain RDF triples
@@ -37,7 +37,7 @@ public interface ConstraintService {
      * @param domain the domain of the resource
      * @return any constraint violations on the graph
      */
-    Stream<ConstraintViolation> constrainedBy(IRI identifier, IRI interactionModel, Graph graph, String domain);
+    Stream<ConstraintViolation> constrainedBy(Node identifier, Node interactionModel, Graph graph, String domain);
 
     /**
      * Check a graph against an LDP interaction model.
@@ -47,7 +47,7 @@ public interface ConstraintService {
      * @param graph the graph
      * @return any constraint violations on the graph
      */
-    default Stream<ConstraintViolation> constrainedBy(final IRI identifier, final IRI interactionModel,
+    default Stream<ConstraintViolation> constrainedBy(final Node identifier, final Node interactionModel,
             final Graph graph) {
         return constrainedBy(identifier, interactionModel, graph, TrellisUtils.TRELLIS_DATA_PREFIX);
     }

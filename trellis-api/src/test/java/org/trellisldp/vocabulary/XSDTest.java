@@ -34,10 +34,10 @@ class XSDTest {
 
     @Test
     void testVocabulary() {
-        assertEquals(namespace() + "dateTime", XSD.dateTime.getIRIString(), "xsd:dateTime IRIs don't match");
-        assertEquals(namespace() + "string", XSD.string_.getIRIString(), "xsd:string IRIs don't match!");
-        assertEquals(dateTime.getURI(), XSD.dateTime.getIRIString(), "xsd:dateTime IRI doesn't match Jena's value!");
-        assertEquals(xstring.getURI(), XSD.string_.getIRIString(), "xsd:string IRI doesn't match Jena's value!");
+        assertEquals(namespace() + "dateTime", XSD.dateTime.getURI(), "xsd:dateTime IRIs don't match");
+        assertEquals(namespace() + "string", XSD.string_.getURI(), "xsd:string IRIs don't match!");
+        assertEquals(dateTime.getURI(), XSD.dateTime.getURI(), "xsd:dateTime IRI doesn't match Jena's value!");
+        assertEquals(xstring.getURI(), XSD.string_.getURI(), "xsd:string IRI doesn't match Jena's value!");
     }
 
     @Test

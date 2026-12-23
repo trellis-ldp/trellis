@@ -16,6 +16,7 @@
 package org.trellisldp.http;
 
 import static jakarta.ws.rs.core.Link.fromUri;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.trellisldp.vocabulary.RDF.type;
 
@@ -23,10 +24,8 @@ import jakarta.ws.rs.core.Link;
 
 import java.util.List;
 
-import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.api.Triple;
+import org.apache.jena.graph.Triple;
 import org.junit.jupiter.api.Test;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.vocabulary.Memento;
 import org.trellisldp.vocabulary.Time;
 
@@ -34,8 +33,6 @@ import org.trellisldp.vocabulary.Time;
  * @author acoburn
  */
 class DefaultTimemapGeneratorTest {
-
-    private static final RDF rdf = RDFFactory.getInstance();
 
     @Test
     void testIsMementoLink() {
@@ -56,11 +53,11 @@ class DefaultTimemapGeneratorTest {
             .param("until", "Fri, 11 May 2018 20:12:47 GMT").build();
         final List<Triple> triples = DefaultTimemapGenerator.buildTriplesFromLink(link).toList();
         assertEquals(3L, triples.size());
-        assertTrue(triples.stream().anyMatch(triple -> rdf.createIRI(url).equals(triple.getSubject()) &&
+        assertTrue(triples.stream().anyMatch(triple -> createURI(url).equals(triple.getSubject()) &&
                     type.equals(triple.getPredicate()) && Memento.TimeMap.equals(triple.getObject())));
-        assertTrue(triples.stream().anyMatch(triple -> rdf.createIRI(url).equals(triple.getSubject()) &&
+        assertTrue(triples.stream().anyMatch(triple -> createURI(url).equals(triple.getSubject()) &&
                     Time.hasBeginning.equals(triple.getPredicate())));
-        assertTrue(triples.stream().anyMatch(triple -> rdf.createIRI(url).equals(triple.getSubject()) &&
+        assertTrue(triples.stream().anyMatch(triple -> createURI(url).equals(triple.getSubject()) &&
                     Time.hasEnd.equals(triple.getPredicate())));
     }
 }

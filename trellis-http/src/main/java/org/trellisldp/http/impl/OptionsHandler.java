@@ -41,8 +41,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDFSyntax;
+import org.apache.jena.graph.Node;
+import org.apache.jena.riot.Lang;
 import org.slf4j.Logger;
 import org.trellisldp.http.ServiceBundler;
 import org.trellisldp.http.TrellisRequest;
@@ -63,7 +63,7 @@ public class OptionsHandler extends BaseLdpHandler {
      * @param trellis the Trellis application bundle
      * @param extensions the extension graph mapping
      */
-    public OptionsHandler(final TrellisRequest req, final ServiceBundler trellis, final Map<String, IRI> extensions) {
+    public OptionsHandler(final TrellisRequest req, final ServiceBundler trellis, final Map<String, Node> extensions) {
         super(req, trellis, extensions, null);
     }
 
@@ -75,8 +75,8 @@ public class OptionsHandler extends BaseLdpHandler {
     public ResponseBuilder ldpOptions() {
         LOGGER.debug("OPTIONS request for {}", getIdentifier());
 
-        final List<RDFSyntax> rdfSyntaxes = getServices().getIOService().supportedWriteSyntaxes();
-        final Stream<String> allSyntaxes = concat(rdfSyntaxes.stream().map(RDFSyntax::mediaType), of(WILDCARD));
+        final List<Lang> rdfSyntaxes = getServices().getIOService().supportedWriteSyntaxes();
+        final Stream<String> allSyntaxes = concat(rdfSyntaxes.stream().map(Lang::getHeaderString), of(WILDCARD));
 
         return status(NO_CONTENT)
             .header(ALLOW, join(",", GET, HEAD, OPTIONS, PATCH, PUT, DELETE, POST))

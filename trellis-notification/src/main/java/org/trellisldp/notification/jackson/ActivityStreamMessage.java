@@ -24,7 +24,7 @@ import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import java.util.List;
 import java.util.Map;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 import org.trellisldp.api.Notification;
 import org.trellisldp.vocabulary.AS;
 
@@ -145,19 +145,19 @@ class ActivityStreamMessage {
 
         final ActivityStreamMessage msg = new ActivityStreamMessage();
 
-        msg.id = notification.getIdentifier().getIRIString();
-        msg.type = notification.getTypes().stream().map(IRI::getIRIString)
+        msg.id = notification.getIdentifier().getURI();
+        msg.type = notification.getTypes().stream().map(Node::getURI)
             .map(type -> type.startsWith(AS.getNamespace()) ? type.substring(AS.getNamespace().length()) : type)
             .toList();
 
         msg.published = notification.getCreated().toString();
 
-        final List<String> actors = notification.getAgents().stream().map(IRI::getIRIString).toList();
+        final List<String> actors = notification.getAgents().stream().map(Node::getURI).toList();
         msg.actor = actors.isEmpty() ? null : actors;
 
-        notification.getObject().map(IRI::getIRIString).ifPresent(object ->
+        notification.getObject().map(Node::getURI).ifPresent(object ->
             msg.object = new NotificationResource(object,
-                notification.getObjectTypes().stream().map(IRI::getIRIString).toList(),
+                notification.getObjectTypes().stream().map(Node::getURI).toList(),
                 notification.getObjectState().orElse(null)));
 
         return msg;

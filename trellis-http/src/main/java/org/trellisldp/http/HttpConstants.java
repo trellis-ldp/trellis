@@ -22,7 +22,7 @@ import static org.trellisldp.vocabulary.Trellis.PreferUserManaged;
 
 import java.util.Set;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 
 /**
  * A collection of constant values used by the Trellis HTTP layer.
@@ -152,7 +152,7 @@ public final class HttpConstants {
     public static final String INVALID_CHARACTERS = "<>{}";
 
     /** The implied or default set of IRIs used with a Prefer header. */
-    public static final Set<IRI> DEFAULT_REPRESENTATION = Set.of(PreferContainment, PreferMembership,
+    public static final Set<Node> DEFAULT_REPRESENTATION = Set.of(PreferContainment, PreferMembership,
             PreferUserManaged, PreferServerManaged);
 
     private HttpConstants() {

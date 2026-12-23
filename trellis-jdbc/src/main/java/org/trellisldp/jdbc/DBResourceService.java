@@ -20,11 +20,10 @@ import static java.util.Arrays.asList;
 import static java.util.Arrays.stream;
 import static java.util.Collections.singletonMap;
 import static java.util.Collections.unmodifiableSet;
-import static java.util.Optional.of;
 import static java.util.stream.Collectors.toMap;
-import static org.apache.jena.commonsrdf.JenaCommonsRDF.toJena;
 import static org.apache.jena.riot.Lang.NTRIPLES;
 import static org.slf4j.LoggerFactory.getLogger;
+import static org.trellisldp.api.TrellisUtils.createIRI;
 import static org.trellisldp.jdbc.DBQueries.query;
 import static org.trellisldp.jdbc.DBQueries.update;
 import static org.trellisldp.jdbc.DBUtils.getObjectDatatype;
@@ -56,18 +55,17 @@ import java.util.stream.Stream;
 
 import javax.sql.DataSource;
 
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.Graph;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.api.Triple;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
 import org.apache.jena.riot.RDFDataMgr;
+import org.apache.jena.sparql.core.DatasetGraph;
+import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.IdentifierService;
 import org.trellisldp.api.Metadata;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
 import org.trellisldp.api.StorageConflictException;
@@ -107,12 +105,11 @@ public class DBResourceService implements ResourceService {
     public static final String CONFIG_JDBC_INDIRECT_CONTAINMENT = "trellis.jdbc.indirect-containment";
 
     private static final Logger LOGGER = getLogger(DBResourceService.class);
-    private static final RDF rdf = RDFFactory.getInstance();
     private static final String ACL_EXT = "acl";
 
     private Supplier<String> supplier;
-    private Map<String, IRI> extensions;
-    private Set<IRI> supportedIxnModels;
+    private Map<String, Node> extensions;
+    private Set<Node> supportedIxnModels;
 
     @Inject
     @ConfigProperty(name = CONFIG_HTTP_EXTENSION_GRAPHS)
@@ -150,7 +147,7 @@ public class DBResourceService implements ResourceService {
         extensions = extensionConfig.map(DBResourceService::buildExtensionMap).orElseGet(() ->
                     singletonMap(ACL_EXT, PreferAccessControl));
 
-        final Set<IRI> ixnModels = new HashSet<>(asList(LDP.Resource, LDP.RDFSource, LDP.NonRDFSource, LDP.Container,
+        final Set<Node> ixnModels = new HashSet<>(asList(LDP.Resource, LDP.RDFSource, LDP.NonRDFSource, LDP.Container,
                     LDP.BasicContainer));
         if (supportDirectContainment) {
             ixnModels.add(LDP.DirectContainer);
@@ -163,25 +160,25 @@ public class DBResourceService implements ResourceService {
     }
 
     @Override
-    public void create(final Metadata metadata, final Dataset dataset) {
+    public void create(final Metadata metadata, final DatasetGraph dataset) {
         LOGGER.debug("Creating: {}", metadata.getIdentifier());
         storeResource(metadata, dataset, now(), OperationType.CREATE);
     }
 
     @Override
-    public void replace(final Metadata metadata, final Dataset dataset) {
+    public void replace(final Metadata metadata, final DatasetGraph dataset) {
         LOGGER.debug("Updating: {}", metadata.getIdentifier());
         storeResource(metadata, dataset, now(), OperationType.REPLACE);
     }
 
     @Override
-    public void touch(final IRI id) {
+    public void touch(final Node id) {
         LOGGER.debug("Updating modification date for {}", id);
         updateResourceModification(id, now());
     }
 
     @Override
-    public Resource get(final IRI identifier) {
+    public Resource get(final Node identifier) {
         return DBResource.findResource(ds, identifier, extensions, includeLdpType,
                 supportDirectContainment, supportIndirectContainment);
     }
@@ -192,22 +189,19 @@ public class DBResourceService implements ResourceService {
     }
 
     @Override
-    public void add(final IRI id, final Dataset dataset) {
+    public void add(final Node id, final DatasetGraph dataset) {
         final String query
             = "INSERT INTO log (resource, subject, predicate, object, lang, datatype) "
             + "VALUES (?, ?, ?, ?, ?, ?)";
-        if (!(dataset.getGraph(PreferAudit).orElse(null) instanceof Graph graph)) {
-            return;
-        }
         try (final Connection conn = ds.getConnection()) {
-            batchInsertTriples(conn, query, id.getIRIString(), graph, batchSize);
+            batchInsertTriples(conn, query, id.getURI(), dataset.getGraph(PreferAudit), batchSize);
         } catch (final Exception ex) {
             throw new TrellisRuntimeException("Error storing audit dataset for " + id, ex);
         }
     }
 
     @Override
-    public Set<IRI> supportedInteractionModels() {
+    public Set<Node> supportedInteractionModels() {
         return supportedIxnModels;
     }
 
@@ -215,24 +209,24 @@ public class DBResourceService implements ResourceService {
     public void delete(final Metadata metadata) {
         LOGGER.debug("Deleting: {}", metadata.getIdentifier());
         final Metadata md = Metadata.builder(metadata.getIdentifier()).interactionModel(LDP.Resource).build();
-        final Dataset dataset = rdf.createDataset();
+        final DatasetGraph dataset = DatasetGraphFactory.create();
         try {
             storeResource(md, dataset, now(), OperationType.DELETE);
         } finally {
-            DBUtils.closeDataset(dataset);
+            dataset.close();
         }
     }
 
-    private void updateResourceModification(final IRI identifier, final Instant time) {
+    private void updateResourceModification(final Node identifier, final Instant time) {
         final String query = "UPDATE resource SET modified=? WHERE subject=?";
         try {
-            update(ds, query, time.toEpochMilli(), identifier.getIRIString());
+            update(ds, query, time.toEpochMilli(), identifier.getURI());
         } catch (final Exception ex) {
             throw new TrellisRuntimeException("Error updating modification date for " + identifier, ex);
         }
     }
 
-    private static long updateResource(final Connection conn, final Metadata metadata, final Dataset dataset,
+    private static long updateResource(final Connection conn, final Metadata metadata, final DatasetGraph dataset,
             final Instant time, final boolean isDelete) throws SQLException {
 
         // Update the row in place, so that the resource keeps its id
@@ -252,22 +246,22 @@ public class DBResourceService implements ResourceService {
             + "RETURNING id";
         // Set ldp:insertedContentRelation only for LDP-IC and LDP-DC resources
         final String icr = List.of(LDP.DirectContainer, LDP.IndirectContainer).contains(metadata.getInteractionModel())
-            ? metadata.getInsertedContentRelation().orElse(LDP.MemberSubject).getIRIString() : null;
+            ? metadata.getInsertedContentRelation().orElse(LDP.MemberSubject).getURI() : null;
 
         final long id = query(conn, query, rs -> rs.getLong(1),
-                metadata.getIdentifier().getIRIString(),
-                metadata.getInteractionModel().getIRIString(),
+                metadata.getIdentifier().getURI(),
+                metadata.getInteractionModel().getURI(),
                 time.toEpochMilli(),
                 isDelete,
-                metadata.getContainer().map(IRI::getIRIString).orElse(null),
-                dataset.contains(of(PreferAccessControl), null, null, null),
+                metadata.getContainer().map(Node::getURI).orElse(null),
+                dataset.contains(PreferAccessControl, null, null, null),
                 metadata.getMembershipResource().map(TrellisUtils::normalizeIdentifier)
-                    .map(IRI::getIRIString).orElse(null),
-                metadata.getMembershipResource().map(IRI::getIRIString).orElse(null),
-                metadata.getMemberRelation().map(IRI::getIRIString).orElse(null),
-                metadata.getMemberOfRelation().map(IRI::getIRIString).orElse(null),
+                    .map(Node::getURI).orElse(null),
+                metadata.getMembershipResource().map(Node::getURI).orElse(null),
+                metadata.getMemberRelation().map(Node::getURI).orElse(null),
+                metadata.getMemberOfRelation().map(Node::getURI).orElse(null),
                 icr,
-                metadata.getBinary().map(BinaryMetadata::getIdentifier).map(IRI::getIRIString).orElse(null),
+                metadata.getBinary().map(BinaryMetadata::getIdentifier).map(Node::getURI).orElse(null),
                 metadata.getBinary().flatMap(BinaryMetadata::getMimeType).orElse(null)).get(0);
         // Replace any data stored by an earlier version of the resource
         update(conn, "DELETE FROM description WHERE resource_id = ?", id);
@@ -276,18 +270,14 @@ public class DBResourceService implements ResourceService {
         return id;
     }
 
-    private static void updateDescription(final Connection conn, final long resourceId, final Dataset dataset,
+    private static void updateDescription(final Connection conn, final long resourceId, final DatasetGraph dataset,
             final int batchSize) throws SQLException {
-        if (dataset.getGraph(PreferUserManaged).orElse(null) instanceof Graph graph) {
-            batchUpdateTriples(conn, resourceId, "description", graph, batchSize);
-        }
+        batchUpdateTriples(conn, resourceId, "description", dataset.getGraph(PreferUserManaged), batchSize);
     }
 
-    private static void updateAcl(final Connection conn, final long resourceId, final Dataset dataset,
+    private static void updateAcl(final Connection conn, final long resourceId, final DatasetGraph dataset,
             final int batchSize) throws SQLException {
-        if (dataset.getGraph(PreferAccessControl).orElse(null) instanceof Graph graph) {
-            batchUpdateTriples(conn, resourceId, "acl", graph, batchSize);
-        }
+        batchUpdateTriples(conn, resourceId, "acl", dataset.getGraph(PreferAccessControl), batchSize);
     }
 
     private static void batchUpdateTriples(final Connection conn, final long resourceId, final String table,
@@ -310,8 +300,8 @@ public class DBResourceService implements ResourceService {
             final Iterator<? extends Triple> iter = triples.iterator();
             while (iter.hasNext()) {
                 final Triple triple = iter.next();
-                DBQueries.bind(batch, key, ((IRI) triple.getSubject()).getIRIString(),
-                        triple.getPredicate().getIRIString(), getObjectValue(triple.getObject()),
+                DBQueries.bind(batch, key, triple.getSubject().getURI(),
+                        triple.getPredicate().getURI(), getObjectValue(triple.getObject()),
                         getObjectLang(triple.getObject()), getObjectDatatype(triple.getObject()));
                 batch.addBatch();
                 size++;
@@ -332,7 +322,7 @@ public class DBResourceService implements ResourceService {
         update(conn, query, resourceId, ext, serializeGraph(graph));
     }
 
-    private void storeResource(final Metadata metadata, final Dataset dataset, final Instant time,
+    private void storeResource(final Metadata metadata, final DatasetGraph dataset, final Instant time,
             final OperationType opType) {
         try (final Connection conn = ds.getConnection()) {
             if (!conn.getAutoCommit()) {
@@ -357,22 +347,21 @@ public class DBResourceService implements ResourceService {
         }
     }
 
-    private void writeResource(final Connection conn, final Metadata metadata, final Dataset dataset,
+    private void writeResource(final Connection conn, final Metadata metadata, final DatasetGraph dataset,
             final Instant time, final OperationType opType) throws SQLException {
         final long resourceId = updateResource(conn, metadata, dataset, time, opType == OperationType.DELETE);
         updateDescription(conn, resourceId, dataset, batchSize);
         updateAcl(conn, resourceId, dataset, batchSize);
-        for (final Map.Entry<String, IRI> extension : extensions.entrySet()) {
-            if (!ACL_EXT.equals(extension.getKey())
-                    && dataset.getGraph(extension.getValue()).orElse(null) instanceof Graph graph) {
-                updateExtension(conn, resourceId, extension.getKey(), graph);
+        for (final Map.Entry<String, Node> extension : extensions.entrySet()) {
+            if (!ACL_EXT.equals(extension.getKey())) {
+                updateExtension(conn, resourceId, extension.getKey(), dataset.getGraph(extension.getValue()));
             }
         }
         if (opType == OperationType.DELETE) {
             // Verify that the container really is empty
             final String query = "SELECT EXISTS(SELECT 1 FROM resource WHERE is_part_of = ?)";
             if (Boolean.TRUE.equals(query(conn, query, rs -> rs.getBoolean(1),
-                    metadata.getIdentifier().getIRIString()).get(0))) {
+                    metadata.getIdentifier().getURI()).get(0))) {
                 throw new StorageConflictException("Cannot delete non-empty containers");
             }
         }
@@ -387,10 +376,10 @@ public class DBResourceService implements ResourceService {
      * @param extensions the config values
      * @return the formatted map
      */
-    static Map<String, IRI> buildExtensionMap(final String[] extensions) {
+    static Map<String, Node> buildExtensionMap(final String[] extensions) {
         return stream(extensions).map(item -> item.split("=")).filter(kv -> kv.length == 2)
             .filter(kv -> !kv[0].trim().isEmpty() && !kv[1].trim().isEmpty())
-            .collect(toMap(kv -> kv[0].trim(), kv -> rdf.createIRI(kv[1].trim())));
+            .collect(toMap(kv -> kv[0].trim(), kv -> createIRI(kv[1].trim())));
     }
 
     /**
@@ -400,7 +389,7 @@ public class DBResourceService implements ResourceService {
      */
     static String serializeGraph(final Graph graph) {
         try (final StringWriter writer = new StringWriter()) {
-            RDFDataMgr.write(writer, toJena(graph), NTRIPLES);
+            RDFDataMgr.write(writer, graph, NTRIPLES);
             return writer.toString();
         } catch (final IOException ex) {
             throw new UncheckedIOException("Error writing extension data", ex);

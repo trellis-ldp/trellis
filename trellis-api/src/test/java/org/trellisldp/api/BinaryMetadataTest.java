@@ -17,13 +17,13 @@ package org.trellisldp.api;
 
 import static java.util.Collections.singletonMap;
 import static java.util.Optional.of;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.List;
 import java.util.Map;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -31,9 +31,7 @@ import org.junit.jupiter.api.Test;
  */
 class BinaryMetadataTest {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-
-    private final IRI identifier = rdf.createIRI("trellis:data/resource");
+    private final Node identifier = createURI("trellis:data/resource");
 
     @Test
     void testBinaryMetadata() {
