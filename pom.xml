@@ -24,8 +24,6 @@
 
     <!-- core dependencies -->
     <jena.version>6.4.0</jena.version>
-    <!-- keep aligned with the version used by Jena -->
-    <titanium.version>1.7.0</titanium.version>
 
     <!-- test dependencies -->
     <jersey.version>4.0.3</jersey.version>
@@ -136,11 +134,6 @@
             <artifactId>jakarta.json</artifactId>
           </exclusion>
         </exclusions>
-      </dependency>
-      <dependency>
-        <groupId>com.apicatalog</groupId>
-        <artifactId>titanium-json-ld</artifactId>
-        <version>${titanium.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
