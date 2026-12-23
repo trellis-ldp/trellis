@@ -15,9 +15,9 @@
  */
 package org.trellisldp.vocabulary;
 
-import static org.trellisldp.vocabulary.VocabUtils.createIRI;
+import static org.apache.jena.graph.NodeFactory.createURI;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 
 /**
  * RDFS Terms from the W3C RDF Schema Vocabulary.
@@ -33,23 +33,23 @@ public final class RDFS {
     private static final String URI = "http://www.w3.org/2000/01/rdf-schema#";
 
     /* Classes */
-    public static final IRI Resource = createIRI(getNamespace() + "Resource");
-    public static final IRI Class = createIRI(getNamespace() + "Class");
-    public static final IRI Literal = createIRI(getNamespace() + "Literal");
-    public static final IRI Container = createIRI(getNamespace() + "Container");
-    public static final IRI ContainerMembershipProperty = createIRI(getNamespace() + "ContainerMembershipProperty");
-    public static final IRI Datatype = createIRI(getNamespace() + "Datatype");
+    public static final Node Resource = createURI(getNamespace() + "Resource");
+    public static final Node Class = createURI(getNamespace() + "Class");
+    public static final Node Literal = createURI(getNamespace() + "Literal");
+    public static final Node Container = createURI(getNamespace() + "Container");
+    public static final Node ContainerMembershipProperty = createURI(getNamespace() + "ContainerMembershipProperty");
+    public static final Node Datatype = createURI(getNamespace() + "Datatype");
 
     /* Properties */
-    public static final IRI subClassOf = createIRI(getNamespace() + "subClassOf");
-    public static final IRI subPropertyOf = createIRI(getNamespace() + "subPropertyOf");
-    public static final IRI comment = createIRI(getNamespace() + "comment");
-    public static final IRI label = createIRI(getNamespace() + "label");
-    public static final IRI domain = createIRI(getNamespace() + "domain");
-    public static final IRI range = createIRI(getNamespace() + "range");
-    public static final IRI seeAlso = createIRI(getNamespace() + "seeAlso");
-    public static final IRI isDefinedBy = createIRI(getNamespace() + "isDefinedBy");
-    public static final IRI member = createIRI(getNamespace() + "member");
+    public static final Node subClassOf = createURI(getNamespace() + "subClassOf");
+    public static final Node subPropertyOf = createURI(getNamespace() + "subPropertyOf");
+    public static final Node comment = createURI(getNamespace() + "comment");
+    public static final Node label = createURI(getNamespace() + "label");
+    public static final Node domain = createURI(getNamespace() + "domain");
+    public static final Node range = createURI(getNamespace() + "range");
+    public static final Node seeAlso = createURI(getNamespace() + "seeAlso");
+    public static final Node isDefinedBy = createURI(getNamespace() + "isDefinedBy");
+    public static final Node member = createURI(getNamespace() + "member");
 
     /**
      * get the namespace.

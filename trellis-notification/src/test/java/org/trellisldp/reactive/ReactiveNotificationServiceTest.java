@@ -21,6 +21,7 @@ import static java.util.Collections.singleton;
 import static java.util.Optional.of;
 import static java.util.concurrent.Executors.newFixedThreadPool;
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -43,8 +44,6 @@ import java.util.concurrent.Flow;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeoutException;
 
-import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.simple.SimpleRDF;
 import org.eclipse.microprofile.reactive.messaging.Message;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,7 +55,6 @@ import org.trellisldp.vocabulary.Trellis;
 @QuarkusTest
 class ReactiveNotificationServiceTest {
 
-    private static final RDF rdf = new SimpleRDF();
     private final Instant time = now();
 
     @Inject
@@ -78,9 +76,9 @@ class ReactiveNotificationServiceTest {
 
     @Test
     void testReactiveStream() {
-        when(mockNotification.getObject()).thenReturn(of(rdf.createIRI(TRELLIS_DATA_PREFIX + "resource")));
+        when(mockNotification.getObject()).thenReturn(of(createURI(TRELLIS_DATA_PREFIX + "resource")));
         when(mockNotification.getAgents()).thenReturn(singleton(Trellis.AdministratorAgent));
-        when(mockNotification.getIdentifier()).thenReturn(rdf.createIRI("urn:test"));
+        when(mockNotification.getIdentifier()).thenReturn(createURI("urn:test"));
         when(mockNotification.getCreated()).thenReturn(time);
         when(mockNotification.getTypes()).thenReturn(singleton(AS.Update));
         when(mockNotification.getObjectTypes()).thenReturn(singleton(LDP.RDFSource));
@@ -99,9 +97,9 @@ class ReactiveNotificationServiceTest {
 
     @Test
     void testCdiNotification() {
-        when(mockNotification.getObject()).thenReturn(of(rdf.createIRI(TRELLIS_DATA_PREFIX + "resource")));
+        when(mockNotification.getObject()).thenReturn(of(createURI(TRELLIS_DATA_PREFIX + "resource")));
         when(mockNotification.getAgents()).thenReturn(singleton(Trellis.AdministratorAgent));
-        when(mockNotification.getIdentifier()).thenReturn(rdf.createIRI("urn:test"));
+        when(mockNotification.getIdentifier()).thenReturn(createURI("urn:test"));
         when(mockNotification.getCreated()).thenReturn(time);
         when(mockNotification.getTypes()).thenReturn(singleton(AS.Update));
         when(mockNotification.getObjectTypes()).thenReturn(singleton(LDP.RDFSource));
@@ -162,14 +160,14 @@ class ReactiveNotificationServiceTest {
     @SuppressWarnings("unchecked")
     private static ReactiveNotificationService buildService() {
         final ReactiveNotificationService svc = new ReactiveNotificationService();
-        svc.serializer = notification -> notification.getIdentifier().getIRIString();
+        svc.serializer = notification -> notification.getIdentifier().getURI();
         svc.trellisNotification = mock(Event.class, withSettings().stubOnly());
         return svc;
     }
 
     private static Notification buildNotification(final String identifier) {
         final Notification notification = mock(Notification.class, withSettings().stubOnly());
-        when(notification.getIdentifier()).thenReturn(rdf.createIRI(identifier));
+        when(notification.getIdentifier()).thenReturn(createURI(identifier));
         return notification;
     }
 

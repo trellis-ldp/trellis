@@ -25,6 +25,7 @@ import static jakarta.ws.rs.core.Response.Status.NO_CONTENT;
 import static jakarta.ws.rs.core.Response.Status.OK;
 import static java.util.Collections.emptySet;
 import static java.util.stream.Stream.of;
+import static org.apache.jena.graph.NodeFactory.createLiteralString;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
@@ -46,10 +47,10 @@ import jakarta.ws.rs.core.Response;
 
 import java.util.Optional;
 
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.Graph;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Quad;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
+import org.apache.jena.sparql.core.DatasetGraph;
+import org.apache.jena.sparql.core.Quad;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.trellisldp.api.Metadata;
@@ -132,12 +133,12 @@ class PatchHandlerTest extends BaseTestHandler {
     @Test
     void testBadAudit() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.BasicContainer);
-        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.BasicContainer.getIRIString()).rel(TYPE).build());
+        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.BasicContainer.getURI()).rel(TYPE).build());
         when(mockTrellisRequest.getContentType()).thenReturn(APPLICATION_SPARQL_UPDATE);
         when(mockBundler.getAuditService()).thenReturn(new DefaultAuditService() {});
         // will never store audit
-        doThrow(new TrellisRuntimeException("Expected exception")).when(mockResourceService).add(any(IRI.class),
-                any(Dataset.class));
+        doThrow(new TrellisRuntimeException("Expected exception")).when(mockResourceService).add(any(Node.class),
+                any(DatasetGraph.class));
 
         final PatchHandler handler = new PatchHandler(mockTrellisRequest, "", mockBundler, extensions, false,
                 null, null);
@@ -161,7 +162,7 @@ class PatchHandlerTest extends BaseTestHandler {
 
     @Test
     void testEntity() {
-        final Quad quad = rdf.createQuad(PreferUserManaged, identifier, RDFS.label, rdf.createLiteral("A label"));
+        final Quad quad = Quad.create(PreferUserManaged, identifier, RDFS.label, createLiteralString("A label"));
 
         when(mockTrellisRequest.getContentType()).thenReturn(APPLICATION_SPARQL_UPDATE);
         when(mockResource.stream(PreferUserManaged)).thenAnswer(x -> of(quad));
@@ -175,7 +176,7 @@ class PatchHandlerTest extends BaseTestHandler {
             assertEquals(NO_CONTENT, res.getStatusInfo(), ERR_RESPONSE_CODE);
             verify(mockIoService).update(any(Graph.class), eq(INSERT), eq(SPARQL_UPDATE),
                     eq("http://localhost/resource"));
-            verify(mockResourceService).replace(any(Metadata.class), any(Dataset.class));
+            verify(mockResourceService).replace(any(Metadata.class), any(DatasetGraph.class));
         }
     }
 
@@ -195,10 +196,10 @@ class PatchHandlerTest extends BaseTestHandler {
             final ArgumentCaptor<Notification> notification = ArgumentCaptor.forClass(Notification.class);
             verify(mockNotificationService).emit(notification.capture());
             assertEquals(Optional.of("http://localhost/resource?ext=acl"),
-                    notification.getValue().getObject().map(IRI::getIRIString));
+                    notification.getValue().getObject().map(Node::getURI));
             verify(mockIoService).update(any(Graph.class), eq(INSERT), eq(SPARQL_UPDATE),
                     eq("http://localhost/resource?ext=acl"));
-            verify(mockResourceService).replace(any(Metadata.class), any(Dataset.class));
+            verify(mockResourceService).replace(any(Metadata.class), any(DatasetGraph.class));
         }
     }
 
@@ -217,10 +218,10 @@ class PatchHandlerTest extends BaseTestHandler {
             final ArgumentCaptor<Notification> notification = ArgumentCaptor.forClass(Notification.class);
             verify(mockNotificationService).emit(notification.capture());
             assertEquals(Optional.of("http://localhost/"),
-                    notification.getValue().getObject().map(IRI::getIRIString));
+                    notification.getValue().getObject().map(Node::getURI));
             verify(mockIoService).update(any(Graph.class), eq(INSERT), eq(SPARQL_UPDATE),
                     eq("http://localhost/"));
-            verify(mockResourceService).replace(any(Metadata.class), any(Dataset.class));
+            verify(mockResourceService).replace(any(Metadata.class), any(DatasetGraph.class));
         }
     }
 
@@ -250,7 +251,7 @@ class PatchHandlerTest extends BaseTestHandler {
         when(mockTrellisRequest.getContentType()).thenReturn(APPLICATION_SPARQL_UPDATE);
         when(mockTrellisRequest.getPath()).thenReturn(RESOURCE_NAME);
         doThrow(new TrellisRuntimeException("Expected exception"))
-            .when(mockResourceService).replace(any(Metadata.class), any(Dataset.class));
+            .when(mockResourceService).replace(any(Metadata.class), any(DatasetGraph.class));
 
         final PatchHandler patchHandler = new PatchHandler(mockTrellisRequest, INSERT, mockBundler, extensions,
                 false, null, null);
@@ -271,8 +272,8 @@ class PatchHandlerTest extends BaseTestHandler {
                 "No exception for an unsupported IXN model!").getResponse()) {
             assertEquals(BAD_REQUEST, res.getStatusInfo(), ERR_RESPONSE_CODE);
             assertTrue(res.getLinks().stream().anyMatch(link ->
-                    link.getUri().toString().equals(UnsupportedInteractionModel.getIRIString()) &&
-                    link.getRel().equals(LDP.constrainedBy.getIRIString())), "Missing Link header with constraint!");
+                    link.getUri().toString().equals(UnsupportedInteractionModel.getURI()) &&
+                    link.getRel().equals(LDP.constrainedBy.getURI())), "Missing Link header with constraint!");
         }
     }
 

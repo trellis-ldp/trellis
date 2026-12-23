@@ -15,6 +15,7 @@
  */
 package org.trellisldp.test;
 
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -22,24 +23,20 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
 import org.junit.jupiter.api.Test;
 import org.trellisldp.api.Binary;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.BinaryService;
-import org.trellisldp.api.RDFFactory;
 
 class InMemoryBinaryServiceTest {
-
-    private static final RDF rdfFactory = RDFFactory.getInstance();
 
     private final BinaryService testService = new InMemoryBinaryService();
 
     @Test
     void storeAndRetrieve() throws IOException {
-        final String uuid = testService.generateIdentifier(rdfFactory.createIRI("https://example.com/resource"));
-        final IRI id = rdfFactory.createIRI(uuid);
+        final String uuid = testService.generateIdentifier(createURI("https://example.com/resource"));
+        final Node id = createURI(uuid);
         final BinaryMetadata metadata = BinaryMetadata.builder(id).mimeType("mime/type").build();
         final byte[] answer = new byte[] { 1, 2, 3 };
         final InputStream stream = new ByteArrayInputStream(answer);
@@ -54,8 +51,8 @@ class InMemoryBinaryServiceTest {
 
     @Test
     void storeAndRetrievePart() throws IOException {
-        final String uuid = testService.generateIdentifier(rdfFactory.createIRI("https://example.com/resource"));
-        final IRI id = rdfFactory.createIRI(uuid);
+        final String uuid = testService.generateIdentifier(createURI("https://example.com/resource"));
+        final Node id = createURI(uuid);
         final BinaryMetadata metadata = BinaryMetadata.builder(id).mimeType("mime/type").build();
         final byte[] fullAnswer = new byte[] { 1, 2, 3 };
         final InputStream stream = new ByteArrayInputStream(fullAnswer);

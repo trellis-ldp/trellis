@@ -17,6 +17,8 @@ package org.trellisldp.http;
 
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Stream.concat;
+import static org.apache.jena.graph.NodeFactory.createBlankNode;
+import static org.apache.jena.graph.NodeFactory.createLiteralLang;
 import static org.trellisldp.vocabulary.RDF.type;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -28,14 +30,11 @@ import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.BlankNode;
-import org.apache.commons.rdf.api.Graph;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.api.Triple;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
 import org.trellisldp.api.ConstraintService;
 import org.trellisldp.api.ConstraintViolation;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.vocabulary.ACL;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.OA;
@@ -53,9 +52,9 @@ import org.trellisldp.vocabulary.Trellis;
  * <li>ldp:contains triples may not be set directly (as defined by LDP).</li>
  * <li>ldp:contains may not be used as a membership property.</li>
  * <li>rdf:type may not be used as a membership property.</li>
- * <li>any rdf:type {@link Triple} requires an {@link IRI} as object.</li>
- * <li>any ldp:inbox {@link Triple} requires an {@link IRI} as object.</li>
- * <li>any oa:annotationService {@link Triple} requires an {@link IRI} as object.</li>
+ * <li>any rdf:type {@link Triple} requires an IRI as object.</li>
+ * <li>any ldp:inbox {@link Triple} requires an IRI as object.</li>
+ * <li>any oa:annotationService {@link Triple} requires an IRI as object.</li>
  * </ul>
  *
  * @author acoburn
@@ -64,18 +63,17 @@ import org.trellisldp.vocabulary.Trellis;
 public class LdpConstraintService implements ConstraintService {
 
     private static final String EN = "en";
-    private static final RDF rdf = RDFFactory.getInstance();
-    private static final Set<IRI> propertiesWithInDomainRange = Set.of(LDP.membershipResource);
+    private static final Set<Node> propertiesWithInDomainRange = Set.of(LDP.membershipResource);
 
     // Properties that need to be used with objects that are IRIs
-    private static final Set<IRI> propertiesWithUriRange = Set.of(LDP.membershipResource, LDP.hasMemberRelation,
+    private static final Set<Node> propertiesWithUriRange = Set.of(LDP.membershipResource, LDP.hasMemberRelation,
             LDP.isMemberOfRelation, LDP.inbox, LDP.insertedContentRelation, OA.annotationService);
 
     // Properties that cannot be used as dynamic Membership properties
-    private static final Set<IRI> restrictedMemberProperties = Set.of(ACL.accessControl, LDP.contains, LDP.inbox,
+    private static final Set<Node> restrictedMemberProperties = Set.of(ACL.accessControl, LDP.contains, LDP.inbox,
             LDP.membershipResource, LDP.hasMemberRelation, LDP.insertedContentRelation, type, OA.annotationService);
 
-    private static final Map<IRI, Predicate<Triple>> typeMap = Map.of(
+    private static final Map<Node, Predicate<Triple>> typeMap = Map.of(
             LDP.BasicContainer, LdpConstraintService::basicConstraints,
             LDP.Container, LdpConstraintService::basicConstraints,
             LDP.DirectContainer, LdpConstraintService::memberContainerConstraints,
@@ -108,19 +106,19 @@ public class LdpConstraintService implements ConstraintService {
     private static boolean uriRangeFilter(final Triple triple) {
         return invalidMembershipProperty(triple)
                         || (propertiesWithUriRange.contains(triple.getPredicate())
-                                        && !(triple.getObject() instanceof IRI))
-                        || (type.equals(triple.getPredicate()) && !(triple.getObject() instanceof IRI));
+                                        && !triple.getObject().isURI())
+                        || (type.equals(triple.getPredicate()) && !triple.getObject().isURI());
     }
 
     // Ensure that any LDP properties are appropriate for the interaction model
-    private static boolean propertyFilter(final Triple t, final IRI ixnModel) {
+    private static boolean propertyFilter(final Triple t, final Node ixnModel) {
         return typeMap.getOrDefault(ixnModel, LdpConstraintService::basicConstraints).test(t);
     }
 
     // Verify that the range of the property is in the server's domain
     private static boolean inDomainRangeFilter(final Triple triple, final String domain) {
         return propertiesWithInDomainRange.contains(triple.getPredicate())
-                        && !triple.getObject().ntriplesString().startsWith("<" + domain);
+                        && !(triple.getObject().isURI() && triple.getObject().getURI().startsWith(domain));
     }
 
     // Verify that ldp:membershipResource and one of ldp:hasMemberRelation or ldp:isMemberOfRelation is present
@@ -131,37 +129,37 @@ public class LdpConstraintService implements ConstraintService {
     }
 
     // Verify that the cardinality of the `propertiesWithUriRange` properties. Keep any whose cardinality is > 1
-    private static boolean violatesCardinality(final Graph graph, final IRI model) {
+    private static boolean violatesCardinality(final Graph graph, final Node model) {
         final boolean isIndirect = LDP.IndirectContainer.equals(model);
         return isIndirect && (!graph.contains(null, LDP.insertedContentRelation, null) || !hasMembershipProps(graph))
                         || !isIndirect && LDP.DirectContainer.equals(model) && !hasMembershipProps(graph)
                         || propertiesWithUriRange.stream().anyMatch(p -> graph.stream(null, p, null).count() > 1);
     }
 
-    private List<ConstraintViolation> violatesModelConstraints(final Triple triple, final IRI model,
+    private List<ConstraintViolation> violatesModelConstraints(final Triple triple, final Node model,
                     final String domain) {
         requireNonNull(model, "The interaction model must not be null!");
-        final BlankNode bnode = rdf.createBlankNode();
+        final Node bnode = createBlankNode();
         final List<ConstraintViolation> violations = new ArrayList<>();
         final List<Triple> triples = new ArrayList<>();
         triples.add(triple);
         if (propertyFilter(triple, model)) {
-            triples.add(rdf.createTriple(bnode, RDFS.label, rdf.createLiteral("Invalid property", EN)));
-            triples.add(rdf.createTriple(bnode, RDFS.comment, rdf.createLiteral(
+            triples.add(Triple.create(bnode, RDFS.label, createLiteralLang("Invalid property", EN)));
+            triples.add(Triple.create(bnode, RDFS.comment, createLiteralLang(
                             "The supplied RDF triple contained a property that was not accepted "
                             + "for the provided interaction model.", EN)));
             violations.add(new ConstraintViolation(Trellis.InvalidProperty, triples));
         }
         if (uriRangeFilter(triple)) {
-            triples.add(rdf.createTriple(bnode, RDFS.label, rdf.createLiteral("Invalid object value", EN)));
-            triples.add(rdf.createTriple(bnode, RDFS.comment, rdf.createLiteral(
+            triples.add(Triple.create(bnode, RDFS.label, createLiteralLang("Invalid object value", EN)));
+            triples.add(Triple.create(bnode, RDFS.comment, createLiteralLang(
                             "The supplied RDF triple contained object value that was not accepted. "
                             + "Typically, this means that a literal was provided where an IRI is required.", EN)));
             violations.add(new ConstraintViolation(Trellis.InvalidRange, triples));
         }
         if (inDomainRangeFilter(triple, domain)) {
-            triples.add(rdf.createTriple(bnode, RDFS.label, rdf.createLiteral("Invalid domain", EN)));
-            triples.add(rdf.createTriple(bnode, RDFS.comment, rdf.createLiteral(
+            triples.add(Triple.create(bnode, RDFS.label, createLiteralLang("Invalid domain", EN)));
+            triples.add(Triple.create(bnode, RDFS.comment, createLiteralLang(
                             "The supplied RDF triple contained an out-of-domain IRI value where an "
                             + "in-domain IRI value was expected.", EN)));
             violations.add(new ConstraintViolation(Trellis.InvalidRange, triples));
@@ -170,15 +168,15 @@ public class LdpConstraintService implements ConstraintService {
     }
 
     @Override
-    public Stream<ConstraintViolation> constrainedBy(final IRI identifier, final IRI model, final Graph graph,
+    public Stream<ConstraintViolation> constrainedBy(final Node identifier, final Node model, final Graph graph,
             final String domain) {
         final Stream<ConstraintViolation> violations = graph.stream()
                         .flatMap(t -> violatesModelConstraints(t, model, domain).stream());
         if (violatesCardinality(graph, model)) {
             final List<Triple> triples = new ArrayList<>(graph.stream().toList());
-            final BlankNode bnode = rdf.createBlankNode();
-            triples.add(rdf.createTriple(bnode, RDFS.label, rdf.createLiteral("Invalid cardinality", EN)));
-            triples.add(rdf.createTriple(bnode, RDFS.comment, rdf.createLiteral(
+            final Node bnode = createBlankNode();
+            triples.add(Triple.create(bnode, RDFS.label, createLiteralLang("Invalid cardinality", EN)));
+            triples.add(Triple.create(bnode, RDFS.comment, createLiteralLang(
                         "The supplied graph contains at least one property with an invalid cardinality "
                         + "for the provided interaction model", EN)));
             final ConstraintViolation cardinalityViolation = new ConstraintViolation(Trellis.InvalidCardinality,

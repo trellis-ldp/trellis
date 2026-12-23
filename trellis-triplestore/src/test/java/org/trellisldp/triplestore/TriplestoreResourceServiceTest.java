@@ -19,7 +19,11 @@ import static java.time.Instant.now;
 import static java.util.Optional.of;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.function.Predicate.isEqual;
-import static org.apache.jena.commonsrdf.JenaCommonsRDF.toJena;
+import static org.apache.jena.graph.NodeFactory.createBlankNode;
+import static org.apache.jena.graph.NodeFactory.createLiteralDT;
+import static org.apache.jena.graph.NodeFactory.createLiteralLang;
+import static org.apache.jena.graph.NodeFactory.createLiteralString;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.apache.jena.query.DatasetFactory.wrap;
 import static org.awaitility.Awaitility.await;
 import static org.awaitility.Awaitility.setDefaultPollInterval;
@@ -38,15 +42,15 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.BlankNode;
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Literal;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.datatypes.xsd.XSDDatatype;
+import org.apache.jena.graph.Node;
 import org.apache.jena.rdfconnection.RDFConnection;
 import org.apache.jena.rdflink.RDFConnectionAdapter;
 import org.apache.jena.rdflink.RDFLinkDataset;
 import org.apache.jena.rdflink.RDFLinkHTTP;
+import org.apache.jena.sparql.core.DatasetGraph;
+import org.apache.jena.sparql.core.DatasetGraphFactory;
+import org.apache.jena.sparql.core.Quad;
 import org.apache.jena.update.UpdateRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -57,7 +61,6 @@ import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.DefaultIdentifierService;
 import org.trellisldp.api.IdentifierService;
 import org.trellisldp.api.Metadata;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.vocabulary.AS;
@@ -67,7 +70,6 @@ import org.trellisldp.vocabulary.PROV;
 import org.trellisldp.vocabulary.RDFS;
 import org.trellisldp.vocabulary.SKOS;
 import org.trellisldp.vocabulary.Trellis;
-import org.trellisldp.vocabulary.XSD;
 
 /**
  * Test the TriplestoreResourceService class.
@@ -75,13 +77,12 @@ import org.trellisldp.vocabulary.XSD;
 @ExtendWith(MockitoExtension.class)
 class TriplestoreResourceServiceTest {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-    private static final IRI root = rdf.createIRI(TRELLIS_DATA_PREFIX);
-    private static final IRI resource = rdf.createIRI(TRELLIS_DATA_PREFIX + "resource");
-    private static final IRI resource2 = rdf.createIRI(TRELLIS_DATA_PREFIX + "resource2");
-    private static final IRI members = rdf.createIRI(TRELLIS_DATA_PREFIX + "members");
-    private static final IRI child = rdf.createIRI(TRELLIS_DATA_PREFIX + "resource/child");
-    private static final IRI child2 = rdf.createIRI(TRELLIS_DATA_PREFIX + "resource2/child");
+    private static final Node root = createURI(TRELLIS_DATA_PREFIX);
+    private static final Node resource = createURI(TRELLIS_DATA_PREFIX + "resource");
+    private static final Node resource2 = createURI(TRELLIS_DATA_PREFIX + "resource2");
+    private static final Node members = createURI(TRELLIS_DATA_PREFIX + "members");
+    private static final Node child = createURI(TRELLIS_DATA_PREFIX + "resource/child");
+    private static final Node child2 = createURI(TRELLIS_DATA_PREFIX + "resource2/child");
 
     static {
         setDefaultPollInterval(100L, MILLISECONDS);
@@ -109,7 +110,7 @@ class TriplestoreResourceServiceTest {
         svc.rdfConnection = memRdfConnection;
         svc.idService = idService;
         svc.initialize();
-        assertEquals(MISSING_RESOURCE, svc.get(rdf.createIRI(TRELLIS_DATA_PREFIX + "missing")),
+        assertEquals(MISSING_RESOURCE, svc.get(createURI(TRELLIS_DATA_PREFIX + "missing")),
                 "Not a missing resource!");
     }
 
@@ -129,11 +130,12 @@ class TriplestoreResourceServiceTest {
     @Test
     void testInitializeRoot2() {
         final Instant early = now();
-        final Dataset dataset = rdf.createDataset();
+        final DatasetGraph dataset = DatasetGraphFactory.create();
         dataset.add(Trellis.PreferServerManaged, root, type, LDP.BasicContainer);
-        dataset.add(Trellis.PreferServerManaged, root, DC.modified, rdf.createLiteral(early.toString(), XSD.dateTime));
+        dataset.add(Trellis.PreferServerManaged, root, DC.modified,
+                createLiteralDT(early.toString(), XSDDatatype.XSDdateTime));
 
-        final RDFConnection rdfConnection = RDFConnection.connect(wrap(toJena(dataset)));
+        final RDFConnection rdfConnection = RDFConnection.connect(wrap(dataset));
         final TriplestoreResourceService svc = new TriplestoreResourceService();
         svc.rdfConnection = rdfConnection;
         svc.idService = idService;
@@ -148,7 +150,7 @@ class TriplestoreResourceServiceTest {
     void testUpdateRoot() {
         final Instant early = now();
         final TriplestoreResourceService svc = new TriplestoreResourceService();
-        svc.rdfConnection = RDFConnection.connect(wrap(toJena(rdf.createDataset())));
+        svc.rdfConnection = RDFConnection.connect(wrap(DatasetGraphFactory.create()));
         svc.idService = idService;
         svc.initialize();
 
@@ -156,15 +158,15 @@ class TriplestoreResourceServiceTest {
         assertAll("Check resource", checkResource(res1, root, LDP.BasicContainer, early));
         assertAll("Check resource stream", checkResourceStream(res1, 0L, 5L, 0L, 0L, 0L));
 
-        final Dataset data = rdf.createDataset();
-        svc.get(root).stream().filter(q -> !q.getGraphName().filter(Trellis.PreferServerManaged::equals).isPresent())
+        final DatasetGraph data = DatasetGraphFactory.create();
+        svc.get(root).stream().filter(q -> !Trellis.PreferServerManaged.equals(q.getGraph()))
                         .filter(q -> !q.getPredicate().equals(type) && !q.getObject().equals(LDP.BasicContainer))
                         .forEach(data::add);
-        data.add(Trellis.PreferUserManaged, root, RDFS.label, rdf.createLiteral("Resource Label"));
-        data.add(Trellis.PreferUserManaged, root, RDFS.seeAlso, rdf.createIRI("http://example.com"));
-        data.add(Trellis.PreferUserManaged, root, LDP.inbox, rdf.createIRI("http://ldn.example.com/"));
-        data.add(Trellis.PreferUserManaged, root, type, rdf.createLiteral("Some weird type"));
-        data.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Update);
+        data.add(Trellis.PreferUserManaged, root, RDFS.label, createLiteralString("Resource Label"));
+        data.add(Trellis.PreferUserManaged, root, RDFS.seeAlso, createURI("http://example.com"));
+        data.add(Trellis.PreferUserManaged, root, LDP.inbox, createURI("http://ldn.example.com/"));
+        data.add(Trellis.PreferUserManaged, root, type, createLiteralString("Some weird type"));
+        data.add(Trellis.PreferAudit, createBlankNode(), type, AS.Update);
 
         final Instant later = meanwhile();
 
@@ -186,7 +188,7 @@ class TriplestoreResourceServiceTest {
             .loadDataset(any(org.apache.jena.query.Dataset.class));
 
         final Metadata metadata = builder(resource).interactionModel(LDP.RDFSource).container(root).build();
-        final Dataset dataset = rdf.createDataset();
+        final DatasetGraph dataset = DatasetGraphFactory.create();
         assertThrows(TrellisRuntimeException.class, () -> svc.create(metadata, dataset),
                 "No (create) exception with dropped backend connection!");
         assertThrows(TrellisRuntimeException.class, () -> svc.add(resource, dataset),
@@ -200,13 +202,13 @@ class TriplestoreResourceServiceTest {
     @Test
     void testPutLdpRs() {
         final TriplestoreResourceService svc = new TriplestoreResourceService();
-        svc.rdfConnection = RDFConnection.connect(wrap(toJena(rdf.createDataset())));
+        svc.rdfConnection = RDFConnection.connect(wrap(DatasetGraphFactory.create()));
         svc.idService = idService;
         svc.initialize();
 
-        final Dataset dataset = rdf.createDataset();
-        final BlankNode bnode = rdf.createBlankNode();
-        dataset.add(Trellis.PreferUserManaged, resource, DC.title, rdf.createLiteral("title"));
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        final Node bnode = createBlankNode();
+        dataset.add(Trellis.PreferUserManaged, resource, DC.title, createLiteralString("title"));
         dataset.add(Trellis.PreferAudit, resource, PROV.wasGeneratedBy, bnode);
         dataset.add(Trellis.PreferAudit, bnode, type, PROV.Activity);
         dataset.add(Trellis.PreferAudit, bnode, type, AS.Create);
@@ -225,13 +227,13 @@ class TriplestoreResourceServiceTest {
     @Test
     void testPutLdpRsWithoutBaseUrl() {
         final TriplestoreResourceService svc = new TriplestoreResourceService();
-        svc.rdfConnection = RDFConnection.connect(wrap(toJena(rdf.createDataset())));
+        svc.rdfConnection = RDFConnection.connect(wrap(DatasetGraphFactory.create()));
         svc.idService = idService;
         svc.initialize();
 
-        final Dataset dataset = rdf.createDataset();
-        dataset.add(Trellis.PreferUserManaged, resource, DC.title, rdf.createLiteral("title"));
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        dataset.add(Trellis.PreferUserManaged, resource, DC.title, createLiteralString("title"));
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
 
         final Instant later = meanwhile();
 
@@ -247,15 +249,15 @@ class TriplestoreResourceServiceTest {
     @Test
     void testPutLdpNr() {
         final TriplestoreResourceService svc = new TriplestoreResourceService();
-        svc.rdfConnection = RDFConnection.connect(wrap(toJena(rdf.createDataset())));
+        svc.rdfConnection = RDFConnection.connect(wrap(DatasetGraphFactory.create()));
         svc.idService = idService;
         svc.initialize();
 
-        final IRI binaryIdentifier = rdf.createIRI("foo:binary");
-        final Dataset dataset = rdf.createDataset();
+        final Node binaryIdentifier = createURI("foo:binary");
+        final DatasetGraph dataset = DatasetGraphFactory.create();
         final BinaryMetadata binary = BinaryMetadata.builder(binaryIdentifier).mimeType("text/plain").build();
-        dataset.add(Trellis.PreferUserManaged, resource, DC.title, rdf.createLiteral("title"));
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
+        dataset.add(Trellis.PreferUserManaged, resource, DC.title, createLiteralString("title"));
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
 
         final Instant later = meanwhile();
 
@@ -269,10 +271,10 @@ class TriplestoreResourceServiceTest {
         assertAll("Check binary", checkBinary(svc.get(resource), binaryIdentifier, "text/plain"));
         checkRoot(later, 1L).accept(svc.get(root));
 
-        final IRI resource3 = rdf.createIRI(TRELLIS_DATA_PREFIX + "resource/notachild");
+        final Node resource3 = createURI(TRELLIS_DATA_PREFIX + "resource/notachild");
         dataset.clear();
-        dataset.add(Trellis.PreferUserManaged, resource3, DC.title, rdf.createLiteral("title"));
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
+        dataset.add(Trellis.PreferUserManaged, resource3, DC.title, createLiteralString("title"));
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
 
         final Instant evenLater = meanwhile();
 
@@ -294,15 +296,15 @@ class TriplestoreResourceServiceTest {
     @Test
     void testPutLdpC() {
         final TriplestoreResourceService svc = new TriplestoreResourceService();
-        svc.rdfConnection = RDFConnection.connect(wrap(toJena(rdf.createDataset())));
+        svc.rdfConnection = RDFConnection.connect(wrap(DatasetGraphFactory.create()));
         svc.idService = idService;
         svc.initialize();
 
-        final Dataset dataset = rdf.createDataset();
-        final BlankNode bnode = rdf.createBlankNode();
-        dataset.add(Trellis.PreferUserManaged, resource, DC.title, rdf.createLiteral("resource"));
-        dataset.add(Trellis.PreferUserManaged, resource, DC.alternative, rdf.createLiteral("alt title"));
-        dataset.add(Trellis.PreferUserManaged, resource, DC.description, rdf.createLiteral("description"));
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        final Node bnode = createBlankNode();
+        dataset.add(Trellis.PreferUserManaged, resource, DC.title, createLiteralString("resource"));
+        dataset.add(Trellis.PreferUserManaged, resource, DC.alternative, createLiteralString("alt title"));
+        dataset.add(Trellis.PreferUserManaged, resource, DC.description, createLiteralString("description"));
         dataset.add(Trellis.PreferAudit, resource, PROV.wasGeneratedBy, bnode);
         dataset.add(Trellis.PreferAudit, bnode, type, PROV.Activity);
         dataset.add(Trellis.PreferAudit, bnode, type, AS.Create);
@@ -319,8 +321,8 @@ class TriplestoreResourceServiceTest {
 
         // Now add a child resource
         dataset.clear();
-        dataset.add(Trellis.PreferUserManaged, child, DC.title, rdf.createLiteral("child"));
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
+        dataset.add(Trellis.PreferUserManaged, child, DC.title, createLiteralString("child"));
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
 
         final Instant evenLater = meanwhile();
 
@@ -336,10 +338,10 @@ class TriplestoreResourceServiceTest {
 
         // Now update that child resource
         dataset.clear();
-        dataset.add(Trellis.PreferUserManaged, child, DC.description, rdf.createLiteral("a description"));
-        dataset.add(Trellis.PreferUserManaged, child, RDFS.label, rdf.createLiteral("other title"));
-        dataset.add(Trellis.PreferUserManaged, child, RDFS.seeAlso, rdf.createIRI("http://example.com"));
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Update);
+        dataset.add(Trellis.PreferUserManaged, child, DC.description, createLiteralString("a description"));
+        dataset.add(Trellis.PreferUserManaged, child, RDFS.label, createLiteralString("other title"));
+        dataset.add(Trellis.PreferUserManaged, child, RDFS.seeAlso, createURI("http://example.com"));
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Update);
 
         final Instant evenLater2 = meanwhile();
 
@@ -356,15 +358,15 @@ class TriplestoreResourceServiceTest {
     @Test
     void testAddAuditTriples() {
         final TriplestoreResourceService svc = new TriplestoreResourceService();
-        svc.rdfConnection = RDFConnection.connect(wrap(toJena(rdf.createDataset())));
+        svc.rdfConnection = RDFConnection.connect(wrap(DatasetGraphFactory.create()));
         svc.idService = idService;
         svc.initialize();
 
-        final Dataset dataset1 = rdf.createDataset();
-        final Dataset dataset2 = rdf.createDataset();
-        final BlankNode bnode = rdf.createBlankNode();
-        dataset1.add(Trellis.PreferUserManaged, resource, DC.title, rdf.createLiteral("resource"));
-        dataset1.add(Trellis.PreferUserManaged, resource, DC.alternative, rdf.createLiteral("alt title"));
+        final DatasetGraph dataset1 = DatasetGraphFactory.create();
+        final DatasetGraph dataset2 = DatasetGraphFactory.create();
+        final Node bnode = createBlankNode();
+        dataset1.add(Trellis.PreferUserManaged, resource, DC.title, createLiteralString("resource"));
+        dataset1.add(Trellis.PreferUserManaged, resource, DC.alternative, createLiteralString("alt title"));
         dataset2.add(Trellis.PreferAudit, resource, PROV.wasGeneratedBy, bnode);
         dataset2.add(Trellis.PreferAudit, bnode, type, AS.Create);
 
@@ -384,13 +386,13 @@ class TriplestoreResourceServiceTest {
     void testPutDeleteLdpC() {
         final TriplestoreResourceService svc = new TriplestoreResourceService();
         svc.idService = idService;
-        svc.rdfConnection = RDFConnection.connect(wrap(toJena(rdf.createDataset())));
+        svc.rdfConnection = RDFConnection.connect(wrap(DatasetGraphFactory.create()));
         svc.initialize();
 
-        final Dataset dataset = rdf.createDataset();
-        dataset.add(Trellis.PreferUserManaged, resource, DC.title, rdf.createLiteral("resource title"));
-        dataset.add(Trellis.PreferUserManaged, resource, DC.description, rdf.createLiteral("resource description"));
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        dataset.add(Trellis.PreferUserManaged, resource, DC.title, createLiteralString("resource title"));
+        dataset.add(Trellis.PreferUserManaged, resource, DC.description, createLiteralString("resource description"));
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
 
         final Instant later = meanwhile();
 
@@ -404,9 +406,9 @@ class TriplestoreResourceServiceTest {
 
         // Now add a child resource
         dataset.clear();
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
-        dataset.add(Trellis.PreferUserManaged, child, DC.title, rdf.createLiteral("child"));
-        dataset.add(Trellis.PreferUserManaged, child, DC.description, rdf.createLiteral("nested resource"));
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
+        dataset.add(Trellis.PreferUserManaged, child, DC.title, createLiteralString("child"));
+        dataset.add(Trellis.PreferUserManaged, child, DC.description, createLiteralString("nested resource"));
 
         final Instant evenLater = meanwhile();
 
@@ -421,7 +423,7 @@ class TriplestoreResourceServiceTest {
         checkPredates(evenLater).accept(svc.get(root));
 
         // Now delete the child resource
-        final BlankNode bnode = rdf.createBlankNode();
+        final Node bnode = createBlankNode();
         dataset.clear();
         dataset.add(Trellis.PreferAudit, bnode, type, AS.Delete);
         dataset.add(Trellis.PreferAudit, bnode, type, PROV.Activity);
@@ -444,13 +446,13 @@ class TriplestoreResourceServiceTest {
     void testPutLdpBc() {
         final TriplestoreResourceService svc = new TriplestoreResourceService();
         svc.idService = idService;
-        svc.rdfConnection = RDFConnection.connect(wrap(toJena(rdf.createDataset())));
+        svc.rdfConnection = RDFConnection.connect(wrap(DatasetGraphFactory.create()));
         svc.initialize();
 
-        final Dataset dataset = rdf.createDataset();
-        dataset.add(Trellis.PreferUserManaged, resource, DC.title, rdf.createLiteral("title"));
-        dataset.add(Trellis.PreferUserManaged, resource, DC.alternative, rdf.createLiteral("alt title"));
-        dataset.add(Trellis.PreferUserManaged, resource, RDFS.label, rdf.createLiteral("a label"));
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        dataset.add(Trellis.PreferUserManaged, resource, DC.title, createLiteralString("title"));
+        dataset.add(Trellis.PreferUserManaged, resource, DC.alternative, createLiteralString("alt title"));
+        dataset.add(Trellis.PreferUserManaged, resource, RDFS.label, createLiteralString("a label"));
 
         final Instant later = meanwhile();
 
@@ -464,9 +466,9 @@ class TriplestoreResourceServiceTest {
 
         // Now add a child resource
         dataset.clear();
-        dataset.add(Trellis.PreferUserManaged, child, DC.title, rdf.createLiteral("title"));
-        dataset.add(Trellis.PreferUserManaged, child, RDFS.label, rdf.createLiteral("label"));
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
+        dataset.add(Trellis.PreferUserManaged, child, DC.title, createLiteralString("title"));
+        dataset.add(Trellis.PreferUserManaged, child, RDFS.label, createLiteralString("label"));
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
 
         final Instant later2 = meanwhile();
 
@@ -484,9 +486,9 @@ class TriplestoreResourceServiceTest {
 
         // Now update the child resource
         dataset.clear();
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Update);
-        dataset.add(Trellis.PreferUserManaged, child, RDFS.seeAlso, rdf.createIRI("http://www.example.com/"));
-        dataset.add(Trellis.PreferUserManaged, child, RDFS.label, rdf.createLiteral("a label"));
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Update);
+        dataset.add(Trellis.PreferUserManaged, child, RDFS.seeAlso, createURI("http://www.example.com/"));
+        dataset.add(Trellis.PreferUserManaged, child, RDFS.label, createLiteralString("a label"));
 
         final Instant later3 = meanwhile();
 
@@ -505,14 +507,15 @@ class TriplestoreResourceServiceTest {
     void testPutLdpDcSelf() {
         final TriplestoreResourceService svc = new TriplestoreResourceService();
         svc.idService = idService;
-        svc.rdfConnection = RDFConnection.connect(wrap(toJena(rdf.createDataset())));
+        svc.rdfConnection = RDFConnection.connect(wrap(DatasetGraphFactory.create()));
         svc.initialize();
 
-        final IRI container = rdf.createIRI(resource.getIRIString() + "/");
-        final Dataset dataset = rdf.createDataset();
-        dataset.add(Trellis.PreferUserManaged, resource, DC.title, rdf.createLiteral("direct container"));
-        dataset.add(Trellis.PreferUserManaged, resource, DC.alternative, rdf.createLiteral("alt title"));
-        dataset.add(Trellis.PreferUserManaged, resource, DC.description, rdf.createLiteral("LDP-DC pointing to self"));
+        final Node container = createURI(resource.getURI() + "/");
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        dataset.add(Trellis.PreferUserManaged, resource, DC.title, createLiteralString("direct container"));
+        dataset.add(Trellis.PreferUserManaged, resource, DC.alternative, createLiteralString("alt title"));
+        dataset.add(Trellis.PreferUserManaged, resource, DC.description,
+                createLiteralString("LDP-DC pointing to self"));
         dataset.add(Trellis.PreferUserManaged, resource, LDP.membershipResource, container);
         dataset.add(Trellis.PreferUserManaged, resource, LDP.hasMemberRelation, DC.relation);
 
@@ -530,7 +533,7 @@ class TriplestoreResourceServiceTest {
 
         // Now add the child resources to the ldp-dc
         dataset.clear();
-        dataset.add(Trellis.PreferUserManaged, child, DC.title, rdf.createLiteral("ldp-dc (self) child resource"));
+        dataset.add(Trellis.PreferUserManaged, child, DC.title, createLiteralString("ldp-dc (self) child resource"));
 
         final Instant evenLater = meanwhile();
 
@@ -544,9 +547,9 @@ class TriplestoreResourceServiceTest {
         final var res = svc.get(resource);
         assertAll("Check resource", checkResource(res, resource, LDP.DirectContainer, evenLater));
         assertAll("Check resource stream", checkResourceStream(res, 5L, 0L, 0L, 1L, 1L));
-        assertTrue(res.stream(LDP.PreferContainment).anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment,
+        assertTrue(res.stream(LDP.PreferContainment).anyMatch(isEqual(Quad.create(LDP.PreferContainment,
                             container, LDP.contains, child))), "Missing contains triple!");
-        assertTrue(res.stream(LDP.PreferMembership).anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
+        assertTrue(res.stream(LDP.PreferMembership).anyMatch(isEqual(Quad.create(LDP.PreferMembership,
                             container, DC.relation, child))), "Missing membership triple!");
         checkRoot(later, 1L).accept(svc.get(root));
         checkPredates(evenLater).accept(svc.get(root));
@@ -555,13 +558,13 @@ class TriplestoreResourceServiceTest {
     @Test
     void testPutLdpDc() {
         final TriplestoreResourceService svc = new TriplestoreResourceService();
-        svc.rdfConnection = RDFConnection.connect(wrap(toJena(rdf.createDataset())));
+        svc.rdfConnection = RDFConnection.connect(wrap(DatasetGraphFactory.create()));
         svc.idService = idService;
         svc.initialize();
 
-        final Dataset dataset = rdf.createDataset();
-        dataset.add(Trellis.PreferUserManaged, resource, DC.title, rdf.createLiteral("direct container"));
-        dataset.add(Trellis.PreferUserManaged, resource, DC.description, rdf.createLiteral("LDP-DC test"));
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        dataset.add(Trellis.PreferUserManaged, resource, DC.title, createLiteralString("direct container"));
+        dataset.add(Trellis.PreferUserManaged, resource, DC.description, createLiteralString("LDP-DC test"));
         dataset.add(Trellis.PreferUserManaged, resource, LDP.membershipResource, members);
         dataset.add(Trellis.PreferUserManaged, resource, LDP.hasMemberRelation, DC.relation);
 
@@ -579,7 +582,7 @@ class TriplestoreResourceServiceTest {
 
         // Now add a membership resource
         dataset.clear();
-        dataset.add(Trellis.PreferUserManaged, members, DC.title, rdf.createLiteral("member resource"));
+        dataset.add(Trellis.PreferUserManaged, members, DC.title, createLiteralString("member resource"));
 
         final Instant evenLater = meanwhile();
 
@@ -598,7 +601,7 @@ class TriplestoreResourceServiceTest {
 
         // Now add the child resources to the ldp-dc
         dataset.clear();
-        dataset.add(Trellis.PreferUserManaged, child, DC.title, rdf.createLiteral("ldp-dc child resource"));
+        dataset.add(Trellis.PreferUserManaged, child, DC.title, createLiteralString("ldp-dc child resource"));
 
         final Instant evenLater2 = meanwhile();
 
@@ -610,16 +613,16 @@ class TriplestoreResourceServiceTest {
         },
                 "Unsuccessful create operation!");
 
-        final IRI container = rdf.createIRI(resource.getIRIString() + "/");
+        final Node container = createURI(resource.getURI() + "/");
 
         checkChild(evenLater2, 1L, 0L).accept(svc.get(child));
         checkResource(evenLater2, LDP.DirectContainer, 4L, 0L, 1L).accept(svc.get(resource));
         assertTrue(svc.get(resource).stream(LDP.PreferContainment)
-            .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment, container, LDP.contains, child))),
+            .anyMatch(isEqual(Quad.create(LDP.PreferContainment, container, LDP.contains, child))),
             "Missing contains triple!");
         checkMember(evenLater2, 1L, 0L, 1L).accept(svc.get(members));
         assertTrue(svc.get(members).stream(LDP.PreferMembership)
-            .anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership, members, DC.relation, child))),
+            .anyMatch(isEqual(Quad.create(LDP.PreferMembership, members, DC.relation, child))),
             "Missing membership triple!");
         checkRoot(evenLater, 2L).accept(svc.get(root));
         checkPredates(evenLater2).accept(svc.get(root));
@@ -628,16 +631,16 @@ class TriplestoreResourceServiceTest {
     @Test
     void testPutLdpDcMultiple() {
         final TriplestoreResourceService svc = new TriplestoreResourceService();
-        svc.rdfConnection = RDFConnection.connect(wrap(toJena(rdf.createDataset())));
+        svc.rdfConnection = RDFConnection.connect(wrap(DatasetGraphFactory.create()));
         svc.idService = idService;
         svc.initialize();
 
-        final Dataset dataset = rdf.createDataset();
-        dataset.add(Trellis.PreferUserManaged, resource, DC.title, rdf.createLiteral("direct container"));
-        dataset.add(Trellis.PreferUserManaged, resource, DC.description, rdf.createLiteral("multiple LDP-DC test"));
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        dataset.add(Trellis.PreferUserManaged, resource, DC.title, createLiteralString("direct container"));
+        dataset.add(Trellis.PreferUserManaged, resource, DC.description, createLiteralString("multiple LDP-DC test"));
         dataset.add(Trellis.PreferUserManaged, resource, LDP.membershipResource, members);
         dataset.add(Trellis.PreferUserManaged, resource, LDP.hasMemberRelation, DC.relation);
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
 
         final Instant later = meanwhile();
 
@@ -652,11 +655,11 @@ class TriplestoreResourceServiceTest {
         checkRoot(later, 1L).accept(svc.get(root));
 
         dataset.clear();
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
-        dataset.add(Trellis.PreferUserManaged, resource2, DC.title, rdf.createLiteral("second LDP-DC"));
-        dataset.add(Trellis.PreferUserManaged, resource2, DC.description, rdf.createLiteral("another LDP-DC"));
-        dataset.add(Trellis.PreferUserManaged, resource2, RDFS.label, rdf.createLiteral("test multple LDP-DCs"));
-        dataset.add(Trellis.PreferUserManaged, resource2, SKOS.prefLabel, rdf.createLiteral("test multple LDP-DCs"));
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
+        dataset.add(Trellis.PreferUserManaged, resource2, DC.title, createLiteralString("second LDP-DC"));
+        dataset.add(Trellis.PreferUserManaged, resource2, DC.description, createLiteralString("another LDP-DC"));
+        dataset.add(Trellis.PreferUserManaged, resource2, RDFS.label, createLiteralString("test multple LDP-DCs"));
+        dataset.add(Trellis.PreferUserManaged, resource2, SKOS.prefLabel, createLiteralString("test multple LDP-DCs"));
         dataset.add(Trellis.PreferUserManaged, resource2, LDP.membershipResource, members);
         dataset.add(Trellis.PreferUserManaged, resource2, LDP.hasMemberRelation, DC.subject);
 
@@ -677,9 +680,9 @@ class TriplestoreResourceServiceTest {
 
         // Now add a membership resource
         dataset.clear();
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
-        dataset.add(Trellis.PreferUserManaged, members, DC.title, rdf.createLiteral("member resource"));
-        dataset.add(Trellis.PreferUserManaged, members, DC.description, rdf.createLiteral("LDP-RS membership test"));
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
+        dataset.add(Trellis.PreferUserManaged, members, DC.title, createLiteralString("member resource"));
+        dataset.add(Trellis.PreferUserManaged, members, DC.description, createLiteralString("LDP-RS membership test"));
 
         final Instant later3 = meanwhile();
 
@@ -702,8 +705,8 @@ class TriplestoreResourceServiceTest {
 
         // Now add the child resources to the ldp-dc
         dataset.clear();
-        dataset.add(Trellis.PreferUserManaged, child, DC.title, rdf.createLiteral("ldp-dc (1) child resource"));
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
+        dataset.add(Trellis.PreferUserManaged, child, DC.title, createLiteralString("ldp-dc (1) child resource"));
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
 
         final Instant later4 = meanwhile();
 
@@ -715,20 +718,20 @@ class TriplestoreResourceServiceTest {
         },
                 "Unsuccessful create operation (multiple/primary direct containment)!");
 
-        final IRI container = rdf.createIRI(resource.getIRIString() + "/");
+        final Node container = createURI(resource.getURI() + "/");
 
         checkChild(later4, 1L, 1L).accept(svc.get(child));
         final var res4 = svc.get(resource);
         assertAll("Check resource",
             () -> checkResource(later2, LDP.DirectContainer, 4L, 1L, 1L).accept(res4),
             () -> assertTrue(res4.stream(LDP.PreferContainment)
-                             .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment,
+                             .anyMatch(isEqual(Quad.create(LDP.PreferContainment,
                                          container, LDP.contains, child)))));
         final var res5 = svc.get(members);
         assertAll("Check member resource",
             () -> checkMember(later4, 2L, 1L, 1L).accept(res5),
             () -> assertTrue(res5.stream(LDP.PreferMembership)
-                             .anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
+                             .anyMatch(isEqual(Quad.create(LDP.PreferMembership,
                                          members, DC.relation, child)))));
         final var res6 = svc.get(root);
         assertAll("Check root resource",
@@ -737,11 +740,11 @@ class TriplestoreResourceServiceTest {
 
         // Now add a child resources to the other ldp-dc
         dataset.clear();
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
-        dataset.add(Trellis.PreferUserManaged, child2, DC.title, rdf.createLiteral("ldp-dc (2) child resource"));
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
+        dataset.add(Trellis.PreferUserManaged, child2, DC.title, createLiteralString("ldp-dc (2) child resource"));
 
         final Instant later5 = meanwhile();
-        final IRI container2 = rdf.createIRI(resource2.getIRIString() + "/");
+        final Node container2 = createURI(resource2.getURI() + "/");
 
         assertDoesNotThrow(() -> {
             svc.create(builder(child2).interactionModel(LDP.RDFSource).container(resource2)
@@ -760,13 +763,13 @@ class TriplestoreResourceServiceTest {
             () -> checkResource(res8, resource2, LDP.DirectContainer, later5),
             () -> checkResourceStream(res8, 6L, 0L, 1L, 0L, 1L),
             () -> assertTrue(res8.stream(LDP.PreferContainment)
-                             .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment,
+                             .anyMatch(isEqual(Quad.create(LDP.PreferContainment,
                                          container2, LDP.contains, child2))), "Missing contains triple!"));
         final var res9 = svc.get(members);
         assertAll("Check member resource",
             () -> checkMember(later5, 2L, 1L, 2L).accept(res9),
             () -> assertTrue(res9.stream(LDP.PreferMembership)
-                             .anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
+                             .anyMatch(isEqual(Quad.create(LDP.PreferMembership,
                                          members, DC.subject, child2)))));
         final var res10 = svc.get(root);
         assertAll("Check root resource",
@@ -777,19 +780,19 @@ class TriplestoreResourceServiceTest {
     @Test
     void testPutLdpDcMultipleInverse() {
         final TriplestoreResourceService svc = new TriplestoreResourceService();
-        svc.rdfConnection = RDFConnection.connect(wrap(toJena(rdf.createDataset())));
+        svc.rdfConnection = RDFConnection.connect(wrap(DatasetGraphFactory.create()));
         svc.idService = idService;
         svc.initialize();
 
-        final IRI container = rdf.createIRI(resource.getIRIString() + "/");
-        final IRI container2 = rdf.createIRI(resource2.getIRIString() + "/");
-        final Dataset dataset = rdf.createDataset();
-        dataset.add(Trellis.PreferUserManaged, resource, DC.title, rdf.createLiteral("direct container inverse"));
-        dataset.add(Trellis.PreferUserManaged, resource, RDFS.label, rdf.createLiteral("LDP-DC test"));
-        dataset.add(Trellis.PreferUserManaged, resource, DC.description, rdf.createLiteral("LDP-DC inverse test"));
+        final Node container = createURI(resource.getURI() + "/");
+        final Node container2 = createURI(resource2.getURI() + "/");
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        dataset.add(Trellis.PreferUserManaged, resource, DC.title, createLiteralString("direct container inverse"));
+        dataset.add(Trellis.PreferUserManaged, resource, RDFS.label, createLiteralString("LDP-DC test"));
+        dataset.add(Trellis.PreferUserManaged, resource, DC.description, createLiteralString("LDP-DC inverse test"));
         dataset.add(Trellis.PreferUserManaged, resource, LDP.membershipResource, members);
         dataset.add(Trellis.PreferUserManaged, resource, LDP.isMemberOfRelation, DC.relation);
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
 
         final Instant later = meanwhile();
 
@@ -804,10 +807,10 @@ class TriplestoreResourceServiceTest {
         checkRoot(later, 1L).accept(svc.get(root));
 
         dataset.clear();
-        dataset.add(Trellis.PreferUserManaged, resource2, DC.title, rdf.createLiteral("Second LDP-DC"));
+        dataset.add(Trellis.PreferUserManaged, resource2, DC.title, createLiteralString("Second LDP-DC"));
         dataset.add(Trellis.PreferUserManaged, resource2, LDP.membershipResource, members);
         dataset.add(Trellis.PreferUserManaged, resource2, LDP.isMemberOfRelation, DC.subject);
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
 
         final Instant evenLater = meanwhile();
 
@@ -826,8 +829,8 @@ class TriplestoreResourceServiceTest {
 
         // Now add a membership resource
         dataset.clear();
-        dataset.add(Trellis.PreferUserManaged, members, DC.title, rdf.createLiteral("Membership resource"));
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
+        dataset.add(Trellis.PreferUserManaged, members, DC.title, createLiteralString("Membership resource"));
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
 
         final Instant evenLater2 = meanwhile();
 
@@ -849,8 +852,8 @@ class TriplestoreResourceServiceTest {
 
         // Now add the child resources to the ldp-dc
         dataset.clear();
-        dataset.add(Trellis.PreferUserManaged, child, DC.title, rdf.createLiteral("Child resource"));
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
+        dataset.add(Trellis.PreferUserManaged, child, DC.title, createLiteralString("Child resource"));
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
 
         final Instant evenLater3 = meanwhile();
 
@@ -868,7 +871,7 @@ class TriplestoreResourceServiceTest {
         assertAll("Check resource",
             () -> checkResource(evenLater3, LDP.DirectContainer, 5L, 1L, 1L).accept(res5),
             () -> assertTrue(res5.stream(LDP.PreferContainment)
-                             .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment,
+                             .anyMatch(isEqual(Quad.create(LDP.PreferContainment,
                                          container, LDP.contains, child))), "Missing contains triple!"));
         final var res6 = svc.get(members);
         assertAll("Check member resource",
@@ -881,8 +884,8 @@ class TriplestoreResourceServiceTest {
 
         // Now add a child resources to the other ldp-dc
         dataset.clear();
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
-        dataset.add(Trellis.PreferUserManaged, child2, DC.title, rdf.createLiteral("Second child resource"));
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
+        dataset.add(Trellis.PreferUserManaged, child2, DC.title, createLiteralString("Second child resource"));
 
         final Instant evenLater4 = meanwhile();
 
@@ -901,7 +904,7 @@ class TriplestoreResourceServiceTest {
             () -> checkResource(res9, resource2, LDP.DirectContainer, evenLater4),
             () -> checkResourceStream(res9, 3L, 0L, 1L, 0L, 1L),
             () -> assertTrue(res9.stream(LDP.PreferContainment)
-                             .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment,
+                             .anyMatch(isEqual(Quad.create(LDP.PreferContainment,
                                          container2, LDP.contains, child2))), "Missing contains triple!"));
         final var res10 = svc.get(members);
         assertAll("Check member resource",
@@ -916,22 +919,23 @@ class TriplestoreResourceServiceTest {
     @Test
     void testPutLdpIc() {
         final TriplestoreResourceService svc = new TriplestoreResourceService();
-        svc.rdfConnection = RDFConnection.connect(wrap(toJena(rdf.createDataset())));
+        svc.rdfConnection = RDFConnection.connect(wrap(DatasetGraphFactory.create()));
         svc.idService = idService;
         svc.initialize();
 
-        final Dataset dataset = rdf.createDataset();
-        final BlankNode bnode0 = rdf.createBlankNode();
-        final IRI container = rdf.createIRI(resource.getIRIString() + "/");
-        dataset.add(Trellis.PreferUserManaged, resource, DC.title, rdf.createLiteral("Indirect Container"));
-        dataset.add(Trellis.PreferUserManaged, resource, DC.description, rdf.createLiteral("Test LDP-IC"));
-        dataset.add(Trellis.PreferUserManaged, resource, DC.subject, rdf.createIRI("http://example.com/subject"));
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        final Node bnode0 = createBlankNode();
+        final Node container = createURI(resource.getURI() + "/");
+        dataset.add(Trellis.PreferUserManaged, resource, DC.title, createLiteralString("Indirect Container"));
+        dataset.add(Trellis.PreferUserManaged, resource, DC.description, createLiteralString("Test LDP-IC"));
+        dataset.add(Trellis.PreferUserManaged, resource, DC.subject, createURI("http://example.com/subject"));
         dataset.add(Trellis.PreferUserManaged, resource, type, SKOS.Concept);
         dataset.add(Trellis.PreferUserManaged, resource, LDP.membershipResource, members);
         dataset.add(Trellis.PreferUserManaged, resource, LDP.hasMemberRelation, RDFS.label);
         dataset.add(Trellis.PreferUserManaged, resource, LDP.insertedContentRelation, SKOS.prefLabel);
         dataset.add(Trellis.PreferAudit, resource, PROV.wasGeneratedBy, bnode0);
-        dataset.add(Trellis.PreferAudit, bnode0, PROV.atTime, rdf.createLiteral(now().toString(), XSD.dateTime));
+        dataset.add(Trellis.PreferAudit, bnode0, PROV.atTime,
+                createLiteralDT(now().toString(), XSDDatatype.XSDdateTime));
         dataset.add(Trellis.PreferAudit, bnode0, type, PROV.Activity);
         dataset.add(Trellis.PreferAudit, bnode0, type, AS.Create);
 
@@ -949,11 +953,12 @@ class TriplestoreResourceServiceTest {
         checkRoot(later, 1L).accept(svc.get(root));
 
         // Now add a membership resource
-        final BlankNode bnode1 = rdf.createBlankNode();
+        final Node bnode1 = createBlankNode();
         dataset.clear();
-        dataset.add(Trellis.PreferUserManaged, members, DC.title, rdf.createLiteral("Membership resource"));
+        dataset.add(Trellis.PreferUserManaged, members, DC.title, createLiteralString("Membership resource"));
         dataset.add(Trellis.PreferAudit, members, PROV.wasGeneratedBy, bnode1);
-        dataset.add(Trellis.PreferAudit, bnode1, PROV.atTime, rdf.createLiteral(now().toString(), XSD.dateTime));
+        dataset.add(Trellis.PreferAudit, bnode1, PROV.atTime,
+                createLiteralDT(now().toString(), XSDDatatype.XSDdateTime));
         dataset.add(Trellis.PreferAudit, bnode1, type, PROV.Activity);
         dataset.add(Trellis.PreferAudit, bnode1, type, AS.Create);
 
@@ -974,8 +979,8 @@ class TriplestoreResourceServiceTest {
         checkRoot(evenLater, 2L).accept(svc.get(root));
 
         // Now add the child resources to the ldp-dc
-        final BlankNode bnode2 = rdf.createBlankNode();
-        final Literal label = rdf.createLiteral("label-1");
+        final Node bnode2 = createBlankNode();
+        final Node label = createLiteralString("label-1");
         dataset.clear();
         dataset.add(Trellis.PreferUserManaged, child, SKOS.prefLabel, label);
         dataset.add(Trellis.PreferAudit, child, PROV.wasGeneratedBy, bnode2);
@@ -997,13 +1002,13 @@ class TriplestoreResourceServiceTest {
         assertAll("Check resource",
             () -> checkResource(evenLater2, LDP.IndirectContainer, 7L, 4L, 1L).accept(res2),
             () -> assertTrue(res2.stream(LDP.PreferContainment)
-                             .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment,
+                             .anyMatch(isEqual(Quad.create(LDP.PreferContainment,
                                          container, LDP.contains, child))), "Missing contains triple!"));
         final var res3 = svc.get(members);
         assertAll("Check member resource",
             () -> checkMember(evenLater2, 1L, 4L, 1L).accept(res3),
             () -> assertTrue(res3.stream(LDP.PreferMembership)
-                             .anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
+                             .anyMatch(isEqual(Quad.create(LDP.PreferMembership,
                                          members, RDFS.label, label))), "Missing member triple!"));
         final var res4 = svc.get(root);
         assertAll("Check root resource",
@@ -1014,19 +1019,19 @@ class TriplestoreResourceServiceTest {
     @Test
     void testPutLdpIcDefaultContent() {
         final TriplestoreResourceService svc = new TriplestoreResourceService();
-        svc.rdfConnection = RDFConnection.connect(wrap(toJena(rdf.createDataset())));
+        svc.rdfConnection = RDFConnection.connect(wrap(DatasetGraphFactory.create()));
         svc.idService = idService;
         svc.initialize();
 
-        final IRI container = rdf.createIRI(resource.getIRIString() + "/");
-        final Dataset dataset = rdf.createDataset();
-        dataset.add(Trellis.PreferUserManaged, resource, DC.title, rdf.createLiteral("Indirect Container"));
+        final Node container = createURI(resource.getURI() + "/");
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        dataset.add(Trellis.PreferUserManaged, resource, DC.title, createLiteralString("Indirect Container"));
         dataset.add(Trellis.PreferUserManaged, resource, DC.description,
-                rdf.createLiteral("LDP-IC with default content"));
+                createLiteralString("LDP-IC with default content"));
         dataset.add(Trellis.PreferUserManaged, resource, LDP.membershipResource, members);
         dataset.add(Trellis.PreferUserManaged, resource, LDP.hasMemberRelation, RDFS.label);
         dataset.add(Trellis.PreferUserManaged, resource, LDP.insertedContentRelation, LDP.MemberSubject);
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
 
         final Instant later = meanwhile();
 
@@ -1042,11 +1047,11 @@ class TriplestoreResourceServiceTest {
         checkRoot(later, 1L).accept(svc.get(root));
 
         // Now add a membership resource
-        final BlankNode bnode = rdf.createBlankNode();
+        final Node bnode = createBlankNode();
         dataset.clear();
         dataset.add(Trellis.PreferAudit, bnode, type, AS.Create);
         dataset.add(Trellis.PreferAudit, bnode, type, PROV.Activity);
-        dataset.add(Trellis.PreferUserManaged, members, DC.title, rdf.createLiteral("Member resource"));
+        dataset.add(Trellis.PreferUserManaged, members, DC.title, createLiteralString("Member resource"));
 
         final Instant evenLater = meanwhile();
 
@@ -1062,10 +1067,10 @@ class TriplestoreResourceServiceTest {
         checkRoot(evenLater, 2L).accept(svc.get(root));
 
         // Now add the child resources to the ldp-dc
-        final Literal label = rdf.createLiteral("label1");
+        final Node label = createLiteralString("label1");
         dataset.clear();
         dataset.add(Trellis.PreferUserManaged, child, SKOS.prefLabel, label);
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
 
         final Instant evenLater2 = meanwhile();
 
@@ -1080,11 +1085,11 @@ class TriplestoreResourceServiceTest {
         checkChild(evenLater2, 1L, 1L).accept(svc.get(child));
         checkResource(evenLater2, LDP.IndirectContainer, 5L, 1L, 1L).accept(svc.get(resource));
         assertTrue(svc.get(resource).stream(LDP.PreferContainment)
-            .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment, container, LDP.contains, child))),
+            .anyMatch(isEqual(Quad.create(LDP.PreferContainment, container, LDP.contains, child))),
             "Missing contains triple!");
         checkMember(evenLater2, 1L, 2L, 1L).accept(svc.get(members));
         assertTrue(svc.get(members).stream(LDP.PreferMembership)
-            .anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership, members, RDFS.label, child))),
+            .anyMatch(isEqual(Quad.create(LDP.PreferMembership, members, RDFS.label, child))),
             "Missing membership triple!");
         checkRoot(evenLater, 2L).accept(svc.get(root));
         checkPredates(evenLater2).accept(svc.get(root));
@@ -1093,14 +1098,14 @@ class TriplestoreResourceServiceTest {
     @Test
     void testPutLdpIcMultipleStatements() {
         final TriplestoreResourceService svc = new TriplestoreResourceService();
-        svc.rdfConnection = RDFConnection.connect(wrap(toJena(rdf.createDataset())));
+        svc.rdfConnection = RDFConnection.connect(wrap(DatasetGraphFactory.create()));
         svc.idService = idService;
         svc.initialize();
 
-        final IRI container = rdf.createIRI(resource.getIRIString() + "/");
-        final Dataset dataset = rdf.createDataset();
-        final BlankNode bnode = rdf.createBlankNode();
-        dataset.add(Trellis.PreferUserManaged, resource, DC.title, rdf.createLiteral("LDP-IC with multiple stmts"));
+        final Node container = createURI(resource.getURI() + "/");
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        final Node bnode = createBlankNode();
+        dataset.add(Trellis.PreferUserManaged, resource, DC.title, createLiteralString("LDP-IC with multiple stmts"));
         dataset.add(Trellis.PreferUserManaged, resource, LDP.membershipResource, members);
         dataset.add(Trellis.PreferUserManaged, resource, LDP.hasMemberRelation, RDFS.label);
         dataset.add(Trellis.PreferUserManaged, resource, LDP.insertedContentRelation, SKOS.prefLabel);
@@ -1122,11 +1127,11 @@ class TriplestoreResourceServiceTest {
 
         // Now add a membership resource
         dataset.clear();
-        final BlankNode bnode2 = rdf.createBlankNode();
+        final Node bnode2 = createBlankNode();
         dataset.add(Trellis.PreferAudit, bnode2, type, AS.Create);
         dataset.add(Trellis.PreferAudit, bnode2, type, PROV.Activity);
         dataset.add(Trellis.PreferAudit, members, PROV.wasGeneratedBy, bnode2);
-        dataset.add(Trellis.PreferUserManaged, members, DC.title, rdf.createLiteral("Membership LDP-RS"));
+        dataset.add(Trellis.PreferUserManaged, members, DC.title, createLiteralString("Membership LDP-RS"));
 
         final Instant evenLater = meanwhile();
 
@@ -1142,12 +1147,12 @@ class TriplestoreResourceServiceTest {
         checkRoot(evenLater, 2L).accept(svc.get(root));
 
         // Now add the child resources to the ldp-dc
-        final Literal label1 = rdf.createLiteral("Label", "en");
-        final Literal label2 = rdf.createLiteral("Zeichnung", "de");
+        final Node label1 = createLiteralLang("Label", "en");
+        final Node label2 = createLiteralLang("Zeichnung", "de");
         dataset.clear();
         dataset.add(Trellis.PreferUserManaged, child, SKOS.prefLabel, label1);
         dataset.add(Trellis.PreferUserManaged, child, SKOS.prefLabel, label2);
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
 
         final Instant evenLater2 = meanwhile();
 
@@ -1162,13 +1167,13 @@ class TriplestoreResourceServiceTest {
         checkChild(evenLater2, 2L, 1L).accept(svc.get(child));
         checkResource(evenLater2, LDP.IndirectContainer, 4L, 2L, 1L).accept(svc.get(resource));
         assertTrue(svc.get(resource).stream(LDP.PreferContainment)
-            .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment, container, LDP.contains, child))),
+            .anyMatch(isEqual(Quad.create(LDP.PreferContainment, container, LDP.contains, child))),
             "Missing contains triple!");
         checkMember(evenLater2, 1L, 3L, 2L).accept(svc.get(members));
         final var res = svc.get(members);
-        assertTrue(res.stream(LDP.PreferMembership).anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
+        assertTrue(res.stream(LDP.PreferMembership).anyMatch(isEqual(Quad.create(LDP.PreferMembership,
                             members, RDFS.label, label2))), "Missing member triple (1)!");
-        assertTrue(res.stream(LDP.PreferMembership).anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
+        assertTrue(res.stream(LDP.PreferMembership).anyMatch(isEqual(Quad.create(LDP.PreferMembership,
                             members, RDFS.label, label1))), "Missing member triple (2)!");
         checkRoot(evenLater, 2L).accept(svc.get(root));
         checkPredates(evenLater2).accept(svc.get(root));
@@ -1177,16 +1182,16 @@ class TriplestoreResourceServiceTest {
     @Test
     void testPutLdpIcMultipleResources() {
         final TriplestoreResourceService svc = new TriplestoreResourceService();
-        svc.rdfConnection = RDFConnection.connect(wrap(toJena(rdf.createDataset())));
+        svc.rdfConnection = RDFConnection.connect(wrap(DatasetGraphFactory.create()));
         svc.idService = idService;
         svc.initialize();
 
-        final IRI container = rdf.createIRI(resource.getIRIString() + "/");
-        final IRI container2 = rdf.createIRI(resource2.getIRIString() + "/");
-        final Dataset dataset = rdf.createDataset();
-        final BlankNode bnode = rdf.createBlankNode();
-        dataset.add(Trellis.PreferUserManaged, resource, DC.title, rdf.createLiteral("First LDP-IC"));
-        dataset.add(Trellis.PreferUserManaged, resource, DC.description, rdf.createLiteral("Test multiple LDP-ICs"));
+        final Node container = createURI(resource.getURI() + "/");
+        final Node container2 = createURI(resource2.getURI() + "/");
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        final Node bnode = createBlankNode();
+        dataset.add(Trellis.PreferUserManaged, resource, DC.title, createLiteralString("First LDP-IC"));
+        dataset.add(Trellis.PreferUserManaged, resource, DC.description, createLiteralString("Test multiple LDP-ICs"));
         dataset.add(Trellis.PreferUserManaged, resource, LDP.membershipResource, members);
         dataset.add(Trellis.PreferUserManaged, resource, LDP.hasMemberRelation, RDFS.label);
         dataset.add(Trellis.PreferUserManaged, resource, LDP.insertedContentRelation, SKOS.prefLabel);
@@ -1208,11 +1213,11 @@ class TriplestoreResourceServiceTest {
         checkRoot(later, 1L).accept(svc.get(root));
 
         dataset.clear();
-        dataset.add(Trellis.PreferUserManaged, resource2, DC.title, rdf.createLiteral("Second LDP-IC"));
+        dataset.add(Trellis.PreferUserManaged, resource2, DC.title, createLiteralString("Second LDP-IC"));
         dataset.add(Trellis.PreferUserManaged, resource2, LDP.membershipResource, members);
         dataset.add(Trellis.PreferUserManaged, resource2, LDP.insertedContentRelation, SKOS.prefLabel);
         dataset.add(Trellis.PreferUserManaged, resource2, LDP.hasMemberRelation, RDFS.label);
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
 
         final Instant evenLater = meanwhile();
 
@@ -1231,8 +1236,8 @@ class TriplestoreResourceServiceTest {
 
         // Now add a membership resource
         dataset.clear();
-        dataset.add(Trellis.PreferUserManaged, members, DC.title, rdf.createLiteral("Shared member resource"));
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
+        dataset.add(Trellis.PreferUserManaged, members, DC.title, createLiteralString("Shared member resource"));
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
 
         final Instant evenLater2 = meanwhile();
 
@@ -1250,10 +1255,10 @@ class TriplestoreResourceServiceTest {
         checkRoot(evenLater, 3L).accept(svc.get(root));
 
         // Now add the child resources to the ldp-ic
-        final Literal label = rdf.createLiteral("first label");
+        final Node label = createLiteralString("first label");
         dataset.clear();
         dataset.add(Trellis.PreferUserManaged, child, SKOS.prefLabel, label);
-        dataset.add(Trellis.PreferAudit, rdf.createBlankNode(), type, AS.Create);
+        dataset.add(Trellis.PreferAudit, createBlankNode(), type, AS.Create);
 
         final Instant evenLater3 = meanwhile();
 
@@ -1268,23 +1273,24 @@ class TriplestoreResourceServiceTest {
         checkChild(evenLater3, 1L, 1L).accept(svc.get(child));
         checkResource(evenLater3, LDP.IndirectContainer, 5L, 3L, 1L).accept(svc.get(resource));
         assertTrue(svc.get(resource).stream(LDP.PreferContainment)
-            .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment, container, LDP.contains, child))),
+            .anyMatch(isEqual(Quad.create(LDP.PreferContainment, container, LDP.contains, child))),
             "Missing contains triple!");
         checkMember(evenLater3, 1L, 1L, 1L).accept(svc.get(members));
         assertTrue(svc.get(members).stream(LDP.PreferMembership)
-            .anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership, members, RDFS.label, label))),
+            .anyMatch(isEqual(Quad.create(LDP.PreferMembership, members, RDFS.label, label))),
             "Missing membership triple!");
         checkRoot(evenLater, 3L).accept(svc.get(root));
         checkPredates(evenLater3).accept(svc.get(root));
 
         // Now add the child resources to the ldp-ic
-        final Literal label2 = rdf.createLiteral("second label");
-        final BlankNode bnode2 = rdf.createBlankNode();
+        final Node label2 = createLiteralString("second label");
+        final Node bnode2 = createBlankNode();
         dataset.clear();
         dataset.add(Trellis.PreferUserManaged, child2, SKOS.prefLabel, label2);
         dataset.add(Trellis.PreferAudit, child2, PROV.wasGeneratedBy, bnode2);
         dataset.add(Trellis.PreferAudit, bnode2, type, AS.Create);
-        dataset.add(Trellis.PreferAudit, bnode2, PROV.atTime, rdf.createLiteral(now().toString(), XSD.dateTime));
+        dataset.add(Trellis.PreferAudit, bnode2, PROV.atTime,
+                createLiteralDT(now().toString(), XSDDatatype.XSDdateTime));
 
         final Instant evenLater4 = meanwhile();
 
@@ -1302,18 +1308,18 @@ class TriplestoreResourceServiceTest {
         checkResource(evenLater3, LDP.IndirectContainer, 5L, 3L, 1L).accept(svc.get(resource));
         checkPredates(evenLater4).accept(svc.get(resource));
         assertTrue(svc.get(resource).stream(LDP.PreferContainment)
-            .anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment, container, LDP.contains, child))),
+            .anyMatch(isEqual(Quad.create(LDP.PreferContainment, container, LDP.contains, child))),
             "Missing containment triple!");
         final var res3 = svc.get(resource2);
         assertAll("Check resource", checkResource(res3, resource2, LDP.IndirectContainer, evenLater4));
         assertAll("Check resource stream", checkResourceStream(res3, 4L, 0L, 1L, 0L, 1L));
-        assertTrue(res3.stream(LDP.PreferContainment).anyMatch(isEqual(rdf.createQuad(LDP.PreferContainment,
+        assertTrue(res3.stream(LDP.PreferContainment).anyMatch(isEqual(Quad.create(LDP.PreferContainment,
                             container2, LDP.contains, child2))), "Missing containment triple!");
         checkMember(evenLater4, 1L, 1L, 2L).accept(svc.get(members));
         final var res4 = svc.get(members);
-        assertTrue(res4.stream(LDP.PreferMembership).anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
+        assertTrue(res4.stream(LDP.PreferMembership).anyMatch(isEqual(Quad.create(LDP.PreferMembership,
                             members, RDFS.label, label))), "Missing member triple (1)!");
-        assertTrue(res4.stream(LDP.PreferMembership).anyMatch(isEqual(rdf.createQuad(LDP.PreferMembership,
+        assertTrue(res4.stream(LDP.PreferMembership).anyMatch(isEqual(Quad.create(LDP.PreferMembership,
                             members, RDFS.label, label2))), "Missing member triple (2)!");
         checkRoot(evenLater, 3L).accept(svc.get(root));
         checkPredates(evenLater4).accept(svc.get(root));
@@ -1356,19 +1362,19 @@ class TriplestoreResourceServiceTest {
 
     @Test
     void testBuildExtensionMap() {
-        final Map<String, IRI> extensions = TriplestoreResourceService.buildExtensionMap(
+        final Map<String, Node> extensions = TriplestoreResourceService.buildExtensionMap(
                 "foo=http://example.com/Foo,bar=http://example.com/Bar");
         assertEquals(2, extensions.size());
-        assertEquals(rdf.createIRI("http://example.com/Foo"), extensions.get("foo"));
-        assertEquals(rdf.createIRI("http://example.com/Bar"), extensions.get("bar"));
+        assertEquals(createURI("http://example.com/Foo"), extensions.get("foo"));
+        assertEquals(createURI("http://example.com/Bar"), extensions.get("bar"));
     }
 
     @Test
     void testBuildExtensionMapOddities() {
-        final Map<String, IRI> extensions = TriplestoreResourceService.buildExtensionMap(
+        final Map<String, Node> extensions = TriplestoreResourceService.buildExtensionMap(
                 "foo, ,bar=http://example.com/Bar, baz = , = baz ");
         assertEquals(1, extensions.size());
-        assertEquals(rdf.createIRI("http://example.com/Bar"), extensions.get("bar"));
+        assertEquals(createURI("http://example.com/Bar"), extensions.get("bar"));
     }
 
     static Consumer<Resource> checkChild(final Instant time, final long properties, final long audit) {
@@ -1390,7 +1396,7 @@ class TriplestoreResourceServiceTest {
                 + " has an unexpected lastModified date: " + res.getModified() + " !< " + time);
     }
 
-    static Consumer<Resource> checkResource(final Instant time, final IRI ldpType, final long properties,
+    static Consumer<Resource> checkResource(final Instant time, final Node ldpType, final long properties,
             final long audit, final long children) {
         return res -> {
             assertAll("Check resource", checkResource(res, resource, ldpType, time));
@@ -1406,7 +1412,7 @@ class TriplestoreResourceServiceTest {
         };
     }
 
-    static Stream<Executable> checkResource(final Resource res, final IRI identifier, final IRI ldpType,
+    static Stream<Executable> checkResource(final Resource res, final Node identifier, final Node ldpType,
             final Instant time) {
         return Stream.of(
                 () -> assertNotNull(res, "Missing resource!"),
@@ -1416,7 +1422,7 @@ class TriplestoreResourceServiceTest {
                 () -> assertFalse(res.getModified().isAfter(now().plusMillis(5L)), "modification date in the future!"));
     }
 
-    static Stream<Executable> checkBinary(final Resource res, final IRI identifier, final String mimeType) {
+    static Stream<Executable> checkBinary(final Resource res, final Node identifier, final String mimeType) {
         return Stream.of(
                 () -> assertNotNull(res, "Missing resource!"),
                 () -> assertTrue(res.getBinaryMetadata().isPresent(), "missing binary metadata!"),

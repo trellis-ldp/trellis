@@ -21,7 +21,8 @@ import static jakarta.ws.rs.core.Link.TYPE;
 import static jakarta.ws.rs.core.Link.fromUri;
 import static jakarta.ws.rs.core.Response.Status.Family.CLIENT_ERROR;
 import static jakarta.ws.rs.core.Response.Status.Family.SUCCESSFUL;
-import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
+import static org.apache.jena.graph.NodeFactory.createURI;
+import static org.apache.jena.riot.Lang.TURTLE;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -41,11 +42,9 @@ import jakarta.ws.rs.core.Response;
 
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Graph;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
 import org.junit.jupiter.api.function.Executable;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.SKOS;
@@ -108,7 +107,7 @@ public interface LdpIndirectContainerTests extends CommonTests {
 
         // POST an LDP-BC
         try (final Response res = target().request()
-                .header(LINK, fromUri(LDP.BasicContainer.getIRIString()).rel(TYPE).build())
+                .header(LINK, fromUri(LDP.BasicContainer.getURI()).rel(TYPE).build())
                 .header(SLUG, generateRandomValue(getClass().getSimpleName()))
                 .post(entity(containerContent, TEXT_TURTLE))) {
             assumeTrue(SUCCESSFUL.equals(res.getStatusInfo().getFamily()),
@@ -126,7 +125,7 @@ public interface LdpIndirectContainerTests extends CommonTests {
 
         // POST an LDP-IC
         try (final Response res = target(getContainerLocation()).request()
-                .header(LINK, fromUri(LDP.IndirectContainer.getIRIString()).rel(TYPE).build())
+                .header(LINK, fromUri(LDP.IndirectContainer.getURI()).rel(TYPE).build())
                 .post(entity(content, TEXT_TURTLE))) {
             assumeTrue(SUCCESSFUL.equals(res.getStatusInfo().getFamily()),
                     "Creation of IndirectContainer appears to be unsupported");
@@ -170,7 +169,6 @@ public interface LdpIndirectContainerTests extends CommonTests {
      * Test adding resource to the indirect container.
      */
     default void testAddResourceWithMemberSubject() {
-        final RDF rdf = RDFFactory.getInstance();
         final String content = getResourceAsString(INDIRECT_CONTAINER_MEMBER_SUBJECT)
             + membershipResource(MEMBER_RESOURCE_HASH);
         final String memberContent = getResourceAsString(SIMPLE_RESOURCE) + "<> foaf:primaryTopic <#it> .";
@@ -179,7 +177,7 @@ public interface LdpIndirectContainerTests extends CommonTests {
 
         // POST an LDP-IC
         try (final Response res = target(getContainerLocation()).request()
-                .header(LINK, fromUri(LDP.IndirectContainer.getIRIString()).rel(TYPE).build())
+                .header(LINK, fromUri(LDP.IndirectContainer.getURI()).rel(TYPE).build())
                 .post(entity(content, TEXT_TURTLE))) {
             assertAll("Check the LDP-IC", checkRdfResponse(res, LDP.IndirectContainer, null));
             location = res.getLocation().toString();
@@ -195,10 +193,10 @@ public interface LdpIndirectContainerTests extends CommonTests {
         try (final Response res = target(location).request().get()) {
             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertAll("Check the member resource", checkRdfResponse(res, LDP.IndirectContainer, TEXT_TURTLE_TYPE));
-            assertTrue(g.contains(rdf.createIRI(location), LDP.contains,
-                        rdf.createIRI(child)), "Check for an ldp:contains triple");
-            assertTrue(g.contains(rdf.createIRI(location + MEMBER_RESOURCE_HASH),
-                        LDP.member, rdf.createIRI(child)), "Check for an ldp:member triple");
+            assertTrue(g.contains(createURI(location), LDP.contains,
+                        createURI(child)), "Check for an ldp:contains triple");
+            assertTrue(g.contains(createURI(location + MEMBER_RESOURCE_HASH),
+                        LDP.member, createURI(child)), "Check for an ldp:member triple");
         }
     }
 
@@ -206,7 +204,6 @@ public interface LdpIndirectContainerTests extends CommonTests {
      * Test adding resources to the indirect container.
      */
     default void testAddingMemberResources() {
-        final RDF rdf = RDFFactory.getInstance();
         final String child1;
         final String child2;
         final String hash = "#it";
@@ -222,7 +219,7 @@ public interface LdpIndirectContainerTests extends CommonTests {
         try (final Response res = target(getMemberLocation()).request().get()) {
             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertAll("Check the member LDP-RS", checkRdfResponse(res, LDP.RDFSource, TEXT_TURTLE_TYPE));
-            assertFalse(g.contains(rdf.createIRI(getMemberLocation()), LDP.member, null), "Check for no ldp:member");
+            assertFalse(g.contains(createURI(getMemberLocation()), LDP.member, null), "Check for no ldp:member");
             etag1 = res.getEntityTag();
             assertFalse(etag1.isWeak(), "Check that the ETag is strong");
         }
@@ -231,7 +228,7 @@ public interface LdpIndirectContainerTests extends CommonTests {
         try (final Response res = target(getIndirectContainerLocation()).request().get()) {
             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertAll("Check the container resource", checkRdfResponse(res, LDP.IndirectContainer, TEXT_TURTLE_TYPE));
-            assertFalse(g.contains(rdf.createIRI(getIndirectContainerLocation()), LDP.contains, null),
+            assertFalse(g.contains(createURI(getIndirectContainerLocation()), LDP.contains, null),
                     "Check for no ldp:contains property");
             etag4 = res.getEntityTag();
             assertFalse(etag4.isWeak(), "Check that ETag 4 is strong");
@@ -260,9 +257,9 @@ public interface LdpIndirectContainerTests extends CommonTests {
         try (final Response res = target(getMemberLocation()).request().get()) {
             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertAll("Check the member LDP-RS", checkRdfResponse(res, LDP.RDFSource, TEXT_TURTLE_TYPE));
-            final IRI identifier = rdf.createIRI(getMemberLocation());
-            assertTrue(g.contains(identifier, LDP.member, rdf.createIRI(child1 + hash)), "Check for a member triple");
-            assertTrue(g.contains(identifier, LDP.member, rdf.createIRI(child2 + hash)), "Check for a member triple");
+            final Node identifier = createURI(getMemberLocation());
+            assertTrue(g.contains(identifier, LDP.member, createURI(child1 + hash)), "Check for a member triple");
+            assertTrue(g.contains(identifier, LDP.member, createURI(child2 + hash)), "Check for a member triple");
             etag2 = res.getEntityTag();
             assertFalse(etag2.isWeak(), "Verify that the second ETag is strong");
             assertNotEquals(etag1, etag2, "Compare the first and second ETags");
@@ -272,9 +269,9 @@ public interface LdpIndirectContainerTests extends CommonTests {
         try (final Response res = target(getIndirectContainerLocation()).request().get()) {
             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertAll("Check the container resource", checkRdfResponse(res, LDP.IndirectContainer, TEXT_TURTLE_TYPE));
-            final IRI identifier = rdf.createIRI(getIndirectContainerLocation());
-            assertTrue(g.contains(identifier, LDP.contains, rdf.createIRI(child1)), "Check for first ldp:contains");
-            assertTrue(g.contains(identifier, LDP.contains, rdf.createIRI(child2)), "Check for second ldp:contains");
+            final Node identifier = createURI(getIndirectContainerLocation());
+            assertTrue(g.contains(identifier, LDP.contains, createURI(child1)), "Check for first ldp:contains");
+            assertTrue(g.contains(identifier, LDP.contains, createURI(child2)), "Check for second ldp:contains");
             etag5 = res.getEntityTag();
             assertFalse(etag5.isWeak(), "Check that the fifth ETag is strong");
             assertNotEquals(etag4, etag5, "Compare ETags 4 and 5");
@@ -297,10 +294,10 @@ public interface LdpIndirectContainerTests extends CommonTests {
         try (final Response res = target(getMemberLocation()).request().get()) {
             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertAll("Check the member resource", checkRdfResponse(res, LDP.RDFSource, TEXT_TURTLE_TYPE));
-            final IRI identifier = rdf.createIRI(getMemberLocation());
-            assertFalse(g.contains(identifier, LDP.member, rdf.createIRI(child1 + hash)),
+            final Node identifier = createURI(getMemberLocation());
+            assertFalse(g.contains(identifier, LDP.member, createURI(child1 + hash)),
                     "Verify that the child is no longer contained");
-            assertTrue(g.contains(identifier, LDP.member, rdf.createIRI(child2 + hash)),
+            assertTrue(g.contains(identifier, LDP.member, createURI(child2 + hash)),
                     "Verify that the second child is still contained");
             etag3 = res.getEntityTag();
             assertFalse(etag3.isWeak(), "Check that the third ETag is strong");
@@ -312,10 +309,10 @@ public interface LdpIndirectContainerTests extends CommonTests {
         try (final Response res = target(getIndirectContainerLocation()).request().get()) {
             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertAll("Check the container resource", checkRdfResponse(res, LDP.IndirectContainer, TEXT_TURTLE_TYPE));
-            final IRI identifier = rdf.createIRI(getIndirectContainerLocation());
-            assertFalse(g.contains(identifier, LDP.contains, rdf.createIRI(child1)),
+            final Node identifier = createURI(getIndirectContainerLocation());
+            assertFalse(g.contains(identifier, LDP.contains, createURI(child1)),
                     "Check the first child isn't contained");
-            assertTrue(g.contains(identifier, LDP.contains, rdf.createIRI(child2)),
+            assertTrue(g.contains(identifier, LDP.contains, createURI(child2)),
                     "Check that the second child is contained");
             etag6 = res.getEntityTag();
             assertFalse(etag6.isWeak(), "Verify that the sixth ETag is strong");
@@ -342,8 +339,8 @@ public interface LdpIndirectContainerTests extends CommonTests {
         try (final Response res = target(getMemberLocation()).request().get()) {
             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertAll("Check the member resource", checkRdfResponse(res, LDP.RDFSource, TEXT_TURTLE_TYPE));
-            final IRI identifier = rdf.createIRI(getMemberLocation());
-            assertTrue(g.contains(identifier, DC.relation, rdf.createIRI(child2 + hash)),
+            final Node identifier = createURI(getMemberLocation());
+            assertTrue(g.contains(identifier, DC.relation, createURI(child2 + hash)),
                     "Confirm that a dc:relation triple is present");
         }
     }
@@ -357,7 +354,7 @@ public interface LdpIndirectContainerTests extends CommonTests {
 
         // PUT an LDP-IC
         try (final Response res = target(getContainerLocation() + "/indirectcontainer-put").request()
-                .header(LINK, fromUri(LDP.IndirectContainer.getIRIString()).rel(TYPE).build())
+                .header(LINK, fromUri(LDP.IndirectContainer.getURI()).rel(TYPE).build())
                 .put(entity(content, TEXT_TURTLE))) {
             assertAll("Check PUTting an LDP-IC", checkRdfResponse(res, LDP.IndirectContainer, null));
         }
@@ -373,7 +370,7 @@ public interface LdpIndirectContainerTests extends CommonTests {
 
         // PUT an LDP-IC
         try (final Response res = target(location).request()
-                .header(LINK, fromUri(LDP.IndirectContainer.getIRIString()).rel(TYPE).build())
+                .header(LINK, fromUri(LDP.IndirectContainer.getURI()).rel(TYPE).build())
                 .put(entity(content, TEXT_TURTLE))) {
             assertAll("Check replacing an LDP-IC via PUT", checkRdfResponse(res, LDP.IndirectContainer, null));
         }
@@ -390,7 +387,7 @@ public interface LdpIndirectContainerTests extends CommonTests {
 
         // PUT an LDP-DC
         try (final Response res = target(location).request()
-                .header(LINK, fromUri(LDP.IndirectContainer.getIRIString()).rel(TYPE).build())
+                .header(LINK, fromUri(LDP.IndirectContainer.getURI()).rel(TYPE).build())
                 .put(entity(content, TEXT_TURTLE))) {
             assertEquals(CLIENT_ERROR, res.getStatusInfo().getFamily(), "Check for a 4xx response");
             assertTrue(getLinks(res).stream().anyMatch(hasConstrainedBy(Trellis.InvalidCardinality)),
@@ -408,7 +405,7 @@ public interface LdpIndirectContainerTests extends CommonTests {
 
         // PUT an LDP-DC
         try (final Response res = target(location).request()
-                .header(LINK, fromUri(LDP.IndirectContainer.getIRIString()).rel(TYPE).build())
+                .header(LINK, fromUri(LDP.IndirectContainer.getURI()).rel(TYPE).build())
                 .put(entity(content, TEXT_TURTLE))) {
             assertEquals(CLIENT_ERROR, res.getStatusInfo().getFamily(), "Check for a 4xx response");
             assertTrue(getLinks(res).stream().anyMatch(hasConstrainedBy(Trellis.InvalidCardinality)),
@@ -427,7 +424,7 @@ public interface LdpIndirectContainerTests extends CommonTests {
 
         // PUT an LDP-DC
         try (final Response res = target(location).request()
-                .header(LINK, fromUri(LDP.IndirectContainer.getIRIString()).rel(TYPE).build())
+                .header(LINK, fromUri(LDP.IndirectContainer.getURI()).rel(TYPE).build())
                 .put(entity(content, TEXT_TURTLE))) {
             assertEquals(CLIENT_ERROR, res.getStatusInfo().getFamily(), "Check for a 4xx response");
             assertTrue(getLinks(res).stream().anyMatch(hasConstrainedBy(Trellis.InvalidCardinality)),
@@ -454,7 +451,7 @@ public interface LdpIndirectContainerTests extends CommonTests {
 
         // PUT an LDP-DC
         try (final Response res = target(location).request()
-                .header(LINK, fromUri(LDP.IndirectContainer.getIRIString()).rel(TYPE).build())
+                .header(LINK, fromUri(LDP.IndirectContainer.getURI()).rel(TYPE).build())
                 .put(entity(content, TEXT_TURTLE))) {
             assertEquals(CLIENT_ERROR, res.getStatusInfo().getFamily(), "Missing member property results in 4xx");
             assertTrue(getLinks(res).stream().anyMatch(hasConstrainedBy(Trellis.InvalidCardinality)),
@@ -471,7 +468,7 @@ public interface LdpIndirectContainerTests extends CommonTests {
 
         // PUT an LDP-DC
         try (final Response res = target(location).request()
-                .header(LINK, fromUri(LDP.IndirectContainer.getIRIString()).rel(TYPE).build())
+                .header(LINK, fromUri(LDP.IndirectContainer.getURI()).rel(TYPE).build())
                 .put(entity(content, TEXT_TURTLE))) {
             assertEquals(CLIENT_ERROR, res.getStatusInfo().getFamily(), "no membershipResource results in 4xx");
             assertTrue(getLinks(res).stream().anyMatch(hasConstrainedBy(Trellis.InvalidCardinality)),
@@ -483,12 +480,11 @@ public interface LdpIndirectContainerTests extends CommonTests {
      * Test with ldp:PreferMinimalContainer Prefer header.
      */
     default void testGetEmptyMember() {
-        final RDF rdf = RDFFactory.getInstance();
         try (final Response res = target(getMemberLocation()).request().header(PREFER,
-                    "return=representation; include=\"" + LDP.PreferMinimalContainer.getIRIString() + "\"").get()) {
+                    "return=representation; include=\"" + LDP.PreferMinimalContainer.getURI() + "\"").get()) {
             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertAll("Check a member resource with Prefer", checkRdfResponse(res, LDP.RDFSource, TEXT_TURTLE_TYPE));
-            final IRI identifier = rdf.createIRI(getMemberLocation());
+            final Node identifier = createURI(getMemberLocation());
             assertTrue(g.contains(identifier, SKOS.prefLabel, null), "Check for a skos:prefLabel triple");
             assertFalse(g.contains(identifier, LDP.member, null), "Check for no ldp:member triple");
             assertFalse(g.contains(identifier, DC.relation, null), "Check for no dc:relation triple");
@@ -499,12 +495,11 @@ public interface LdpIndirectContainerTests extends CommonTests {
      * Test with ldp:PreferMinimalContainer Prefer header.
      */
     default void testGetInverseEmptyMember() {
-        final RDF rdf = RDFFactory.getInstance();
         try (final Response res = target(getMemberLocation()).request().header(PREFER,
-                    "return=representation; omit=\"" + LDP.PreferMinimalContainer.getIRIString() + "\"").get()) {
+                    "return=representation; omit=\"" + LDP.PreferMinimalContainer.getURI() + "\"").get()) {
             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertAll("Check a member resource with Prefer", checkRdfResponse(res, LDP.RDFSource, TEXT_TURTLE_TYPE));
-            final IRI identifier = rdf.createIRI(getMemberLocation());
+            final Node identifier = createURI(getMemberLocation());
             assertFalse(g.contains(identifier, SKOS.prefLabel, null), "Check for no skos:prefLabel triple");
             assertTrue(g.contains(identifier, LDP.member, null) || g.contains(identifier, DC.relation, null),
                     "Check for either an ldp:member or dc:relation triple");
@@ -531,7 +526,7 @@ public interface LdpIndirectContainerTests extends CommonTests {
 
         // POST an LDP-DC
         try (final Response res = target(getContainerLocation()).request()
-                .header(LINK, fromUri(LDP.IndirectContainer.getIRIString()).rel(TYPE).build())
+                .header(LINK, fromUri(LDP.IndirectContainer.getURI()).rel(TYPE).build())
                 .post(entity(content, TEXT_TURTLE))) {
             assertAll("Check POSTing an LDP-IC", checkRdfResponse(res, LDP.IndirectContainer, null));
             return res.getLocation().toString();

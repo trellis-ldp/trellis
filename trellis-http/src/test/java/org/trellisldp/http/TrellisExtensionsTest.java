@@ -15,28 +15,26 @@
  */
 package org.trellisldp.http;
 
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.Map;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
 import org.junit.jupiter.api.Test;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.vocabulary.Trellis;
 
 class TrellisExtensionsTest {
 
     @Test
     void testExtMapBuilder() {
-        final RDF rdf = RDFFactory.getInstance();
         assertTrue(TrellisExtensions.buildExtensionMap("").isEmpty());
         assertTrue(TrellisExtensions.buildExtensionMap("    ").isEmpty());
         assertTrue(TrellisExtensions.buildExtensionMap(", , = ,foo=  ,, =bar,baz").isEmpty());
-        final Map<String, IRI> data1 = TrellisExtensions.buildExtensionMap(
+        final Map<String, Node> data1 = TrellisExtensions.buildExtensionMap(
                 "ex = https://example.com/  ,acl=http://www.trellisldp.org/ns/trellis#PreferAccessControl");
-        assertEquals(rdf.createIRI("https://example.com/"), data1.get("ex"));
+        assertEquals(createURI("https://example.com/"), data1.get("ex"));
         assertEquals(Trellis.PreferAccessControl, data1.get("acl"));
     }
 

@@ -15,6 +15,7 @@
  */
 package org.trellisldp.quarkus.database;
 
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.condition.OS.WINDOWS;
@@ -28,14 +29,13 @@ import jakarta.inject.Inject;
 import java.util.Map;
 import java.util.UUID;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
+import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.trellisldp.api.MementoService;
 import org.trellisldp.api.Metadata;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
 import org.trellisldp.vocabulary.LDP;
@@ -47,8 +47,6 @@ import org.trellisldp.vocabulary.LDP;
 @TestProfile(MementoDisabledTest.MementosDisabled.class)
 class MementoDisabledTest {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-
     @Inject
     ResourceService resourceService;
 
@@ -57,9 +55,9 @@ class MementoDisabledTest {
 
     @Test
     void testNoMementosListed() {
-        final IRI identifier = rdf.createIRI("trellis:data/" + UUID.randomUUID());
+        final Node identifier = createURI("trellis:data/" + UUID.randomUUID());
         resourceService.create(Metadata.builder(identifier).interactionModel(LDP.RDFSource).build(),
-                rdf.createDataset());
+                DatasetGraphFactory.create());
         final Resource resource = resourceService.get(identifier);
         assertEquals(identifier, resource.getIdentifier());
 

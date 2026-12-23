@@ -38,7 +38,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Dataset;
+import org.apache.jena.sparql.core.DatasetGraph;
 import org.glassfish.hk2.utilities.binding.AbstractBinder;
 import org.glassfish.jersey.server.ResourceConfig;
 import org.junit.jupiter.api.Test;
@@ -152,9 +152,9 @@ class TrellisHttpResourceTest extends AbstractTrellisHttpResourceTest {
         matcher.initialize();
 
         verify(mockService, description("Re-create a missing root resource on initialization"))
-            .create(any(Metadata.class), any(Dataset.class));
+            .create(any(Metadata.class), any(DatasetGraph.class));
         verify(mockService, never().description("Don't try to replace a non-existent root on initialization"))
-            .replace(any(Metadata.class), any(Dataset.class));
+            .replace(any(Metadata.class), any(DatasetGraph.class));
         verify(mockService, description("Verify that the root resource is fetched only once")).get(root);
     }
 
@@ -169,18 +169,18 @@ class TrellisHttpResourceTest extends AbstractTrellisHttpResourceTest {
         matcher.initialize();
 
         verify(mockService, description("A previously deleted root resource should be re-created upon initialization"))
-            .create(any(Metadata.class), any(Dataset.class));
+            .create(any(Metadata.class), any(DatasetGraph.class));
         verify(mockService, never().description("replace shouldn't be called when re-initializing a deleted root"))
-            .replace(any(Metadata.class), any(Dataset.class));
+            .replace(any(Metadata.class), any(DatasetGraph.class));
         verify(mockService, description("Verify that the root resource is fetched only once")).get(root);
     }
 
     private Stream<Executable> verifyInteractions(final ResourceService svc) {
         return of(
                 () -> verify(svc, never().description("Don't re-initialize the root if it already exists"))
-                        .create(any(Metadata.class), any(Dataset.class)),
+                        .create(any(Metadata.class), any(DatasetGraph.class)),
                 () -> verify(svc, never().description("Don't re-initialize the root if it already exists"))
-                        .replace(any(Metadata.class), any(Dataset.class)),
+                        .replace(any(Metadata.class), any(DatasetGraph.class)),
                 () -> verify(svc, description("Verify that the root resource is fetched only once")).get(root));
     }
 }

@@ -19,7 +19,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.Optional;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 
 /**
  * This represents the data for a server notification.
@@ -37,7 +37,7 @@ public interface Notification {
      *
      * @return an IRI for this notification
      */
-    IRI getIdentifier();
+    Node getIdentifier();
 
     /**
      * Get the created date for this notification.
@@ -51,28 +51,28 @@ public interface Notification {
       *
      * @return the types for this notification
      */
-    Collection<IRI> getTypes();
+    Collection<Node> getTypes();
 
     /**
      * Get the Agents associated with this notification.
      *
      * @return the agents associated with this notification
      */
-    Collection<IRI> getAgents();
+    Collection<Node> getAgents();
 
     /**
      * Get the resource identifier, if one exists.
      *
      * @return an identifier for the resource that is the object of this notification
      */
-    Optional<IRI> getObject();
+    Optional<Node> getObject();
 
     /**
      * Get object types for this notification.
       *
      * @return the types for the resource that is the object of this notification
      */
-    Collection<IRI> getObjectTypes();
+    Collection<Node> getObjectTypes();
 
     /**
      * Get a state value for the object, if one exists.

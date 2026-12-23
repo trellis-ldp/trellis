@@ -18,7 +18,10 @@ package org.trellisldp.test;
 import static jakarta.ws.rs.core.Response.Status.Family.SUCCESSFUL;
 import static java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME;
 import static java.util.function.Predicate.isEqual;
-import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
+import static org.apache.jena.graph.NodeFactory.createLiteralLang;
+import static org.apache.jena.graph.NodeFactory.createLiteralString;
+import static org.apache.jena.graph.NodeFactory.createURI;
+import static org.apache.jena.riot.Lang.TURTLE;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.trellisldp.http.HttpConstants.MEMENTO_DATETIME;
 import static org.trellisldp.test.TestUtils.getLinks;
@@ -34,12 +37,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Graph;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.api.Triple;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.NodeFactory;
+import org.apache.jena.graph.Triple;
 import org.junit.jupiter.api.function.Executable;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.SKOS;
@@ -125,25 +127,24 @@ public interface MementoResourceTests extends MementoCommonTests {
      * Test the content of memento resources.
      */
     default void testMementoContent() {
-        final RDF rdf = RDFFactory.getInstance();
-        final Map<IRI, Graph> graphs = new HashMap<>();
+        final Map<Node, Graph> graphs = new HashMap<>();
         final Map<String, String> mementos = getMementos();
         mementos.forEach((memento, date) -> {
             try (final Response res = target(memento).request().get()) {
                 assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(), "Check for a successful request");
-                graphs.put(rdf.createIRI(memento), readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE));
+                graphs.put(createURI(memento), readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE));
             }
         });
 
-        final IRI subject = rdf.createIRI(getResourceLocation());
-        final List<IRI> urls = mementos.keySet().stream().sorted().map(rdf::createIRI).toList();
+        final Node subject = createURI(getResourceLocation());
+        final List<Node> urls = mementos.keySet().stream().sorted().map(NodeFactory::createURI).toList();
         assertEquals(2L, urls.size(), "Check that two mementos were found");
         assertTrue(graphs.containsKey(urls.get(0)), "Check that the first graph is present");
         Optional.ofNullable(graphs.get(urls.get(0))).ifPresent(g -> {
             assertTrue(g.contains(subject, type, SKOS.Concept), "Check for a skos:Concept type");
-            assertTrue(g.contains(subject, SKOS.prefLabel, rdf.createLiteral("Resource Name", "eng")),
+            assertTrue(g.contains(subject, SKOS.prefLabel, createLiteralLang("Resource Name", "eng")),
                     "Check for a skos:prefLabel property");
-            assertTrue(g.contains(subject, DC.subject, rdf.createIRI("http://example.org/subject/1")),
+            assertTrue(g.contains(subject, DC.subject, createURI("http://example.org/subject/1")),
                     "Check for a dc:subject property");
             assertEquals(2L, g.stream().map(Triple::getPredicate).filter(isEqual(type).negate()).count(),
                     "Check for two non-type triples");
@@ -152,13 +153,13 @@ public interface MementoResourceTests extends MementoCommonTests {
         assertTrue(graphs.containsKey(urls.get(1)), "Check that the last graph is present");
         Optional.ofNullable(graphs.get(urls.get(1))).ifPresent(g -> {
             assertTrue(g.contains(subject, type, SKOS.Concept), "Check for a skos:Concept type");
-            assertTrue(g.contains(subject, SKOS.prefLabel, rdf.createLiteral("Resource Name", "eng")),
+            assertTrue(g.contains(subject, SKOS.prefLabel, createLiteralLang("Resource Name", "eng")),
                     "Check for a skos:prefLabel property");
-            assertTrue(g.contains(subject, DC.subject, rdf.createIRI("http://example.org/subject/1")),
+            assertTrue(g.contains(subject, DC.subject, createURI("http://example.org/subject/1")),
                     "Check for a dc:subject property");
-            assertTrue(g.contains(subject, DC.title, rdf.createLiteral("Title")),
+            assertTrue(g.contains(subject, DC.title, createLiteralString("Title")),
                     "Check for a dc:title property");
-            assertTrue(g.contains(subject, DC.alternative, rdf.createLiteral("Alternative Title")),
+            assertTrue(g.contains(subject, DC.alternative, createLiteralString("Alternative Title")),
                     "Check for a dc:alternative property");
             assertEquals(4L, g.stream().map(Triple::getPredicate).filter(isEqual(type).negate()).count(),
                     "Check for four non-type triples");

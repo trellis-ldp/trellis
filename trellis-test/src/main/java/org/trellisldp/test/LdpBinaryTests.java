@@ -19,7 +19,9 @@ import static jakarta.ws.rs.client.Entity.entity;
 import static jakarta.ws.rs.core.MediaType.TEXT_PLAIN;
 import static jakarta.ws.rs.core.MediaType.TEXT_PLAIN_TYPE;
 import static java.util.concurrent.TimeUnit.SECONDS;
-import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
+import static org.apache.jena.graph.NodeFactory.createLiteralString;
+import static org.apache.jena.graph.NodeFactory.createURI;
+import static org.apache.jena.riot.Lang.TURTLE;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.trellisldp.http.HttpConstants.SLUG;
@@ -34,10 +36,8 @@ import jakarta.ws.rs.core.Response;
 
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Graph;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Graph;
 import org.junit.jupiter.api.function.Executable;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.LDP;
 
@@ -132,7 +132,6 @@ public interface LdpBinaryTests extends CommonTests {
      * Test modifying a binary's description via PATCH.
      */
     default void testPatchBinaryDescription() {
-        final RDF rdf = RDFFactory.getInstance();
         final EntityTag descriptionETag;
         final long size;
 
@@ -166,7 +165,7 @@ public interface LdpBinaryTests extends CommonTests {
             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertAll("Check the new LDP-NR description", checkRdfResponse(res, LDP.RDFSource, TEXT_TURTLE_TYPE));
             assertTrue(g.size() > size, "Check the graph size is greater than " + size);
-            assertTrue(g.contains(rdf.createIRI(getResourceLocation()), DC.title, rdf.createLiteral("Title")),
+            assertTrue(g.contains(createURI(getResourceLocation()), DC.title, createLiteralString("Title")),
                     "Check for a dc:title triple");
             assertNotEquals(descriptionETag, res.getEntityTag(), "Check that the ETag values are different");
         }
@@ -182,13 +181,12 @@ public interface LdpBinaryTests extends CommonTests {
      * Test that the binary appears in the parent container.
      */
     default void testBinaryIsInContainer() {
-        final RDF rdf = RDFFactory.getInstance();
         // Test the root container, verifying that the containment triple exists
         try (final Response res = target().request().get()) {
             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertTrue(res.getMediaType().isCompatible(TEXT_TURTLE_TYPE), "Check that the container is RDF");
-            assertTrue(g.contains(rdf.createIRI(getBaseURL()), LDP.contains,
-                        rdf.createIRI(getResourceLocation())), "Check for an ldp:contains triple");
+            assertTrue(g.contains(createURI(getBaseURL()), LDP.contains,
+                        createURI(getResourceLocation())), "Check for an ldp:contains triple");
         }
     }
 }

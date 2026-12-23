@@ -22,7 +22,7 @@ import static java.util.Collections.singletonList;
 import static java.util.Collections.synchronizedList;
 import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Stream.builder;
-import static org.apache.jena.commonsrdf.JenaCommonsRDF.toJena;
+import static org.apache.jena.graph.NodeFactory.createLiteralDT;
 import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.apache.jena.query.DatasetFactory.createTxnMem;
 import static org.apache.jena.query.DatasetFactory.wrap;
@@ -31,6 +31,7 @@ import static org.apache.jena.system.Txn.executeWrite;
 import static org.apache.jena.tdb2.DatabaseMgr.connectDatasetGraph;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
+import static org.trellisldp.api.TrellisUtils.createIRI;
 import static org.trellisldp.api.TrellisUtils.normalizeIdentifier;
 import static org.trellisldp.triplestore.TriplestoreUtils.OBJECT;
 import static org.trellisldp.triplestore.TriplestoreUtils.PREDICATE;
@@ -56,15 +57,13 @@ import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Literal;
-import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.api.RDFTerm;
-import org.apache.jena.commonsrdf.JenaCommonsRDF;
+import org.apache.jena.datatypes.xsd.XSDDatatype;
 import org.apache.jena.graph.Node;
+import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.query.Query;
 import org.apache.jena.rdfconnection.RDFConnection;
+import org.apache.jena.sparql.core.DatasetGraph;
+import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.apache.jena.sparql.core.Quad;
 import org.apache.jena.sparql.core.Var;
 import org.apache.jena.sparql.modify.request.QuadAcc;
@@ -80,7 +79,6 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
 import org.trellisldp.api.IdentifierService;
 import org.trellisldp.api.Metadata;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
 import org.trellisldp.api.TrellisRuntimeException;
@@ -88,7 +86,6 @@ import org.trellisldp.vocabulary.ACL;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.FOAF;
 import org.trellisldp.vocabulary.LDP;
-import org.trellisldp.vocabulary.XSD;
 
 /**
  * A triplestore-based implementation of the Trellis ResourceService API.
@@ -107,13 +104,12 @@ public class TriplestoreResourceService implements ResourceService {
 
     private static final Logger LOGGER = getLogger(TriplestoreResourceService.class);
     private static final String ACL_EXT = "acl";
-    private static final RDF rdf = RDFFactory.getInstance();
 
-    private final Set<IRI> supportedIxnModels = Set.of(LDP.Resource, LDP.RDFSource, LDP.NonRDFSource, LDP.Container,
+    private final Set<Node> supportedIxnModels = Set.of(LDP.Resource, LDP.RDFSource, LDP.NonRDFSource, LDP.Container,
             LDP.BasicContainer, LDP.DirectContainer, LDP.IndirectContainer);
 
     private Supplier<String> supplier;
-    private Map<String, IRI> extensions;
+    private Map<String, Node> extensions;
 
     @Inject
     @ConfigProperty(name = CONFIG_TRIPLESTORE_LDP_TYPE,
@@ -133,29 +129,32 @@ public class TriplestoreResourceService implements ResourceService {
     @Override
     public void delete(final Metadata metadata) {
         LOGGER.debug("Deleting: {}", metadata.getIdentifier());
-        try (final Dataset dataset = rdf.createDataset()) {
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        try {
             final Instant eventTime = now();
             dataset.add(PreferServerManaged, metadata.getIdentifier(), DC.type, DeletedResource);
             dataset.add(PreferServerManaged, metadata.getIdentifier(), type, LDP.Resource);
             storeResource(metadata.getIdentifier(), dataset, eventTime, OperationType.DELETE);
         } catch (final Exception ex) {
             throw new TrellisRuntimeException("Error deleting resource: " + metadata.getIdentifier(), ex);
+        } finally {
+            dataset.close();
         }
     }
 
     @Override
-    public void create(final Metadata metadata, final Dataset dataset) {
+    public void create(final Metadata metadata, final DatasetGraph dataset) {
         LOGGER.debug("Creating: {}", metadata.getIdentifier());
         createOrReplace(metadata, dataset, OperationType.CREATE);
     }
 
     @Override
-    public void replace(final Metadata metadata, final Dataset dataset) {
+    public void replace(final Metadata metadata, final DatasetGraph dataset) {
         LOGGER.debug("Persisting: {}", metadata.getIdentifier());
         createOrReplace(metadata, dataset, OperationType.REPLACE);
     }
 
-    private void createOrReplace(final Metadata metadata, final Dataset dataset, final OperationType operation) {
+    private void createOrReplace(final Metadata metadata, final DatasetGraph dataset, final OperationType operation) {
         final Instant eventTime = now();
 
         // Set the LDP type
@@ -184,16 +183,16 @@ public class TriplestoreResourceService implements ResourceService {
 
         metadata.getBinary().ifPresent(binary -> {
             dataset.add(PreferServerManaged, metadata.getIdentifier(), DC.hasPart, binary.getIdentifier());
-            binary.getMimeType().map(rdf::createLiteral).ifPresent(mimeType ->
+            binary.getMimeType().map(NodeFactory::createLiteralString).ifPresent(mimeType ->
                     dataset.add(PreferServerManaged, binary.getIdentifier(), DC.format, mimeType));
         });
 
         storeResource(metadata.getIdentifier(), dataset, eventTime, operation);
     }
 
-    private void storeResource(final IRI identifier, final Dataset dataset,
+    private void storeResource(final Node identifier, final DatasetGraph dataset,
             final Instant eventTime, final OperationType type) {
-        final Literal time = rdf.createLiteral(eventTime.toString(), XSD.dateTime);
+        final Node time = createLiteralDT(eventTime.toString(), XSDDatatype.XSDdateTime);
         try {
             rdfConnection.update(buildUpdateRequest(identifier, time, dataset, type));
         } catch (final Exception ex) {
@@ -201,8 +200,8 @@ public class TriplestoreResourceService implements ResourceService {
         }
     }
 
-    private Node getExtIRI(final IRI identifier, final String ext) {
-        return createURI(identifier.getIRIString() + "?ext=" + ext);
+    private Node getExtIRI(final Node identifier, final String ext) {
+        return createURI(identifier.getURI() + "?ext=" + ext);
     }
 
     private enum OperationType {
@@ -229,42 +228,39 @@ public class TriplestoreResourceService implements ResourceService {
      * }
      * </code></pre>
      */
-    private UpdateRequest buildUpdateRequest(final IRI identifier, final Literal time, final Dataset dataset,
+    private UpdateRequest buildUpdateRequest(final Node identifier, final Node time, final DatasetGraph dataset,
             final OperationType operation) {
 
         // Set the time
         dataset.add(PreferServerManaged, identifier, DC.modified, time);
 
         final UpdateRequest req = new UpdateRequest();
-        req.add(new UpdateDeleteWhere(new QuadAcc(singletonList(Quad.create(toJena(identifier), SUBJECT, PREDICATE,
+        req.add(new UpdateDeleteWhere(new QuadAcc(singletonList(Quad.create(identifier, SUBJECT, PREDICATE,
                                 OBJECT)))));
         extensions.forEach((ext, graph) ->
             req.add(new UpdateDeleteWhere(new QuadAcc(singletonList(Quad.create(
                                 getExtIRI(identifier, ext), SUBJECT, PREDICATE, OBJECT))))));
 
         req.add(new UpdateDeleteWhere(new QuadAcc(asList(
-                            Quad.create(toJena(PreferServerManaged), toJena(identifier), toJena(type),
-                                toJena(LDP.NonRDFSource)),
-                            Quad.create(toJena(PreferServerManaged), toJena(identifier), toJena(DC.hasPart), SUBJECT),
-                            Quad.create(toJena(PreferServerManaged), SUBJECT, PREDICATE, OBJECT)))));
-        req.add(new UpdateDeleteWhere(new QuadAcc(singletonList(Quad.create(toJena(PreferServerManaged),
-                                toJena(identifier), PREDICATE, OBJECT)))));
+                            Quad.create(PreferServerManaged, identifier, type,
+                                LDP.NonRDFSource),
+                            Quad.create(PreferServerManaged, identifier, DC.hasPart, SUBJECT),
+                            Quad.create(PreferServerManaged, SUBJECT, PREDICATE, OBJECT)))));
+        req.add(new UpdateDeleteWhere(new QuadAcc(singletonList(Quad.create(PreferServerManaged,
+                                identifier, PREDICATE, OBJECT)))));
 
         final QuadDataAcc sink = new QuadDataAcc(synchronizedList(new ArrayList<>()));
-        if (operation == OperationType.DELETE) {
-            dataset.stream().filter(q -> q.getGraphName().filter(PreferServerManaged::equals).isPresent())
-                    .map(JenaCommonsRDF::toJena).forEach(sink::addQuad);
-        } else {
-            dataset.stream().filter(q -> q.getGraphName().filter(PreferServerManaged::equals).isPresent())
-                    .map(JenaCommonsRDF::toJena).forEach(sink::addQuad);
-            dataset.getGraph(PreferUserManaged).ifPresent(g -> g.stream()
-                    .map(t -> Quad.create(toJena(identifier), toJena(t))).forEach(sink::addQuad));
-            dataset.getGraph(PreferAudit).ifPresent(g -> g.stream()
-                    .map(t -> Quad.create(getExtIRI(identifier, "audit"), toJena(t))).forEach(sink::addQuad));
+        dataset.stream().filter(q -> PreferServerManaged.equals(q.getGraph())).forEach(sink::addQuad);
+        if (operation != OperationType.DELETE) {
+            dataset.getGraph(PreferUserManaged).stream()
+                    .map(t -> Quad.create(identifier, t)).forEach(sink::addQuad);
+            dataset.getGraph(PreferAudit).stream()
+                    .map(t -> Quad.create(getExtIRI(identifier, "audit"), t)).forEach(sink::addQuad);
             extensions.forEach((ext, graph) ->
-                    dataset.getGraph(graph).ifPresent(g -> g.stream()
-                        .map(t -> Quad.create(getExtIRI(identifier, ext), toJena(t))).forEach(sink::addQuad)));
+                    dataset.getGraph(graph).stream()
+                        .map(t -> Quad.create(getExtIRI(identifier, ext), t)).forEach(sink::addQuad));
         }
+
         req.add(new UpdateDataInsert(sink));
 
         return req;
@@ -280,16 +276,16 @@ public class TriplestoreResourceService implements ResourceService {
      *   WHERE { IDENTIFIER dc:modified ?time } .
      * </code></pre>
      */
-    private UpdateRequest buildUpdateModificationRequest(final IRI identifier, final Literal time) {
+    private UpdateRequest buildUpdateModificationRequest(final Node identifier, final Node time) {
         final UpdateRequest req = new UpdateRequest();
         final Var modified = Var.alloc(MODIFIED);
         final UpdateDeleteInsert modify = new UpdateDeleteInsert();
-        modify.setWithIRI(toJena(PreferServerManaged));
-        modify.getDeleteAcc().addTriple(triple(toJena(identifier), toJena(DC.modified), modified));
-        modify.getInsertAcc().addTriple(triple(toJena(identifier), toJena(DC.modified), toJena(time)));
+        modify.setWithIRI(PreferServerManaged);
+        modify.getDeleteAcc().addTriple(triple(identifier, DC.modified, modified));
+        modify.getInsertAcc().addTriple(triple(identifier, DC.modified, time));
         final ElementGroup eg = new ElementGroup();
         final ElementPathBlock epb = new ElementPathBlock();
-        epb.addTriple(triple(toJena(identifier), toJena(DC.modified), modified));
+        epb.addTriple(triple(identifier, DC.modified, modified));
         eg.addElement(epb);
         modify.setElement(eg);
         req.add(modify);
@@ -329,44 +325,44 @@ public class TriplestoreResourceService implements ResourceService {
             .orElseGet(() -> Map.of(ACL_EXT, PreferAccessControl));
         supplier = idService.getSupplier();
 
-        final IRI root = rdf.createIRI(TRELLIS_DATA_PREFIX);
+        final Node root = createIRI(TRELLIS_DATA_PREFIX);
         final Query q = new Query();
         q.setQuerySelectType();
         q.addResultVar(OBJECT);
 
         final ElementPathBlock epb = new ElementPathBlock();
-        epb.addTriple(triple(toJena(root), toJena(type), OBJECT));
+        epb.addTriple(triple(root, type, OBJECT));
 
-        final ElementNamedGraph ng = new ElementNamedGraph(toJena(PreferServerManaged), epb);
+        final ElementNamedGraph ng = new ElementNamedGraph(PreferServerManaged, epb);
 
         final ElementGroup elg = new ElementGroup();
         elg.addElement(ng);
 
         q.setQueryPattern(elg);
 
-        final Stream.Builder<RDFTerm> builder = builder();
+        final Stream.Builder<Node> builder = builder();
         rdfConnection.querySelect(q, qs -> builder.accept(getObject(qs)));
         if (builder.build().findFirst().isEmpty()) {
-            final Literal time = rdf.createLiteral(now().toString(), XSD.dateTime);
-            final IRI auth = rdf.createIRI(TRELLIS_DATA_PREFIX + "#auth");
+            final Node time = createLiteralDT(now().toString(), XSDDatatype.XSDdateTime);
+            final Node auth = createIRI(TRELLIS_DATA_PREFIX + "#auth");
             final UpdateRequest update = new UpdateRequest();
 
             final QuadDataAcc sink = new QuadDataAcc();
-            sink.addQuad(Quad.create(toJena(PreferServerManaged), triple(toJena(root), toJena(type),
-                            toJena(LDP.BasicContainer))));
-            sink.addQuad(Quad.create(toJena(PreferServerManaged), triple(toJena(root), toJena(DC.modified),
-                            toJena(time))));
+            sink.addQuad(Quad.create(PreferServerManaged, triple(root, type,
+                            LDP.BasicContainer)));
+            sink.addQuad(Quad.create(PreferServerManaged, triple(root, DC.modified,
+                            time)));
 
-            sink.addQuad(Quad.create(getExtIRI(root, ACL_EXT), triple(toJena(auth), toJena(ACL.mode),
-                            toJena(ACL.Read))));
-            sink.addQuad(Quad.create(getExtIRI(root, ACL_EXT), triple(toJena(auth), toJena(ACL.mode),
-                            toJena(ACL.Write))));
-            sink.addQuad(Quad.create(getExtIRI(root, ACL_EXT), triple(toJena(auth), toJena(ACL.mode),
-                            toJena(ACL.Control))));
-            sink.addQuad(Quad.create(getExtIRI(root, ACL_EXT), triple(toJena(auth), toJena(ACL.agentClass),
-                            toJena(FOAF.Agent))));
-            sink.addQuad(Quad.create(getExtIRI(root, ACL_EXT), triple(toJena(auth), toJena(ACL.accessTo),
-                            toJena(root))));
+            sink.addQuad(Quad.create(getExtIRI(root, ACL_EXT), triple(auth, ACL.mode,
+                            ACL.Read)));
+            sink.addQuad(Quad.create(getExtIRI(root, ACL_EXT), triple(auth, ACL.mode,
+                            ACL.Write)));
+            sink.addQuad(Quad.create(getExtIRI(root, ACL_EXT), triple(auth, ACL.mode,
+                            ACL.Control)));
+            sink.addQuad(Quad.create(getExtIRI(root, ACL_EXT), triple(auth, ACL.agentClass,
+                            FOAF.Agent)));
+            sink.addQuad(Quad.create(getExtIRI(root, ACL_EXT), triple(auth, ACL.accessTo,
+                            root)));
 
             update.add(new UpdateDataInsert(sink));
             rdfConnection.update(update);
@@ -375,7 +371,7 @@ public class TriplestoreResourceService implements ResourceService {
     }
 
     @Override
-    public Resource get(final IRI identifier) {
+    public Resource get(final Node identifier) {
         return TriplestoreResource.findResource(rdfConnection, identifier, extensions, includeLdpType);
     }
 
@@ -385,20 +381,22 @@ public class TriplestoreResourceService implements ResourceService {
     }
 
     @Override
-    public void add(final IRI id, final Dataset dataset) {
-        final IRI graphName = rdf.createIRI(id.getIRIString() + "?ext=audit");
-        try (final Dataset data = rdf.createDataset()) {
-            dataset.getGraph(PreferAudit).ifPresent(g ->
-                    g.stream().forEach(t -> data.add(graphName, t.getSubject(), t.getPredicate(), t.getObject())));
-            executeWrite(rdfConnection, () -> rdfConnection.loadDataset(wrap(toJena(data))));
+    public void add(final Node id, final DatasetGraph dataset) {
+        final Node graphName = createIRI(id.getURI() + "?ext=audit");
+        final DatasetGraph data = DatasetGraphFactory.create();
+        try {
+            dataset.getGraph(PreferAudit).stream().map(t -> Quad.create(graphName, t)).forEach(data::add);
+            executeWrite(rdfConnection, () -> rdfConnection.loadDataset(wrap(data)));
         } catch (final Exception ex) {
             throw new TrellisRuntimeException("Error storing audit dataset for " + id, ex);
+        } finally {
+            data.close();
         }
     }
 
     @Override
-    public void touch(final IRI identifier) {
-        final Literal time = rdf.createLiteral(now().toString(), XSD.dateTime);
+    public void touch(final Node identifier) {
+        final Node time = createLiteralDT(now().toString(), XSDDatatype.XSDdateTime);
         try {
             rdfConnection.update(buildUpdateModificationRequest(identifier, time));
         } catch (final Exception ex) {
@@ -407,7 +405,7 @@ public class TriplestoreResourceService implements ResourceService {
     }
 
     @Override
-    public Set<IRI> supportedInteractionModels() {
+    public Set<Node> supportedInteractionModels() {
         return supportedIxnModels;
     }
 
@@ -437,7 +435,7 @@ public class TriplestoreResourceService implements ResourceService {
 
     /**
      * Alias{@link org.apache.jena.graph.Triple#create(Node, Node, Node)} to
-     * avoid collision with {@link ResourceService#create(Metadata, Dataset)}.
+     * avoid collision with {@link ResourceService#create(Metadata, DatasetGraph)}.
      *
      * @param subj the subject
      * @param pred the predicate
@@ -453,9 +451,9 @@ public class TriplestoreResourceService implements ResourceService {
      * @param extensions the config value
      * @return the formatted map
      */
-    static Map<String, IRI> buildExtensionMap(final String extensions) {
+    static Map<String, Node> buildExtensionMap(final String extensions) {
         return stream(extensions.split(",")).map(item -> item.split("=")).filter(kv -> kv.length == 2)
             .filter(kv -> !kv[0].trim().isEmpty() && !kv[1].trim().isEmpty())
-            .collect(toMap(kv -> kv[0].trim(), kv -> rdf.createIRI(kv[1].trim())));
+            .collect(toMap(kv -> kv[0].trim(), kv -> createIRI(kv[1].trim())));
     }
 }

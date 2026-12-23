@@ -41,9 +41,10 @@ import static java.util.Arrays.stream;
 import static java.util.Date.from;
 import static java.util.Optional.of;
 import static java.util.function.Predicate.isEqual;
-import static org.apache.commons.rdf.api.RDFSyntax.JSONLD;
-import static org.apache.commons.rdf.api.RDFSyntax.NTRIPLES;
-import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
+import static org.apache.jena.graph.NodeFactory.createURI;
+import static org.apache.jena.riot.Lang.JSONLD;
+import static org.apache.jena.riot.Lang.NTRIPLES;
+import static org.apache.jena.riot.Lang.TURTLE;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
 import static org.trellisldp.api.Syntax.LD_PATCH;
@@ -77,6 +78,7 @@ import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.stream.Stream;
 
+import org.apache.jena.sparql.core.Quad;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.trellisldp.api.BinaryMetadata;
@@ -103,7 +105,7 @@ class GetHandlerTest extends BaseTestHandler {
     private static final String EXT_DESCRIPTION = "?ext=description";
     private static final String CHECK_ALLOW = "Check Allow headers";
 
-    private final BinaryMetadata testBinary = BinaryMetadata.builder(rdf.createIRI("file:///testResource.txt"))
+    private final BinaryMetadata testBinary = BinaryMetadata.builder(createURI("file:///testResource.txt"))
         .mimeType("text/plain").build();
 
     @Test
@@ -270,7 +272,7 @@ class GetHandlerTest extends BaseTestHandler {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
         when(mockIoService.supportedWriteSyntaxes()).thenReturn(Stream.of(TURTLE, NTRIPLES, JSONLD).toList());
         when(mockTrellisRequest.getAcceptableMediaTypes()).thenReturn(List.of(
-                    MediaType.valueOf(APPLICATION_LD_JSON + "; profile=\"" + compacted.getIRIString() + "\"")));
+                    MediaType.valueOf(APPLICATION_LD_JSON + "; profile=\"" + compacted.getURI() + "\"")));
 
         final GetConfiguration config = new GetConfiguration(false, true, true, null, null);
         final GetHandler handler = new GetHandler(mockTrellisRequest, mockBundler, extensions, config);
@@ -379,7 +381,7 @@ class GetHandlerTest extends BaseTestHandler {
     void testGetAcl() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.Container);
         when(mockResource.stream(Trellis.PreferAccessControl)).thenAnswer(inv -> Stream.of(
-                    rdf.createQuad(Trellis.PreferAccessControl, identifier, ACL.mode, ACL.Read)));
+                    Quad.create(Trellis.PreferAccessControl, identifier, ACL.mode, ACL.Read)));
         when(mockTrellisRequest.getExt()).thenReturn("acl");
 
         final GetConfiguration config = new GetConfiguration(false, true, true, null, BASE_URL);

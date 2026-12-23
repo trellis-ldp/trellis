@@ -28,9 +28,10 @@ import static java.util.Arrays.stream;
 import static java.util.function.Predicate.isEqual;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toSet;
-import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
+import static org.apache.jena.riot.Lang.TURTLE;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.Resource.SpecialResources.*;
+import static org.trellisldp.api.TrellisUtils.createIRI;
 import static org.trellisldp.api.TrellisUtils.normalizePath;
 import static org.trellisldp.http.HttpConstants.*;
 import static org.trellisldp.vocabulary.JSONLD.compacted;
@@ -55,23 +56,20 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.BlankNodeOrIRI;
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Quad;
-import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.api.RDFSyntax;
-import org.apache.commons.rdf.api.Triple;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
+import org.apache.jena.riot.Lang;
+import org.apache.jena.sparql.core.Quad;
 import org.slf4j.Logger;
 import org.trellisldp.api.ConstraintViolation;
 import org.trellisldp.api.IOService;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
-import org.trellisldp.api.TrellisRuntimeException;
+import org.trellisldp.api.TrellisUtils;
 import org.trellisldp.http.Prefer;
 import org.trellisldp.http.TrellisRequest;
 import org.trellisldp.vocabulary.LDP;
+import org.trellisldp.vocabulary.RDF;
 import org.trellisldp.vocabulary.Trellis;
 
 /**
@@ -82,8 +80,7 @@ import org.trellisldp.vocabulary.Trellis;
 public final class HttpUtils {
 
     private static final Logger LOGGER = getLogger(HttpUtils.class);
-    private static final RDF rdf = RDFFactory.getInstance();
-    private static final Set<IRI> ignoredPreferences = Set.of(Trellis.PreferUserManaged, Trellis.PreferServerManaged);
+    private static final Set<Node> ignoredPreferences = Set.of(Trellis.PreferUserManaged, Trellis.PreferServerManaged);
 
     /**
      * Get all of the LDP resource (super) types for the given LDP interaction model.
@@ -91,12 +88,12 @@ public final class HttpUtils {
      * @param ixnModel the interaction model
      * @return a stream of types
      */
-    public static Stream<IRI> ldpResourceTypes(final IRI ixnModel) {
-        final Stream.Builder<IRI> supertypes = Stream.builder();
+    public static Stream<Node> ldpResourceTypes(final Node ixnModel) {
+        final Stream.Builder<Node> supertypes = Stream.builder();
         if (ixnModel != null) {
-            LOGGER.trace("Finding types that subsume {}", ixnModel.getIRIString());
+            LOGGER.trace("Finding types that subsume {}", ixnModel.getURI());
             supertypes.accept(ixnModel);
-            final IRI superClass = LDP.getSuperclassOf(ixnModel);
+            final Node superClass = LDP.getSuperclassOf(ixnModel);
             LOGGER.trace("... including {}", superClass);
             ldpResourceTypes(superClass).forEach(supertypes);
         }
@@ -109,11 +106,21 @@ public final class HttpUtils {
      * @param identifier the identifier
      * @return a triple predicate
      */
-    public static boolean matchIdentifier(final BlankNodeOrIRI subject, final IRI identifier) {
+    public static boolean matchIdentifier(final Node subject, final Node identifier) {
         if (subject.equals(identifier)) {
             return true;
         }
-        return subject instanceof IRI iri && iri.getIRIString().equals(identifier.getIRIString() + "/");
+        return subject.isURI() && subject.getURI().equals(identifier.getURI() + "/");
+    }
+
+    /**
+     * Check whether a triple gives a resource a type from the LDP vocabulary. Only the server may assign these types.
+     * @param triple the triple
+     * @return true if the triple assigns an LDP type; false otherwise
+     */
+    static boolean isLdpType(final Triple triple) {
+        return RDF.type.equals(triple.getPredicate()) && triple.getObject().isURI()
+            && triple.getObject().getURI().startsWith(LDP.getNamespace());
     }
 
     /**
@@ -122,19 +129,19 @@ public final class HttpUtils {
      * @param prefer the Prefer header
      * @return the categories of triples to retrieve
      */
-    public static Set<IRI> triplePreferences(final Prefer prefer) {
-        final Set<IRI> include = new HashSet<>(DEFAULT_REPRESENTATION);
+    public static Set<Node> triplePreferences(final Prefer prefer) {
+        final Set<Node> include = new HashSet<>(DEFAULT_REPRESENTATION);
         if (prefer != null) {
-            if (prefer.getInclude().contains(LDP.PreferMinimalContainer.getIRIString())) {
+            if (prefer.getInclude().contains(LDP.PreferMinimalContainer.getURI())) {
                 include.remove(LDP.PreferContainment);
                 include.remove(LDP.PreferMembership);
             }
-            if (prefer.getOmit().contains(LDP.PreferMinimalContainer.getIRIString())) {
+            if (prefer.getOmit().contains(LDP.PreferMinimalContainer.getURI())) {
                 include.remove(Trellis.PreferUserManaged);
                 include.remove(Trellis.PreferServerManaged);
             }
-            prefer.getOmit().stream().map(rdf::createIRI).forEach(include::remove);
-            prefer.getInclude().stream().map(rdf::createIRI)
+            prefer.getOmit().stream().map(TrellisUtils::createIRI).forEach(include::remove);
+            prefer.getInclude().stream().map(TrellisUtils::createIRI)
                 .filter(iri -> !ignoredPreferences.contains(iri)).forEach(include::add);
         }
         return include;
@@ -148,7 +155,7 @@ public final class HttpUtils {
      * @return a mapping function
      */
     public static Function<Triple, Triple> unskolemizeTriples(final ResourceService svc, final String baseUrl) {
-        return triple -> rdf.createTriple((BlankNodeOrIRI) svc.toExternal(svc.unskolemize(triple.getSubject()),
+        return triple -> Triple.create(svc.toExternal(svc.unskolemize(triple.getSubject()),
                     baseUrl), triple.getPredicate(), svc.toExternal(svc.unskolemize(triple.getObject()), baseUrl));
     }
 
@@ -160,7 +167,7 @@ public final class HttpUtils {
      * @return a mapping function
      */
     public static Function<Triple, Triple> skolemizeTriples(final ResourceService svc, final String baseUrl) {
-        return triple -> rdf.createTriple((BlankNodeOrIRI) svc.toInternal(svc.skolemize(triple.getSubject()), baseUrl),
+        return triple -> Triple.create(svc.toInternal(svc.skolemize(triple.getSubject()), baseUrl),
                 triple.getPredicate(), svc.toInternal(svc.skolemize(triple.getObject()), baseUrl));
     }
 
@@ -172,8 +179,9 @@ public final class HttpUtils {
      * @return a mapping function
      */
     public static Function<Quad, Quad> skolemizeQuads(final ResourceService svc, final String baseUrl) {
-        return quad -> rdf.createQuad(quad.getGraphName().orElse(Trellis.PreferUserManaged),
-                (BlankNodeOrIRI) svc.toInternal(svc.skolemize(quad.getSubject()), baseUrl), quad.getPredicate(),
+        return quad -> Quad.create(
+                quad.getGraph() == null || quad.isDefaultGraph() ? Trellis.PreferUserManaged : quad.getGraph(),
+                svc.toInternal(svc.skolemize(quad.getSubject()), baseUrl), quad.getPredicate(),
                 svc.toInternal(svc.skolemize(quad.getObject()), baseUrl));
     }
 
@@ -186,7 +194,7 @@ public final class HttpUtils {
      * @return an RDFSyntax or, in the case of binaries, null
      * @throws NotAcceptableException if no acceptable syntax is available
      */
-    public static RDFSyntax getSyntax(final IOService ioService, final List<MediaType> acceptableTypes,
+    public static Lang getSyntax(final IOService ioService, final List<MediaType> acceptableTypes,
             final String mimeType) {
         if (acceptableTypes.isEmpty()) {
             return mimeType != null ? null : TURTLE;
@@ -200,8 +208,8 @@ public final class HttpUtils {
             }
         }
         for (final MediaType type : acceptableTypes) {
-            final RDFSyntax syntax = ioService.supportedReadSyntaxes().stream()
-                .filter(s -> MediaType.valueOf(s.mediaType()).isCompatible(type))
+            final Lang syntax = ioService.supportedReadSyntaxes().stream()
+                .filter(s -> MediaType.valueOf(s.getHeaderString()).isCompatible(type))
                 .findFirst().orElse(null);
             if (syntax != null) {
                 return syntax;
@@ -234,15 +242,15 @@ public final class HttpUtils {
      * @param syntax an RDF syntax
      * @return a profile IRI if relevant
      */
-    public static IRI getProfile(final List<MediaType> acceptableTypes, final RDFSyntax syntax) {
+    public static Node getProfile(final List<MediaType> acceptableTypes, final Lang syntax) {
         for (final MediaType type : acceptableTypes) {
-            if (RDFSyntax.byMediaType(type.toString()).filter(isEqual(syntax)).isPresent() &&
+            if (syntax.getHeaderString().equalsIgnoreCase(type.getType() + "/" + type.getSubtype()) &&
                     type.getParameters().containsKey("profile")) {
                 final String profile = type.getParameters().get("profile").replaceAll("^\"+|\"+$", "").trim();
                 if (profile.isEmpty()) {
                     return null;
                 }
-                return rdf.createIRI(profile.split("\\s+")[0]);
+                return createIRI(profile.split("\\s+")[0]);
             }
         }
         return null;
@@ -254,9 +262,9 @@ public final class HttpUtils {
      * @param defaultJsonLdProfile a user-supplied default
      * @return a profile IRI usable by the output streamer
      */
-    public static IRI getDefaultProfile(final String defaultJsonLdProfile) {
+    public static Node getDefaultProfile(final String defaultJsonLdProfile) {
         if (defaultJsonLdProfile != null) {
-            return rdf.createIRI(defaultJsonLdProfile);
+            return createIRI(defaultJsonLdProfile);
         }
         return compacted;
     }
@@ -266,7 +274,7 @@ public final class HttpUtils {
      * @param ldpType the LDP type to test
      * @return true if it is a type of LDP container
      */
-    public static boolean isContainer(final IRI ldpType) {
+    public static boolean isContainer(final Node ldpType) {
         return LDP.Container.equals(ldpType) || LDP.BasicContainer.equals(ldpType)
             || LDP.DirectContainer.equals(ldpType) || LDP.IndirectContainer.equals(ldpType);
     }
@@ -430,18 +438,6 @@ public final class HttpUtils {
     }
 
     /**
-     * Close a dataset.
-     * @param dataset the dataset
-     */
-    public static void closeDataset(final Dataset dataset) {
-        try {
-            dataset.close();
-        } catch (final Exception ex) {
-            throw new TrellisRuntimeException("Error closing dataset", ex);
-        }
-    }
-
-    /**
      * Build a canonical url for a resource.
      * @param req the trellis request
      * @param baseUrl the base url
@@ -466,14 +462,14 @@ public final class HttpUtils {
      * @return the error
      */
     static ConstraintViolationException constraintViolation(final List<ConstraintViolation> violations,
-            final IOService ioService, final RDFSyntax syntax, final String identifier) {
+            final IOService ioService, final Lang syntax, final String identifier) {
         final ResponseBuilder builder = status(CONFLICT);
-        violations.stream().map(v -> v.constraint().getIRIString()).distinct()
-            .forEach(constraint -> builder.link(constraint, LDP.constrainedBy.getIRIString()));
-        final String message = violations.stream().map(v -> v.constraint().getIRIString()).distinct()
+        violations.stream().map(v -> v.constraint().getURI()).distinct()
+            .forEach(constraint -> builder.link(constraint, LDP.constrainedBy.getURI()));
+        final String message = violations.stream().map(v -> v.constraint().getURI()).distinct()
             .collect(joining(", ", "Constraint violation: ", ""));
         return new ConstraintViolationException(message, builder.build(), out ->
                 ioService.write(violations.stream().flatMap(v -> v.triples().stream()), out, syntax, identifier),
-                MediaType.valueOf(syntax.mediaType()));
+                MediaType.valueOf(syntax.getHeaderString()));
     }
 }

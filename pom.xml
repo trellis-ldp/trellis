@@ -23,7 +23,6 @@
     <quarkus.platform.version>4.0.2.1</quarkus.platform.version>
 
     <!-- core dependencies -->
-    <commons.rdf.version>0.5.0</commons.rdf.version>
     <jena.version>6.4.0</jena.version>
     <!-- keep aligned with the version used by Jena -->
     <titanium.version>1.7.0</titanium.version>
@@ -104,26 +103,10 @@
       </dependency>
 
       <!-- core dependencies -->
-      <dependency>
-        <groupId>org.apache.commons</groupId>
-        <artifactId>commons-rdf-api</artifactId>
-        <version>${commons.rdf.version}</version>
-      </dependency>
       <!-- Jena uses an outdated JSON-P implementation, so exclude it and use Parsson instead -->
       <dependency>
         <groupId>org.apache.jena</groupId>
         <artifactId>jena-arq</artifactId>
-        <version>${jena.version}</version>
-        <exclusions>
-          <exclusion>
-            <groupId>org.glassfish</groupId>
-            <artifactId>jakarta.json</artifactId>
-          </exclusion>
-        </exclusions>
-      </dependency>
-      <dependency>
-        <groupId>org.apache.jena</groupId>
-        <artifactId>jena-commonsrdf</artifactId>
         <version>${jena.version}</version>
         <exclusions>
           <exclusion>

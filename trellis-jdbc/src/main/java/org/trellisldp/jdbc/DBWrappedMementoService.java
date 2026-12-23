@@ -32,7 +32,7 @@ import java.util.TreeSet;
 
 import javax.sql.DataSource;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 import org.slf4j.Logger;
 import org.trellisldp.api.*;
 
@@ -67,7 +67,7 @@ public class DBWrappedMementoService implements MementoService {
     }
 
     @Override
-    public Resource get(final IRI identifier, final Instant time) {
+    public Resource get(final Node identifier, final Instant time) {
         return svc.get(identifier, getTime(identifier, time));
     }
 
@@ -84,12 +84,12 @@ public class DBWrappedMementoService implements MementoService {
     }
 
     @Override
-    public SortedSet<Instant> mementos(final IRI identifier) {
+    public SortedSet<Instant> mementos(final Node identifier) {
         if (!svc.isEnabled()) {
             return svc.mementos(identifier);
         }
         final SortedSet<Instant> instants = new TreeSet<>();
-        query(ds, "SELECT moment FROM memento WHERE subject = ?", rs -> rs.getLong(1), identifier.getIRIString())
+        query(ds, "SELECT moment FROM memento WHERE subject = ?", rs -> rs.getLong(1), identifier.getURI())
             .forEach(moment -> instants.add(ofEpochSecond(moment)));
         return instants;
     }
@@ -99,17 +99,17 @@ public class DBWrappedMementoService implements MementoService {
         return svc.isEnabled();
     }
 
-    private Instant getTime(final IRI identifier, final Instant instant) {
+    private Instant getTime(final Node identifier, final Instant instant) {
         return query(ds,
                 "SELECT moment FROM memento WHERE subject = ? AND moment <= ? ORDER BY moment DESC LIMIT 1",
-                rs -> rs.getLong(1), identifier.getIRIString(), instant.getEpochSecond())
+                rs -> rs.getLong(1), identifier.getURI(), instant.getEpochSecond())
             .stream().findFirst().map(Instant::ofEpochSecond).orElse(instant);
     }
 
-    private void putTime(final IRI identifier, final Instant instant) {
+    private void putTime(final Node identifier, final Instant instant) {
         try {
             update(ds, "INSERT INTO memento (subject, moment) VALUES (?, ?) ON CONFLICT DO NOTHING",
-                    identifier.getIRIString(), instant.getEpochSecond());
+                    identifier.getURI(), instant.getEpochSecond());
         } catch (final TrellisRuntimeException ex) {
             LOGGER.debug("Unable to insert memento value: {}", ex.getMessage());
         }

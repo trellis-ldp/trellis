@@ -17,17 +17,16 @@ package org.trellisldp.http;
 
 import static java.time.Instant.now;
 import static java.util.Optional.of;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
 import org.junit.jupiter.api.Test;
 import org.trellisldp.api.Notification;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.vocabulary.AS;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.PROV;
@@ -38,30 +37,28 @@ import org.trellisldp.vocabulary.SKOS;
  */
 class SimpleNotificationTest {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-
     private final String identifier = "trellis:data/resource";
-    private final IRI agent = rdf.createIRI("http://example.org/agent");
+    private final Node agent = createURI("http://example.org/agent");
 
     @Test
     void testSimpleNotification() {
-        final IRI resource = rdf.createIRI(identifier);
+        final Node resource = createURI(identifier);
         final Instant time = now();
         final String state = "etag:123456";
 
         final Notification notification = new SimpleNotification(identifier, agent,
                 List.of(PROV.Activity, AS.Create), List.of(LDP.RDFSource, SKOS.Concept), state);
         assertFalse(time.isAfter(notification.getCreated()), "Non-sequential notifications!");
-        assertTrue(notification.getIdentifier().getIRIString()
+        assertTrue(notification.getIdentifier().getURI()
                 .startsWith("urn:uuid:"), "Incorrect ID prefix for notification!");
         assertEquals(of(resource), notification.getObject(), "Incorrect target resource!");
         assertEquals(1L, notification.getAgents().size(), "Incorrect agent count!");
         assertTrue(notification.getAgents().contains(agent), "Incorrect agent value!");
-        final Collection<IRI> targetTypes = notification.getObjectTypes();
+        final Collection<Node> targetTypes = notification.getObjectTypes();
         assertEquals(2L, targetTypes.size(), "Incorrect target type size!");
         assertTrue(targetTypes.contains(LDP.RDFSource), "Missing ldp:RDFSource type!");
         assertTrue(targetTypes.contains(SKOS.Concept), "Missing skos:Concept type!");
-        final Collection<IRI> notificationTypes = notification.getTypes();
+        final Collection<Node> notificationTypes = notification.getTypes();
         assertEquals(2L, notificationTypes.size(), "Incorrect notification type size!");
         assertTrue(notificationTypes.contains(AS.Create), "Missing as:Create from notification type!");
         assertTrue(notificationTypes.contains(PROV.Activity), "Missing prov:Activity from notification type!");
@@ -70,7 +67,7 @@ class SimpleNotificationTest {
 
     @Test
     void testEmptyNotification() {
-        final IRI resource = rdf.createIRI(identifier);
+        final Node resource = createURI(identifier);
 
         final Notification notification = new SimpleNotification(identifier, agent, List.of(), List.of(), null);
         assertEquals(of(resource), notification.getObject(), "Incorrect target resource!");

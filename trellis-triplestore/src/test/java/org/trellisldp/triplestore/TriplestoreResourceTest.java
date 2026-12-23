@@ -23,7 +23,9 @@ import static java.util.Optional.empty;
 import static java.util.Optional.of;
 import static java.util.UUID.randomUUID;
 import static java.util.function.Predicate.isEqual;
-import static org.apache.jena.commonsrdf.JenaCommonsRDF.toJena;
+import static org.apache.jena.graph.NodeFactory.createLiteralDT;
+import static org.apache.jena.graph.NodeFactory.createLiteralString;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.apache.jena.query.DatasetFactory.create;
 import static org.apache.jena.query.DatasetFactory.wrap;
 import static org.junit.jupiter.api.Assertions.*;
@@ -35,18 +37,18 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Quad;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.datatypes.xsd.XSDDatatype;
+import org.apache.jena.graph.Node;
 import org.apache.jena.rdfconnection.RDFConnection;
+import org.apache.jena.sparql.core.DatasetGraph;
+import org.apache.jena.sparql.core.DatasetGraphFactory;
+import org.apache.jena.sparql.core.Quad;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.function.Executable;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.trellisldp.api.AuditService;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.Session;
 import org.trellisldp.http.DefaultAuditService;
@@ -56,7 +58,6 @@ import org.trellisldp.vocabulary.FOAF;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.SKOS;
 import org.trellisldp.vocabulary.Trellis;
-import org.trellisldp.vocabulary.XSD;
 
 /**
  * Test the TriplestoreResource class.
@@ -64,25 +65,24 @@ import org.trellisldp.vocabulary.XSD;
 @ExtendWith(MockitoExtension.class)
 class TriplestoreResourceTest {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-    private static final IRI root = rdf.createIRI("trellis:");
-    private static final IRI identifier = rdf.createIRI("trellis:data/resource");
-    private static final IRI child1 = rdf.createIRI("trellis:data/resource/child1");
-    private static final IRI child2 = rdf.createIRI("trellis:data/resource/child2");
-    private static final IRI child3 = rdf.createIRI("trellis:data/resource/child3");
-    private static final IRI child4 = rdf.createIRI("trellis:data/resource/child4");
-    private static final IRI auditId = rdf.createIRI("trellis:data/resource?ext=audit");
-    private static final IRI aclId = rdf.createIRI("trellis:data/resource?ext=acl");
-    private static final IRI aclSubject = rdf.createIRI("trellis:data/resource#auth");
-    private static final IRI member = rdf.createIRI("trellis:data/member");
+    private static final Node root = createURI("trellis:");
+    private static final Node identifier = createURI("trellis:data/resource");
+    private static final Node child1 = createURI("trellis:data/resource/child1");
+    private static final Node child2 = createURI("trellis:data/resource/child2");
+    private static final Node child3 = createURI("trellis:data/resource/child3");
+    private static final Node child4 = createURI("trellis:data/resource/child4");
+    private static final Node auditId = createURI("trellis:data/resource?ext=audit");
+    private static final Node aclId = createURI("trellis:data/resource?ext=acl");
+    private static final Node aclSubject = createURI("trellis:data/resource#auth");
+    private static final Node member = createURI("trellis:data/member");
     private static final String TIME = "2018-01-12T14:02:00Z";
-    private static final IRI fooGraph = rdf.createIRI("https://example.com/Foo");
-    private static final IRI barGraph = rdf.createIRI("https://example.com/Bar");
+    private static final Node fooGraph = createURI("https://example.com/Foo");
+    private static final Node barGraph = createURI("https://example.com/Bar");
 
     private static final AuditService auditService = new DefaultAuditService() {};
 
     private final Instant created = now();
-    private final Map<String, IRI> extensions = singletonMap("acl", Trellis.PreferAccessControl);
+    private final Map<String, Node> extensions = singletonMap("acl", Trellis.PreferAccessControl);
 
     @Mock
     private Session mockSession;
@@ -97,9 +97,10 @@ class TriplestoreResourceTest {
 
     @Test
     void testPartialResource() {
-        final Dataset dataset = rdf.createDataset();
-        dataset.add(Trellis.PreferServerManaged, identifier, DC.modified, rdf.createLiteral(TIME, XSD.dateTime));
-        final TriplestoreResource res = new TriplestoreResource(RDFConnection.connect(wrap(toJena(dataset))),
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        dataset.add(Trellis.PreferServerManaged, identifier, DC.modified,
+                createLiteralDT(TIME, XSDDatatype.XSDdateTime));
+        final TriplestoreResource res = new TriplestoreResource(RDFConnection.connect(wrap(dataset)),
                 identifier, extensions, false);
         res.fetchData();
         assertFalse(res.exists(), "Unexpected resource!");
@@ -107,8 +108,8 @@ class TriplestoreResourceTest {
 
     @Test
     void testMinimalResource() {
-        final Dataset dataset = buildLdpDataset(LDP.RDFSource);
-        final TriplestoreResource res = new TriplestoreResource(RDFConnection.connect(wrap(toJena(dataset))),
+        final DatasetGraph dataset = buildLdpDataset(LDP.RDFSource);
+        final TriplestoreResource res = new TriplestoreResource(RDFConnection.connect(wrap(dataset)),
                 identifier, extensions, false);
 
         res.fetchData();
@@ -124,10 +125,10 @@ class TriplestoreResourceTest {
         when(mockSession.getCreated()).thenReturn(created);
         when(mockSession.getDelegatedBy()).thenReturn(empty());
 
-        final Dataset dataset = buildLdpDataset(LDP.RDFSource);
+        final DatasetGraph dataset = buildLdpDataset(LDP.RDFSource);
         auditService.creation(identifier, mockSession).forEach(q ->
                 dataset.add(auditId, q.getSubject(), q.getPredicate(), q.getObject()));
-        final TriplestoreResource res = new TriplestoreResource(RDFConnection.connect(wrap(toJena(dataset))),
+        final TriplestoreResource res = new TriplestoreResource(RDFConnection.connect(wrap(dataset)),
                 identifier, extensions, false);
 
         res.fetchData();
@@ -143,10 +144,10 @@ class TriplestoreResourceTest {
         when(mockSession.getCreated()).thenReturn(created);
         when(mockSession.getDelegatedBy()).thenReturn(empty());
 
-        final Dataset dataset = buildLdpDataset(LDP.RDFSource);
+        final DatasetGraph dataset = buildLdpDataset(LDP.RDFSource);
         auditService.creation(identifier, mockSession).forEach(q ->
                 dataset.add(auditId, q.getSubject(), q.getPredicate(), q.getObject()));
-        final TriplestoreResource res = new TriplestoreResource(RDFConnection.connect(wrap(toJena(dataset))),
+        final TriplestoreResource res = new TriplestoreResource(RDFConnection.connect(wrap(dataset)),
                 identifier, extensions, true);
 
         res.fetchData();
@@ -162,13 +163,13 @@ class TriplestoreResourceTest {
         when(mockSession.getCreated()).thenReturn(created);
         when(mockSession.getDelegatedBy()).thenReturn(empty());
 
-        final Dataset dataset = buildLdpDataset(LDP.RDFSource);
+        final DatasetGraph dataset = buildLdpDataset(LDP.RDFSource);
         dataset.add(aclId, aclSubject, ACL.mode, ACL.Read);
         dataset.add(aclId, aclSubject, ACL.agentClass, FOAF.Agent);
         dataset.add(aclId, aclSubject, ACL.accessTo, identifier);
         auditService.creation(identifier, mockSession).forEach(q ->
                 dataset.add(auditId, q.getSubject(), q.getPredicate(), q.getObject()));
-        final TriplestoreResource res = new TriplestoreResource(RDFConnection.connect(wrap(toJena(dataset))),
+        final TriplestoreResource res = new TriplestoreResource(RDFConnection.connect(wrap(dataset)),
                 identifier, extensions, false);
 
         res.fetchData();
@@ -184,20 +185,20 @@ class TriplestoreResourceTest {
         when(mockSession.getCreated()).thenReturn(created);
         when(mockSession.getDelegatedBy()).thenReturn(empty());
 
-        final IRI fooId = rdf.createIRI(identifier.getIRIString() + "?ext=foo");
-        final Map<String, IRI> ext = new HashMap<>();
+        final Node fooId = createURI(identifier.getURI() + "?ext=foo");
+        final Map<String, Node> ext = new HashMap<>();
         ext.put("acl", Trellis.PreferAccessControl);
         ext.put("foo", fooGraph);
         ext.put("bar", barGraph);
 
-        final Dataset dataset = buildLdpDataset(LDP.RDFSource);
-        dataset.add(fooId, identifier, DC.references, rdf.createIRI("https://example.com/Resource"));
+        final DatasetGraph dataset = buildLdpDataset(LDP.RDFSource);
+        dataset.add(fooId, identifier, DC.references, createURI("https://example.com/Resource"));
         dataset.add(aclId, aclSubject, ACL.mode, ACL.Read);
         dataset.add(aclId, aclSubject, ACL.agentClass, FOAF.Agent);
         dataset.add(aclId, aclSubject, ACL.accessTo, identifier);
         auditService.creation(identifier, mockSession).forEach(q ->
                 dataset.add(auditId, q.getSubject(), q.getPredicate(), q.getObject()));
-        final TriplestoreResource res = new TriplestoreResource(RDFConnection.connect(wrap(toJena(dataset))),
+        final TriplestoreResource res = new TriplestoreResource(RDFConnection.connect(wrap(dataset)),
                 identifier, ext, false);
 
         res.fetchData();
@@ -225,14 +226,14 @@ class TriplestoreResourceTest {
         when(mockSession.getDelegatedBy()).thenReturn(empty());
 
         final String mimeType = "image/jpeg";
-        final IRI binaryIdentifier = rdf.createIRI("file:///binary");
-        final Dataset dataset = buildLdpDataset(LDP.NonRDFSource);
+        final Node binaryIdentifier = createURI("file:///binary");
+        final DatasetGraph dataset = buildLdpDataset(LDP.NonRDFSource);
         dataset.add(Trellis.PreferServerManaged, identifier, DC.hasPart, binaryIdentifier);
-        dataset.add(Trellis.PreferServerManaged, binaryIdentifier, DC.format, rdf.createLiteral(mimeType));
+        dataset.add(Trellis.PreferServerManaged, binaryIdentifier, DC.format, createLiteralString(mimeType));
         auditService.creation(identifier, mockSession).forEach(q ->
                 dataset.add(auditId, q.getSubject(), q.getPredicate(), q.getObject()));
 
-        final TriplestoreResource res = new TriplestoreResource(RDFConnection.connect(wrap(toJena(dataset))),
+        final TriplestoreResource res = new TriplestoreResource(RDFConnection.connect(wrap(dataset)),
                 identifier, extensions, true);
 
         res.fetchData();
@@ -248,14 +249,14 @@ class TriplestoreResourceTest {
 
     @Test
     void testResourceWithChildren() {
-        final Dataset dataset = buildLdpDataset(LDP.Container);
+        final DatasetGraph dataset = buildLdpDataset(LDP.Container);
         dataset.add(Trellis.PreferServerManaged, identifier, DC.isPartOf, root);
         getChildIRIs().forEach(c -> {
             dataset.add(Trellis.PreferServerManaged, c, DC.isPartOf, identifier);
             dataset.add(Trellis.PreferServerManaged, c, type, LDP.RDFSource);
         });
 
-        final TriplestoreResource res = new TriplestoreResource(RDFConnection.connect(wrap(toJena(dataset))),
+        final TriplestoreResource res = new TriplestoreResource(RDFConnection.connect(wrap(dataset)),
                 identifier, extensions, false);
 
         res.fetchData();
@@ -267,11 +268,11 @@ class TriplestoreResourceTest {
 
     @Test
     void testResourceWithoutChildren() {
-        final Dataset dataset = buildLdpDataset(LDP.RDFSource);
+        final DatasetGraph dataset = buildLdpDataset(LDP.RDFSource);
         dataset.add(Trellis.PreferServerManaged, identifier, DC.isPartOf, root);
         getChildIRIs().forEach(c -> dataset.add(Trellis.PreferServerManaged, c, DC.isPartOf, identifier));
 
-        final TriplestoreResource res = new TriplestoreResource(RDFConnection.connect(wrap(toJena(dataset))),
+        final TriplestoreResource res = new TriplestoreResource(RDFConnection.connect(wrap(dataset)),
                 identifier, extensions, true);
         res.fetchData();
         assertTrue(res.exists(), "Missing resource!");
@@ -282,20 +283,21 @@ class TriplestoreResourceTest {
 
     @Test
     void testDirectContainer() {
-        final Dataset dataset = buildLdpDataset(LDP.DirectContainer);
+        final DatasetGraph dataset = buildLdpDataset(LDP.DirectContainer);
         dataset.add(Trellis.PreferServerManaged, identifier, DC.isPartOf, root);
         dataset.add(Trellis.PreferServerManaged, identifier, LDP.member, member);
         dataset.add(Trellis.PreferServerManaged, identifier, LDP.membershipResource, member);
         dataset.add(Trellis.PreferServerManaged, identifier, LDP.hasMemberRelation, DC.subject);
         dataset.add(Trellis.PreferServerManaged, identifier, LDP.insertedContentRelation, LDP.MemberSubject);
-        dataset.add(Trellis.PreferServerManaged, identifier, DC.modified, rdf.createLiteral(TIME, XSD.dateTime));
+        dataset.add(Trellis.PreferServerManaged, identifier, DC.modified,
+                createLiteralDT(TIME, XSDDatatype.XSDdateTime));
         dataset.add(Trellis.PreferServerManaged, member, DC.isPartOf, root);
         getChildIRIs().forEach(c -> {
             dataset.add(Trellis.PreferServerManaged, c, DC.isPartOf, identifier);
             dataset.add(Trellis.PreferServerManaged, c, type, LDP.RDFSource);
         });
 
-        final RDFConnection rdfConnection = RDFConnection.connect(wrap(toJena(dataset)));
+        final RDFConnection rdfConnection = RDFConnection.connect(wrap(dataset));
         final TriplestoreResource res = new TriplestoreResource(rdfConnection, identifier, extensions, true);
         res.fetchData();
         assertTrue(res.exists(), "Missing resource!");
@@ -317,22 +319,22 @@ class TriplestoreResourceTest {
 
     @Test
     void testIndirectContainer() {
-        final Dataset dataset = buildLdpDataset(LDP.IndirectContainer);
+        final DatasetGraph dataset = buildLdpDataset(LDP.IndirectContainer);
         dataset.add(Trellis.PreferServerManaged, identifier, DC.isPartOf, root);
         dataset.add(Trellis.PreferServerManaged, identifier, LDP.member, member);
         dataset.add(Trellis.PreferServerManaged, identifier, LDP.membershipResource, member);
         dataset.add(Trellis.PreferServerManaged, identifier, LDP.hasMemberRelation, DC.relation);
         dataset.add(Trellis.PreferServerManaged, identifier, LDP.insertedContentRelation, DC.subject);
         dataset.add(Trellis.PreferServerManaged, member, DC.isPartOf, root);
-        dataset.add(identifier, identifier, DC.alternative, rdf.createLiteral("An LDP-IC resource"));
-        dataset.add(member, member, DC.alternative, rdf.createLiteral("A membership resource"));
+        dataset.add(identifier, identifier, DC.alternative, createLiteralString("An LDP-IC resource"));
+        dataset.add(member, member, DC.alternative, createLiteralString("A membership resource"));
         getChildIRIs().forEach(c -> {
             dataset.add(Trellis.PreferServerManaged, c, DC.isPartOf, identifier);
             dataset.add(Trellis.PreferServerManaged, c, type, LDP.RDFSource);
-            dataset.add(c, c, DC.subject, rdf.createIRI("http://example.org/" + randomUUID()));
+            dataset.add(c, c, DC.subject, createURI("http://example.org/" + randomUUID()));
         });
 
-        final RDFConnection rdfConnection = RDFConnection.connect(wrap(toJena(dataset)));
+        final RDFConnection rdfConnection = RDFConnection.connect(wrap(dataset));
         final TriplestoreResource res = new TriplestoreResource(rdfConnection, identifier, extensions, false);
         res.fetchData();
         assertTrue(res.exists(), "Missing resource!");
@@ -352,23 +354,24 @@ class TriplestoreResourceTest {
         assertNotEquals(res.getRevision(), res2.getRevision(), "Revisions not unequal");
     }
 
-    static Stream<IRI> getChildIRIs() {
+    static Stream<Node> getChildIRIs() {
         return Stream.of(child1, child2, child3, child4);
     }
 
-    static Dataset buildLdpDataset(final IRI ldpType) {
-        final Dataset dataset = rdf.createDataset();
+    static DatasetGraph buildLdpDataset(final Node ldpType) {
+        final DatasetGraph dataset = DatasetGraphFactory.create();
         dataset.add(identifier, identifier, type, SKOS.Concept);
-        dataset.add(identifier, identifier, SKOS.prefLabel, rdf.createLiteral("resource"));
-        dataset.add(member, member, SKOS.prefLabel, rdf.createLiteral("member resource"));
+        dataset.add(identifier, identifier, SKOS.prefLabel, createLiteralString("resource"));
+        dataset.add(member, member, SKOS.prefLabel, createLiteralString("member resource"));
         dataset.add(Trellis.PreferServerManaged, identifier, type, ldpType);
-        dataset.add(Trellis.PreferServerManaged, identifier, DC.modified, rdf.createLiteral(TIME, XSD.dateTime));
+        dataset.add(Trellis.PreferServerManaged, identifier, DC.modified,
+                createLiteralDT(TIME, XSDDatatype.XSDdateTime));
         dataset.add(Trellis.PreferServerManaged, member, type, LDP.RDFSource);
-        dataset.add(Trellis.PreferServerManaged, member, DC.modified, rdf.createLiteral(TIME, XSD.dateTime));
+        dataset.add(Trellis.PreferServerManaged, member, DC.modified, createLiteralDT(TIME, XSDDatatype.XSDdateTime));
         return dataset;
     }
 
-    static Stream<Executable> checkResource(final Resource res, final IRI identifier, final IRI ldpType,
+    static Stream<Executable> checkResource(final Resource res, final Node identifier, final Node ldpType,
             final boolean hasBinary, final boolean hasAcl, final boolean hasParent) {
         return Stream.of(
                 () -> assertEquals(identifier, res.getIdentifier(), "Incorrect identifier!"),
@@ -390,8 +393,8 @@ class TriplestoreResourceTest {
                 () -> assertEquals(hasAcl, res.hasMetadata(Trellis.PreferAccessControl), "Unexpected ACL presence!"));
     }
 
-    static Stream<Executable> checkLdpProperties(final Resource res, final IRI membershipResource,
-            final IRI hasMemberRelation, final IRI memberOfRelation, final IRI insertedContentRelation) {
+    static Stream<Executable> checkLdpProperties(final Resource res, final Node membershipResource,
+            final Node hasMemberRelation, final Node memberOfRelation, final Node insertedContentRelation) {
         return Stream.of(
                 () -> assertEquals(membershipResource != null, res.getMembershipResource().isPresent(),
                                    "unexpected ldp:membershipResource property!"),

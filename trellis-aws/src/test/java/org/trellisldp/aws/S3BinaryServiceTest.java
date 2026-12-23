@@ -15,6 +15,7 @@
  */
 package org.trellisldp.aws;
 
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.ByteArrayInputStream;
@@ -24,18 +25,15 @@ import java.io.SequenceInputStream;
 import java.io.UncheckedIOException;
 import java.util.Optional;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.trellisldp.api.Binary;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.DefaultIdentifierService;
-import org.trellisldp.api.RDFFactory;
 
 class S3BinaryServiceTest {
 
-    private static final RDF rdf = RDFFactory.getInstance();
     private static final String CONTENT = "A sample binary file.";
 
     private InMemoryS3Client client;
@@ -49,9 +47,9 @@ class S3BinaryServiceTest {
 
     @Test
     void testRoundTrip() throws IOException {
-        final IRI identifier = rdf.createIRI(service.generateIdentifier(rdf.createIRI("trellis:data/resource")));
-        assertTrue(identifier.getIRIString().startsWith("s3://"));
-        final String key = "trellis/" + identifier.getIRIString().substring("s3://".length());
+        final Node identifier = createURI(service.generateIdentifier(createURI("trellis:data/resource")));
+        assertTrue(identifier.getURI().startsWith("s3://"));
+        final String key = "trellis/" + identifier.getURI().substring("s3://".length());
 
         service.setContent(BinaryMetadata.builder(identifier).mimeType("text/plain").build(), resource());
         assertTrue(client.contains(key));
@@ -72,21 +70,21 @@ class S3BinaryServiceTest {
 
     @Test
     void testNoMimeType() {
-        final IRI identifier = rdf.createIRI("s3://bucket/binary");
+        final Node identifier = createURI("s3://bucket/binary");
         service.setContent(BinaryMetadata.builder(identifier).build(), resource());
         assertNull(client.contentType("trellis/bucket/binary"));
     }
 
     @Test
     void testInvalidIdentifier() {
-        final IRI identifier = rdf.createIRI("file:///binary");
+        final Node identifier = createURI("file:///binary");
         assertThrows(IllegalArgumentException.class, () -> service.get(identifier));
         assertThrows(IllegalArgumentException.class, () -> service.purgeContent(identifier));
     }
 
     @Test
     void testNullStream() {
-        final BinaryMetadata metadata = BinaryMetadata.builder(rdf.createIRI("s3://bucket/binary")).build();
+        final BinaryMetadata metadata = BinaryMetadata.builder(createURI("s3://bucket/binary")).build();
         assertThrows(NullPointerException.class, () -> service.setContent(metadata, null));
     }
 
@@ -99,7 +97,7 @@ class S3BinaryServiceTest {
         final S3BinaryService multipart = new S3BinaryService(client, new DefaultIdentifierService(), "binaries",
                 Optional.empty(), 8);
         for (final int length : new int[] {7, 8, 16, CONTENT.length()}) {
-            final IRI identifier = rdf.createIRI("s3://bucket/multipart-" + length);
+            final Node identifier = createURI("s3://bucket/multipart-" + length);
             final String content = CONTENT.substring(0, length);
             multipart.setContent(BinaryMetadata.builder(identifier).mimeType("text/plain").build(),
                     new ByteArrayInputStream(content.getBytes()));
@@ -115,7 +113,7 @@ class S3BinaryServiceTest {
     void testMultipartUploadAborted() {
         final S3BinaryService multipart = new S3BinaryService(client, new DefaultIdentifierService(), "binaries",
                 Optional.empty(), 8);
-        final BinaryMetadata metadata = BinaryMetadata.builder(rdf.createIRI("s3://bucket/failure")).build();
+        final BinaryMetadata metadata = BinaryMetadata.builder(createURI("s3://bucket/failure")).build();
         final InputStream failing = new SequenceInputStream(new ByteArrayInputStream(CONTENT.getBytes()),
                 new InputStream() {
                     @Override

@@ -15,7 +15,7 @@
  */
 package org.trellisldp.api;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 
 /**
  * A service that can retrieve resources of some type, featuring optional
@@ -33,5 +33,5 @@ public interface RetrievalService<T> {
      * @return the resource
      * @throws TrellisRuntimeException if the resource could not be retrieved
      */
-    T get(IRI identifier);
+    T get(Node identifier);
 }

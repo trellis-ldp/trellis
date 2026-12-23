@@ -15,15 +15,15 @@
  */
 package org.trellisldp.api;
 
+import static org.apache.jena.graph.NodeFactory.createBlankNode;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_BNODE_PREFIX;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
+import static org.trellisldp.api.TrellisUtils.createIRI;
 
 import java.util.Set;
 
-import org.apache.commons.rdf.api.BlankNode;
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDFTerm;
+import org.apache.jena.graph.Node;
+import org.apache.jena.sparql.core.DatasetGraph;
 
 /**
  * The ResourceService provides methods for creating, retrieving and manipulating Trellis resources.
@@ -42,7 +42,7 @@ public interface ResourceService extends RetrievalService<Resource> {
      * @param dataset the dataset to be persisted
      * @throws TrellisRuntimeException if the data could not be stored
      */
-    default void create(final Metadata metadata, final Dataset dataset) {
+    default void create(final Metadata metadata, final DatasetGraph dataset) {
         replace(metadata, dataset);
     }
 
@@ -53,7 +53,7 @@ public interface ResourceService extends RetrievalService<Resource> {
      * @param dataset the dataset to be persisted
      * @throws TrellisRuntimeException if the data could not be stored
      */
-    void replace(Metadata metadata, Dataset dataset);
+    void replace(Metadata metadata, DatasetGraph dataset);
 
     /**
      * Delete a resource from the server.
@@ -68,7 +68,7 @@ public interface ResourceService extends RetrievalService<Resource> {
      * @param dataset a dataset to persist
      * @throws TrellisRuntimeException if the data could not be stored
      */
-    void add(IRI identifier, Dataset dataset);
+    void add(Node identifier, DatasetGraph dataset);
 
     /**
      * Skolemize a blank node.
@@ -76,9 +76,9 @@ public interface ResourceService extends RetrievalService<Resource> {
      * @param term the RDF term
      * @return a skolemized node, if a blank node; otherwise the original term
      */
-    default RDFTerm skolemize(final RDFTerm term) {
-        if (term instanceof BlankNode bnode) {
-            return RDFFactory.getInstance().createIRI(TRELLIS_BNODE_PREFIX + bnode.uniqueReference());
+    default Node skolemize(final Node term) {
+        if (term != null && term.isBlank()) {
+            return createIRI(TRELLIS_BNODE_PREFIX + term.getBlankNodeLabel());
         }
         return term;
     }
@@ -89,11 +89,11 @@ public interface ResourceService extends RetrievalService<Resource> {
      * @param term the RDF term
      * @return a blank node, if a previously-skolemized node; otherwise the original term
      */
-    default RDFTerm unskolemize(final RDFTerm term) {
-        if (term instanceof IRI iriTerm) {
-            final String iri = iriTerm.getIRIString();
+    default Node unskolemize(final Node term) {
+        if (term != null && term.isURI()) {
+            final String iri = term.getURI();
             if (iri.startsWith(TRELLIS_BNODE_PREFIX)) {
-                return RDFFactory.getInstance().createBlankNode(iri.substring(TRELLIS_BNODE_PREFIX.length()));
+                return createBlankNode(iri.substring(TRELLIS_BNODE_PREFIX.length()));
             }
         }
         return term;
@@ -102,19 +102,15 @@ public interface ResourceService extends RetrievalService<Resource> {
     /**
      * Return an "internal" representation of an RDF term.
      *
-     * @param <T> the type of RDF term
      * @param term the RDF term
      * @param baseUrl the base URL of the domain
      * @return the "internal" RDF term
      */
-    default <T extends RDFTerm> T toInternal(final T term, final String baseUrl) {
-        if (term instanceof IRI iriTerm) {
-            final String iri = iriTerm.getIRIString();
+    default Node toInternal(final Node term, final String baseUrl) {
+        if (term != null && term.isURI()) {
+            final String iri = term.getURI();
             if (iri.startsWith(baseUrl)) {
-                @SuppressWarnings("unchecked")
-                final T t = (T) RDFFactory.getInstance()
-                                    .createIRI(TRELLIS_DATA_PREFIX + iri.substring(baseUrl.length()));
-                return t;
+                return createIRI(TRELLIS_DATA_PREFIX + iri.substring(baseUrl.length()));
             }
         }
         return term;
@@ -123,19 +119,15 @@ public interface ResourceService extends RetrievalService<Resource> {
     /**
      * Return an "external" representation of an RDF term.
      *
-     * @param <T> the type of RDF term
      * @param term the RDF term
      * @param baseUrl the base URL of the domain
      * @return the "external" RDF term
      */
-    default <T extends RDFTerm> T toExternal(final T term, final String baseUrl) {
-        if (term instanceof IRI iriTerm) {
-            final String iri = iriTerm.getIRIString();
+    default Node toExternal(final Node term, final String baseUrl) {
+        if (term != null && term.isURI()) {
+            final String iri = term.getURI();
             if (iri.startsWith(TRELLIS_DATA_PREFIX)) {
-                @SuppressWarnings("unchecked")
-                final T t = (T) RDFFactory.getInstance()
-                                    .createIRI(baseUrl + iri.substring(TRELLIS_DATA_PREFIX.length()));
-                return t;
+                return createIRI(baseUrl + iri.substring(TRELLIS_DATA_PREFIX.length()));
             }
         }
         return term;
@@ -149,7 +141,7 @@ public interface ResourceService extends RetrievalService<Resource> {
      * @param baseUrl the request base URL
      * @return the Trellis resource identifier
      */
-    default IRI getResourceIdentifier(final String baseUrl, final String path) {
+    default Node getResourceIdentifier(final String baseUrl, final String path) {
         return TrellisUtils.buildTrellisIdentifier(path);
     }
 
@@ -161,14 +153,14 @@ public interface ResourceService extends RetrievalService<Resource> {
      *          may choose to throw an exception, log an error or simply do nothing.
      * @param identifier the identifier of the resource
      */
-    void touch(IRI identifier);
+    void touch(Node identifier);
 
     /**
      * Return a collection of interaction models supported by this Resource Service.
      *
      * @return a set of supported interaction models
      */
-    Set<IRI> supportedInteractionModels();
+    Set<Node> supportedInteractionModels();
 
     /**
      * An identifier generator.

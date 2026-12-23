@@ -16,6 +16,8 @@
 package org.trellisldp.aws;
 
 import static java.time.Instant.parse;
+import static org.apache.jena.graph.NodeFactory.createLiteralString;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -29,13 +31,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Quad;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
+import org.apache.jena.sparql.core.Quad;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.trellisldp.api.BinaryMetadata;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.vocabulary.ACL;
 import org.trellisldp.vocabulary.DC;
@@ -48,9 +48,8 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 
 class S3MementoServiceTest {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-    private static final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + "container/resource");
-    private static final IRI container = rdf.createIRI(TRELLIS_DATA_PREFIX + "container/");
+    private static final Node identifier = createURI(TRELLIS_DATA_PREFIX + "container/resource");
+    private static final Node container = createURI(TRELLIS_DATA_PREFIX + "container/");
     private static final Instant time1 = parse("2026-01-01T00:00:00Z");
     private static final Instant time2 = parse("2026-02-01T00:00:00Z");
     private static final Instant time3 = parse("2026-03-01T00:00:00.5Z");
@@ -66,8 +65,8 @@ class S3MementoServiceTest {
 
     @Test
     void testPutAndGet() {
-        final Quad title = rdf.createQuad(Trellis.PreferUserManaged, identifier, DC.title, rdf.createLiteral("A"));
-        final Quad acl = rdf.createQuad(Trellis.PreferAccessControl, identifier, ACL.mode, ACL.Read);
+        final Quad title = Quad.create(Trellis.PreferUserManaged, identifier, DC.title, createLiteralString("A"));
+        final Quad acl = Quad.create(Trellis.PreferAccessControl, identifier, ACL.mode, ACL.Read);
         service.put(mockResource(time1, LDP.RDFSource, title, acl));
 
         assertTrue(client.contains("mementos/container/resource?version=" + time1.getEpochSecond()));
@@ -86,7 +85,7 @@ class S3MementoServiceTest {
             final List<Quad> all = quads.toList();
             assertTrue(all.contains(title));
             assertTrue(all.contains(acl));
-            assertTrue(all.contains(rdf.createQuad(Trellis.PreferServerManaged, identifier,
+            assertTrue(all.contains(Quad.create(Trellis.PreferServerManaged, identifier,
                             org.trellisldp.vocabulary.RDF.type, LDP.RDFSource)));
         }
     }
@@ -101,8 +100,8 @@ class S3MementoServiceTest {
 
     @Test
     void testBinaryAndMembership() {
-        final IRI binary = rdf.createIRI("s3://bucket/binary");
-        final IRI member = rdf.createIRI(TRELLIS_DATA_PREFIX + "member");
+        final Node binary = createURI("s3://bucket/binary");
+        final Node member = createURI(TRELLIS_DATA_PREFIX + "member");
         final Resource resource = mockResource(time1, LDP.IndirectContainer);
         when(resource.getBinaryMetadata()).thenReturn(Optional.of(BinaryMetadata.builder(binary)
                     .mimeType("image/png").build()));
@@ -132,8 +131,8 @@ class S3MementoServiceTest {
         service.put(mockResource(time2, LDP.RDFSource));
         service.put(mockResource(time3, LDP.RDFSource));
         // a child resource and a sibling with a common prefix are not Mementos of this resource
-        service.put(mockResource(rdf.createIRI(identifier.getIRIString() + "/child"), time1));
-        service.put(mockResource(rdf.createIRI(identifier.getIRIString() + "2"), time1));
+        service.put(mockResource(createURI(identifier.getURI() + "/child"), time1));
+        service.put(mockResource(createURI(identifier.getURI() + "2"), time1));
 
         assertEquals(List.of(time1, time2, time3.truncatedTo(java.time.temporal.ChronoUnit.SECONDS)),
                 List.copyOf(service.mementos(identifier)));
@@ -154,7 +153,7 @@ class S3MementoServiceTest {
 
     @Test
     void testInvalidIdentifier() {
-        final IRI other = rdf.createIRI("https://example.com/resource");
+        final Node other = createURI("https://example.com/resource");
         assertThrows(IllegalArgumentException.class, () -> service.mementos(other));
     }
 
@@ -171,7 +170,7 @@ class S3MementoServiceTest {
     void testResourceDefaults() {
         final S3Resource resource = new S3Resource(client, "mementos", "prefix/a/b?version=1", Map.of(),
                 "prefix/", true);
-        assertEquals(rdf.createIRI(TRELLIS_DATA_PREFIX + "a/b"), resource.getIdentifier());
+        assertEquals(createURI(TRELLIS_DATA_PREFIX + "a/b"), resource.getIdentifier());
         assertEquals(LDP.Resource, resource.getInteractionModel());
         assertNotNull(resource.getModified());
         assertFalse(resource.getContainer().isPresent());
@@ -182,7 +181,7 @@ class S3MementoServiceTest {
     void testResourceMixedCaseMetadata() {
         // Objects written with the AWS SDK v1 used mixed-case keys
         final S3Resource resource = new S3Resource(client, "mementos", "a?version=1",
-                Map.of("trellis.interactionModel", LDP.BasicContainer.getIRIString(), "trellis.hasACL", "true"),
+                Map.of("trellis.interactionModel", LDP.BasicContainer.getURI(), "trellis.hasACL", "true"),
                 "", true);
         assertEquals(LDP.BasicContainer, resource.getInteractionModel());
         assertEquals(Set.of(Trellis.PreferAccessControl), resource.getMetadataGraphNames());
@@ -192,14 +191,14 @@ class S3MementoServiceTest {
         return new S3MementoService(client, "mementos", Optional.of("mementos/"), includeLdpType);
     }
 
-    private static Resource mockResource(final Instant time, final IRI model, final Quad... quads) {
+    private static Resource mockResource(final Instant time, final Node model, final Quad... quads) {
         final Resource resource = mockResource(identifier, time);
         when(resource.getInteractionModel()).thenReturn(model);
         when(resource.stream()).thenAnswer(inv -> Stream.of(quads));
         return resource;
     }
 
-    private static Resource mockResource(final IRI id, final Instant time) {
+    private static Resource mockResource(final Node id, final Instant time) {
         final Resource resource = mock(Resource.class);
         when(resource.getIdentifier()).thenReturn(id);
         when(resource.getModified()).thenReturn(time);

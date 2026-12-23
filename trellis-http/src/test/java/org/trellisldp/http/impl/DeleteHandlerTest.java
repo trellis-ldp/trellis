@@ -20,6 +20,7 @@ import static jakarta.ws.rs.core.MediaType.TEXT_PLAIN_TYPE;
 import static jakarta.ws.rs.core.Response.Status.NO_CONTENT;
 import static java.util.Collections.emptySet;
 import static java.util.Optional.of;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.trellisldp.http.HttpConstants.ACL;
@@ -30,8 +31,8 @@ import static org.trellisldp.vocabulary.Trellis.UnsupportedInteractionModel;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
+import org.apache.jena.sparql.core.DatasetGraph;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.trellisldp.api.AuditService;
@@ -64,7 +65,7 @@ class DeleteHandlerTest extends BaseTestHandler {
     void testDeleteWithBinaryPurge() {
         // Use the documented key, rather than the constant, to catch a misspelled constant
         System.setProperty("trellis.http.purge-binary-on-delete", "true");
-        final IRI binaryLocation = rdf.createIRI("file:///binary");
+        final Node binaryLocation = createURI("file:///binary");
         when(mockResource.getInteractionModel()).thenReturn(LDP.NonRDFSource);
         when(mockResource.getBinaryMetadata()).thenReturn(of(BinaryMetadata.builder(binaryLocation).build()));
         final DeleteHandler handler = new DeleteHandler(mockTrellisRequest, mockBundler, extensions, null);
@@ -77,23 +78,23 @@ class DeleteHandlerTest extends BaseTestHandler {
     @Test
     void testDeleteWithoutBinaryPurge() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.NonRDFSource);
-        when(mockResource.getBinaryMetadata()).thenReturn(of(BinaryMetadata.builder(rdf.createIRI("file:///binary"))
+        when(mockResource.getBinaryMetadata()).thenReturn(of(BinaryMetadata.builder(createURI("file:///binary"))
                     .build()));
         final DeleteHandler handler = new DeleteHandler(mockTrellisRequest, mockBundler, extensions, null);
         try (final Response res = handler.deleteResource(handler.initialize(mockParent, mockResource)).build()) {
             assertEquals(NO_CONTENT, res.getStatusInfo(), ERR_RESPONSE_CODE);
         }
-        verify(mockBinaryService, never()).purgeContent(any(IRI.class));
+        verify(mockBinaryService, never()).purgeContent(any(Node.class));
     }
 
     @Test
     void testBadAudit() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.BasicContainer);
-        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.BasicContainer.getIRIString()).rel("type").build());
+        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.BasicContainer.getURI()).rel("type").build());
         when(mockTrellisRequest.getContentType()).thenReturn(TEXT_TURTLE);
         // will never store audit
-        doThrow(new TrellisRuntimeException("Expected exception")).when(mockResourceService).add(any(IRI.class),
-                any(Dataset.class));
+        doThrow(new TrellisRuntimeException("Expected exception")).when(mockResourceService).add(any(Node.class),
+                any(DatasetGraph.class));
         final AuditService badAuditService = new DefaultAuditService() {};
         when(mockBundler.getAuditService()).thenReturn(badAuditService);
         final DeleteHandler handler = new DeleteHandler(mockTrellisRequest, mockBundler, extensions, null);
@@ -119,8 +120,8 @@ class DeleteHandlerTest extends BaseTestHandler {
         try (final Response res = assertThrows(WebApplicationException.class, () ->
                 handler.initialize(mockParent, mockResource)).getResponse()) {
             assertTrue(res.getLinks().stream().anyMatch(link ->
-                link.getUri().toString().equals(UnsupportedInteractionModel.getIRIString()) &&
-                link.getRel().equals(LDP.constrainedBy.getIRIString())), "Missing Link headers");
+                link.getUri().toString().equals(UnsupportedInteractionModel.getURI()) &&
+                link.getRel().equals(LDP.constrainedBy.getURI())), "Missing Link headers");
             assertEquals(TEXT_PLAIN_TYPE, res.getMediaType(), "Incorrect media type");
         }
     }
@@ -128,7 +129,7 @@ class DeleteHandlerTest extends BaseTestHandler {
     @Test
     void testDeleteACLError() {
         doThrow(new TrellisRuntimeException("Expected exception"))
-            .when(mockResourceService).replace(any(Metadata.class), any(Dataset.class));
+            .when(mockResourceService).replace(any(Metadata.class), any(DatasetGraph.class));
         when(mockTrellisRequest.getExt()).thenReturn(ACL);
         final DeleteHandler handler = new DeleteHandler(mockTrellisRequest, mockBundler, extensions, BASE_URL);
         final Response.ResponseBuilder builder = handler.initialize(mockParent, mockResource);
@@ -138,8 +139,8 @@ class DeleteHandlerTest extends BaseTestHandler {
 
     @Test
     void testDeleteACLAuditError() {
-        doThrow(new TrellisRuntimeException("Expected exception")).when(mockResourceService).add(any(IRI.class),
-                any(Dataset.class));
+        doThrow(new TrellisRuntimeException("Expected exception")).when(mockResourceService).add(any(Node.class),
+                any(DatasetGraph.class));
         when(mockTrellisRequest.getExt()).thenReturn(ACL);
         final DeleteHandler handler = new DeleteHandler(mockTrellisRequest, mockBundler, extensions, BASE_URL);
         final Response.ResponseBuilder builder = handler.initialize(mockParent, mockResource);

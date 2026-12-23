@@ -15,9 +15,9 @@
  */
 package org.trellisldp.vocabulary;
 
-import static org.trellisldp.vocabulary.VocabUtils.createIRI;
+import static org.apache.jena.graph.NodeFactory.createURI;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 
 /**
  * RDF Terms from the OA Vocabulary.
@@ -32,79 +32,79 @@ public final class OA {
     private static final String URI = "http://www.w3.org/ns/oa#";
 
     /* Classes */
-    public static final IRI Annotation = createIRI(getNamespace() + "Annotation");
-    public static final IRI Choice = createIRI(getNamespace() + "Choice");
-    public static final IRI CssSelector = createIRI(getNamespace() + "CssSelector");
-    public static final IRI CssStyle = createIRI(getNamespace() + "CssStyle");
-    public static final IRI DataPositionSelector = createIRI(getNamespace() + "DataPositionSelector");
-    public static final IRI Direction = createIRI(getNamespace() + "Direction");
-    public static final IRI FragmentSelector = createIRI(getNamespace() + "FragmentSelector");
-    public static final IRI HttpRequestState = createIRI(getNamespace() + "HttpRequestState");
-    public static final IRI Motivation = createIRI(getNamespace() + "Motivation");
-    public static final IRI RangeSelector = createIRI(getNamespace() + "RangeSelector");
-    public static final IRI ResourceSelection = createIRI(getNamespace() + "ResourceSelection");
-    public static final IRI Selector = createIRI(getNamespace() + "Selector");
-    public static final IRI SpecificResource = createIRI(getNamespace() + "SpecificResource");
-    public static final IRI State = createIRI(getNamespace() + "State");
-    public static final IRI Style = createIRI(getNamespace() + "Style");
-    public static final IRI SvgSelector = createIRI(getNamespace() + "SvgSelector");
-    public static final IRI TextPositionSelector = createIRI(getNamespace() + "TextPositionSelector");
-    public static final IRI TextQuoteSelector = createIRI(getNamespace() + "TextQuoteSelector");
-    public static final IRI TextualBody = createIRI(getNamespace() + "TextualBody");
-    public static final IRI TimeState = createIRI(getNamespace() + "TimeState");
-    public static final IRI XPathSelector = createIRI(getNamespace() + "XPathSelector");
+    public static final Node Annotation = createURI(getNamespace() + "Annotation");
+    public static final Node Choice = createURI(getNamespace() + "Choice");
+    public static final Node CssSelector = createURI(getNamespace() + "CssSelector");
+    public static final Node CssStyle = createURI(getNamespace() + "CssStyle");
+    public static final Node DataPositionSelector = createURI(getNamespace() + "DataPositionSelector");
+    public static final Node Direction = createURI(getNamespace() + "Direction");
+    public static final Node FragmentSelector = createURI(getNamespace() + "FragmentSelector");
+    public static final Node HttpRequestState = createURI(getNamespace() + "HttpRequestState");
+    public static final Node Motivation = createURI(getNamespace() + "Motivation");
+    public static final Node RangeSelector = createURI(getNamespace() + "RangeSelector");
+    public static final Node ResourceSelection = createURI(getNamespace() + "ResourceSelection");
+    public static final Node Selector = createURI(getNamespace() + "Selector");
+    public static final Node SpecificResource = createURI(getNamespace() + "SpecificResource");
+    public static final Node State = createURI(getNamespace() + "State");
+    public static final Node Style = createURI(getNamespace() + "Style");
+    public static final Node SvgSelector = createURI(getNamespace() + "SvgSelector");
+    public static final Node TextPositionSelector = createURI(getNamespace() + "TextPositionSelector");
+    public static final Node TextQuoteSelector = createURI(getNamespace() + "TextQuoteSelector");
+    public static final Node TextualBody = createURI(getNamespace() + "TextualBody");
+    public static final Node TimeState = createURI(getNamespace() + "TimeState");
+    public static final Node XPathSelector = createURI(getNamespace() + "XPathSelector");
 
     /* Properties */
-    public static final IRI annotationService = createIRI(getNamespace() + "annotationService");
-    public static final IRI bodyValue = createIRI(getNamespace() + "bodyValue");
-    public static final IRI cachedSource = createIRI(getNamespace() + "cachedSource");
-    public static final IRI canonical = createIRI(getNamespace() + "canonical");
-    public static final IRI end = createIRI(getNamespace() + "end");
-    public static final IRI exact = createIRI(getNamespace() + "exact");
-    public static final IRI hasBody = createIRI(getNamespace() + "hasBody");
-    public static final IRI hasEndSelector = createIRI(getNamespace() + "hasEndSelector");
-    public static final IRI hasPurpose = createIRI(getNamespace() + "hasPurpose");
-    public static final IRI hasScope = createIRI(getNamespace() + "hasScope");
-    public static final IRI hasSelector = createIRI(getNamespace() + "hasSelector");
-    public static final IRI hasSource = createIRI(getNamespace() + "hasSource");
-    public static final IRI hasStartSelector = createIRI(getNamespace() + "hasStartSelector");
-    public static final IRI hasState = createIRI(getNamespace() + "hasState");
-    public static final IRI hasTarget = createIRI(getNamespace() + "hasTarget");
-    public static final IRI motivatedBy = createIRI(getNamespace() + "motivatedBy");
-    public static final IRI prefix = createIRI(getNamespace() + "prefix");
-    public static final IRI processingLanguage = createIRI(getNamespace() + "processingLanguage");
-    public static final IRI refinedBy = createIRI(getNamespace() + "refinedBy");
-    public static final IRI renderedVia = createIRI(getNamespace() + "renderedVia");
-    public static final IRI sourceDate = createIRI(getNamespace() + "sourceDate");
-    public static final IRI sourceDateEnd = createIRI(getNamespace() + "sourceDateEnd");
-    public static final IRI sourceDateStart = createIRI(getNamespace() + "sourceDateStart");
-    public static final IRI start = createIRI(getNamespace() + "start");
-    public static final IRI styleClass = createIRI(getNamespace() + "styleClass");
-    public static final IRI styledBy = createIRI(getNamespace() + "styledBy");
-    public static final IRI suffix = createIRI(getNamespace() + "suffix");
-    public static final IRI textDirection = createIRI(getNamespace() + "textDirection");
-    public static final IRI via = createIRI(getNamespace() + "via");
+    public static final Node annotationService = createURI(getNamespace() + "annotationService");
+    public static final Node bodyValue = createURI(getNamespace() + "bodyValue");
+    public static final Node cachedSource = createURI(getNamespace() + "cachedSource");
+    public static final Node canonical = createURI(getNamespace() + "canonical");
+    public static final Node end = createURI(getNamespace() + "end");
+    public static final Node exact = createURI(getNamespace() + "exact");
+    public static final Node hasBody = createURI(getNamespace() + "hasBody");
+    public static final Node hasEndSelector = createURI(getNamespace() + "hasEndSelector");
+    public static final Node hasPurpose = createURI(getNamespace() + "hasPurpose");
+    public static final Node hasScope = createURI(getNamespace() + "hasScope");
+    public static final Node hasSelector = createURI(getNamespace() + "hasSelector");
+    public static final Node hasSource = createURI(getNamespace() + "hasSource");
+    public static final Node hasStartSelector = createURI(getNamespace() + "hasStartSelector");
+    public static final Node hasState = createURI(getNamespace() + "hasState");
+    public static final Node hasTarget = createURI(getNamespace() + "hasTarget");
+    public static final Node motivatedBy = createURI(getNamespace() + "motivatedBy");
+    public static final Node prefix = createURI(getNamespace() + "prefix");
+    public static final Node processingLanguage = createURI(getNamespace() + "processingLanguage");
+    public static final Node refinedBy = createURI(getNamespace() + "refinedBy");
+    public static final Node renderedVia = createURI(getNamespace() + "renderedVia");
+    public static final Node sourceDate = createURI(getNamespace() + "sourceDate");
+    public static final Node sourceDateEnd = createURI(getNamespace() + "sourceDateEnd");
+    public static final Node sourceDateStart = createURI(getNamespace() + "sourceDateStart");
+    public static final Node start = createURI(getNamespace() + "start");
+    public static final Node styleClass = createURI(getNamespace() + "styleClass");
+    public static final Node styledBy = createURI(getNamespace() + "styledBy");
+    public static final Node suffix = createURI(getNamespace() + "suffix");
+    public static final Node textDirection = createURI(getNamespace() + "textDirection");
+    public static final Node via = createURI(getNamespace() + "via");
 
     /* Named Individuals */
-    public static final IRI assessing = createIRI(getNamespace() + "assessing");
-    public static final IRI bookmarking = createIRI(getNamespace() + "bookmarking");
-    public static final IRI classifying = createIRI(getNamespace() + "classifying");
-    public static final IRI commenting = createIRI(getNamespace() + "commenting");
-    public static final IRI describing = createIRI(getNamespace() + "describing");
-    public static final IRI editing = createIRI(getNamespace() + "editing");
-    public static final IRI highlighting = createIRI(getNamespace() + "highlighting");
-    public static final IRI identifying = createIRI(getNamespace() + "identifying");
-    public static final IRI linking = createIRI(getNamespace() + "linking");
-    public static final IRI ltrDirection = createIRI(getNamespace() + "ltrDirection");
-    public static final IRI moderating = createIRI(getNamespace() + "moderating");
-    public static final IRI questioning = createIRI(getNamespace() + "questioning");
-    public static final IRI replying = createIRI(getNamespace() + "replying");
-    public static final IRI rtlDirection = createIRI(getNamespace() + "rtlDirection");
-    public static final IRI tagging = createIRI(getNamespace() + "tagging");
+    public static final Node assessing = createURI(getNamespace() + "assessing");
+    public static final Node bookmarking = createURI(getNamespace() + "bookmarking");
+    public static final Node classifying = createURI(getNamespace() + "classifying");
+    public static final Node commenting = createURI(getNamespace() + "commenting");
+    public static final Node describing = createURI(getNamespace() + "describing");
+    public static final Node editing = createURI(getNamespace() + "editing");
+    public static final Node highlighting = createURI(getNamespace() + "highlighting");
+    public static final Node identifying = createURI(getNamespace() + "identifying");
+    public static final Node linking = createURI(getNamespace() + "linking");
+    public static final Node ltrDirection = createURI(getNamespace() + "ltrDirection");
+    public static final Node moderating = createURI(getNamespace() + "moderating");
+    public static final Node questioning = createURI(getNamespace() + "questioning");
+    public static final Node replying = createURI(getNamespace() + "replying");
+    public static final Node rtlDirection = createURI(getNamespace() + "rtlDirection");
+    public static final Node tagging = createURI(getNamespace() + "tagging");
 
     /* Prefer-related Classes */
-    public static final IRI PreferContainedDescriptions = createIRI(getNamespace() + "PreferContainedDescriptions");
-    public static final IRI PreferContainedIRIs = createIRI(getNamespace() + "PreferContainedIRIs");
+    public static final Node PreferContainedDescriptions = createURI(getNamespace() + "PreferContainedDescriptions");
+    public static final Node PreferContainedIRIs = createURI(getNamespace() + "PreferContainedIRIs");
 
     /**
      * get the namespace.

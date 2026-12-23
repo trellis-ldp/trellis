@@ -19,7 +19,6 @@ module org.trellisldp.api {
 
     requires jakarta.cdi;
     requires jakarta.inject;
-    requires org.apache.commons.rdf.api;
-
-    uses org.apache.commons.rdf.api.RDF;
+    requires org.apache.jena.arq;
+    requires org.apache.jena.core;
 }

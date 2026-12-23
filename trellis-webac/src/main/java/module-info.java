@@ -19,10 +19,8 @@ module org.trellisldp.webac {
     requires org.trellisldp.api;
     requires org.trellisldp.http;
 
-    requires org.apache.commons.rdf.api;
     requires org.apache.jena.core;
     requires org.apache.jena.arq;
-    requires org.apache.jena.commonsrdf;
     requires org.slf4j;
 
     requires jakarta.cdi;

@@ -25,9 +25,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Quad;
+import org.apache.jena.graph.Node;
+import org.apache.jena.sparql.core.DatasetGraph;
+import org.apache.jena.sparql.core.Quad;
 
 /**
  * The central resource abstraction for a Trellis-based linked data server.
@@ -49,12 +49,12 @@ public interface Resource {
          */
         MISSING_RESOURCE {
             @Override
-            public IRI getIdentifier() {
+            public Node getIdentifier() {
                 return null;
             }
 
             @Override
-            public IRI getInteractionModel() {
+            public Node getInteractionModel() {
                 return null;
             }
 
@@ -69,7 +69,7 @@ public interface Resource {
             }
 
             @Override
-            public Optional<IRI> getContainer() {
+            public Optional<Node> getContainer() {
                 return empty();
             }
 
@@ -89,7 +89,7 @@ public interface Resource {
          */
         DELETED_RESOURCE {
             @Override
-            public IRI getIdentifier() {
+            public Node getIdentifier() {
                 return null;
             }
 
@@ -104,12 +104,12 @@ public interface Resource {
             }
 
             @Override
-            public Optional<IRI> getContainer() {
+            public Optional<Node> getContainer() {
                 return empty();
             }
 
             @Override
-            public IRI getInteractionModel() {
+            public Node getInteractionModel() {
                 return null;
             }
 
@@ -130,14 +130,14 @@ public interface Resource {
      *
      * @return the identifier
      */
-    IRI getIdentifier();
+    Node getIdentifier();
 
     /**
      * Get the LDP interaction model for this resource.
      *
      * @return the interaction model
      */
-    IRI getInteractionModel();
+    Node getInteractionModel();
 
     /**
      * Get the last modified date.
@@ -159,7 +159,7 @@ public interface Resource {
      * @return the revision tag of the resource
      */
     default String getRevision() {
-        return getModified() + "::" + getIdentifier();
+        return getModified() + "::<" + getIdentifier() + ">";
     }
 
     /**
@@ -171,7 +171,7 @@ public interface Resource {
      *          mean that a PUT operation was used to create the resource.
      * @return the identifier for a container, if one exists.
      */
-    Optional<IRI> getContainer();
+    Optional<Node> getContainer();
 
     /**
      * Retrieve the membership resource if this is an LDP Direct or Indirect container.
@@ -179,7 +179,7 @@ public interface Resource {
      * @implSpec Other LDP resource types will always return an empty {@link Optional} value
      * @return the membership resource
      */
-    default Optional<IRI> getMembershipResource() {
+    default Optional<Node> getMembershipResource() {
         return empty();
     }
 
@@ -189,7 +189,7 @@ public interface Resource {
      * @implSpec Other LDP resource types will always return an empty {@link Optional} value
      * @return the ldp:hasMemberRelation IRI
      */
-    default Optional<IRI> getMemberRelation() {
+    default Optional<Node> getMemberRelation() {
         return empty();
     }
 
@@ -199,7 +199,7 @@ public interface Resource {
      * @implSpec Other LDP resource types will always return an empty {@link Optional} value
      * @return the ldp:isMemberOfRelation IRI
      */
-    default Optional<IRI> getMemberOfRelation() {
+    default Optional<Node> getMemberOfRelation() {
         return empty();
     }
 
@@ -209,7 +209,7 @@ public interface Resource {
      * @implSpec Other LDP resource types will always return an empty {@link Optional} value
      * @return the inserted content relation
      */
-    default Optional<IRI> getInsertedContentRelation() {
+    default Optional<Node> getInsertedContentRelation() {
         return empty();
     }
 
@@ -225,7 +225,7 @@ public interface Resource {
      *
      * @return the RDF quads
      */
-    default Dataset dataset() {
+    default DatasetGraph dataset() {
         try (final Stream<Quad> quads = stream()) {
             return quads.collect(TrellisUtils.toDataset());
         }
@@ -237,7 +237,7 @@ public interface Resource {
      * @param graphName the named graph
      * @return the RDF quads
      */
-    default Stream<Quad> stream(final IRI graphName) {
+    default Stream<Quad> stream(final Node graphName) {
         return stream(singleton(graphName));
     }
 
@@ -247,8 +247,8 @@ public interface Resource {
      * @param graphNames the named graphs
      * @return the RDF quads
      */
-    default Stream<Quad> stream(final Collection<IRI> graphNames) {
-        return stream().filter(quad -> quad.getGraphName().filter(graphNames::contains).isPresent());
+    default Stream<Quad> stream(final Collection<Node> graphNames) {
+        return stream().filter(quad -> quad.getGraph() != null && graphNames.contains(quad.getGraph()));
     }
 
     /**
@@ -267,7 +267,7 @@ public interface Resource {
      * @param graphName the name of the metadata graph
      * @return true if this resource has an attached metadata resource; false otherwise
      */
-    default boolean hasMetadata(final IRI graphName) {
+    default boolean hasMetadata(final Node graphName) {
         return getMetadataGraphNames().contains(graphName);
     }
 
@@ -276,7 +276,7 @@ public interface Resource {
      *
      * @return a set of metadata resource graph names
      */
-    default Set<IRI> getMetadataGraphNames() {
+    default Set<Node> getMetadataGraphNames() {
         return emptySet();
     }
 }

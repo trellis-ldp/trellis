@@ -15,9 +15,9 @@
  */
 package org.trellisldp.vocabulary;
 
-import static org.trellisldp.vocabulary.VocabUtils.createIRI;
+import static org.apache.jena.graph.NodeFactory.createURI;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 
 /**
  * RDF Terms from the W3C PROV Ontology.
@@ -32,95 +32,95 @@ public final class PROV {
     private static final String URI = "http://www.w3.org/ns/prov#";
 
     /* Classes */
-    public static final IRI Activity = createIRI(getNamespace() + "Activity");
-    public static final IRI Agent = createIRI(getNamespace() + "Agent");
-    public static final IRI Entity = createIRI(getNamespace() + "Entity");
+    public static final Node Activity = createURI(getNamespace() + "Activity");
+    public static final Node Agent = createURI(getNamespace() + "Agent");
+    public static final Node Entity = createURI(getNamespace() + "Entity");
 
     /* Expanded Classes */
-    public static final IRI Bundle = createIRI(getNamespace() + "Bundle");
-    public static final IRI Collection = createIRI(getNamespace() + "Collection");
-    public static final IRI EmptyCollection = createIRI(getNamespace() + "EmptyCollection");
-    public static final IRI Location = createIRI(getNamespace() + "Location");
-    public static final IRI Organization = createIRI(getNamespace() + "Organization");
-    public static final IRI Person = createIRI(getNamespace() + "Person");
-    public static final IRI SoftwareAgent = createIRI(getNamespace() + "SoftwareAgent");
+    public static final Node Bundle = createURI(getNamespace() + "Bundle");
+    public static final Node Collection = createURI(getNamespace() + "Collection");
+    public static final Node EmptyCollection = createURI(getNamespace() + "EmptyCollection");
+    public static final Node Location = createURI(getNamespace() + "Location");
+    public static final Node Organization = createURI(getNamespace() + "Organization");
+    public static final Node Person = createURI(getNamespace() + "Person");
+    public static final Node SoftwareAgent = createURI(getNamespace() + "SoftwareAgent");
 
     /* Qualified Classes */
-    public static final IRI ActivityInfluence = createIRI(getNamespace() + "ActivityInfluence");
-    public static final IRI AgentInfluence = createIRI(getNamespace() + "AgentInfluence");
-    public static final IRI Association = createIRI(getNamespace() + "Association");
-    public static final IRI Attribution = createIRI(getNamespace() + "Attribution");
-    public static final IRI Communication = createIRI(getNamespace() + "Communication");
-    public static final IRI Delegation = createIRI(getNamespace() + "Delegation");
-    public static final IRI Derivation = createIRI(getNamespace() + "Derivation");
-    public static final IRI End = createIRI(getNamespace() + "End");
-    public static final IRI EntityInfluence = createIRI(getNamespace() + "EntityInfluence");
-    public static final IRI Generation = createIRI(getNamespace() + "Generation");
-    public static final IRI Influence = createIRI(getNamespace() + "Influence");
-    public static final IRI InstantaneousEvent = createIRI(getNamespace() + "InstantaneousEvent");
-    public static final IRI Invalidation = createIRI(getNamespace() + "Invalidation");
-    public static final IRI Plan = createIRI(getNamespace() + "Plan");
-    public static final IRI PrimarySource = createIRI(getNamespace() + "PrimarySource");
-    public static final IRI Quotation = createIRI(getNamespace() + "Quotation");
-    public static final IRI Revision = createIRI(getNamespace() + "Revision");
-    public static final IRI Start = createIRI(getNamespace() + "Start");
-    public static final IRI Usage = createIRI(getNamespace() + "Usage");
+    public static final Node ActivityInfluence = createURI(getNamespace() + "ActivityInfluence");
+    public static final Node AgentInfluence = createURI(getNamespace() + "AgentInfluence");
+    public static final Node Association = createURI(getNamespace() + "Association");
+    public static final Node Attribution = createURI(getNamespace() + "Attribution");
+    public static final Node Communication = createURI(getNamespace() + "Communication");
+    public static final Node Delegation = createURI(getNamespace() + "Delegation");
+    public static final Node Derivation = createURI(getNamespace() + "Derivation");
+    public static final Node End = createURI(getNamespace() + "End");
+    public static final Node EntityInfluence = createURI(getNamespace() + "EntityInfluence");
+    public static final Node Generation = createURI(getNamespace() + "Generation");
+    public static final Node Influence = createURI(getNamespace() + "Influence");
+    public static final Node InstantaneousEvent = createURI(getNamespace() + "InstantaneousEvent");
+    public static final Node Invalidation = createURI(getNamespace() + "Invalidation");
+    public static final Node Plan = createURI(getNamespace() + "Plan");
+    public static final Node PrimarySource = createURI(getNamespace() + "PrimarySource");
+    public static final Node Quotation = createURI(getNamespace() + "Quotation");
+    public static final Node Revision = createURI(getNamespace() + "Revision");
+    public static final Node Start = createURI(getNamespace() + "Start");
+    public static final Node Usage = createURI(getNamespace() + "Usage");
 
     /* Properties */
-    public static final IRI actedOnBehalfOf = createIRI(getNamespace() + "actedOnBehalfOf");
-    public static final IRI endedAtTime = createIRI(getNamespace() + "endedAtTime");
-    public static final IRI startedAtTime = createIRI(getNamespace() + "startedAtTime");
-    public static final IRI used = createIRI(getNamespace() + "used");
-    public static final IRI wasAssociatedWith = createIRI(getNamespace() + "wasAssociatedWith");
-    public static final IRI wasAttributedTo = createIRI(getNamespace() + "wasAttributedTo");
-    public static final IRI wasDerivedFrom = createIRI(getNamespace() + "wasDerivedFrom");
-    public static final IRI wasGeneratedBy = createIRI(getNamespace() + "wasGeneratedBy");
-    public static final IRI wasInformedBy = createIRI(getNamespace() + "wasInformedBy");
+    public static final Node actedOnBehalfOf = createURI(getNamespace() + "actedOnBehalfOf");
+    public static final Node endedAtTime = createURI(getNamespace() + "endedAtTime");
+    public static final Node startedAtTime = createURI(getNamespace() + "startedAtTime");
+    public static final Node used = createURI(getNamespace() + "used");
+    public static final Node wasAssociatedWith = createURI(getNamespace() + "wasAssociatedWith");
+    public static final Node wasAttributedTo = createURI(getNamespace() + "wasAttributedTo");
+    public static final Node wasDerivedFrom = createURI(getNamespace() + "wasDerivedFrom");
+    public static final Node wasGeneratedBy = createURI(getNamespace() + "wasGeneratedBy");
+    public static final Node wasInformedBy = createURI(getNamespace() + "wasInformedBy");
 
     /* Expanded Properties */
-    public static final IRI alternateOf = createIRI(getNamespace() + "alternateOf");
-    public static final IRI atLocation = createIRI(getNamespace() + "atLocation");
-    public static final IRI generated = createIRI(getNamespace() + "generated");
-    public static final IRI generatedAtTime = createIRI(getNamespace() + "generatedAtTime");
-    public static final IRI hadMember = createIRI(getNamespace() + "hadMember");
-    public static final IRI hadPrimarySource = createIRI(getNamespace() + "hadPrimarySource");
-    public static final IRI influenced = createIRI(getNamespace() + "influenced");
-    public static final IRI invalidated = createIRI(getNamespace() + "invalidated");
-    public static final IRI invalidatedAtTime = createIRI(getNamespace() + "invalidatedAtTime");
-    public static final IRI specializationOf = createIRI(getNamespace() + "specializationOf");
-    public static final IRI value = createIRI(getNamespace() + "value");
-    public static final IRI wasEndedBy = createIRI(getNamespace() + "wasEndedBy");
-    public static final IRI wasInvalidatedBy = createIRI(getNamespace() + "wasInvalidatedBy");
-    public static final IRI wasQuotedFrom = createIRI(getNamespace() + "wasQuotedFrom");
-    public static final IRI wasRevisionOf = createIRI(getNamespace() + "wasRevisionOf");
-    public static final IRI wasStartedBy = createIRI(getNamespace() + "wasStartedBy");
+    public static final Node alternateOf = createURI(getNamespace() + "alternateOf");
+    public static final Node atLocation = createURI(getNamespace() + "atLocation");
+    public static final Node generated = createURI(getNamespace() + "generated");
+    public static final Node generatedAtTime = createURI(getNamespace() + "generatedAtTime");
+    public static final Node hadMember = createURI(getNamespace() + "hadMember");
+    public static final Node hadPrimarySource = createURI(getNamespace() + "hadPrimarySource");
+    public static final Node influenced = createURI(getNamespace() + "influenced");
+    public static final Node invalidated = createURI(getNamespace() + "invalidated");
+    public static final Node invalidatedAtTime = createURI(getNamespace() + "invalidatedAtTime");
+    public static final Node specializationOf = createURI(getNamespace() + "specializationOf");
+    public static final Node value = createURI(getNamespace() + "value");
+    public static final Node wasEndedBy = createURI(getNamespace() + "wasEndedBy");
+    public static final Node wasInvalidatedBy = createURI(getNamespace() + "wasInvalidatedBy");
+    public static final Node wasQuotedFrom = createURI(getNamespace() + "wasQuotedFrom");
+    public static final Node wasRevisionOf = createURI(getNamespace() + "wasRevisionOf");
+    public static final Node wasStartedBy = createURI(getNamespace() + "wasStartedBy");
 
     /* Qualified Properties */
-    public static final IRI activity = createIRI(getNamespace() + "activity");
-    public static final IRI agent = createIRI(getNamespace() + "agent");
-    public static final IRI atTime = createIRI(getNamespace() + "atTime");
-    public static final IRI entity = createIRI(getNamespace() + "entity");
-    public static final IRI hadActivity = createIRI(getNamespace() + "hadActivity");
-    public static final IRI hadGeneration = createIRI(getNamespace() + "hadGeneration");
-    public static final IRI hadPlan = createIRI(getNamespace() + "hadPlan");
-    public static final IRI hadRole = createIRI(getNamespace() + "hadRole");
-    public static final IRI hadUsage = createIRI(getNamespace() + "hadUsage");
-    public static final IRI influencer = createIRI(getNamespace() + "influencer");
-    public static final IRI qualifiedAssociation = createIRI(getNamespace() + "qualifiedAssociation");
-    public static final IRI qualifiedAttribution = createIRI(getNamespace() + "qualifiedAttribution");
-    public static final IRI qualifiedCommunication = createIRI(getNamespace() + "qualifiedCommunication");
-    public static final IRI qualifiedDelegation = createIRI(getNamespace() + "qualifiedDelegation");
-    public static final IRI qualifiedDerivation = createIRI(getNamespace() + "qualifiedDerivation");
-    public static final IRI qualifiedEnd = createIRI(getNamespace() + "qualifiedEnd");
-    public static final IRI qualifiedGeneration = createIRI(getNamespace() + "qualifiedGeneration");
-    public static final IRI qualifiedInfluence = createIRI(getNamespace() + "qualifiedInfluence");
-    public static final IRI qualifiedInvalidation = createIRI(getNamespace() + "qualifiedInvalidation");
-    public static final IRI qualifiedPrimarySource = createIRI(getNamespace() + "qualifiedPrimarySource");
-    public static final IRI qualifiedQuotation = createIRI(getNamespace() + "qualifiedQuotation");
-    public static final IRI qualifiedRevision = createIRI(getNamespace() + "qualifiedRevision");
-    public static final IRI qualifiedStart = createIRI(getNamespace() + "qualifiedStart");
-    public static final IRI qualifiedUsage = createIRI(getNamespace() + "qualifiedUsage");
-    public static final IRI wasInfluencedBy = createIRI(getNamespace() + "wasInfluencedBy");
+    public static final Node activity = createURI(getNamespace() + "activity");
+    public static final Node agent = createURI(getNamespace() + "agent");
+    public static final Node atTime = createURI(getNamespace() + "atTime");
+    public static final Node entity = createURI(getNamespace() + "entity");
+    public static final Node hadActivity = createURI(getNamespace() + "hadActivity");
+    public static final Node hadGeneration = createURI(getNamespace() + "hadGeneration");
+    public static final Node hadPlan = createURI(getNamespace() + "hadPlan");
+    public static final Node hadRole = createURI(getNamespace() + "hadRole");
+    public static final Node hadUsage = createURI(getNamespace() + "hadUsage");
+    public static final Node influencer = createURI(getNamespace() + "influencer");
+    public static final Node qualifiedAssociation = createURI(getNamespace() + "qualifiedAssociation");
+    public static final Node qualifiedAttribution = createURI(getNamespace() + "qualifiedAttribution");
+    public static final Node qualifiedCommunication = createURI(getNamespace() + "qualifiedCommunication");
+    public static final Node qualifiedDelegation = createURI(getNamespace() + "qualifiedDelegation");
+    public static final Node qualifiedDerivation = createURI(getNamespace() + "qualifiedDerivation");
+    public static final Node qualifiedEnd = createURI(getNamespace() + "qualifiedEnd");
+    public static final Node qualifiedGeneration = createURI(getNamespace() + "qualifiedGeneration");
+    public static final Node qualifiedInfluence = createURI(getNamespace() + "qualifiedInfluence");
+    public static final Node qualifiedInvalidation = createURI(getNamespace() + "qualifiedInvalidation");
+    public static final Node qualifiedPrimarySource = createURI(getNamespace() + "qualifiedPrimarySource");
+    public static final Node qualifiedQuotation = createURI(getNamespace() + "qualifiedQuotation");
+    public static final Node qualifiedRevision = createURI(getNamespace() + "qualifiedRevision");
+    public static final Node qualifiedStart = createURI(getNamespace() + "qualifiedStart");
+    public static final Node qualifiedUsage = createURI(getNamespace() + "qualifiedUsage");
+    public static final Node wasInfluencedBy = createURI(getNamespace() + "wasInfluencedBy");
 
     /**
      * get the namespace.

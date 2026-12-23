@@ -39,8 +39,8 @@ import jakarta.ws.rs.core.Response;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Graph;
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
 import org.junit.jupiter.api.function.Executable;
 import org.trellisldp.vocabulary.AS;
 import org.trellisldp.vocabulary.LDP;
@@ -114,13 +114,13 @@ public interface EventTests extends CommonTests {
      */
     default void setUp() {
 
-        final String jwt = buildJwt(Trellis.AdministratorAgent.getIRIString());
+        final String jwt = buildJwt(Trellis.AdministratorAgent.getURI());
 
         final String containerContent = getResourceAsString("/basicContainer.ttl");
 
         // POST an LDP-BC
         try (final Response res = target().request()
-                .header(LINK, fromUri(LDP.BasicContainer.getIRIString()).rel(TYPE).build())
+                .header(LINK, fromUri(LDP.BasicContainer.getURI()).rel(TYPE).build())
                 .header(SLUG, generateRandomValue(getClass().getSimpleName()))
                 .header(AUTHORIZATION, jwt).post(entity(containerContent, TEXT_TURTLE))) {
             assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(), "Verify a successful LDP-BC POST response");
@@ -129,7 +129,7 @@ public interface EventTests extends CommonTests {
 
         // POST an LDP-C
         try (final Response res = target(getContainerLocation()).request()
-                .header(LINK, fromUri(LDP.Container.getIRIString()).rel(TYPE).build())
+                .header(LINK, fromUri(LDP.Container.getURI()).rel(TYPE).build())
                 .header(AUTHORIZATION, jwt).post(entity(containerContent, TEXT_TURTLE))) {
             assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(), "Verify a successful LDP-C POST response");
             setMemberLocation(res.getLocation().toString());
@@ -139,7 +139,7 @@ public interface EventTests extends CommonTests {
 
         // POST an LDP-DC
         try (final Response res = target(getContainerLocation()).request()
-                .header(LINK, fromUri(LDP.DirectContainer.getIRIString()).rel(TYPE).build())
+                .header(LINK, fromUri(LDP.DirectContainer.getURI()).rel(TYPE).build())
                 .header(AUTHORIZATION, jwt).post(entity(directContainerContent, TEXT_TURTLE))) {
             assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(), "Verify a successful LDP-DC POST response");
             setDirectContainerLocation(res.getLocation().toString());
@@ -150,7 +150,7 @@ public interface EventTests extends CommonTests {
 
         // POST an LDP-IC
         try (final Response res = target(getContainerLocation()).request()
-                .header(LINK, fromUri(LDP.IndirectContainer.getIRIString()).rel(TYPE).build())
+                .header(LINK, fromUri(LDP.IndirectContainer.getURI()).rel(TYPE).build())
                 .header(AUTHORIZATION, jwt).post(entity(indirectContainerContent, TEXT_TURTLE))) {
             assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(), "Verify a successful LDP-IC POST response");
             setIndirectContainerLocation(res.getLocation().toString());
@@ -336,13 +336,13 @@ public interface EventTests extends CommonTests {
 
     default void testReceiveCreateMessageACL() {
 
-        final String jwt = buildJwt(Trellis.AdministratorAgent.getIRIString());
+        final String jwt = buildJwt(Trellis.AdministratorAgent.getURI());
 
         final String resourceContent = getResourceAsString(CHILD_RESOURCE_FILE);
 
         // POST an LDP-RS
         try (final Response res = target().request()
-            .header(LINK, fromUri(LDP.RDFSource.getIRIString()).rel(TYPE).build())
+            .header(LINK, fromUri(LDP.RDFSource.getURI()).rel(TYPE).build())
             .header(SLUG, generateRandomValue(getClass().getSimpleName()))
             .header(AUTHORIZATION, jwt).post(entity(resourceContent, TEXT_TURTLE))) {
             assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(),
@@ -368,13 +368,13 @@ public interface EventTests extends CommonTests {
 
     default void testReceiveUpdateMessageACL() {
 
-        final String jwt = buildJwt(Trellis.AdministratorAgent.getIRIString());
+        final String jwt = buildJwt(Trellis.AdministratorAgent.getURI());
 
         final String resourceContent = getResourceAsString(CHILD_RESOURCE_FILE);
 
         // POST an LDP-RS
         try (final Response res = target().request()
-            .header(LINK, fromUri(LDP.RDFSource.getIRIString()).rel(TYPE).build())
+            .header(LINK, fromUri(LDP.RDFSource.getURI()).rel(TYPE).build())
             .header(SLUG, generateRandomValue(getClass().getSimpleName()))
             .header(AUTHORIZATION, jwt).post(entity(resourceContent, TEXT_TURTLE))) {
             assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(),
@@ -417,13 +417,13 @@ public interface EventTests extends CommonTests {
 
     default void testReceiveDeleteMessageACL() {
 
-        final String jwt = buildJwt(Trellis.AdministratorAgent.getIRIString());
+        final String jwt = buildJwt(Trellis.AdministratorAgent.getURI());
 
         final String resourceContent = getResourceAsString(CHILD_RESOURCE_FILE);
 
         // POST an LDP-RS
         try (final Response res = target().request()
-            .header(LINK, fromUri(LDP.RDFSource.getIRIString()).rel(TYPE).build())
+            .header(LINK, fromUri(LDP.RDFSource.getURI()).rel(TYPE).build())
             .header(SLUG, generateRandomValue(getClass().getSimpleName()))
             .header(AUTHORIZATION, jwt).post(entity(resourceContent, TEXT_TURTLE))) {
             assertEquals(SUCCESSFUL, res.getStatusInfo().getFamily(),
@@ -472,7 +472,7 @@ public interface EventTests extends CommonTests {
      * @return a stream of tests
      */
     default Stream<Executable> checkResourceParentLdpBC(final String resource, final String agent,
-            final IRI activityType, final IRI resourceType) {
+            final Node activityType, final Node resourceType) {
         return checkResourceParentActivity(resource, getContainerLocation(), agent, activityType, resourceType,
                     LDP.BasicContainer);
     }
@@ -487,7 +487,7 @@ public interface EventTests extends CommonTests {
      * @return a stream of tests
      */
     default Stream<Executable> checkResourceParentLdpDC(final String resource, final String agent,
-            final IRI activityType, final IRI resourceType, final IRI memberType) {
+            final Node activityType, final Node resourceType, final Node memberType) {
         return concat(
                 checkResourceParentActivity(resource, getDirectContainerLocation(), agent, activityType, resourceType,
                     LDP.DirectContainer),
@@ -505,7 +505,7 @@ public interface EventTests extends CommonTests {
      * @return a stream of tests
      */
     default Stream<Executable> checkResourceParentLdpIC(final String resource, final String agent,
-            final IRI activityType, final IRI resourceType, final IRI memberType) {
+            final Node activityType, final Node resourceType, final Node memberType) {
         return concat(
                 checkResourceParentActivity(resource, getIndirectContainerLocation(), agent, activityType, resourceType,
                     LDP.IndirectContainer),
@@ -524,7 +524,7 @@ public interface EventTests extends CommonTests {
      * @return a stream of tests
      */
     default Stream<Executable> checkResourceParentActivity(final String resource, final String parent,
-            final String agent, final IRI activityType, final IRI resourceType, final IRI parentType) {
+            final String agent, final Node activityType, final Node resourceType, final Node parentType) {
         return of(
                 () -> await().atMost(15, SECONDS).until(() -> getMessages().stream()
                         .anyMatch(checkEventGraph(resource, agent, activityType, resourceType))),

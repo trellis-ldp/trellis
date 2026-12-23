@@ -19,6 +19,8 @@ import static java.time.Instant.now;
 import static java.time.Instant.parse;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
+import static org.apache.jena.graph.NodeFactory.createLiteralString;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -36,12 +38,11 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
+import org.apache.jena.sparql.core.Quad;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.trellisldp.api.BinaryMetadata;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.FOAF;
@@ -52,8 +53,6 @@ import org.trellisldp.vocabulary.Trellis;
  * Test a file-based memento service.
  */
 class FileMementoServiceTest {
-
-    private static final RDF rdf = RDFFactory.getInstance();
 
     @AfterAll
     static void cleanUp() throws IOException {
@@ -79,8 +78,8 @@ class FileMementoServiceTest {
         svc.includeLdpType = true;
         svc.enabled = true;
         svc.init();
-        final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + "another-resource");
-        final IRI root = rdf.createIRI(TRELLIS_DATA_PREFIX);
+        final Node identifier = createURI(TRELLIS_DATA_PREFIX + "another-resource");
+        final Node root = createURI(TRELLIS_DATA_PREFIX);
         final Instant time = parse("2019-08-16T14:21:01Z");
 
         final Resource mockResource = mock(Resource.class);
@@ -95,7 +94,7 @@ class FileMementoServiceTest {
         when(mockResource.getMemberRelation()).thenReturn(empty());
         when(mockResource.getInsertedContentRelation()).thenReturn(empty());
         when(mockResource.stream()).thenAnswer(inv -> Stream.of(
-                    rdf.createQuad(Trellis.PreferUserManaged, identifier, DC.title, rdf.createLiteral("Title"))));
+                    Quad.create(Trellis.PreferUserManaged, identifier, DC.title, createLiteralString("Title"))));
 
         svc.put(mockResource);
 
@@ -123,7 +122,7 @@ class FileMementoServiceTest {
     @Test
     void testUnreadableMementoFiles() throws IOException {
         final FileMementoService svc = enabledService();
-        final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + "damaged-resource");
+        final Node identifier = createURI(TRELLIS_DATA_PREFIX + "damaged-resource");
         final Instant time = parse("2019-08-16T14:21:01Z");
         final File resourceDir = FileUtils.getResourceDirectory(new File(svc.directoryPath), identifier, "SHA-256");
         assertTrue(resourceDir.mkdirs() || resourceDir.isDirectory());
@@ -152,7 +151,7 @@ class FileMementoServiceTest {
         svc.directoryPath = dir.getAbsolutePath();
         svc.algorithm = "SHA-256";
         svc.init();
-        final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + "another-resource");
+        final Node identifier = createURI(TRELLIS_DATA_PREFIX + "another-resource");
         final Instant time = parse("2019-08-16T14:21:01Z");
 
         final Resource mockResource = mock(Resource.class);
@@ -177,9 +176,9 @@ class FileMementoServiceTest {
         svc.enabled = true;
         svc.init();
 
-        final IRI identifier = rdf.createIRI("trellis:data/a-binary");
-        final IRI binaryId = rdf.createIRI("file:binary");
-        final IRI root = rdf.createIRI("trellis:data/");
+        final Node identifier = createURI("trellis:data/a-binary");
+        final Node binaryId = createURI("file:binary");
+        final Node root = createURI("trellis:data/");
         final Instant time = now();
         final String mimeType = "text/plain";
 
@@ -190,8 +189,8 @@ class FileMementoServiceTest {
         when(mockResource.getModified()).thenReturn(time);
         when(mockResource.getContainer()).thenReturn(of(root));
         when(mockResource.stream()).thenAnswer(inv -> Stream.of(
-                    rdf.createQuad(Trellis.PreferUserManaged, identifier, DC.title, rdf.createLiteral("Title")),
-                    rdf.createQuad(Trellis.PreferServerManaged, identifier, DC.isPartOf, root)));
+                    Quad.create(Trellis.PreferUserManaged, identifier, DC.title, createLiteralString("Title")),
+                    Quad.create(Trellis.PreferServerManaged, identifier, DC.isPartOf, root)));
         when(mockResource.getBinaryMetadata())
             .thenReturn(of(BinaryMetadata.builder(binaryId).mimeType(mimeType).build()));
         when(mockResource.getMemberOfRelation()).thenReturn(empty());
@@ -228,9 +227,9 @@ class FileMementoServiceTest {
         svc.enabled = true;
         svc.init();
 
-        final IRI identifier = rdf.createIRI("trellis:data/a-resource");
-        final IRI member = rdf.createIRI("trellis:data/membership-resource");
-        final IRI root = rdf.createIRI("trellis:data/");
+        final Node identifier = createURI("trellis:data/a-resource");
+        final Node member = createURI("trellis:data/membership-resource");
+        final Node root = createURI("trellis:data/");
         final Instant time = now();
 
         final Resource mockResource = mock(Resource.class);
@@ -240,8 +239,8 @@ class FileMementoServiceTest {
         when(mockResource.getModified()).thenReturn(time);
         when(mockResource.getContainer()).thenReturn(of(root));
         when(mockResource.stream()).thenAnswer(inv -> Stream.of(
-                    rdf.createQuad(Trellis.PreferUserManaged, identifier, DC.title, rdf.createLiteral("Title")),
-                    rdf.createQuad(Trellis.PreferServerManaged, identifier, DC.isPartOf, root)));
+                    Quad.create(Trellis.PreferUserManaged, identifier, DC.title, createLiteralString("Title")),
+                    Quad.create(Trellis.PreferServerManaged, identifier, DC.isPartOf, root)));
         when(mockResource.getBinaryMetadata()).thenReturn(empty());
         when(mockResource.getMemberOfRelation()).thenReturn(of(DC.isPartOf));
         when(mockResource.getMemberRelation()).thenReturn(of(LDP.member));
@@ -273,7 +272,7 @@ class FileMementoServiceTest {
         svc.enabled = true;
         svc.init();
 
-        final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + "nonexistent");
+        final Node identifier = createURI(TRELLIS_DATA_PREFIX + "nonexistent");
 
         assertTrue(dir.exists(), "Resource directory doesn't exist!");
         assertTrue(dir.isDirectory(), "Invalid resource directory!");
@@ -294,7 +293,7 @@ class FileMementoServiceTest {
         svc.enabled = true;
         svc.init();
 
-        final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + "empty");
+        final Node identifier = createURI(TRELLIS_DATA_PREFIX + "empty");
 
         assertTrue(dir.exists(), "Resource directory doesn't exist!");
         assertTrue(dir.isDirectory(), "Invalid resource directory!");
@@ -306,7 +305,7 @@ class FileMementoServiceTest {
 
     @Test
     void testNewVersionSystem() {
-        final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + "resource");
+        final Node identifier = createURI(TRELLIS_DATA_PREFIX + "resource");
         final File dir = new File(getClass().getResource("/versions").getFile()).getParentFile();
         assertTrue(dir.exists(), "Resource directory doesn't exist!");
         assertTrue(dir.isDirectory(), "Invalid resource directory!");

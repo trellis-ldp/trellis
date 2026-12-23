@@ -23,13 +23,13 @@ import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 import static jakarta.ws.rs.core.Response.Status.CREATED;
 import static jakarta.ws.rs.core.Response.Status.NO_CONTENT;
 import static jakarta.ws.rs.core.Response.status;
-import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
+import static org.apache.jena.riot.Lang.TURTLE;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.slf4j.LoggerFactory.getLogger;
+import static org.trellisldp.api.TrellisUtils.createIRI;
 import static org.trellisldp.api.TrellisUtils.getContainer;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_LDP_MODEL_MODIFICATIONS;
 import static org.trellisldp.http.impl.HttpUtils.checkRequiredPreconditions;
-import static org.trellisldp.http.impl.HttpUtils.closeDataset;
 import static org.trellisldp.http.impl.HttpUtils.exists;
 import static org.trellisldp.http.impl.HttpUtils.ldpResourceTypes;
 import static org.trellisldp.vocabulary.Trellis.PreferUserManaged;
@@ -49,10 +49,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Quad;
-import org.apache.commons.rdf.api.RDFSyntax;
+import org.apache.jena.graph.Node;
+import org.apache.jena.riot.Lang;
+import org.apache.jena.sparql.core.DatasetGraph;
+import org.apache.jena.sparql.core.DatasetGraphFactory;
+import org.apache.jena.sparql.core.Quad;
 import org.slf4j.Logger;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.Metadata;
@@ -71,9 +72,9 @@ public class PutHandler extends MutatingLdpHandler {
 
     private static final Logger LOGGER = getLogger(PutHandler.class);
 
-    private final IRI internalId;
-    private final RDFSyntax rdfSyntax;
-    private final IRI heuristicType;
+    private final Node internalId;
+    private final Lang rdfSyntax;
+    private final Node heuristicType;
     private final boolean preconditionRequired;
     private final boolean createUncontained;
     private final boolean supportsLdpTypeModifications;
@@ -90,7 +91,7 @@ public class PutHandler extends MutatingLdpHandler {
      * @param baseUrl the base URL
      */
     public PutHandler(final TrellisRequest req, final InputStream entity, final ServiceBundler trellis,
-                    final Map<String, IRI> extensions, final boolean preconditionRequired,
+                    final Map<String, Node> extensions, final boolean preconditionRequired,
                     final boolean createUncontained, final String baseUrl) {
         super(req, trellis, extensions, baseUrl, entity);
         this.internalId = trellis.getResourceService()
@@ -148,13 +149,13 @@ public class PutHandler extends MutatingLdpHandler {
     public ResponseBuilder setResource(final ResponseBuilder builder) {
         LOGGER.debug("Setting resource as {}", getIdentifier());
 
-        final IRI ldpType = getLdpType();
+        final Node ldpType = getLdpType();
 
         // Verify that the persistence layer supports the given interaction model
         if (!supportsInteractionModel(ldpType)) {
             throw new BadRequestException("Unsupported interaction model provided",
-                    status(BAD_REQUEST).link(UnsupportedInteractionModel.getIRIString(),
-                        LDP.constrainedBy.getIRIString()).build());
+                    status(BAD_REQUEST).link(UnsupportedInteractionModel.getURI(),
+                        LDP.constrainedBy.getURI()).build());
         }
 
         // It is not possible to change the LDP type to a type that is not a subclass
@@ -164,20 +165,20 @@ public class PutHandler extends MutatingLdpHandler {
 
         LOGGER.debug("Using LDP Type: {}", ldpType);
 
-        final Dataset mutable = rdf.createDataset();
-        final Dataset immutable = rdf.createDataset();
+        final DatasetGraph mutable = DatasetGraphFactory.create();
+        final DatasetGraph immutable = DatasetGraphFactory.create();
         LOGGER.trace("Persisting {} with mutable data:\n{}\n and immutable data:\n{}", getIdentifier(), mutable,
                         immutable);
         try {
             return handleResourceUpdate(mutable, immutable, builder, ldpType);
         } finally {
-            closeDataset(mutable);
-            closeDataset(immutable);
+            mutable.close();
+            immutable.close();
         }
     }
 
     @Override
-    protected IRI getInternalId() {
+    protected Node getInternalId() {
         return internalId;
     }
 
@@ -188,16 +189,16 @@ public class PutHandler extends MutatingLdpHandler {
             + (getExtensionGraphName() != null ? "?ext=" + getRequest().getExt() : "");
     }
 
-    private boolean hasInteractionModelChangeRestriction(final IRI ldpType) {
+    private boolean hasInteractionModelChangeRestriction(final Node ldpType) {
         return getResource() != null && !isBinaryDescription()
                 && ldpResourceTypes(ldpType).noneMatch(getResource().getInteractionModel()::equals);
     }
 
-    private static RDFSyntax getRdfSyntax(final String contentType, final List<RDFSyntax> syntaxes) {
+    private static Lang getRdfSyntax(final String contentType, final List<Lang> syntaxes) {
         if (contentType != null) {
             final MediaType mediaType = MediaType.valueOf(contentType);
-            for (final RDFSyntax s : syntaxes) {
-                if (mediaType.isCompatible(MediaType.valueOf(s.mediaType()))) {
+            for (final Lang s : syntaxes) {
+                if (mediaType.isCompatible(MediaType.valueOf(s.getHeaderString()))) {
                     return s;
                 }
             }
@@ -205,7 +206,7 @@ public class PutHandler extends MutatingLdpHandler {
         return null;
     }
 
-    private IRI getLdpType() {
+    private Node getLdpType() {
         if (isBinaryDescription()) {
             return LDP.NonRDFSource;
         }
@@ -214,7 +215,7 @@ public class PutHandler extends MutatingLdpHandler {
         }
         final Link link = getRequest().getLink();
         if (link != null) {
-            return rdf.createIRI(link.getUri().toString());
+            return createIRI(link.getUri().toString());
         }
         if (getResource() != null) {
             return getResource().getInteractionModel();
@@ -222,8 +223,8 @@ public class PutHandler extends MutatingLdpHandler {
         return heuristicType;
     }
 
-    private ResponseBuilder handleResourceUpdate(final Dataset mutable,
-            final Dataset immutable, final ResponseBuilder builder, final IRI ldpType) {
+    private ResponseBuilder handleResourceUpdate(final DatasetGraph mutable,
+            final DatasetGraph immutable, final ResponseBuilder builder, final Node ldpType) {
 
         final Metadata.Builder metadata;
         final BinaryMetadata binary;
@@ -233,7 +234,7 @@ public class PutHandler extends MutatingLdpHandler {
             LOGGER.trace("Successfully checked for bad digest value");
             final String mimeType = getRequest().getContentType() != null ? getRequest().getContentType()
                 : APPLICATION_OCTET_STREAM;
-            final IRI binaryLocation = rdf.createIRI(getServices().getBinaryService().generateIdentifier(internalId));
+            final Node binaryLocation = createIRI(getServices().getBinaryService().generateIdentifier(internalId));
 
             binary = BinaryMetadata.builder(binaryLocation).mimeType(mimeType)
                             .hints(getRequest().getHeaders()).build();
@@ -241,9 +242,9 @@ public class PutHandler extends MutatingLdpHandler {
             metadata = metadataBuilder(internalId, ldpType, mutable).binary(binary);
             builder.link(getIdentifier() + "?ext=description", "describedby");
         } else {
-            final RDFSyntax s = rdfSyntax != null ? rdfSyntax : TURTLE;
-            final IRI ext = getExtensionGraphName();
-            final IRI graphName = ext != null ? ext : PreferUserManaged;
+            final Lang s = rdfSyntax != null ? rdfSyntax : TURTLE;
+            final Node ext = getExtensionGraphName();
+            final Node graphName = ext != null ? ext : PreferUserManaged;
             readEntityIntoDataset(graphName, s, mutable);
 
             // Check the mutable dataset for any constraints
@@ -270,7 +271,7 @@ public class PutHandler extends MutatingLdpHandler {
         getAuditQuadData().forEachOrdered(immutable::add);
         LOGGER.trace("Successfully calculated and skolemized immutable data");
 
-        ldpResourceTypes(effectiveLdpType(ldpType)).map(IRI::getIRIString).forEach(type -> {
+        ldpResourceTypes(effectiveLdpType(ldpType)).map(Node::getURI).forEach(type -> {
                 LOGGER.trace("Adding link for type {}", type);
                 builder.link(type, Link.TYPE);
             });
@@ -283,13 +284,13 @@ public class PutHandler extends MutatingLdpHandler {
         return decorateResponse(builder);
     }
 
-    private void checkConstraints(final Dataset dataset, final IRI ldpType, final RDFSyntax syntax) {
+    private void checkConstraints(final DatasetGraph dataset, final Node ldpType, final Lang syntax) {
         // Check for any constraints
-        final IRI extGraph = getExtensionGraphName();
+        final Node extGraph = getExtensionGraphName();
         if (extGraph != null) {
-            dataset.getGraph(extGraph).ifPresent(graph -> checkConstraint(graph, extGraph, syntax));
+            checkConstraint(dataset.getGraph(extGraph), extGraph, syntax);
         } else {
-            dataset.getGraph(PreferUserManaged).ifPresent(graph -> checkConstraint(graph, ldpType, syntax));
+            checkConstraint(dataset.getGraph(PreferUserManaged), ldpType, syntax);
         }
         LOGGER.trace("Successfully checked for constraint violations");
     }
@@ -301,12 +302,12 @@ public class PutHandler extends MutatingLdpHandler {
         return builder;
     }
 
-    private void handleUpdateNotification(final IRI ldpType, final String revision) {
+    private void handleUpdateNotification(final Node ldpType, final String revision) {
         emitNotification(getInternalId(), getResource() == null ? AS.Create : AS.Update, ldpType, revision);
     }
 
-    private IRI effectiveLdpType(final IRI ldpType) {
-        LOGGER.trace("Determining effective LDP type from offered type {}", ldpType.getIRIString());
+    private Node effectiveLdpType(final Node ldpType) {
+        LOGGER.trace("Determining effective LDP type from offered type {}", ldpType.getURI());
         return getExtensionGraphName() != null
             || (LDP.NonRDFSource.equals(ldpType) && isBinaryDescription()) ? LDP.RDFSource : ldpType;
     }

@@ -15,9 +15,9 @@
  */
 package org.trellisldp.vocabulary;
 
-import static org.trellisldp.vocabulary.VocabUtils.createIRI;
+import static org.apache.jena.graph.NodeFactory.createURI;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 
 /**
  * RDF Terms from the W3C ACL Vocabulary.
@@ -32,27 +32,27 @@ public final class ACL {
     private static final String URI = "http://www.w3.org/ns/auth/acl#";
 
     /* Classes */
-    public static final IRI Access = createIRI(getNamespace() + "Access");
-    public static final IRI Append = createIRI(getNamespace() + "Append");
-    public static final IRI AuthenticatedAgent = createIRI(getNamespace() + "AuthenticatedAgent");
-    public static final IRI Authorization = createIRI(getNamespace() + "Authorization");
-    public static final IRI Control = createIRI(getNamespace() + "Control");
-    public static final IRI Read = createIRI(getNamespace() + "Read");
-    public static final IRI Origin = createIRI(getNamespace() + "Origin");
-    public static final IRI Write = createIRI(getNamespace() + "Write");
+    public static final Node Access = createURI(getNamespace() + "Access");
+    public static final Node Append = createURI(getNamespace() + "Append");
+    public static final Node AuthenticatedAgent = createURI(getNamespace() + "AuthenticatedAgent");
+    public static final Node Authorization = createURI(getNamespace() + "Authorization");
+    public static final Node Control = createURI(getNamespace() + "Control");
+    public static final Node Read = createURI(getNamespace() + "Read");
+    public static final Node Origin = createURI(getNamespace() + "Origin");
+    public static final Node Write = createURI(getNamespace() + "Write");
 
     /* Properties */
-    public static final IRI accessControl = createIRI(getNamespace() + "accessControl");
-    public static final IRI accessTo = createIRI(getNamespace() + "accessTo");
-    public static final IRI accessToClass = createIRI(getNamespace() + "accessToClass");
-    public static final IRI agent = createIRI(getNamespace() + "agent");
-    public static final IRI agentClass = createIRI(getNamespace() + "agentClass");
-    public static final IRI agentGroup = createIRI(getNamespace() + "agentGroup");
-    public static final IRI default_ = createIRI(getNamespace() + "default");
-    public static final IRI delegates = createIRI(getNamespace() + "delegates");
-    public static final IRI mode = createIRI(getNamespace() + "mode");
-    public static final IRI origin = createIRI(getNamespace() + "origin");
-    public static final IRI owner = createIRI(getNamespace() + "owner");
+    public static final Node accessControl = createURI(getNamespace() + "accessControl");
+    public static final Node accessTo = createURI(getNamespace() + "accessTo");
+    public static final Node accessToClass = createURI(getNamespace() + "accessToClass");
+    public static final Node agent = createURI(getNamespace() + "agent");
+    public static final Node agentClass = createURI(getNamespace() + "agentClass");
+    public static final Node agentGroup = createURI(getNamespace() + "agentGroup");
+    public static final Node default_ = createURI(getNamespace() + "default");
+    public static final Node delegates = createURI(getNamespace() + "delegates");
+    public static final Node mode = createURI(getNamespace() + "mode");
+    public static final Node origin = createURI(getNamespace() + "origin");
+    public static final Node owner = createURI(getNamespace() + "owner");
 
     /**
      * get the namespace.

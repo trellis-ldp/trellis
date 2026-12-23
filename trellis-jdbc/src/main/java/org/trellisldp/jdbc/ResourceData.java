@@ -16,16 +16,16 @@
 package org.trellisldp.jdbc;
 
 import static java.util.Optional.ofNullable;
+import static org.trellisldp.api.TrellisUtils.createIRI;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Optional;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
 import org.trellisldp.api.BinaryMetadata;
-import org.trellisldp.api.RDFFactory;
+import org.trellisldp.api.TrellisUtils;
 import org.trellisldp.vocabulary.LDP;
 
 /**
@@ -33,14 +33,12 @@ import org.trellisldp.vocabulary.LDP;
  */
 class ResourceData {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-
     private long id;
     private long modified;
     private String isPartOf;
     private boolean resourceHasAcl;
     private boolean resourceIsDeleted;
-    private IRI interactionModel;
+    private Node interactionModel;
 
     private String membershipResource;
     private String hasMemberRelation;
@@ -52,7 +50,7 @@ class ResourceData {
     public ResourceData(final ResultSet rs) throws SQLException {
         final String ixnModel = rs.getString("interaction_model");
 
-        this.interactionModel = ixnModel != null ? rdf.createIRI(ixnModel) : LDP.Resource;
+        this.interactionModel = ixnModel != null ? createIRI(ixnModel) : LDP.Resource;
         this.id = rs.getLong("id");
         this.modified = rs.getLong("modified");
         this.isPartOf = rs.getString("is_part_of");
@@ -72,7 +70,7 @@ class ResourceData {
         return id;
     }
 
-    public IRI getInteractionModel() {
+    public Node getInteractionModel() {
         return interactionModel;
     }
 
@@ -83,8 +81,8 @@ class ResourceData {
         return Instant.now();
     }
 
-    public Optional<IRI> getIsPartOf() {
-        return ofNullable(isPartOf).map(rdf::createIRI);
+    public Optional<Node> getIsPartOf() {
+        return ofNullable(isPartOf).map(TrellisUtils::createIRI);
     }
 
     public boolean hasAcl() {
@@ -95,20 +93,20 @@ class ResourceData {
         return resourceIsDeleted;
     }
 
-    public Optional<IRI> getMembershipResource() {
-        return ofNullable(membershipResource).map(rdf::createIRI);
+    public Optional<Node> getMembershipResource() {
+        return ofNullable(membershipResource).map(TrellisUtils::createIRI);
     }
 
-    public Optional<IRI> getHasMemberRelation() {
-        return ofNullable(hasMemberRelation).map(rdf::createIRI);
+    public Optional<Node> getHasMemberRelation() {
+        return ofNullable(hasMemberRelation).map(TrellisUtils::createIRI);
     }
 
-    public Optional<IRI> getIsMemberOfRelation() {
-        return ofNullable(isMemberOfRelation).map(rdf::createIRI);
+    public Optional<Node> getIsMemberOfRelation() {
+        return ofNullable(isMemberOfRelation).map(TrellisUtils::createIRI);
     }
 
-    public Optional<IRI> getInsertedContentRelation() {
-        return ofNullable(insertedContentRelation).map(rdf::createIRI);
+    public Optional<Node> getInsertedContentRelation() {
+        return ofNullable(insertedContentRelation).map(TrellisUtils::createIRI);
     }
 
     public Optional<BinaryMetadata> getBinaryMetadata() {

@@ -34,10 +34,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Literal;
-import org.apache.commons.rdf.api.Quad;
-import org.apache.commons.rdf.api.RDFTerm;
+import org.apache.jena.graph.Node;
+import org.apache.jena.sparql.core.Quad;
 import org.slf4j.Logger;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.Resource;
@@ -52,14 +50,14 @@ import org.trellisldp.vocabulary.Trellis;
 public class FileResource implements Resource {
 
     private static final Logger LOGGER = getLogger(FileResource.class);
-    private static final Set<IRI> IGNORE = Set.of(Trellis.PreferUserManaged,
+    private static final Set<Node> IGNORE = Set.of(Trellis.PreferUserManaged,
             Trellis.PreferServerManaged, LDP.PreferContainment, LDP.PreferMembership);
 
     private final File file;
-    private final IRI identifier;
+    private final Node identifier;
     private final boolean includeLdpTypes;
-    private final Map<IRI, RDFTerm> data;
-    private final Set<IRI> metadataGraphs;
+    private final Map<Node, Node> data;
+    private final Set<Node> metadataGraphs;
 
     /**
      * Create a resource backed by an NQuads file.
@@ -67,15 +65,15 @@ public class FileResource implements Resource {
      * @param file the file
      * @param includeLdpTypes whether to include ldp types in the response
      */
-    public FileResource(final IRI identifier, final File file, final boolean includeLdpTypes) {
+    public FileResource(final Node identifier, final File file, final boolean includeLdpTypes) {
         this.identifier = requireNonNull(identifier, "identifier may not be null!");
         this.file = file;
         this.includeLdpTypes = includeLdpTypes;
         try (final Stream<Quad> quads = fetchContent(identifier, file)) {
-            final Map<IRI, RDFTerm> serverManaged = new HashMap<>();
-            final Set<IRI> graphs = new HashSet<>();
-            quads.forEach(quad -> quad.getGraphName().filter(IRI.class::isInstance).map(IRI.class::cast)
-                    .ifPresent(graphName -> {
+            final Map<Node, Node> serverManaged = new HashMap<>();
+            final Set<Node> graphs = new HashSet<>();
+            quads.filter(quad -> !quad.isDefaultGraph() && quad.getGraph().isURI()).forEach(quad -> {
+                final Node graphName = quad.getGraph();
                 if (Trellis.PreferServerManaged.equals(graphName)) {
                     final boolean binaryModified = !identifier.equals(quad.getSubject()) &&
                         DC.modified.equals(quad.getPredicate());
@@ -83,19 +81,19 @@ public class FileResource implements Resource {
                 } else if (!IGNORE.contains(graphName)) {
                     graphs.add(graphName);
                 }
-            }));
+            });
             data = unmodifiableMap(serverManaged);
             metadataGraphs = unmodifiableSet(graphs);
         }
     }
 
     @Override
-    public IRI getIdentifier() {
+    public Node getIdentifier() {
         return identifier;
     }
 
     @Override
-    public IRI getInteractionModel() {
+    public Node getInteractionModel() {
         return asIRI(type).orElse(null);
     }
 
@@ -105,7 +103,7 @@ public class FileResource implements Resource {
     }
 
     @Override
-    public Optional<IRI> getContainer() {
+    public Optional<Node> getContainer() {
         return asIRI(DC.isPartOf);
     }
 
@@ -116,27 +114,27 @@ public class FileResource implements Resource {
     }
 
     @Override
-    public Optional<IRI> getMembershipResource() {
+    public Optional<Node> getMembershipResource() {
         return asIRI(LDP.membershipResource);
     }
 
     @Override
-    public Optional<IRI> getMemberRelation() {
+    public Optional<Node> getMemberRelation() {
         return asIRI(LDP.hasMemberRelation);
     }
 
     @Override
-    public Optional<IRI> getInsertedContentRelation() {
+    public Optional<Node> getInsertedContentRelation() {
         return asIRI(LDP.insertedContentRelation);
     }
 
     @Override
-    public Optional<IRI> getMemberOfRelation() {
+    public Optional<Node> getMemberOfRelation() {
         return asIRI(LDP.isMemberOfRelation);
     }
 
     @Override
-    public Set<IRI> getMetadataGraphNames() {
+    public Set<Node> getMetadataGraphNames() {
         return metadataGraphs;
     }
 
@@ -145,16 +143,16 @@ public class FileResource implements Resource {
         return fetchContent(identifier, file).filter(quad -> FileUtils.filterServerManagedQuads(quad, includeLdpTypes));
     }
 
-    private Optional<IRI> asIRI(final IRI predicate) {
-        return ofNullable(data.get(predicate)).filter(IRI.class::isInstance).map(IRI.class::cast);
+    private Optional<Node> asIRI(final Node predicate) {
+        return ofNullable(data.get(predicate)).filter(Node::isURI);
     }
 
-    private Optional<String> asLiteral(final IRI predicate) {
-        return ofNullable(data.get(predicate)).filter(Literal.class::isInstance).map(Literal.class::cast)
-            .map(Literal::getLexicalForm);
+    private Optional<String> asLiteral(final Node predicate) {
+        return ofNullable(data.get(predicate)).filter(Node::isLiteral)
+            .map(Node::getLiteralLexicalForm);
     }
 
-    static Stream<Quad> fetchContent(final IRI identifier, final File file) {
+    static Stream<Quad> fetchContent(final Node identifier, final File file) {
         LOGGER.trace("Streaming quads for {}", identifier);
         try {
             return lines(file.toPath()).flatMap(FileUtils::parseQuad);

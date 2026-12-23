@@ -32,6 +32,7 @@ import static java.util.function.Predicate.isEqual;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
+import static org.trellisldp.api.TrellisUtils.createIRI;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_BASE_URL;
 import static org.trellisldp.http.HttpConstants.PREFER;
 import static org.trellisldp.http.Prefer.PREFER_REPRESENTATION;
@@ -56,11 +57,9 @@ import jakarta.ws.rs.ext.Provider;
 import java.util.List;
 import java.util.Set;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
 import org.eclipse.microprofile.config.Config;
 import org.slf4j.Logger;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.ResourceService;
 import org.trellisldp.api.Session;
 import org.trellisldp.http.HttpConstants;
@@ -103,7 +102,6 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
     private static final Logger LOGGER = getLogger(WebAcFilter.class);
     private static final Set<String> READABLE = Set.of(GET, HEAD, OPTIONS);
     private static final String SLASH = "/";
-    private static final RDF rdf = RDFFactory.getInstance();
 
     @Inject
     WebAcService accessService;
@@ -143,7 +141,7 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
         final Session s = buildSession(ctx, baseUrl);
         final String method = ctx.getMethod();
 
-        final IRI resourceIdentifier = resourceService.getResourceIdentifier(base, path);
+        final Node resourceIdentifier = resourceService.getResourceIdentifier(base, path);
         final AuthorizedModes modes = accessService.getAuthorizedModes(resourceIdentifier, s);
         ctx.setProperty(SESSION_WEBAC_MODES, modes);
 
@@ -152,17 +150,17 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
         // Control-level access
         if (ctx.getUriInfo().getQueryParameters().getOrDefault(HttpConstants.EXT, emptyList())
                 .contains(HttpConstants.ACL) || reqAudit(prefer)) {
-            verifyCanControl(modes.accessModes(), s, resourceIdentifier.getIRIString());
+            verifyCanControl(modes.accessModes(), s, resourceIdentifier.getURI());
         // Everything else
         } else {
             if (READABLE.contains(method) || reqRepresentation(prefer)) {
-                verifyCanRead(modes.accessModes(), s, resourceIdentifier.getIRIString());
+                verifyCanRead(modes.accessModes(), s, resourceIdentifier.getURI());
             }
             if (POST.equals(method)) {
-                verifyCanAppend(modes.accessModes(), s, resourceIdentifier.getIRIString());
+                verifyCanAppend(modes.accessModes(), s, resourceIdentifier.getURI());
             } else if (!READABLE.contains(method)) {
                 // Any other method, including an unknown one, needs write access
-                verifyCanWrite(modes.accessModes(), s, resourceIdentifier.getIRIString());
+                verifyCanWrite(modes.accessModes(), s, resourceIdentifier.getURI());
             }
         }
     }
@@ -179,16 +177,16 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
                 final String path = req.getUriInfo().getPath();
                 res.getHeaders().add(LINK, fromUri(fromPath(path.startsWith(SLASH) ? path : SLASH + path)
                             .queryParam(HttpConstants.EXT, HttpConstants.ACL).build()).rel(rel).build());
-                ofNullable(modes.effectiveAcl()).map(IRI::getIRIString)
+                ofNullable(modes.effectiveAcl()).map(Node::getURI)
                     .map(acl -> effectiveAclToUrlPath(acl, path, res))
                     .ifPresent(urlPath -> res.getHeaders().add(LINK, fromUri(fromPath(urlPath)
                                 .queryParam(HttpConstants.EXT, HttpConstants.ACL).build())
-                            .rel(effectiveAcl.getIRIString()).build()));
+                            .rel(effectiveAcl.getURI()).build()));
             }
         }
     }
 
-    protected void verifyCanAppend(final Set<IRI> modes, final Session session, final String path) {
+    protected void verifyCanAppend(final Set<Node> modes, final Session session, final String path) {
         if (!modes.contains(ACL.Append) && !modes.contains(ACL.Write)) {
             LOGGER.debug("User: {} cannot Append to {}", session.getAgent(), path);
             if (AnonymousAgent.equals(session.getAgent())) {
@@ -200,7 +198,7 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
         LOGGER.trace("User: {} can append to {}", session.getAgent(), path);
     }
 
-    protected void verifyCanControl(final Set<IRI> modes, final Session session, final String path) {
+    protected void verifyCanControl(final Set<Node> modes, final Session session, final String path) {
         if (!modes.contains(ACL.Control)) {
             LOGGER.debug("User: {} cannot Control {}", session.getAgent(), path);
             if (AnonymousAgent.equals(session.getAgent())) {
@@ -212,7 +210,7 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
         LOGGER.trace("User: {} can control {}", session.getAgent(), path);
     }
 
-    protected void verifyCanWrite(final Set<IRI> modes, final Session session, final String path) {
+    protected void verifyCanWrite(final Set<Node> modes, final Session session, final String path) {
         if (!modes.contains(ACL.Write)) {
             LOGGER.debug("User: {} cannot Write to {}", session.getAgent(), path);
             if (AnonymousAgent.equals(session.getAgent())) {
@@ -224,7 +222,7 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
         LOGGER.trace("User: {} can write to {}", session.getAgent(), path);
     }
 
-    protected void verifyCanRead(final Set<IRI> modes, final Session session, final String path) {
+    protected void verifyCanRead(final Set<Node> modes, final Session session, final String path) {
         if (!modes.contains(ACL.Read)) {
             LOGGER.debug("User: {} cannot Read from {}", session.getAgent(), path);
             if (AnonymousAgent.equals(session.getAgent())) {
@@ -237,7 +235,7 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
     }
 
     static boolean reqAudit(final Prefer prefer) {
-        return prefer != null && prefer.getInclude().contains(PreferAudit.getIRIString());
+        return prefer != null && prefer.getInclude().contains(PreferAudit.getURI());
     }
 
     static boolean reqRepresentation(final Prefer prefer) {
@@ -254,12 +252,12 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
     static Session buildSession(final ContainerRequestContext ctx, final String baseUrl) {
         final Session session = HttpSession.from(ctx.getSecurityContext());
         final String context = getBaseUrl(ctx, baseUrl);
-        if (session.getAgent().getIRIString().startsWith(context)) {
-            final String path = session.getAgent().getIRIString().substring(context.length());
+        if (session.getAgent().getURI().startsWith(context)) {
+            final String path = session.getAgent().getURI().substring(context.length());
             if (path.startsWith(SLASH)) {
-                return new HttpSession(rdf.createIRI(TRELLIS_DATA_PREFIX + path.substring(1)));
+                return new HttpSession(createIRI(TRELLIS_DATA_PREFIX + path.substring(1)));
             }
-            return new HttpSession(rdf.createIRI(TRELLIS_DATA_PREFIX + path));
+            return new HttpSession(createIRI(TRELLIS_DATA_PREFIX + path));
         }
         return session;
     }

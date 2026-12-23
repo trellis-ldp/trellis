@@ -21,7 +21,7 @@ import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import java.time.Instant;
 import java.util.SortedSet;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 
 /**
  * A no-op MementoService implementation.
@@ -30,7 +30,7 @@ import org.apache.commons.rdf.api.IRI;
 public class NoopMementoService implements MementoService {
 
     @Override
-    public void put(final ResourceService resourceService, final IRI identifier) {
+    public void put(final ResourceService resourceService, final Node identifier) {
         // Intentionally left empty
     }
 
@@ -40,12 +40,12 @@ public class NoopMementoService implements MementoService {
     }
 
     @Override
-    public Resource get(final IRI identifier, final Instant time) {
+    public Resource get(final Node identifier, final Instant time) {
         return MISSING_RESOURCE;
     }
 
     @Override
-    public SortedSet<Instant> mementos(final IRI identifier) {
+    public SortedSet<Instant> mementos(final Node identifier) {
         return emptySortedSet();
     }
 

@@ -15,9 +15,9 @@
  */
 package org.trellisldp.vocabulary;
 
-import static org.trellisldp.vocabulary.VocabUtils.createIRI;
+import static org.apache.jena.graph.NodeFactory.createURI;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 
 /**
  * RDF Terms from the Memento Vocabulary.
@@ -32,17 +32,17 @@ public final class Memento {
     private static final String URI = "http://mementoweb.org/ns#";
 
     /* Classes */
-    public static final IRI Memento = createIRI(getNamespace() + "Memento");
-    public static final IRI OriginalResource = createIRI(getNamespace() + "OriginalResource");
-    public static final IRI TimeGate = createIRI(getNamespace() + "TimeGate");
-    public static final IRI TimeMap = createIRI(getNamespace() + "TimeMap");
+    public static final Node Memento = createURI(getNamespace() + "Memento");
+    public static final Node OriginalResource = createURI(getNamespace() + "OriginalResource");
+    public static final Node TimeGate = createURI(getNamespace() + "TimeGate");
+    public static final Node TimeMap = createURI(getNamespace() + "TimeMap");
 
     /* Properties */
-    public static final IRI memento = createIRI(getNamespace() + "memento");
-    public static final IRI mementoDatetime = createIRI(getNamespace() + "mementoDatetime");
-    public static final IRI timegate = createIRI(getNamespace() + "timegate");
-    public static final IRI timemap = createIRI(getNamespace() + "timemap");
-    public static final IRI original = createIRI(getNamespace() + "original");
+    public static final Node memento = createURI(getNamespace() + "memento");
+    public static final Node mementoDatetime = createURI(getNamespace() + "mementoDatetime");
+    public static final Node timegate = createURI(getNamespace() + "timegate");
+    public static final Node timemap = createURI(getNamespace() + "timemap");
+    public static final Node original = createURI(getNamespace() + "original");
 
     /**
      * get the namespace.

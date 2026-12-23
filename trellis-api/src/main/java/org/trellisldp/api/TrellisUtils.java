@@ -29,12 +29,14 @@ import java.util.function.Supplier;
 import java.util.stream.Collector;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.Graph;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Quad;
-import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.api.Triple;
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.NodeFactory;
+import org.apache.jena.graph.Triple;
+import org.apache.jena.sparql.core.DatasetGraph;
+import org.apache.jena.sparql.core.DatasetGraphFactory;
+import org.apache.jena.sparql.core.Quad;
+import org.apache.jena.sparql.graph.GraphFactory;
 
 /**
  * The TrellisUtils class provides a set of convenience methods related to generating and processing RDF objects.
@@ -43,7 +45,6 @@ import org.apache.commons.rdf.api.Triple;
  */
 public final class TrellisUtils {
 
-    private static final RDF rdf = RDFFactory.getInstance();
     private static final String SLASH = "/";
 
     /**
@@ -72,18 +73,36 @@ public final class TrellisUtils {
     public static final String TRELLIS_ADMIN_ROLE = "trellis_admin_role";
 
     /**
+     * Create an IRI from a string, which may come from a client.
+     *
+     * <p>
+     * Jena accepts any string as an IRI. This method rejects the characters that would end an IRI in N-Triples or
+     * SPARQL.
+     *
+     * @param iri the IRI value
+     * @return an IRI node
+     * @throws IllegalArgumentException if the value contains a space or an angle bracket
+     */
+    public static Node createIRI(final String iri) {
+        if (iri.indexOf(' ') >= 0 || iri.indexOf('<') >= 0 || iri.indexOf('>') >= 0) {
+            throw new IllegalArgumentException("Invalid character in IRI: " + iri);
+        }
+        return NodeFactory.createURI(iri);
+    }
+
+    /**
      * Get the structural-logical container for this resource.
      *
      * @param identifier the resource identifier
      * @return a container, if one exists. Only the root resource would return empty here.
      */
-    public static Optional<IRI> getContainer(final IRI identifier) {
-        if (identifier.getIRIString().equals(TRELLIS_DATA_PREFIX)) {
+    public static Optional<Node> getContainer(final Node identifier) {
+        if (identifier.getURI().equals(TRELLIS_DATA_PREFIX)) {
             return empty();
         }
-        final String path = normalizeIdentifier(identifier.getIRIString().substring(TRELLIS_DATA_PREFIX.length()));
+        final String path = normalizeIdentifier(identifier.getURI().substring(TRELLIS_DATA_PREFIX.length()));
         final int index = Math.max(path.lastIndexOf('/'), 0);
-        return of(rdf.createIRI(TRELLIS_DATA_PREFIX + path.substring(0, index)));
+        return of(createIRI(TRELLIS_DATA_PREFIX + path.substring(0, index)));
     }
 
     /**
@@ -91,10 +110,10 @@ public final class TrellisUtils {
      * @param identifier the identifier
      * @return a normalized identifier
      */
-    public static IRI normalizeIdentifier(final IRI identifier) {
-        final String iri = identifier.getIRIString();
+    public static Node normalizeIdentifier(final Node identifier) {
+        final String iri = identifier.getURI();
         if (iri.contains("#") || iri.contains("?") || iri.endsWith(SLASH)) {
-            return rdf.createIRI(normalizeIdentifier(iri));
+            return createIRI(normalizeIdentifier(iri));
         }
         return identifier;
     }
@@ -123,12 +142,12 @@ public final class TrellisUtils {
      * @param path the resource path
      * @return the trellis identifier
      */
-    public static IRI buildTrellisIdentifier(final String path) {
+    public static Node buildTrellisIdentifier(final String path) {
         final String normalized = path.endsWith(SLASH) ? path.substring(0, path.length() - 1) : path;
         if (normalized.startsWith(SLASH)) {
-            return rdf.createIRI(TRELLIS_DATA_PREFIX + normalizePath(normalized.substring(1)));
+            return createIRI(TRELLIS_DATA_PREFIX + normalizePath(normalized.substring(1)));
         }
-        return rdf.createIRI(TRELLIS_DATA_PREFIX + normalizePath(normalized));
+        return createIRI(TRELLIS_DATA_PREFIX + normalizePath(normalized));
     }
 
     /**
@@ -146,8 +165,8 @@ public final class TrellisUtils {
      * @return a graph
      */
     public static Collector<Triple, ?, Graph> toGraph() {
-        return Collector.of(rdf::createGraph, Graph::add, (left, right) -> {
-            right.iterate().forEach(left::add);
+        return Collector.of(GraphFactory::createDefaultGraph, Graph::add, (left, right) -> {
+            right.find().forEachRemaining(left::add);
             return left;
         }, UNORDERED);
     }
@@ -155,34 +174,34 @@ public final class TrellisUtils {
     /**
      * Collect a stream of Quads into a Dataset.
      *
-     * @return a {@link Collector} that accumulates a {@link Stream} of {@link Quad}s into a {@link Dataset}
+     * @return a {@link Collector} that accumulates a {@link Stream} of {@link Quad}s into a {@link DatasetGraph}
      */
     public static DatasetCollector toDataset() {
         return new DatasetCollector();
     }
 
-    static class DatasetCollector implements Collector<Quad, Dataset, Dataset> {
+    static class DatasetCollector implements Collector<Quad, DatasetGraph, DatasetGraph> {
 
         @Override
-        public Supplier<Dataset> supplier() {
-            return rdf::createDataset;
+        public Supplier<DatasetGraph> supplier() {
+            return DatasetGraphFactory::create;
         }
 
         @Override
-        public BiConsumer<Dataset, Quad> accumulator() {
-            return Dataset::add;
+        public BiConsumer<DatasetGraph, Quad> accumulator() {
+            return DatasetGraph::add;
         }
 
         @Override
-        public BinaryOperator<Dataset> combiner() {
+        public BinaryOperator<DatasetGraph> combiner() {
             return (left, right) -> {
-                right.iterate().forEach(left::add);
+                right.find().forEachRemaining(left::add);
                 return left;
             };
         }
 
         @Override
-        public Function<Dataset, Dataset> finisher() {
+        public Function<DatasetGraph, DatasetGraph> finisher() {
             return x -> x;
         }
 

@@ -25,23 +25,23 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 
 /**
  * Metadata values used for resource composition.
  */
 public final class Metadata {
 
-    private final IRI identifier;
-    private final IRI ixnModel;
-    private final IRI container;
-    private final IRI memberRelation;
-    private final IRI membershipResource;
-    private final IRI memberOfRelation;
-    private final IRI insertedContentRelation;
-    private final IRI agent;
+    private final Node identifier;
+    private final Node ixnModel;
+    private final Node container;
+    private final Node memberRelation;
+    private final Node membershipResource;
+    private final Node memberOfRelation;
+    private final Node insertedContentRelation;
+    private final Node agent;
     private final BinaryMetadata binary;
-    private final Set<IRI> graphNames;
+    private final Set<Node> graphNames;
     private final String revision;
     private final Map<String, String> properties;
 
@@ -64,9 +64,9 @@ public final class Metadata {
      * @param graphNames a collection of metadata graphNames
      * @param properties a collection of additional properties
      */
-    private Metadata(final IRI identifier, final IRI ixnModel, final IRI container, final IRI membershipResource,
-            final IRI memberRelation, final IRI memberOfRelation, final IRI insertedContentRelation, final IRI agent,
-            final BinaryMetadata binary, final String revision, final Set<IRI> graphNames,
+    private Metadata(final Node identifier, final Node ixnModel, final Node container, final Node membershipResource,
+            final Node memberRelation, final Node memberOfRelation, final Node insertedContentRelation,
+            final Node agent, final BinaryMetadata binary, final String revision, final Set<Node> graphNames,
             final Map<String, String> properties) {
         this.identifier = requireNonNull(identifier, "Identifier cannot be null!");
         this.ixnModel = requireNonNull(ixnModel, "Interaction model cannot be null!");
@@ -88,7 +88,7 @@ public final class Metadata {
      * @param identifier the resource identifier
      * @return a builder for a {@link Metadata} object
      */
-    public static Builder builder(final IRI identifier) {
+    public static Builder builder(final Node identifier) {
         return new Builder(identifier);
     }
 
@@ -114,7 +114,7 @@ public final class Metadata {
      *
      * @return the identifier
      */
-    public IRI getIdentifier() {
+    public Node getIdentifier() {
         return identifier;
     }
 
@@ -123,7 +123,7 @@ public final class Metadata {
      *
      * @return the interaction model
      */
-    public IRI getInteractionModel() {
+    public Node getInteractionModel() {
         return ixnModel;
     }
 
@@ -135,7 +135,7 @@ public final class Metadata {
      *          Alternatively, it could mean that a PUT operation was used to create the resource.
      * @return the identifier for a container, if one exists.
      */
-    public Optional<IRI> getContainer() {
+    public Optional<Node> getContainer() {
         return ofNullable(container);
     }
 
@@ -143,7 +143,7 @@ public final class Metadata {
      * Retrieve the agent associated with this opertation, if known.
      * @return the agent identified with a WebID
      */
-    public Optional<IRI> getAgent() {
+    public Optional<Node> getAgent() {
         return ofNullable(agent);
     }
 
@@ -153,7 +153,7 @@ public final class Metadata {
      * @implSpec Other LDP resource types will always return an empty {@link Optional} value
      * @return the membership resource
      */
-    public Optional<IRI> getMembershipResource() {
+    public Optional<Node> getMembershipResource() {
         return ofNullable(membershipResource);
     }
 
@@ -163,7 +163,7 @@ public final class Metadata {
      * @implSpec Other LDP resource types will always return an empty {@link Optional} value
      * @return the ldp:hasMemberRelation IRI
      */
-    public Optional<IRI> getMemberRelation() {
+    public Optional<Node> getMemberRelation() {
         return ofNullable(memberRelation);
     }
 
@@ -173,7 +173,7 @@ public final class Metadata {
      * @implSpec Other LDP resource types will always return an empty {@link Optional} value
      * @return the ldp:isMemberOfRelation IRI
      */
-    public Optional<IRI> getMemberOfRelation() {
+    public Optional<Node> getMemberOfRelation() {
         return ofNullable(memberOfRelation);
     }
 
@@ -183,7 +183,7 @@ public final class Metadata {
      * @implSpec Other LDP resource types will always return an empty {@link Optional} value
      * @return the inserted content relation
      */
-    public Optional<IRI> getInsertedContentRelation() {
+    public Optional<Node> getInsertedContentRelation() {
         return ofNullable(insertedContentRelation);
     }
 
@@ -200,7 +200,7 @@ public final class Metadata {
      * Retrieve the associated metadata graph names.
      * @return any associated metadata graph names
      */
-    public Set<IRI> getMetadataGraphNames() {
+    public Set<Node> getMetadataGraphNames() {
         return graphNames;
     }
 
@@ -224,24 +224,24 @@ public final class Metadata {
      * A mutable builder for a {@link Metadata} object.
      */
     public static final class Builder {
-        private final IRI identifier;
-        private IRI ixnModel;
-        private IRI container;
-        private IRI memberRelation;
-        private IRI membershipResource;
-        private IRI memberOfRelation;
-        private IRI insertedContentRelation;
-        private IRI agent;
+        private final Node identifier;
+        private Node ixnModel;
+        private Node container;
+        private Node memberRelation;
+        private Node membershipResource;
+        private Node memberOfRelation;
+        private Node insertedContentRelation;
+        private Node agent;
         private BinaryMetadata binary;
         private String revision;
-        private Set<IRI> graphNames = emptySet();
+        private Set<Node> graphNames = emptySet();
         private Map<String, String> properties = new HashMap<>();
 
         /**
          * Create a Metadata builder with the provided identifier.
          * @param identifier the identifier
          */
-        private Builder(final IRI identifier) {
+        private Builder(final Node identifier) {
             this.identifier = requireNonNull(identifier, "Identifier cannot be null!");
         }
 
@@ -250,7 +250,7 @@ public final class Metadata {
          * @param ixnModel the interaction model
          * @return this builder
          */
-        public Builder interactionModel(final IRI ixnModel) {
+        public Builder interactionModel(final Node ixnModel) {
             this.ixnModel = ixnModel;
             return this;
         }
@@ -260,7 +260,7 @@ public final class Metadata {
          * @param container the container identifier
          * @return this builder
          */
-        public Builder container(final IRI container) {
+        public Builder container(final Node container) {
             this.container = container;
             return this;
         }
@@ -270,7 +270,7 @@ public final class Metadata {
          * @param memberRelation the member relation predicate
          * @return this builder
          */
-        public Builder memberRelation(final IRI memberRelation) {
+        public Builder memberRelation(final Node memberRelation) {
             this.memberRelation = memberRelation;
             return this;
         }
@@ -280,7 +280,7 @@ public final class Metadata {
          * @param membershipResource the member resource identifier
          * @return this builder
          */
-        public Builder membershipResource(final IRI membershipResource) {
+        public Builder membershipResource(final Node membershipResource) {
             this.membershipResource = membershipResource;
             return this;
         }
@@ -290,7 +290,7 @@ public final class Metadata {
          * @param memberOfRelation the member of relation predicate
          * @return this builder
          */
-        public Builder memberOfRelation(final IRI memberOfRelation) {
+        public Builder memberOfRelation(final Node memberOfRelation) {
             this.memberOfRelation = memberOfRelation;
             return this;
         }
@@ -300,7 +300,7 @@ public final class Metadata {
          * @param insertedContentRelation the inserted content relation predicate
          * @return this builder
          */
-        public Builder insertedContentRelation(final IRI insertedContentRelation) {
+        public Builder insertedContentRelation(final Node insertedContentRelation) {
             this.insertedContentRelation = insertedContentRelation;
             return this;
         }
@@ -310,7 +310,7 @@ public final class Metadata {
          * @param agent the agent associated with the operation
          * @return this builder
          */
-        public Builder agent(final IRI agent) {
+        public Builder agent(final Node agent) {
             this.agent = agent;
             return this;
         }
@@ -330,7 +330,7 @@ public final class Metadata {
          * @param graphNames the metadata graph names
          * @return this builder
          */
-        public Builder metadataGraphNames(final Set<IRI> graphNames) {
+        public Builder metadataGraphNames(final Set<Node> graphNames) {
             this.graphNames = requireNonNull(graphNames, "Metadata graph names may not be null!");
             return this;
         }

@@ -20,6 +20,7 @@ import static jakarta.ws.rs.core.Response.Status.FORBIDDEN;
 import static jakarta.ws.rs.core.Response.Status.OK;
 import static java.net.URI.create;
 import static java.util.Collections.*;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -41,8 +42,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -50,7 +50,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.ResourceService;
 import org.trellisldp.api.Session;
 import org.trellisldp.vocabulary.ACL;
@@ -63,9 +62,8 @@ import org.trellisldp.vocabulary.Trellis;
 @ExtendWith(MockitoExtension.class)
 class WebAcFilterTest {
 
-    private static final Set<IRI> allModes = new HashSet<>();
+    private static final Set<Node> allModes = new HashSet<>();
     private static final String WEBID = "https://example.com/user#me";
-    private static final RDF rdf = RDFFactory.getInstance();
 
     static {
         allModes.add(ACL.Append);
@@ -74,7 +72,7 @@ class WebAcFilterTest {
         allModes.add(ACL.Control);
     }
 
-    private static final IRI effectiveAcl = rdf.createIRI(TRELLIS_DATA_PREFIX);
+    private static final Node effectiveAcl = createURI(TRELLIS_DATA_PREFIX);
 
     @Mock
     private WebAcService mockWebAcService;
@@ -105,8 +103,8 @@ class WebAcFilterTest {
 
     @Test
     void testFilterUnknownMethod() {
-        final Set<IRI> modes = new HashSet<>(Set.of(ACL.Read, ACL.Append));
-        when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
+        final Set<Node> modes = new HashSet<>(Set.of(ACL.Read, ACL.Append));
+        when(mockWebAcService.getAuthorizedModes(any(Node.class), any(Session.class)))
             .thenReturn(new AuthorizedModes(effectiveAcl, modes));
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
@@ -129,7 +127,7 @@ class WebAcFilterTest {
 
     @Test
     void testFilterRead() {
-        final Set<IRI> modes = new HashSet<>();
+        final Set<Node> modes = new HashSet<>();
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockContext.getMethod()).thenReturn("GET");
@@ -140,7 +138,7 @@ class WebAcFilterTest {
         when(mockSecurityContext.getUserPrincipal()).thenReturn(mockPrincipal);
         when(mockSecurityContext.isUserInRole(anyString())).thenReturn(false);
         when(mockPrincipal.getName()).thenReturn(WEBID);
-        when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
+        when(mockWebAcService.getAuthorizedModes(any(Node.class), any(Session.class)))
             .thenReturn(new AuthorizedModes(effectiveAcl, modes));
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
 
@@ -166,7 +164,7 @@ class WebAcFilterTest {
 
     @Test
     void testFilterReadSlashPath() {
-        final Set<IRI> modes = new HashSet<>();
+        final Set<Node> modes = new HashSet<>();
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockContext.getMethod()).thenReturn("GET");
@@ -177,7 +175,7 @@ class WebAcFilterTest {
         when(mockSecurityContext.getUserPrincipal()).thenReturn(mockPrincipal);
         when(mockSecurityContext.isUserInRole(anyString())).thenReturn(false);
         when(mockPrincipal.getName()).thenReturn(WEBID);
-        when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
+        when(mockWebAcService.getAuthorizedModes(any(Node.class), any(Session.class)))
             .thenReturn(new AuthorizedModes(effectiveAcl, modes));
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
 
@@ -198,7 +196,7 @@ class WebAcFilterTest {
 
     @Test
     void testFilterReadHead() {
-        final Set<IRI> modes = new HashSet<>();
+        final Set<Node> modes = new HashSet<>();
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockContext.getMethod()).thenReturn("HEAD");
@@ -209,7 +207,7 @@ class WebAcFilterTest {
         when(mockSecurityContext.getUserPrincipal()).thenReturn(mockPrincipal);
         when(mockSecurityContext.isUserInRole(anyString())).thenReturn(false);
         when(mockPrincipal.getName()).thenReturn(WEBID);
-        when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
+        when(mockWebAcService.getAuthorizedModes(any(Node.class), any(Session.class)))
             .thenReturn(new AuthorizedModes(effectiveAcl, modes));
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
 
@@ -230,7 +228,7 @@ class WebAcFilterTest {
 
     @Test
     void testFilterWrite() {
-        final Set<IRI> modes = new HashSet<>();
+        final Set<Node> modes = new HashSet<>();
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
@@ -242,7 +240,7 @@ class WebAcFilterTest {
         when(mockPrincipal.getName()).thenReturn(WEBID);
 
         when(mockContext.getMethod()).thenReturn("PUT");
-        when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
+        when(mockWebAcService.getAuthorizedModes(any(Node.class), any(Session.class)))
             .thenReturn(new AuthorizedModes(effectiveAcl, modes));
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
 
@@ -263,7 +261,7 @@ class WebAcFilterTest {
 
     @Test
     void testFilterWriteWithPreferRead() {
-        final Set<IRI> modes = new HashSet<>();
+        final Set<Node> modes = new HashSet<>();
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
@@ -273,7 +271,7 @@ class WebAcFilterTest {
 
         when(mockContext.getMethod()).thenReturn("PUT");
         when(mockContext.getHeaderString(PREFER)).thenReturn("return=representation");
-        when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
+        when(mockWebAcService.getAuthorizedModes(any(Node.class), any(Session.class)))
             .thenReturn(new AuthorizedModes(effectiveAcl, modes));
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
 
@@ -291,7 +289,7 @@ class WebAcFilterTest {
 
     @Test
     void testFilterWriteWithPreferMinimal() {
-        final Set<IRI> modes = new HashSet<>();
+        final Set<Node> modes = new HashSet<>();
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockContext.getMethod()).thenReturn("PUT");
@@ -300,7 +298,7 @@ class WebAcFilterTest {
         when(mockUriInfo.getQueryParameters()).thenReturn(mockQueryParams);
         when(mockUriInfo.getPath()).thenReturn("");
         when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
-        when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
+        when(mockWebAcService.getAuthorizedModes(any(Node.class), any(Session.class)))
             .thenReturn(new AuthorizedModes(effectiveAcl, modes));
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
 
@@ -316,7 +314,7 @@ class WebAcFilterTest {
 
     @Test
     void testFilterWritePatch() {
-        final Set<IRI> modes = new HashSet<>();
+        final Set<Node> modes = new HashSet<>();
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
@@ -328,7 +326,7 @@ class WebAcFilterTest {
         when(mockPrincipal.getName()).thenReturn(WEBID);
 
         when(mockContext.getMethod()).thenReturn("PATCH");
-        when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
+        when(mockWebAcService.getAuthorizedModes(any(Node.class), any(Session.class)))
             .thenReturn(new AuthorizedModes(effectiveAcl, modes));
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
 
@@ -349,7 +347,7 @@ class WebAcFilterTest {
 
     @Test
     void testFilterAppend() {
-        final Set<IRI> modes = new HashSet<>();
+        final Set<Node> modes = new HashSet<>();
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
@@ -361,7 +359,7 @@ class WebAcFilterTest {
         when(mockPrincipal.getName()).thenReturn(WEBID);
 
         when(mockContext.getMethod()).thenReturn("POST");
-        when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
+        when(mockWebAcService.getAuthorizedModes(any(Node.class), any(Session.class)))
             .thenReturn(new AuthorizedModes(effectiveAcl, modes));
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
 
@@ -388,7 +386,7 @@ class WebAcFilterTest {
 
     @Test
     void testFilterControl() {
-        final Set<IRI> modes = new HashSet<>();
+        final Set<Node> modes = new HashSet<>();
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
@@ -400,7 +398,7 @@ class WebAcFilterTest {
         when(mockPrincipal.getName()).thenReturn(WEBID);
 
         when(mockContext.getMethod()).thenReturn("GET");
-        when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
+        when(mockWebAcService.getAuthorizedModes(any(Node.class), any(Session.class)))
             .thenReturn(new AuthorizedModes(effectiveAcl, modes));
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
 
@@ -411,7 +409,7 @@ class WebAcFilterTest {
         assertDoesNotThrow(() -> filter.filter(mockContext), "Unexpected exception after adding Read ability!");
 
         when(mockContext.getHeaderString("Prefer"))
-            .thenReturn("return=representation; include=\"" + Trellis.PreferAudit.getIRIString() + "\"");
+            .thenReturn("return=representation; include=\"" + Trellis.PreferAudit.getURI() + "\"");
 
         assertThrows(NotAuthorizedException.class, () -> filter.filter(mockContext),
                 "No expception thrown when not authorized!");
@@ -427,7 +425,7 @@ class WebAcFilterTest {
 
     @Test
     void testFilterControl2() {
-        final Set<IRI> modes = new HashSet<>();
+        final Set<Node> modes = new HashSet<>();
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
@@ -439,7 +437,7 @@ class WebAcFilterTest {
         when(mockPrincipal.getName()).thenReturn(WEBID);
 
         when(mockContext.getMethod()).thenReturn("GET");
-        when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
+        when(mockWebAcService.getAuthorizedModes(any(Node.class), any(Session.class)))
             .thenReturn(new AuthorizedModes(effectiveAcl, modes));
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
 
@@ -465,7 +463,7 @@ class WebAcFilterTest {
 
     @Test
     void testFilterControlWithPrefer() {
-        final Set<IRI> modes = new HashSet<>();
+        final Set<Node> modes = new HashSet<>();
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
         when(mockContext.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockUriInfo.getBaseUri()).thenReturn(create("https://data.example.com/"));
@@ -477,7 +475,7 @@ class WebAcFilterTest {
         when(mockPrincipal.getName()).thenReturn(WEBID);
 
         when(mockContext.getMethod()).thenReturn("GET");
-        when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
+        when(mockWebAcService.getAuthorizedModes(any(Node.class), any(Session.class)))
             .thenReturn(new AuthorizedModes(effectiveAcl, modes));
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
 
@@ -489,7 +487,7 @@ class WebAcFilterTest {
 
         when(mockQueryParams.getOrDefault("ext", List.of())).thenReturn(List.of());
         when(mockContext.getHeaderString(PREFER))
-            .thenReturn("return=representation; include=\"" + Trellis.PreferAudit.getIRIString() + "\"");
+            .thenReturn("return=representation; include=\"" + Trellis.PreferAudit.getURI() + "\"");
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
 
         assertThrows(NotAuthorizedException.class, () -> filter.filter(mockContext),
@@ -512,7 +510,7 @@ class WebAcFilterTest {
         when(mockUriInfo.getPath()).thenReturn("");
 
         when(mockContext.getMethod()).thenReturn("POST");
-        when(mockWebAcService.getAuthorizedModes(any(IRI.class), any(Session.class)))
+        when(mockWebAcService.getAuthorizedModes(any(Node.class), any(Session.class)))
             .thenReturn(new AuthorizedModes(effectiveAcl, emptySet()));
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
 
@@ -608,7 +606,7 @@ class WebAcFilterTest {
                     link.getRels().contains("acl") && "/?ext=acl".equals(link.getUri().toString())));
         assertTrue(links.stream().map(Link.class::cast).anyMatch(link ->
                     "/?ext=acl".equals(link.getUri().toString()) &&
-                    link.getRels().contains(Trellis.effectiveAcl.getIRIString())));
+                    link.getRels().contains(Trellis.effectiveAcl.getURI())));
     }
 
     @Test
@@ -639,12 +637,12 @@ class WebAcFilterTest {
                     link.getRels().contains("acl") && "/?ext=acl".equals(link.getUri().toString())));
         assertTrue(links.stream().map(Link.class::cast).anyMatch(link ->
                     "/?ext=acl".equals(link.getUri().toString()) &&
-                    link.getRels().contains(Trellis.effectiveAcl.getIRIString())));
+                    link.getRels().contains(Trellis.effectiveAcl.getURI())));
     }
 
     @Test
     void testFilterResourceResponseWithControl() {
-        final IRI localEffectiveAcl = rdf.createIRI(TRELLIS_DATA_PREFIX + "resource");
+        final Node localEffectiveAcl = createURI(TRELLIS_DATA_PREFIX + "resource");
         final MultivaluedMap<String, Object> headers = new MultivaluedHashMap<>();
         final MultivaluedMap<String, String> stringHeaders = new MultivaluedHashMap<>();
         stringHeaders.putSingle("Link", "<http://www.w3.org/ns/ldp#RDFSource>; rel=\"type\"");
@@ -674,12 +672,12 @@ class WebAcFilterTest {
                     link.getRels().contains("acl") && "/resource?ext=acl".equals(link.getUri().toString())));
         assertTrue(links.stream().map(Link.class::cast).anyMatch(link ->
                     "/resource?ext=acl".equals(link.getUri().toString()) &&
-                    link.getRels().contains(Trellis.effectiveAcl.getIRIString())));
+                    link.getRels().contains(Trellis.effectiveAcl.getURI())));
     }
 
     @Test
     void testFilterContainerResponseWithControl() {
-        final IRI localEffectiveAcl = rdf.createIRI(TRELLIS_DATA_PREFIX + "container");
+        final Node localEffectiveAcl = createURI(TRELLIS_DATA_PREFIX + "container");
         final MultivaluedMap<String, Object> headers = new MultivaluedHashMap<>();
         final MultivaluedMap<String, String> stringHeaders = new MultivaluedHashMap<>();
         stringHeaders.putSingle("Link", "<http://www.w3.org/ns/ldp#BasicContainer>; rel=\"type\"");
@@ -705,7 +703,7 @@ class WebAcFilterTest {
                     link.getRels().contains("acl") && "/container/?ext=acl".equals(link.getUri().toString())));
         assertTrue(links.stream().map(Link.class::cast).anyMatch(link ->
                     "/container/?ext=acl".equals(link.getUri().toString()) &&
-                    link.getRels().contains(Trellis.effectiveAcl.getIRIString())));
+                    link.getRels().contains(Trellis.effectiveAcl.getURI())));
     }
 
     @Test
@@ -753,7 +751,7 @@ class WebAcFilterTest {
                     link.getRels().contains("acl") && "/path?ext=acl".equals(link.getUri().toString())));
         assertTrue(links.stream().map(Link.class::cast).anyMatch(link ->
                     "/?ext=acl".equals(link.getUri().toString()) &&
-                    link.getRels().contains(Trellis.effectiveAcl.getIRIString())));
+                    link.getRels().contains(Trellis.effectiveAcl.getURI())));
     }
 
     @Test
@@ -787,7 +785,7 @@ class WebAcFilterTest {
         assertTrue(links.stream().map(Link.class::cast).anyMatch(link ->
                     link.getRels().contains("self") && "/path/?ext=acl".equals(link.getUri().toString())));
         assertTrue(links.stream().map(Link.class::cast).anyMatch(link ->
-                    link.getRels().contains(Trellis.effectiveAcl.getIRIString()) &&
+                    link.getRels().contains(Trellis.effectiveAcl.getURI()) &&
                     "/?ext=acl".equals(link.getUri().toString())));
     }
 
@@ -820,7 +818,7 @@ class WebAcFilterTest {
         when(mockContext.getSecurityContext()).thenReturn(mockSecurityContext);
         final String baseUrl = "https://example.com/";
         final Session session = WebAcFilter.buildSession(mockContext, baseUrl);
-        assertEquals("trellis:data/user#me", session.getAgent().getIRIString());
+        assertEquals("trellis:data/user#me", session.getAgent().getURI());
     }
 
     @Test
@@ -832,7 +830,7 @@ class WebAcFilterTest {
         when(mockContext.getSecurityContext()).thenReturn(mockSecurityContext);
         final String baseUrl = "https://example.com";
         final Session session = WebAcFilter.buildSession(mockContext, baseUrl);
-        assertEquals("trellis:data/user#me", session.getAgent().getIRIString());
+        assertEquals("trellis:data/user#me", session.getAgent().getURI());
     }
 
     @Test
@@ -845,12 +843,12 @@ class WebAcFilterTest {
         when(mockPrincipal.getName()).thenReturn(WEBID);
         when(mockContext.getSecurityContext()).thenReturn(mockSecurityContext);
         final Session session = WebAcFilter.buildSession(mockContext, null);
-        assertEquals(WEBID, session.getAgent().getIRIString());
+        assertEquals(WEBID, session.getAgent().getURI());
     }
 
     @Test
     void testWebAcChecksCanBeDisabled() {
-        final Set<IRI> modes = new HashSet<>();
+        final Set<Node> modes = new HashSet<>();
 
         try {
             System.setProperty(WebAcFilter.CONFIG_WEBAC_ENABED, "false");

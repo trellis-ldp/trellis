@@ -27,11 +27,11 @@ import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 import static jakarta.ws.rs.core.Response.Status.CREATED;
 import static jakarta.ws.rs.core.Response.Status.GONE;
 import static jakarta.ws.rs.core.Response.status;
-import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
+import static org.apache.jena.riot.Lang.TURTLE;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
-import static org.trellisldp.http.impl.HttpUtils.closeDataset;
+import static org.trellisldp.api.TrellisUtils.createIRI;
 import static org.trellisldp.http.impl.HttpUtils.ldpResourceTypes;
 import static org.trellisldp.vocabulary.Trellis.PreferUserManaged;
 import static org.trellisldp.vocabulary.Trellis.UnsupportedInteractionModel;
@@ -50,9 +50,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDFSyntax;
+import org.apache.jena.graph.Node;
+import org.apache.jena.riot.Lang;
+import org.apache.jena.sparql.core.DatasetGraph;
+import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.slf4j.Logger;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.Metadata;
@@ -72,11 +73,11 @@ public class PostHandler extends MutatingLdpHandler {
     private static final Logger LOGGER = getLogger(PostHandler.class);
 
     private final String idPath;
-    private final IRI internalId;
+    private final Node internalId;
     private final String contentType;
-    private final RDFSyntax rdfSyntax;
-    private final IRI ldpType;
-    private final IRI parentIdentifier;
+    private final Lang rdfSyntax;
+    private final Node ldpType;
+    private final Node parentIdentifier;
 
     /**
      * Create a builder for an LDP POST response.
@@ -89,8 +90,8 @@ public class PostHandler extends MutatingLdpHandler {
      * @param extensions the extension graph mapping
      * @param baseUrl the base URL
      */
-    public PostHandler(final TrellisRequest req, final IRI parentIdentifier, final String id, final InputStream entity,
-            final ServiceBundler trellis, final Map<String, IRI> extensions, final String baseUrl) {
+    public PostHandler(final TrellisRequest req, final Node parentIdentifier, final String id, final InputStream entity,
+            final ServiceBundler trellis, final Map<String, Node> extensions, final String baseUrl) {
         super(req, trellis, extensions, baseUrl, entity);
 
         final String separator = req.getPath().isEmpty() ? "" : "/";
@@ -105,11 +106,11 @@ public class PostHandler extends MutatingLdpHandler {
         this.ldpType = getLdpType(req.getLink(), this.rdfSyntax, this.contentType);
     }
 
-    private static RDFSyntax getRdfSyntax(final String contentType, final List<RDFSyntax> supported) {
+    private static Lang getRdfSyntax(final String contentType, final List<Lang> supported) {
         if (contentType != null) {
             final MediaType type = MediaType.valueOf(contentType);
-            for (final RDFSyntax s : supported) {
-                if (type.isCompatible(MediaType.valueOf(s.mediaType()))) {
+            for (final Lang s : supported) {
+                if (type.isCompatible(MediaType.valueOf(s.getHeaderString()))) {
                     return s;
                 }
             }
@@ -117,9 +118,9 @@ public class PostHandler extends MutatingLdpHandler {
         return null;
     }
 
-    private static IRI getLdpType(final Link link, final RDFSyntax syntax, final String contentType) {
+    private static Node getLdpType(final Link link, final Lang syntax, final String contentType) {
         if (link != null) {
-            return rdf.createIRI(link.getUri().toString());
+            return createIRI(link.getUri().toString());
         }
         return contentType != null && syntax == null ? LDP.NonRDFSource : LDP.RDFSource;
     }
@@ -145,7 +146,7 @@ public class PostHandler extends MutatingLdpHandler {
             throw new ClientErrorException(CONFLICT);
         } else if (!supportsInteractionModel(ldpType)) {
             throw new BadRequestException("Unsupported interaction model provided", status(BAD_REQUEST)
-                .link(UnsupportedInteractionModel.getIRIString(), LDP.constrainedBy.getIRIString()).build());
+                .link(UnsupportedInteractionModel.getURI(), LDP.constrainedBy.getURI()).build());
         } else if (ldpType.equals(LDP.NonRDFSource) && rdfSyntax != null) {
             throw new BadRequestException("Cannot save resource as a NonRDFSource with RDF syntax");
         }
@@ -162,19 +163,19 @@ public class PostHandler extends MutatingLdpHandler {
     public ResponseBuilder createResource(final ResponseBuilder builder) {
         LOGGER.debug("Creating resource as {}", getIdentifier());
 
-        final Dataset mutable = rdf.createDataset();
-        final Dataset immutable = rdf.createDataset();
+        final DatasetGraph mutable = DatasetGraphFactory.create();
+        final DatasetGraph immutable = DatasetGraphFactory.create();
 
         try {
             return handleResourceCreation(mutable, immutable, builder);
         } finally {
-            closeDataset(mutable);
-            closeDataset(immutable);
+            mutable.close();
+            immutable.close();
         }
     }
 
-    private ResponseBuilder handleResourceCreation(final Dataset mutable,
-            final Dataset immutable, final ResponseBuilder builder) {
+    private ResponseBuilder handleResourceCreation(final DatasetGraph mutable,
+            final DatasetGraph immutable, final ResponseBuilder builder) {
 
         final Metadata metadata;
         final BinaryMetadata binary;
@@ -182,7 +183,7 @@ public class PostHandler extends MutatingLdpHandler {
         // Add user-supplied data
         if (ldpType.equals(LDP.NonRDFSource)) {
             final String mimeType = contentType != null ? contentType : APPLICATION_OCTET_STREAM;
-            final IRI binaryLocation = rdf.createIRI(getServices().getBinaryService().generateIdentifier(internalId));
+            final Node binaryLocation = createIRI(getServices().getBinaryService().generateIdentifier(internalId));
 
             // Persist the content
             binary = BinaryMetadata.builder(binaryLocation).mimeType(mimeType)
@@ -191,11 +192,11 @@ public class PostHandler extends MutatingLdpHandler {
             metadata = metadataBuilder(internalId, ldpType, mutable).container(parentIdentifier).binary(binary).build();
             builder.link(getIdentifier() + "?ext=description", "describedby");
         } else {
-            final RDFSyntax s = rdfSyntax != null ? rdfSyntax : TURTLE;
+            final Lang s = rdfSyntax != null ? rdfSyntax : TURTLE;
             readEntityIntoDataset(PreferUserManaged, s, mutable);
 
             // Check for any constraints
-            mutable.getGraph(PreferUserManaged).ifPresent(graph -> checkConstraint(graph, ldpType, s));
+            checkConstraint(mutable.getGraph(PreferUserManaged), ldpType, s);
 
             metadata = metadataBuilder(internalId, ldpType, mutable).container(parentIdentifier).build();
             binary = null;
@@ -206,7 +207,7 @@ public class PostHandler extends MutatingLdpHandler {
         handleResourceCreation(metadata, mutable, immutable);
         persistBinaryContent(binary);
         emitNotification(internalId, AS.Create, ldpType, null);
-        ldpResourceTypes(ldpType).map(IRI::getIRIString).forEach(type -> builder.link(type, Link.TYPE));
+        ldpResourceTypes(ldpType).map(Node::getURI).forEach(type -> builder.link(type, Link.TYPE));
         return builder.location(UriBuilder.fromUri(getIdentifier()).build());
     }
 
@@ -216,7 +217,7 @@ public class PostHandler extends MutatingLdpHandler {
     }
 
     @Override
-    protected IRI getInternalId() {
+    protected Node getInternalId() {
         return internalId;
     }
 }

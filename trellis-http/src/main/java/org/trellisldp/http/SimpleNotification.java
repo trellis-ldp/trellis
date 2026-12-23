@@ -18,31 +18,28 @@ package org.trellisldp.http;
 import static java.time.Instant.now;
 import static java.util.Collections.singletonList;
 import static java.util.UUID.randomUUID;
+import static org.trellisldp.api.TrellisUtils.createIRI;
 
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
 import org.trellisldp.api.Notification;
-import org.trellisldp.api.RDFFactory;
 
 /**
  * A simple Notification implementation.
  */
 public class SimpleNotification implements Notification {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-
-    private final IRI identifier;
-    private final IRI object;
+    private final Node identifier;
+    private final Node object;
     private final Instant created;
-    private final IRI agent;
+    private final Node agent;
     private final String objectState;
-    private final List<IRI> activityTypes;
-    private final List<IRI> objectTypes;
+    private final List<Node> activityTypes;
+    private final List<Node> objectTypes;
 
     /**
      * Create a new notification.
@@ -52,39 +49,39 @@ public class SimpleNotification implements Notification {
      * @param objectTypes the rdf types of the resource
      * @param objectState a state indicator for the resource
      */
-    public SimpleNotification(final String object, final IRI agent, final List<IRI> activityTypes,
-            final List<IRI> objectTypes, final String objectState) {
-        this.identifier = rdf.createIRI("urn:uuid:" + randomUUID());
+    public SimpleNotification(final String object, final Node agent, final List<Node> activityTypes,
+            final List<Node> objectTypes, final String objectState) {
+        this.identifier = createIRI("urn:uuid:" + randomUUID());
         this.created = now();
         this.agent = agent;
         this.activityTypes = activityTypes;
-        this.object = rdf.createIRI(object);
+        this.object = createIRI(object);
         this.objectTypes = objectTypes;
         this.objectState = objectState;
     }
 
     @Override
-    public IRI getIdentifier() {
+    public Node getIdentifier() {
         return identifier;
     }
 
     @Override
-    public Collection<IRI> getAgents() {
+    public Collection<Node> getAgents() {
         return singletonList(agent);
     }
 
     @Override
-    public Optional<IRI> getObject() {
+    public Optional<Node> getObject() {
         return Optional.of(object);
     }
 
     @Override
-    public Collection<IRI> getTypes() {
+    public Collection<Node> getTypes() {
         return activityTypes;
     }
 
     @Override
-    public Collection<IRI> getObjectTypes() {
+    public Collection<Node> getObjectTypes() {
         return objectTypes;
     }
 

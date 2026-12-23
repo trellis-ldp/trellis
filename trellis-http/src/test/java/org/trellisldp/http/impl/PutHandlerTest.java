@@ -25,7 +25,8 @@ import static jakarta.ws.rs.core.Response.Status.NO_CONTENT;
 import static java.util.Collections.emptySet;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
-import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
+import static org.apache.jena.graph.NodeFactory.createURI;
+import static org.apache.jena.riot.Lang.TURTLE;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
@@ -41,9 +42,9 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDFSyntax;
+import org.apache.jena.graph.Node;
+import org.apache.jena.riot.Lang;
+import org.apache.jena.sparql.core.DatasetGraph;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.trellisldp.api.BinaryMetadata;
@@ -63,13 +64,13 @@ class PutHandlerTest extends BaseTestHandler {
     private static final String CHECK_RDF_PUT_INTERACTION = "Check RDF PUT interactions";
     private static final String CHECK_BINARY_PUT_INTERACTION = "Check binary PUT interactions";
 
-    private final BinaryMetadata testBinary = BinaryMetadata.builder(rdf.createIRI("file:///binary.txt"))
+    private final BinaryMetadata testBinary = BinaryMetadata.builder(createURI("file:///binary.txt"))
         .mimeType("text/plain").build();
 
     @Test
     void testPutConflict() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.BasicContainer);
-        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.DirectContainer.getIRIString()).rel(TYPE).build());
+        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.DirectContainer.getURI()).rel(TYPE).build());
         when(mockTrellisRequest.getContentType()).thenReturn(TEXT_TURTLE);
 
         final PutHandler handler = buildPutHandler(RESOURCE_TURTLE, "http://example.com/");
@@ -85,7 +86,7 @@ class PutHandlerTest extends BaseTestHandler {
         try {
             System.setProperty(HttpConstants.CONFIG_HTTP_LDP_MODEL_MODIFICATIONS, "false");
             when(mockResource.getInteractionModel()).thenReturn(LDP.BasicContainer);
-            when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.DirectContainer.getIRIString()).rel(TYPE)
+            when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.DirectContainer.getURI()).rel(TYPE)
                     .build());
             when(mockTrellisRequest.getContentType()).thenReturn(TEXT_TURTLE);
 
@@ -104,10 +105,10 @@ class PutHandlerTest extends BaseTestHandler {
     void testBadAudit() {
         when(mockBundler.getAuditService()).thenReturn(new DefaultAuditService() {});
         when(mockResource.getInteractionModel()).thenReturn(LDP.RDFSource);
-        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.BasicContainer.getIRIString()).rel(TYPE).build());
+        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.BasicContainer.getURI()).rel(TYPE).build());
         when(mockTrellisRequest.getContentType()).thenReturn(TEXT_TURTLE);
-        doThrow(new TrellisRuntimeException("Expected exception")).when(mockResourceService).add(any(IRI.class),
-                any(Dataset.class));
+        doThrow(new TrellisRuntimeException("Expected exception")).when(mockResourceService).add(any(Node.class),
+                any(DatasetGraph.class));
 
         final PutHandler handler = buildPutHandler(RESOURCE_TURTLE, null);
         final Response.ResponseBuilder builder = handler.initialize(mockParent, mockResource);
@@ -130,7 +131,7 @@ class PutHandlerTest extends BaseTestHandler {
                     MISSING_RESOURCE))).build()) {
                 assertEquals(CREATED, res.getStatusInfo(), ERR_RESPONSE_CODE);
 
-                verify(mockMementoService, never()).put(any(ResourceService.class), any(IRI.class));
+                verify(mockMementoService, never()).put(any(ResourceService.class), any(Node.class));
             }
 
         } finally {
@@ -159,7 +160,7 @@ class PutHandlerTest extends BaseTestHandler {
     void testPutLdpResourceContainer() {
         when(mockTrellisRequest.getPath()).thenReturn(RESOURCE_NAME);
         when(mockTrellisRequest.getContentType()).thenReturn(TEXT_TURTLE);
-        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.Container.getIRIString()).rel(TYPE).build());
+        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.Container.getURI()).rel(TYPE).build());
         when(mockResource.getContainer()).thenReturn(empty());
 
         final PutHandler handler = buildPutHandler(RESOURCE_TURTLE, null);
@@ -176,7 +177,7 @@ class PutHandlerTest extends BaseTestHandler {
     void testPutLdpResourceContainerContained() {
         when(mockTrellisRequest.getPath()).thenReturn(RESOURCE_NAME);
         when(mockTrellisRequest.getContentType()).thenReturn(TEXT_TURTLE);
-        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.Container.getIRIString()).rel(TYPE).build());
+        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.Container.getURI()).rel(TYPE).build());
 
         final PutHandler handler = buildPutHandler(RESOURCE_TURTLE, null, false);
         try (final Response res = handler.setResource(handler.initialize(mockParent, MISSING_RESOURCE)).build()) {
@@ -192,7 +193,7 @@ class PutHandlerTest extends BaseTestHandler {
     void testPutLdpResourceContainerUncontained() {
         when(mockTrellisRequest.getPath()).thenReturn(RESOURCE_NAME);
         when(mockTrellisRequest.getContentType()).thenReturn(TEXT_TURTLE);
-        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.Container.getIRIString()).rel(TYPE).build());
+        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.Container.getURI()).rel(TYPE).build());
 
         final PutHandler handler = buildPutHandler(RESOURCE_TURTLE, null);
         try (final Response res = handler.setResource(handler.initialize(mockParent, MISSING_RESOURCE)).build()) {
@@ -222,7 +223,7 @@ class PutHandlerTest extends BaseTestHandler {
         when(mockResource.getInteractionModel()).thenReturn(LDP.NonRDFSource);
         when(mockResource.getBinaryMetadata()).thenReturn(of(testBinary));
         when(mockTrellisRequest.getContentType()).thenReturn(TEXT_PLAIN);
-        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.NonRDFSource.getIRIString()).rel(TYPE).build());
+        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.NonRDFSource.getURI()).rel(TYPE).build());
 
         final PutHandler handler = buildPutHandler(RESOURCE_SIMPLE, null);
         try (final Response res = handler.setResource(handler.initialize(mockParent, mockResource)).build()) {
@@ -235,7 +236,7 @@ class PutHandlerTest extends BaseTestHandler {
     void testPutLdpBinaryResourceNoContentType() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.NonRDFSource);
         when(mockResource.getBinaryMetadata()).thenReturn(of(testBinary));
-        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.NonRDFSource.getIRIString()).rel(TYPE).build());
+        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.NonRDFSource.getURI()).rel(TYPE).build());
         when(mockTrellisRequest.getContentType()).thenReturn(null);
 
         final PutHandler handler = buildPutHandler(RESOURCE_SIMPLE, null);
@@ -250,7 +251,7 @@ class PutHandlerTest extends BaseTestHandler {
         when(mockResource.getInteractionModel()).thenReturn(LDP.NonRDFSource);
         when(mockResource.getBinaryMetadata()).thenReturn(of(testBinary));
         when(mockTrellisRequest.getContentType()).thenReturn(TEXT_TURTLE);
-        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.RDFSource.getIRIString()).rel(TYPE).build());
+        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.RDFSource.getURI()).rel(TYPE).build());
 
         final PutHandler handler = buildPutHandler("/simpleLiteral.ttl", null);
         try (final Response res = handler.setResource(handler.initialize(mockParent, mockResource)).build()) {
@@ -285,7 +286,7 @@ class PutHandlerTest extends BaseTestHandler {
     void testRdfToNonRDFSource() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.NonRDFSource);
         when(mockTrellisRequest.getContentType()).thenReturn(TEXT_TURTLE);
-        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.NonRDFSource.getIRIString()).rel(TYPE).build());
+        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.NonRDFSource.getURI()).rel(TYPE).build());
 
         final PutHandler handler = buildPutHandler(RESOURCE_TURTLE, null);
         try (final Response res = handler.setResource(handler.initialize(mockParent, mockResource)).build()) {
@@ -298,7 +299,7 @@ class PutHandlerTest extends BaseTestHandler {
     void testUnsupportedType() {
         when(mockResourceService.supportedInteractionModels()).thenReturn(emptySet());
         when(mockTrellisRequest.getContentType()).thenReturn(TEXT_TURTLE);
-        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.Resource.getIRIString()).rel(TYPE).build());
+        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.Resource.getURI()).rel(TYPE).build());
 
         final PutHandler handler = buildPutHandler(RESOURCE_TURTLE, null);
         final Response.ResponseBuilder builder = handler.initialize(mockParent, mockResource);
@@ -306,8 +307,8 @@ class PutHandlerTest extends BaseTestHandler {
                 "No exception when the interaction model isn't supported!").getResponse()) {
             assertEquals(BAD_REQUEST, res.getStatusInfo(), ERR_RESPONSE_CODE);
             assertTrue(res.getLinks().stream().anyMatch(link ->
-                    link.getUri().toString().equals(UnsupportedInteractionModel.getIRIString()) &&
-                    link.getRel().equals(LDP.constrainedBy.getIRIString())), "Missing constraint header!");
+                    link.getUri().toString().equals(UnsupportedInteractionModel.getURI()) &&
+                    link.getRel().equals(LDP.constrainedBy.getURI())), "Missing constraint header!");
         }
     }
 
@@ -316,9 +317,9 @@ class PutHandlerTest extends BaseTestHandler {
         when(mockResource.getInteractionModel()).thenReturn(LDP.NonRDFSource);
         when(mockTrellisRequest.getPath()).thenReturn(RESOURCE_NAME);
         when(mockTrellisRequest.getContentType()).thenReturn(TEXT_PLAIN);
-        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.NonRDFSource.getIRIString()).rel(TYPE).build());
+        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.NonRDFSource.getURI()).rel(TYPE).build());
         doThrow(new TrellisRuntimeException("Expected exception"))
-            .when(mockResourceService).replace(any(Metadata.class), any(Dataset.class));
+            .when(mockResourceService).replace(any(Metadata.class), any(DatasetGraph.class));
 
         final PutHandler handler = buildPutHandler(RESOURCE_SIMPLE, null);
         final Response.ResponseBuilder builder = handler.initialize(mockParent, mockResource);
@@ -330,7 +331,7 @@ class PutHandlerTest extends BaseTestHandler {
     void testMementoError() {
         final MementoService mockMementoService = mock(MementoService.class);
         when(mockBundler.getMementoService()).thenReturn(mockMementoService);
-        doCallRealMethod().when(mockMementoService).put(any(ResourceService.class), any(IRI.class));
+        doCallRealMethod().when(mockMementoService).put(any(ResourceService.class), any(Node.class));
         doThrow(new TrellisRuntimeException("Expected error")).when(mockMementoService).put(any());
 
         final PutHandler handler = buildPutHandler(RESOURCE_SIMPLE, null);
@@ -344,7 +345,7 @@ class PutHandlerTest extends BaseTestHandler {
     void testBinaryError() throws IOException {
         when(mockResource.getInteractionModel()).thenReturn(LDP.NonRDFSource);
         when(mockTrellisRequest.getContentType()).thenReturn(TEXT_PLAIN);
-        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.NonRDFSource.getIRIString()).rel(TYPE).build());
+        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.NonRDFSource.getURI()).rel(TYPE).build());
         doThrow(new TrellisRuntimeException("Expected exception"))
             .when(mockBinaryService).setContent(any(BinaryMetadata.class), any(InputStream.class));
 
@@ -376,7 +377,7 @@ class PutHandlerTest extends BaseTestHandler {
                 () -> verify(mockBinaryService, never().description("Binary service shouldn't have been called!"))
                              .setContent(any(BinaryMetadata.class), any(InputStream.class)),
                 () -> verify(mockIoService, description("IOService should have been called with an RDF resource"))
-                             .read(any(InputStream.class), any(RDFSyntax.class), anyString()));
+                             .read(any(InputStream.class), any(Lang.class), anyString()));
     }
 
     private Stream<Executable> checkBinaryPut(final Response res) {
@@ -385,6 +386,6 @@ class PutHandlerTest extends BaseTestHandler {
                 () -> verify(mockBinaryService, description("BinaryService should have been called to set content!"))
                             .setContent(any(BinaryMetadata.class), any(InputStream.class)),
                 () -> verify(mockIoService, never().description("IOService shouldn't have been called with a Binary!"))
-                            .read(any(InputStream.class), any(RDFSyntax.class), anyString()));
+                            .read(any(InputStream.class), any(Lang.class), anyString()));
     }
 }

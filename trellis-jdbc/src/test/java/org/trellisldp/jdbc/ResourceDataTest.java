@@ -17,6 +17,7 @@ package org.trellisldp.jdbc;
 
 import static java.time.Instant.now;
 import static java.util.Collections.singletonMap;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.condition.OS.WINDOWS;
@@ -31,11 +32,9 @@ import java.util.Map;
 
 import javax.sql.DataSource;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.Trellis;
@@ -46,11 +45,10 @@ import org.trellisldp.vocabulary.Trellis;
 @DisabledOnOs(WINDOWS)
 class ResourceDataTest {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-    private static final IRI root = rdf.createIRI(TRELLIS_DATA_PREFIX);
+    private static final Node root = createURI(TRELLIS_DATA_PREFIX);
     private final DataSource datastore = DBTestUtils.setupDatabase();
 
-    private final Map<String, IRI> extensions = singletonMap("acl", Trellis.PreferAccessControl);
+    private final Map<String, Node> extensions = singletonMap("acl", Trellis.PreferAccessControl);
 
     @Test
     void testTimestampOnRootIsRecent() {

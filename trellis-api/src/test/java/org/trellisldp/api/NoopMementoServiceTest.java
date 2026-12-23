@@ -16,14 +16,14 @@
 package org.trellisldp.api;
 
 import static java.time.Instant.now;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 
 import java.time.Instant;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -33,8 +33,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class NoopMementoServiceTest {
 
     private static final MementoService testService = new NoopMementoService();
-    private static final RDF rdf = RDFFactory.getInstance();
-    private static final IRI identifier = rdf.createIRI("trellis:data/resource");
+    private static final Node identifier = createURI("trellis:data/resource");
     private static final Instant time = now();
 
     @Mock
@@ -48,8 +47,8 @@ class NoopMementoServiceTest {
 
     @Test
     void testPutDefaultMethod() {
-        doCallRealMethod().when(mockMementoService).put(any(ResourceService.class), any(IRI.class));
-        when(mockResourceService.get(any(IRI.class))).thenAnswer(inv -> mockResource);
+        doCallRealMethod().when(mockMementoService).put(any(ResourceService.class), any(Node.class));
+        when(mockResourceService.get(any(Node.class))).thenAnswer(inv -> mockResource);
 
         mockMementoService.put(mockResourceService, identifier);
         verify(mockResourceService).get(identifier);

@@ -16,6 +16,7 @@
 package org.trellisldp.file;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 
@@ -27,15 +28,13 @@ import java.io.UncheckedIOException;
 import java.math.BigInteger;
 import java.security.SecureRandom;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.trellisldp.api.Binary;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.DefaultIdentifierService;
 import org.trellisldp.api.IdentifierService;
-import org.trellisldp.api.RDFFactory;
 
 /**
  * Test the file-based binary service.
@@ -44,12 +43,11 @@ class FileBinaryServiceTest {
 
     private static final String TEST_DOC = "test.txt";
 
-    private static final RDF rdf = RDFFactory.getInstance();
 
     private final String directory = new File(FileBinaryService.class.getResource("/" + TEST_DOC).getPath())
         .getParent();
 
-    private final IRI file = rdf.createIRI("file:///" + TEST_DOC);
+    private final Node file = createURI("file:///" + TEST_DOC);
 
     private final IdentifierService idService = new DefaultIdentifierService();
 
@@ -67,7 +65,7 @@ class FileBinaryServiceTest {
 
     @Test
     void testFilePurge() {
-        final IRI fileIRI = rdf.createIRI("file:///" + randomFilename());
+        final Node fileIRI = createURI("file:///" + randomFilename());
         final InputStream inputStream = new ByteArrayInputStream("Some data".getBytes(UTF_8));
         assertDoesNotThrow(() -> service.setContent(BinaryMetadata.builder(fileIRI).build(), inputStream),
                 "setContent didn't complete cleanly!");
@@ -81,7 +79,7 @@ class FileBinaryServiceTest {
 
     @Test
     void testIdSupplier() {
-        final IRI identifier = rdf.createIRI("https://example.com/resource");
+        final Node identifier = createURI("https://example.com/resource");
         assertTrue(service.generateIdentifier(identifier).startsWith("file:///"), "Identifier has incorrect prefix!");
         assertNotEquals(service.generateIdentifier(identifier), service.generateIdentifier(identifier),
                 "Identifiers are not unique!");
@@ -112,7 +110,7 @@ class FileBinaryServiceTest {
 
     @Test
     void testGetFileSizeError() {
-        final Binary binary = service.get(rdf.createIRI("file:///" + randomFilename()));
+        final Binary binary = service.get(createURI("file:///" + randomFilename()));
         assertThrows(UncheckedIOException.class, binary::size, "Fetching the size of a missing file should fail!");
     }
 
@@ -125,7 +123,7 @@ class FileBinaryServiceTest {
     @Test
     void testSetFileContent() {
         final String contents = "A new file";
-        final IRI fileIRI = rdf.createIRI("file:///" + randomFilename());
+        final Node fileIRI = createURI("file:///" + randomFilename());
         final InputStream inputStream = new ByteArrayInputStream(contents.getBytes(UTF_8));
         assertDoesNotThrow(() -> service.setContent(BinaryMetadata.builder(fileIRI).build(), inputStream),
                 "Setting content didn't complete cleanly!");
@@ -135,7 +133,7 @@ class FileBinaryServiceTest {
 
     @Test
     void testGetFileContentError() {
-        final IRI fileIRI = rdf.createIRI("file:///" + randomFilename());
+        final Node fileIRI = createURI("file:///" + randomFilename());
 
         final Binary binary = service.get(fileIRI);
         assertThrows(UncheckedIOException.class, binary::getContent,
@@ -144,7 +142,7 @@ class FileBinaryServiceTest {
 
     @Test
     void testGetFileSegmentError() {
-        final IRI fileIRI = rdf.createIRI("file:///" + randomFilename());
+        final Node fileIRI = createURI("file:///" + randomFilename());
 
         final Binary binary = service.get(fileIRI);
         assertThrows(UncheckedIOException.class, () -> binary.getContent(0, 4),
@@ -156,7 +154,7 @@ class FileBinaryServiceTest {
         final InputStream throwingMockInputStream = mock(InputStream.class, inv -> {
                 throw new IOException("Expected error");
         });
-        final IRI fileIRI = rdf.createIRI("file:///" + randomFilename());
+        final Node fileIRI = createURI("file:///" + randomFilename());
         final BinaryMetadata metadata = BinaryMetadata.builder(fileIRI).build();
         assertThrows(UncheckedIOException.class, () -> service.setContent(metadata, throwingMockInputStream),
                 "There should have been an error with the input stream!");
@@ -164,7 +162,7 @@ class FileBinaryServiceTest {
 
     @Test
     void testGetFileSkipContentError() {
-        final IRI fileIRI = rdf.createIRI("file:///" + randomFilename());
+        final Node fileIRI = createURI("file:///" + randomFilename());
         final Binary binary = service.get(fileIRI);
         assertThrows(UncheckedIOException.class, () -> binary.getContent(10, 20),
                 "There should have been an error with the input stream!");
@@ -172,7 +170,7 @@ class FileBinaryServiceTest {
 
     @Test
     void testBadIdentifier() {
-        final IRI badIRI = rdf.createIRI("http://example.com/");
+        final Node badIRI = createURI("http://example.com/");
         assertThrows(IllegalArgumentException.class, () -> service.get(badIRI),
                 "Shouldn't be able to fetch content from a bad IRI!");
     }

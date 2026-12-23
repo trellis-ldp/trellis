@@ -54,15 +54,15 @@ class ASTest extends AbstractVocabularyTest {
     @Test
     @Override
     void testVocabularyRev() {
-        assertEquals(namespace() + "Create", AS.Create.getIRIString(), "as:Create IRIs don't match!");
-        assertEquals(namespace() + "Delete", AS.Delete.getIRIString(), "as:Delete IRIs don't match!");
-        assertEquals(namespace() + "Update", AS.Update.getIRIString(), "as:Update IRIs don't match!");
+        assertEquals(namespace() + "Create", AS.Create.getURI(), "as:Create IRIs don't match!");
+        assertEquals(namespace() + "Delete", AS.Delete.getURI(), "as:Delete IRIs don't match!");
+        assertEquals(namespace() + "Update", AS.Update.getURI(), "as:Update IRIs don't match!");
     }
 
     @Test
     @Override
     void testVocabulary() {
-        assertEquals(namespace() + "Activity", AS.Activity.getIRIString(), "as:Activity IRIs don't match!");
+        assertEquals(namespace() + "Activity", AS.Activity.getURI(), "as:Activity IRIs don't match!");
     }
 
     @Test

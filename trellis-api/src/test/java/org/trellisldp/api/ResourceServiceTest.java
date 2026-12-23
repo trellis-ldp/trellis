@@ -15,15 +15,15 @@
  */
 package org.trellisldp.api;
 
+import static org.apache.jena.graph.NodeFactory.createBlankNode;
+import static org.apache.jena.graph.NodeFactory.createLiteralString;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-
-import org.apache.commons.rdf.api.BlankNode;
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Literal;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
+import org.apache.jena.sparql.core.DatasetGraph;
+import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -36,8 +36,7 @@ import org.trellisldp.vocabulary.LDP;
 @ExtendWith(MockitoExtension.class)
 class ResourceServiceTest {
 
-    private static final RDF rdf = RDFFactory.getInstance();
-    private static final IRI existing = rdf.createIRI("trellis:data/existing");
+    private static final Node existing = createURI("trellis:data/existing");
 
     @Mock
     private ResourceService mockResourceService;
@@ -50,7 +49,7 @@ class ResourceServiceTest {
 
     static class MyRetrievalService implements RetrievalService<Resource> {
         @Override
-        public Resource get(final IRI id) {
+        public Resource get(final Node id) {
             return mockResource;
         }
     }
@@ -71,10 +70,10 @@ class ResourceServiceTest {
 
     @Test
     void testDefaultCreate() {
-        final IRI root = rdf.createIRI("trellis:data/");
+        final Node root = createURI("trellis:data/");
         final Metadata metadata = Metadata.builder(existing).container(root).interactionModel(LDP.RDFSource).build();
 
-        final Dataset dataset = rdf.createDataset();
+        final DatasetGraph dataset = DatasetGraphFactory.create();
         doCallRealMethod().when(mockResourceService).create(any(), any());
 
         assertDoesNotThrow(() -> mockResourceService.create(metadata, dataset));
@@ -87,31 +86,31 @@ class ResourceServiceTest {
 
         final String path = "path/to/resource";
         final String baseUrl = "https://example.com/";
-        assertEquals(rdf.createIRI(TrellisUtils.TRELLIS_DATA_PREFIX + path),
+        assertEquals(createURI(TrellisUtils.TRELLIS_DATA_PREFIX + path),
                 mockResourceService.getResourceIdentifier(baseUrl, path),
                 "Trellis resource identifier is incorrect!");
     }
 
     @Test
     void testSkolemization() {
-        final BlankNode bnode = rdf.createBlankNode("testing");
-        final IRI iri = rdf.createIRI("trellis:bnode/testing");
-        final IRI resource = rdf.createIRI("trellis:data/resource");
+        final Node bnode = createBlankNode("testing");
+        final Node iri = createURI("trellis:bnode/testing");
+        final Node resource = createURI("trellis:data/resource");
 
         doCallRealMethod().when(mockResourceService).skolemize(any());
         doCallRealMethod().when(mockResourceService).unskolemize(any());
 
-        assertTrue(mockResourceService.skolemize(bnode) instanceof IRI, "Blank node not skolemized into IRI!");
-        assertTrue(((IRI) mockResourceService.skolemize(bnode)).getIRIString().startsWith("trellis:bnode/"),
+        assertTrue(mockResourceService.skolemize(bnode).isURI(), "Blank node not skolemized into IRI!");
+        assertTrue(mockResourceService.skolemize(bnode).getURI().startsWith("trellis:bnode/"),
                 "Skolem node has wrong prefix!");
-        assertTrue(mockResourceService.unskolemize(iri) instanceof BlankNode, "Skolem IRI not unskolemized to bnode!");
+        assertTrue(mockResourceService.unskolemize(iri).isBlank(), "Skolem IRI not unskolemized to bnode!");
         assertEquals(mockResourceService.unskolemize(iri), mockResourceService.unskolemize(iri),
                 "Unskolemized bnodes (from the same skolem node) don't match!");
-        assertFalse(mockResourceService.unskolemize(rdf.createLiteral("Test")) instanceof BlankNode,
+        assertFalse(mockResourceService.unskolemize(createLiteralString("Test")).isBlank(),
                 "Unskolemized literal transformed into blank node!");
-        assertFalse(mockResourceService.unskolemize(resource) instanceof BlankNode,
+        assertFalse(mockResourceService.unskolemize(resource).isBlank(),
                 "Unskolemized resource IRI transformed into blank node!");
-        assertFalse(mockResourceService.skolemize(rdf.createLiteral("Test2")) instanceof IRI,
+        assertFalse(mockResourceService.skolemize(createLiteralString("Test2")).isURI(),
                 "Unskolemized literal transformed into IRI!");
     }
 
@@ -121,19 +120,19 @@ class ResourceServiceTest {
         doCallRealMethod().when(mockResourceService).toExternal(any(), any());
 
         final String baseUrl = "http://example.com/";
-        final IRI external = rdf.createIRI(baseUrl + "resource");
-        final IRI internal = rdf.createIRI("trellis:data/resource");
-        final IRI other = rdf.createIRI("http://example.org/resource");
+        final Node external = createURI(baseUrl + "resource");
+        final Node internal = createURI("trellis:data/resource");
+        final Node other = createURI("http://example.org/resource");
         assertEquals(internal, mockResourceService.toInternal(external, baseUrl), "Bad external->internal conversion!");
         assertEquals(external, mockResourceService.toExternal(internal, baseUrl), "Bad internal->external conversion!");
         assertEquals(other, mockResourceService.toInternal(other, baseUrl), "Bad conversion of out-of-domain resource");
         assertEquals(other, mockResourceService.toExternal(other, baseUrl), "Bad conversion of out-of-domain resource");
 
-        final BlankNode bnode = rdf.createBlankNode();
+        final Node bnode = createBlankNode();
         assertEquals(bnode, mockResourceService.toInternal(bnode, baseUrl), "Bad conversion of blank node!");
         assertEquals(bnode, mockResourceService.toExternal(bnode, baseUrl), "Bad conversion of blank node!");
 
-        final Literal literal = rdf.createLiteral("A literal");
+        final Node literal = createLiteralString("A literal");
         assertEquals(literal, mockResourceService.toInternal(literal, baseUrl), "Bad conversion of literal!");
         assertEquals(literal, mockResourceService.toExternal(literal, baseUrl), "Bad conversion of literal!");
     }

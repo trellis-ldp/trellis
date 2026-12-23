@@ -30,9 +30,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.Map;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
-import org.trellisldp.api.RDFFactory;
+import org.apache.jena.graph.Node;
 import org.trellisldp.api.Resource;
 import org.trellisldp.http.ServiceBundler;
 import org.trellisldp.http.TrellisRequest;
@@ -42,12 +40,10 @@ import org.trellisldp.http.TrellisRequest;
  */
 class BaseLdpHandler {
 
-    protected static final RDF rdf = RDFFactory.getInstance();
-
     private final String requestBaseUrl;
     private final TrellisRequest request;
     private final ServiceBundler services;
-    private final Map<String, IRI> extensions;
+    private final Map<String, Node> extensions;
 
     private Resource resource;
 
@@ -60,7 +56,7 @@ class BaseLdpHandler {
      * @param baseUrl the base URL
      */
     protected BaseLdpHandler(final TrellisRequest request, final ServiceBundler services,
-            final Map<String, IRI> extensions, final String baseUrl) {
+            final Map<String, Node> extensions, final String baseUrl) {
         this.request = requireNonNull(request, "request may not be null!");
         this.services = requireNonNull(services, "services may not be null!");
         this.extensions = requireNonNull(extensions, "extensions may not be null!");
@@ -103,7 +99,7 @@ class BaseLdpHandler {
      * @param interactionModel the interaction model
      * @return true if the interaction model is supported; false otherwise
      */
-    protected boolean supportsInteractionModel(final IRI interactionModel) {
+    protected boolean supportsInteractionModel(final Node interactionModel) {
         return getServices().getResourceService().supportedInteractionModels().contains(interactionModel);
     }
 
@@ -146,7 +142,7 @@ class BaseLdpHandler {
      *
      * @return the graph IRI for the extension or null if the extension is undefined
      */
-    protected IRI getExtensionGraphName() {
+    protected Node getExtensionGraphName() {
         final String ext = getRequest().getExt();
         if (ext != null) {
             return extensions.get(ext);
@@ -159,8 +155,8 @@ class BaseLdpHandler {
      *
      * @return the graph names not currently being operated upon
      */
-    protected Collection<IRI> getNonCurrentGraphNames() {
-        final IRI ext = getExtensionGraphName();
+    protected Collection<Node> getNonCurrentGraphNames() {
+        final Node ext = getExtensionGraphName();
         return extensions.values().stream().map(iri -> iri.equals(ext) ? PreferUserManaged : iri).collect(toSet());
     }
 

@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 
 /**
  * The LDP specification divides resources into two categories: RDF resources and
@@ -41,7 +41,7 @@ import org.apache.commons.rdf.api.IRI;
  */
 public final class BinaryMetadata {
 
-    private final IRI identifier;
+    private final Node identifier;
     private final String mimeType;
     private final Map<String, List<String>> hints;
 
@@ -52,7 +52,7 @@ public final class BinaryMetadata {
      * @param mimeType the mimeType, may be {@code null}
      * @param hints hints for persistence, may not be {@code null}
      */
-    private BinaryMetadata(final IRI identifier, final String mimeType, final Map<String, List<String>> hints) {
+    private BinaryMetadata(final Node identifier, final String mimeType, final Map<String, List<String>> hints) {
         this.identifier = requireNonNull(identifier, "Identifier may not be null!");
         this.mimeType = mimeType;
         this.hints = requireNonNull(hints, "Hints may not be null!");
@@ -63,7 +63,7 @@ public final class BinaryMetadata {
      *
      * @return the resource content
      */
-    public IRI getIdentifier() {
+    public Node getIdentifier() {
         return identifier;
     }
 
@@ -90,7 +90,7 @@ public final class BinaryMetadata {
      * @param identifier the identifier
      * @return a builder for a {@link BinaryMetadata}
      */
-    public static Builder builder(final IRI identifier) {
+    public static Builder builder(final Node identifier) {
         return new Builder(identifier);
     }
 
@@ -98,7 +98,7 @@ public final class BinaryMetadata {
      * A mutable buillder for a {@link BinaryMetadata}.
      */
     public static final class Builder {
-        private final IRI identifier;
+        private final Node identifier;
         private String mimeType;
         private Map<String, List<String>> hints;
 
@@ -106,7 +106,7 @@ public final class BinaryMetadata {
          * Create a BinaryMetadata builder with the provided identifier.
          * @param identifier the identifier
          */
-        private Builder(final IRI identifier) {
+        private Builder(final Node identifier) {
             this.identifier = requireNonNull(identifier, "Identifier cannot be null!");
         }
 

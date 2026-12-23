@@ -15,9 +15,9 @@
  */
 package org.trellisldp.vocabulary;
 
-import static org.trellisldp.vocabulary.VocabUtils.createIRI;
+import static org.apache.jena.graph.NodeFactory.createURI;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 
 /**
  * RDF Terms from the trellis vocabulary.
@@ -32,26 +32,26 @@ public final class Trellis {
     private static final String URI = "http://www.trellisldp.org/ns/trellis#";
 
     /* Classes */
-    public static final IRI ConstraintViolation = createIRI(getNamespace() + "ConstraintViolation");
-    public static final IRI DeletedResource = createIRI(getNamespace() + "DeletedResource");
+    public static final Node ConstraintViolation = createURI(getNamespace() + "ConstraintViolation");
+    public static final Node DeletedResource = createURI(getNamespace() + "DeletedResource");
 
     /* Properties */
-    public static final IRI effectiveAcl = createIRI(getNamespace() + "effectiveAcl");
+    public static final Node effectiveAcl = createURI(getNamespace() + "effectiveAcl");
 
     /* Named Individuals */
-    public static final IRI AdministratorAgent = createIRI(getNamespace() + "AdministratorAgent");
-    public static final IRI AnonymousAgent = createIRI(getNamespace() + "AnonymousAgent");
-    public static final IRI InvalidType = createIRI(getNamespace() + "InvalidType");
-    public static final IRI InvalidRange = createIRI(getNamespace() + "InvalidRange");
-    public static final IRI InvalidCardinality = createIRI(getNamespace() + "InvalidCardinality");
-    public static final IRI InvalidProperty = createIRI(getNamespace() + "InvalidProperty");
-    public static final IRI PreferAccessControl = createIRI(getNamespace() + "PreferAccessControl");
-    public static final IRI PreferAudit = createIRI(getNamespace() + "PreferAudit");
-    public static final IRI PreferServerManaged = createIRI(getNamespace() + "PreferServerManaged");
-    public static final IRI PreferUserManaged = createIRI(getNamespace() + "PreferUserManaged");
-    public static final IRI SerializationAbsolute = createIRI(getNamespace() + "SerializationAbsolute");
-    public static final IRI SerializationRelative = createIRI(getNamespace() + "SerializationRelative");
-    public static final IRI UnsupportedInteractionModel = createIRI(getNamespace() + "UnsupportedInteractionModel");
+    public static final Node AdministratorAgent = createURI(getNamespace() + "AdministratorAgent");
+    public static final Node AnonymousAgent = createURI(getNamespace() + "AnonymousAgent");
+    public static final Node InvalidType = createURI(getNamespace() + "InvalidType");
+    public static final Node InvalidRange = createURI(getNamespace() + "InvalidRange");
+    public static final Node InvalidCardinality = createURI(getNamespace() + "InvalidCardinality");
+    public static final Node InvalidProperty = createURI(getNamespace() + "InvalidProperty");
+    public static final Node PreferAccessControl = createURI(getNamespace() + "PreferAccessControl");
+    public static final Node PreferAudit = createURI(getNamespace() + "PreferAudit");
+    public static final Node PreferServerManaged = createURI(getNamespace() + "PreferServerManaged");
+    public static final Node PreferUserManaged = createURI(getNamespace() + "PreferUserManaged");
+    public static final Node SerializationAbsolute = createURI(getNamespace() + "SerializationAbsolute");
+    public static final Node SerializationRelative = createURI(getNamespace() + "SerializationRelative");
+    public static final Node UnsupportedInteractionModel = createURI(getNamespace() + "UnsupportedInteractionModel");
 
     /**
      * get the namespace.

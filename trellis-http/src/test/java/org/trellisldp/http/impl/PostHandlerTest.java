@@ -24,9 +24,11 @@ import static jakarta.ws.rs.core.Response.Status.CREATED;
 import static java.net.URI.create;
 import static java.util.Collections.emptySet;
 import static java.util.Optional.of;
-import static org.apache.commons.rdf.api.RDFSyntax.JSONLD;
-import static org.apache.commons.rdf.api.RDFSyntax.NTRIPLES;
-import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
+import static org.apache.jena.graph.NodeFactory.createLiteralString;
+import static org.apache.jena.graph.NodeFactory.createURI;
+import static org.apache.jena.riot.Lang.JSONLD;
+import static org.apache.jena.riot.Lang.NTRIPLES;
+import static org.apache.jena.riot.Lang.TURTLE;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
@@ -42,9 +44,9 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.Dataset;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Triple;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
+import org.apache.jena.sparql.core.DatasetGraph;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.trellisldp.api.BinaryMetadata;
@@ -64,7 +66,7 @@ class PostHandlerTest extends BaseTestHandler {
 
     @Test
     void testPostLdprs() throws IOException {
-        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.RDFSource.getIRIString()).rel(TYPE).build());
+        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.RDFSource.getURI()).rel(TYPE).build());
 
         final PostHandler handler = buildPostHandler(RESOURCE_EMPTY, NEW_RESOURCE, null);
         try (final Response res = handler.createResource(handler.initialize(mockParent, MISSING_RESOURCE)).build()) {
@@ -76,7 +78,7 @@ class PostHandlerTest extends BaseTestHandler {
 
     @Test
     void testPostLdpc() throws IOException {
-        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.Container.getIRIString()).rel(TYPE).build());
+        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.Container.getURI()).rel(TYPE).build());
 
         final PostHandler handler = buildPostHandler(RESOURCE_EMPTY, NEW_RESOURCE, null);
         try (final Response res = handler.createResource(handler.initialize(mockParent, MISSING_RESOURCE)).build()) {
@@ -89,11 +91,11 @@ class PostHandlerTest extends BaseTestHandler {
     @Test
     void testBadAudit() throws IOException {
         when(mockResource.getInteractionModel()).thenReturn(LDP.BasicContainer);
-        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.BasicContainer.getIRIString()).rel(TYPE).build());
+        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.BasicContainer.getURI()).rel(TYPE).build());
         when(mockTrellisRequest.getContentType()).thenReturn(TEXT_TURTLE);
         when(mockBundler.getAuditService()).thenReturn(new DefaultAuditService() {});
-        doThrow(new TrellisRuntimeException("Expected exception")).when(mockResourceService).add(any(IRI.class),
-                any(Dataset.class));
+        doThrow(new TrellisRuntimeException("Expected exception")).when(mockResourceService).add(any(Node.class),
+                any(DatasetGraph.class));
 
         final PostHandler handler = buildPostHandler(RESOURCE_TURTLE, null, null);
         final Response.ResponseBuilder builder = handler.initialize(mockParent, MISSING_RESOURCE);
@@ -163,7 +165,7 @@ class PostHandlerTest extends BaseTestHandler {
     @Test
     void testUnsupportedType() throws IOException {
         when(mockResourceService.supportedInteractionModels()).thenReturn(emptySet());
-        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.Container.getIRIString()).rel(TYPE).build());
+        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.Container.getURI()).rel(TYPE).build());
 
         final PostHandler handler = buildPostHandler(RESOURCE_EMPTY, NEW_RESOURCE, null);
         try (final Response res = assertThrows(BadRequestException.class,
@@ -171,15 +173,15 @@ class PostHandlerTest extends BaseTestHandler {
                 "No exception thrown when the IXN model isn't supported!").getResponse()) {
             assertEquals(BAD_REQUEST, res.getStatusInfo(), ERR_RESPONSE_CODE);
             assertTrue(res.getLinks().stream().anyMatch(link ->
-                    link.getUri().toString().equals(UnsupportedInteractionModel.getIRIString()) &&
-                    link.getRel().equals(LDP.constrainedBy.getIRIString())), "Missing constraint Link header!");
+                    link.getUri().toString().equals(UnsupportedInteractionModel.getURI()) &&
+                    link.getRel().equals(LDP.constrainedBy.getURI())), "Missing constraint Link header!");
         }
     }
 
     @Test
     void testRdfEntity() throws IOException {
-        final Triple triple = rdf.createTriple(rdf.createIRI(BASE_URL + NEW_RESOURCE), DC.title,
-                        rdf.createLiteral("A title"));
+        final Triple triple = Triple.create(createURI(BASE_URL + NEW_RESOURCE), DC.title,
+                        createLiteralString("A title"));
 
         when(mockIoService.supportedWriteSyntaxes()).thenReturn(List.of(TURTLE, JSONLD, NTRIPLES));
         when(mockIoService.read(any(), eq(TURTLE), any())).thenAnswer(x -> Stream.of(triple));
@@ -193,7 +195,7 @@ class PostHandlerTest extends BaseTestHandler {
 
             verify(mockBinaryService, never()).setContent(any(BinaryMetadata.class), any(InputStream.class));
             verify(mockIoService).read(any(InputStream.class), eq(TURTLE), eq(BASE_URL + NEW_RESOURCE));
-            verify(mockResourceService).create(any(Metadata.class), any(Dataset.class));
+            verify(mockResourceService).create(any(Metadata.class), any(DatasetGraph.class));
         }
     }
 
@@ -213,7 +215,7 @@ class PostHandlerTest extends BaseTestHandler {
     @Test
     void testBinaryEntityNoContentType() throws IOException {
         when(mockTrellisRequest.getContentType()).thenReturn(null);
-        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.NonRDFSource.getIRIString()).rel(TYPE).build());
+        when(mockTrellisRequest.getLink()).thenReturn(fromUri(LDP.NonRDFSource.getURI()).rel(TYPE).build());
 
         final PostHandler handler = buildPostHandler(RESOURCE_SIMPLE, NEW_RESOURCE, null);
         try (final Response res = handler.createResource(handler.initialize(mockParent, MISSING_RESOURCE)).build()) {
@@ -226,8 +228,8 @@ class PostHandlerTest extends BaseTestHandler {
 
     @Test
     void testRdfIOError() throws IOException {
-        final Triple triple = rdf.createTriple(rdf.createIRI(BASE_URL + NEW_RESOURCE), DC.title,
-                        rdf.createLiteral("A title"));
+        final Triple triple = Triple.create(createURI(BASE_URL + NEW_RESOURCE), DC.title,
+                        createLiteralString("A title"));
 
         when(mockIoService.supportedWriteSyntaxes()).thenReturn(List.of(TURTLE, JSONLD, NTRIPLES));
         when(mockIoService.read(any(), eq(TURTLE), any())).thenAnswer(x -> Stream.of(triple));
@@ -245,7 +247,7 @@ class PostHandlerTest extends BaseTestHandler {
     @Test
     void testError() throws IOException {
         doThrow(new TrellisRuntimeException("Expected exception"))
-            .when(mockResourceService).create(any(Metadata.class), any(Dataset.class));
+            .when(mockResourceService).create(any(Metadata.class), any(DatasetGraph.class));
         when(mockTrellisRequest.getContentType()).thenReturn("text/turtle");
 
         final PostHandler handler = buildPostHandler(RESOURCE_EMPTY, NEW_RESOURCE, BASE_URL);
@@ -263,12 +265,12 @@ class PostHandlerTest extends BaseTestHandler {
     private Stream<Executable> checkBinaryEntityResponse(final String contentType) {
         return Stream.of(
                 () -> verify(mockResourceService, description("ResourceService::create not called!"))
-                            .create(any(Metadata.class), any(Dataset.class)),
+                            .create(any(Metadata.class), any(DatasetGraph.class)),
                 () -> verify(mockIoService, never().description("entity shouldn't be read!")).read(any(), any(), any()),
                 () -> verify(mockBinaryService, description("content not set on binary service!"))
                             .setContent(metadataArgument.capture(), any(InputStream.class)),
                 () -> assertEquals(of(contentType), metadataArgument.getValue().getMimeType(), "Invalid content-type"),
-                () -> assertTrue(metadataArgument.getValue().getIdentifier().getIRIString().startsWith("file:///"),
+                () -> assertTrue(metadataArgument.getValue().getIdentifier().getURI().startsWith("file:///"),
                                  "Invalid binary ID!"));
     }
 }

@@ -32,14 +32,13 @@ import static java.util.UUID.randomUUID;
 import static java.util.stream.Collectors.toSet;
 import static java.util.stream.Stream.concat;
 import static java.util.stream.Stream.of;
-import static org.apache.commons.rdf.api.RDFSyntax.JSONLD;
-import static org.apache.commons.rdf.api.RDFSyntax.TURTLE;
+import static org.apache.jena.graph.NodeFactory.createURI;
+import static org.apache.jena.riot.Lang.JSONLD;
+import static org.apache.jena.riot.Lang.TURTLE;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import static org.mockito.Mockito.*;
 import static org.mockito.MockitoAnnotations.openMocks;
 import static org.trellisldp.api.Syntax.SPARQL_UPDATE;
-import static org.trellisldp.api.TrellisUtils.TRELLIS_BNODE_PREFIX;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 import static org.trellisldp.http.HttpConstants.ACL;
 import static org.trellisldp.http.RdfMediaType.TEXT_TURTLE_TYPE;
@@ -59,11 +58,7 @@ import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.BlankNode;
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Literal;
-import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.api.RDFTerm;
+import org.apache.jena.graph.Node;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.function.Executable;
 import org.mockito.ArgumentCaptor;
@@ -77,7 +72,6 @@ import org.trellisldp.api.IOService;
 import org.trellisldp.api.MementoService;
 import org.trellisldp.api.NoopMementoService;
 import org.trellisldp.api.NotificationService;
-import org.trellisldp.api.RDFFactory;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
 import org.trellisldp.http.DefaultTimemapGenerator;
@@ -100,13 +94,12 @@ class BaseTestHandler {
     static final String RESOURCE_NAME = "resource";
 
     static final String BASE_URL = "http://example.org/";
-    static final RDF rdf = RDFFactory.getInstance();
-    static final IRI root = rdf.createIRI(TRELLIS_DATA_PREFIX);
-    static final IRI identifier = rdf.createIRI(TRELLIS_DATA_PREFIX + RESOURCE_NAME);
+    static final Node root = createURI(TRELLIS_DATA_PREFIX);
+    static final Node identifier = createURI(TRELLIS_DATA_PREFIX + RESOURCE_NAME);
     static final Instant time = ofEpochSecond(1496262729);
-    static final Map<String, IRI> extensions = singletonMap(ACL, Trellis.PreferAccessControl);
+    static final Map<String, Node> extensions = singletonMap(ACL, Trellis.PreferAccessControl);
 
-    private static final Set<IRI> allInteractionModels = new HashSet<>(List.of(LDP.Resource, LDP.RDFSource,
+    private static final Set<Node> allInteractionModels = new HashSet<>(List.of(LDP.Resource, LDP.RDFSource,
             LDP.NonRDFSource, LDP.Container, LDP.BasicContainer, LDP.DirectContainer, LDP.IndirectContainer));
 
     private final AuditService auditService = new AuditService() { };
@@ -137,7 +130,7 @@ class BaseTestHandler {
     protected TrellisRequest mockTrellisRequest;
 
     @Captor
-    protected ArgumentCaptor<IRI> iriArgument;
+    protected ArgumentCaptor<Node> iriArgument;
 
     @Captor
     protected ArgumentCaptor<BinaryMetadata> metadataArgument;
@@ -170,39 +163,35 @@ class BaseTestHandler {
                 + (expectation ? "present" : "absent"));
     }
 
-    Stream<Executable> checkLdpType(final Response res, final IRI type) {
-        final Set<String> types = HttpUtils.ldpResourceTypes(type).map(IRI::getIRIString).collect(toSet());
+    Stream<Executable> checkLdpType(final Response res, final Node type) {
+        final Set<String> types = HttpUtils.ldpResourceTypes(type).map(Node::getURI).collect(toSet());
         final Set<String> responseTypes = res.getLinks().stream().filter(link -> TYPE.equals(link.getRel()))
             .map(link -> link.getUri().toString()).collect(toSet());
         return of(LDP.Resource, LDP.RDFSource, LDP.NonRDFSource, LDP.Container, LDP.BasicContainer, LDP.DirectContainer,
                 LDP.IndirectContainer).map(t -> checkLdpType(types, responseTypes, t));
     }
 
-    private static Executable checkLdpType(final Set<String> expected, final Set<String> actual, final IRI type) {
-        final boolean expectation = expected.contains(type.getIRIString());
-        return () -> assertEquals(expectation, actual.contains(type.getIRIString()), "Expecting " + type + " to be "
+    private static Executable checkLdpType(final Set<String> expected, final Set<String> actual, final Node type) {
+        final boolean expectation = expected.contains(type.getURI());
+        return () -> assertEquals(expectation, actual.contains(type.getURI()), "Expecting " + type + " to be "
                 + (expectation ? "present" : "absent"));
     }
 
-    static Predicate<Link> hasLink(final IRI iri, final String rel) {
-        return link -> rel.equals(link.getRel()) && iri.getIRIString().equals(link.getUri().toString());
+    static Predicate<Link> hasLink(final Node iri, final String rel) {
+        return link -> rel.equals(link.getRel()) && iri.getURI().equals(link.getUri().toString());
     }
 
-    static Predicate<Link> hasType(final IRI iri) {
+    static Predicate<Link> hasType(final Node iri) {
         return hasLink(iri, TYPE);
     }
 
     private void setUpResourceService() {
         when(mockResourceService.supportedInteractionModels()).thenReturn(allInteractionModels);
-        when(mockResourceService.get(any(IRI.class))).thenAnswer(inv -> mockResource);
-        when(mockResourceService.unskolemize(any(Literal.class))).then(returnsFirstArg());
-        when(mockResourceService.unskolemize(any(IRI.class))).thenCallRealMethod();
-        when(mockResourceService.skolemize(any(Literal.class))).then(returnsFirstArg());
-        when(mockResourceService.skolemize(any(IRI.class))).then(returnsFirstArg());
-        when(mockResourceService.skolemize(any(BlankNode.class))).thenAnswer(inv ->
-                rdf.createIRI(TRELLIS_BNODE_PREFIX + ((BlankNode) inv.getArgument(0)).uniqueReference()));
-        when(mockResourceService.toInternal(any(RDFTerm.class), any())).thenCallRealMethod();
-        when(mockResourceService.toExternal(any(RDFTerm.class), any())).thenCallRealMethod();
+        when(mockResourceService.get(any(Node.class))).thenAnswer(inv -> mockResource);
+        when(mockResourceService.unskolemize(any(Node.class))).thenCallRealMethod();
+        when(mockResourceService.skolemize(any(Node.class))).thenCallRealMethod();
+        when(mockResourceService.toInternal(any(Node.class), any())).thenCallRealMethod();
+        when(mockResourceService.toExternal(any(Node.class), any())).thenCallRealMethod();
 
         doCallRealMethod().when(mockResourceService).getResourceIdentifier(any(), any());
     }
@@ -213,8 +202,8 @@ class BaseTestHandler {
         when(mockBinary.getContent())
                         .thenReturn(new ByteArrayInputStream("Some input stream".getBytes(UTF_8)));
         when(mockBinary.size()).thenReturn(17L);
-        when(mockBinaryService.generateIdentifier(any(IRI.class))).thenReturn("file:///" + randomUUID());
-        when(mockBinaryService.get(any(IRI.class))).thenAnswer(inv -> mockBinary);
+        when(mockBinaryService.generateIdentifier(any(Node.class))).thenReturn("file:///" + randomUUID());
+        when(mockBinaryService.get(any(Node.class))).thenAnswer(inv -> mockBinary);
         doAnswer(inv -> {
             ((InputStream) inv.getArguments()[1]).readAllBytes();
             return null;

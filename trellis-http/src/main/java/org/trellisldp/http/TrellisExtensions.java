@@ -18,29 +18,26 @@ package org.trellisldp.http;
 import static java.util.Arrays.stream;
 import static java.util.Collections.singletonMap;
 import static java.util.stream.Collectors.toMap;
+import static org.trellisldp.api.TrellisUtils.createIRI;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_EXTENSION_GRAPHS;
 import static org.trellisldp.vocabulary.Trellis.PreferAccessControl;
 
 import java.util.Map;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.RDF;
+import org.apache.jena.graph.Node;
 import org.eclipse.microprofile.config.Config;
-import org.trellisldp.api.RDFFactory;
 
 public final class TrellisExtensions {
-
-    private static final RDF rdf = RDFFactory.getInstance();
 
     /**
      * Build a map suitable for extension graphs from a config string.
      * @param extensions the config value
      * @return the formatted map
      */
-    public static Map<String, IRI> buildExtensionMap(final String extensions) {
+    public static Map<String, Node> buildExtensionMap(final String extensions) {
         return stream(extensions.split(",")).map(item -> item.split("=")).filter(kv -> kv.length == 2)
             .filter(kv -> !kv[0].trim().isEmpty() && !kv[1].trim().isEmpty())
-            .collect(toMap(kv -> kv[0].trim(), kv -> rdf.createIRI(kv[1].trim())));
+            .collect(toMap(kv -> kv[0].trim(), kv -> createIRI(kv[1].trim())));
     }
 
     /**
@@ -48,7 +45,7 @@ public final class TrellisExtensions {
      * @param config the configuration
      * @return the formatted map
      */
-    public static Map<String, IRI> buildExtensionMapFromConfig(final Config config) {
+    public static Map<String, Node> buildExtensionMapFromConfig(final Config config) {
         return config.getOptionalValue(CONFIG_HTTP_EXTENSION_GRAPHS, String.class)
             .map(TrellisExtensions::buildExtensionMap).orElseGet(() -> singletonMap("acl", PreferAccessControl));
     }

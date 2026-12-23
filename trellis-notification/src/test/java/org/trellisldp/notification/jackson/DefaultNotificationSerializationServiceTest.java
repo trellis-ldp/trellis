@@ -16,6 +16,7 @@
 package org.trellisldp.notification.jackson;
 
 import static java.time.Instant.now;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
 import static org.trellisldp.vocabulary.AS.Create;
@@ -27,8 +28,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import org.apache.commons.rdf.api.RDF;
-import org.apache.commons.rdf.simple.SimpleRDF;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -47,8 +46,6 @@ import tools.jackson.databind.ObjectMapper;
 @ExtendWith(MockitoExtension.class)
 class DefaultNotificationSerializationServiceTest {
 
-    private static final RDF rdf = new SimpleRDF();
-
     private final NotificationSerializationService svc = new DefaultNotificationSerializationService();
 
     private final Instant time = now();
@@ -58,9 +55,9 @@ class DefaultNotificationSerializationServiceTest {
 
     @Test
     void testSerialization() {
-        when(mockNotification.getIdentifier()).thenReturn(rdf.createIRI("info:notification/12345"));
-        when(mockNotification.getAgents()).thenReturn(List.of(rdf.createIRI("info:user/test")));
-        when(mockNotification.getObject()).thenReturn(Optional.of(rdf.createIRI("trellis:data/resource")));
+        when(mockNotification.getIdentifier()).thenReturn(createURI("info:notification/12345"));
+        when(mockNotification.getAgents()).thenReturn(List.of(createURI("info:user/test")));
+        when(mockNotification.getObject()).thenReturn(Optional.of(createURI("trellis:data/resource")));
         when(mockNotification.getTypes()).thenReturn(List.of(Create));
         when(mockNotification.getObjectTypes()).thenReturn(List.of(Container));
         when(mockNotification.getObjectState()).thenReturn(Optional.of("etag:1234567"));
@@ -74,7 +71,7 @@ class DefaultNotificationSerializationServiceTest {
     void testError() {
         when(mockNotification.getIdentifier()).thenAnswer(inv -> {
             sneakyJsonException();
-            return rdf.createIRI("info:notification/12456");
+            return createURI("info:notification/12456");
         });
 
         assertThrows(TrellisRuntimeException.class, () -> svc.serialize(mockNotification));
@@ -82,9 +79,9 @@ class DefaultNotificationSerializationServiceTest {
 
     @Test
     void testSerializationStructure() {
-        when(mockNotification.getIdentifier()).thenReturn(rdf.createIRI("info:notification/12345"));
-        when(mockNotification.getAgents()).thenReturn(List.of(rdf.createIRI("info:user/test")));
-        when(mockNotification.getObject()).thenReturn(Optional.of(rdf.createIRI("trellis:data/resource")));
+        when(mockNotification.getIdentifier()).thenReturn(createURI("info:notification/12345"));
+        when(mockNotification.getAgents()).thenReturn(List.of(createURI("info:user/test")));
+        when(mockNotification.getObject()).thenReturn(Optional.of(createURI("trellis:data/resource")));
         when(mockNotification.getObjectTypes()).thenReturn(List.of(Container));
         when(mockNotification.getCreated()).thenReturn(time);
         when(mockNotification.getTypes()).thenReturn(List.of(Create, Activity));
@@ -103,7 +100,7 @@ class DefaultNotificationSerializationServiceTest {
 
         final List<?> types = (List<?>) map.get("type");
         assertTrue(types.contains("Create"), "as:Create not in type list!");
-        assertTrue(types.contains(Activity.getIRIString()), "prov:Activity not in type list!");
+        assertTrue(types.contains(Activity.getURI()), "prov:Activity not in type list!");
 
         final List<?> contexts = (List<?>) map.get("@context");
         assertTrue(contexts.contains(AS.getNamespace().replace("#", "")), "AS namespace not in @context!");
@@ -117,8 +114,8 @@ class DefaultNotificationSerializationServiceTest {
 
     @Test
     void testSerializationStructureNoEmptyElements() {
-        when(mockNotification.getIdentifier()).thenReturn(rdf.createIRI("info:notification/12345"));
-        when(mockNotification.getObject()).thenReturn(Optional.of(rdf.createIRI("trellis:data/resource")));
+        when(mockNotification.getIdentifier()).thenReturn(createURI("info:notification/12345"));
+        when(mockNotification.getObject()).thenReturn(Optional.of(createURI("trellis:data/resource")));
         when(mockNotification.getTypes()).thenReturn(List.of(Create));
         when(mockNotification.getCreated()).thenReturn(time);
         when(mockNotification.getAgents()).thenReturn(List.of());

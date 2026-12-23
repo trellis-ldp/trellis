@@ -87,10 +87,10 @@ import java.util.Set;
 import java.util.SortedSet;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.IRI;
-import org.apache.commons.rdf.api.Quad;
-import org.apache.commons.rdf.api.RDFSyntax;
-import org.apache.commons.rdf.api.Triple;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
+import org.apache.jena.riot.Lang;
+import org.apache.jena.sparql.core.Quad;
 import org.slf4j.Logger;
 import org.trellisldp.api.Binary;
 import org.trellisldp.api.BinaryMetadata;
@@ -116,7 +116,7 @@ public class GetHandler extends BaseLdpHandler {
     private final boolean isMemento;
     private final String defaultJsonLdProfile;
 
-    private RDFSyntax syntax;
+    private Lang syntax;
 
     /**
      * A GET response builder.
@@ -126,7 +126,7 @@ public class GetHandler extends BaseLdpHandler {
      * @param extensions the extension mapping
      * @param config configuration for the get hander
      */
-    public GetHandler(final TrellisRequest req, final ServiceBundler trellis, final Map<String, IRI> extensions,
+    public GetHandler(final TrellisRequest req, final ServiceBundler trellis, final Map<String, Node> extensions,
             final GetConfiguration config) {
         super(req, trellis, extensions, config.baseUrl());
         this.isMemento = config.memento();
@@ -165,7 +165,7 @@ public class GetHandler extends BaseLdpHandler {
             throw new NotAcceptableException();
         }
 
-        final IRI ext = getExtensionGraphName();
+        final Node ext = getExtensionGraphName();
         if (ext != null && resource.stream(ext).findAny().isEmpty()) {
             LOGGER.trace("No stream for extention: {}", ext);
             throw new NotFoundException();
@@ -189,10 +189,10 @@ public class GetHandler extends BaseLdpHandler {
         }
 
         if (syntax != null) {
-            builder.type(syntax.mediaType());
+            builder.type(syntax.getHeaderString());
         }
 
-        final IRI model;
+        final Node model;
         if (getRequest().getExt() == null || DESCRIPTION.equals(getRequest().getExt())) {
             model = getResource().getBinaryMetadata().isPresent() && syntax != null
                 ? LDP.RDFSource : getResource().getInteractionModel();
@@ -240,7 +240,7 @@ public class GetHandler extends BaseLdpHandler {
         }
 
         // RDFSource responses
-        final IRI profile = getProfile(getRequest().getAcceptableMediaTypes(), syntax);
+        final Node profile = getProfile(getRequest().getAcceptableMediaTypes(), syntax);
         return getLdpRs(builder.header(VARY, buildVaryHeader(true)), syntax, profile);
     }
 
@@ -314,8 +314,8 @@ public class GetHandler extends BaseLdpHandler {
         }
     }
 
-    private ResponseBuilder getLdpRs(final ResponseBuilder builder, final RDFSyntax syntax,
-            final IRI profile) {
+    private ResponseBuilder getLdpRs(final ResponseBuilder builder, final Lang syntax,
+            final Node profile) {
         final Prefer prefer = getRequest().getPrefer();
 
         // Check for a cache hit
@@ -344,20 +344,20 @@ public class GetHandler extends BaseLdpHandler {
             triples = stream.map(Quad::asTriple)
                 .map(unskolemizeTriples(getServices().getResourceService(), getBaseUrl())).toList();
         }
-        final IRI jsonLdProfile = getJsonLdProfile(profile);
+        final Node jsonLdProfile = getJsonLdProfile(profile);
         return builder.entity((StreamingOutput) out ->
                 getServices().getIOService().write(triples.stream(), out, syntax, getIdentifier(), jsonLdProfile));
     }
 
     // Don't allow triples from other graphs
-    private Set<IRI> getPreferredGraphs(final Prefer prefer) {
-        final Set<IRI> p = triplePreferences(prefer);
+    private Set<Node> getPreferredGraphs(final Prefer prefer) {
+        final Set<Node> p = triplePreferences(prefer);
         // Remove non-current extension graphs
         p.removeAll(getNonCurrentGraphNames());
         return p;
     }
 
-    private IRI getJsonLdProfile(final IRI profile) {
+    private Node getJsonLdProfile(final Node profile) {
         if (profile != null) {
             return profile;
         }
@@ -370,7 +370,7 @@ public class GetHandler extends BaseLdpHandler {
         final EntityTag etag = generateEtag(getResource().getRevision());
         checkCache(modified, etag);
 
-        final IRI dsid = getResource().getBinaryMetadata().map(BinaryMetadata::getIdentifier).orElse(null);
+        final Node dsid = getResource().getBinaryMetadata().map(BinaryMetadata::getIdentifier).orElse(null);
 
         // Add standard headers
         builder.header(ACCEPT_RANGES, "bytes").tag(etag);
@@ -436,18 +436,19 @@ public class GetHandler extends BaseLdpHandler {
         return join(",", variants);
     }
 
-    private void addLdpHeaders(final ResponseBuilder builder, final IRI model) {
+    private void addLdpHeaders(final ResponseBuilder builder, final Node model) {
         ldpResourceTypes(model).forEach(type -> {
-            builder.link(type.getIRIString(), Link.TYPE);
+            builder.link(type.getURI(), Link.TYPE);
             // Mementos don't accept POST or PATCH
             if (LDP.Container.equals(type) && !isMemento) {
-                final List<RDFSyntax> rdfSyntaxes = getServices().getIOService().supportedWriteSyntaxes();
-                final Stream<String> allSyntaxes = concat(rdfSyntaxes.stream().map(RDFSyntax::mediaType), of(WILDCARD));
+                final List<Lang> rdfSyntaxes = getServices().getIOService().supportedWriteSyntaxes();
+                final Stream<String> allSyntaxes = concat(rdfSyntaxes.stream().map(Lang::getHeaderString),
+                        of(WILDCARD));
 
                 builder.header(ACCEPT_POST, allSyntaxes.collect(joining(",")));
             } else if (LDP.Resource.equals(type) && !isMemento) {
                 builder.header(ACCEPT_PATCH, getServices().getIOService().supportedUpdateSyntaxes().stream()
-                        .map(RDFSyntax::mediaType).collect(joining(",")));
+                        .map(Lang::getHeaderString).collect(joining(",")));
             }
         });
     }

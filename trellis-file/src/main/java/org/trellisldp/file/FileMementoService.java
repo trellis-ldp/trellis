@@ -34,7 +34,7 @@ import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.stream.Stream;
 
-import org.apache.commons.rdf.api.IRI;
+import org.apache.jena.graph.Node;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
 import org.trellisldp.api.MementoService;
@@ -118,7 +118,7 @@ public class FileMementoService implements MementoService {
     }
 
     @Override
-    public Resource get(final IRI identifier, final Instant time) {
+    public Resource get(final Node identifier, final Instant time) {
         if (enabled) {
             final Instant mementoTime = time.truncatedTo(SECONDS);
             final File resourceDir = FileUtils.getResourceDirectory(directory, identifier, algorithm);
@@ -143,7 +143,7 @@ public class FileMementoService implements MementoService {
     }
 
     @Override
-    public SortedSet<Instant> mementos(final IRI identifier) {
+    public SortedSet<Instant> mementos(final Node identifier) {
         if (enabled) {
             return listMementos(identifier);
         }
@@ -161,7 +161,7 @@ public class FileMementoService implements MementoService {
      * @param identifier the resource identifier
      * @param time the memento time
      */
-    public void delete(final IRI identifier, final Instant time) {
+    public void delete(final Node identifier, final Instant time) {
         if (enabled) {
             final File resourceDir = FileUtils.getResourceDirectory(directory, identifier, algorithm);
             final File file = FileUtils.getNquadsFile(resourceDir, time.truncatedTo(SECONDS));
@@ -171,7 +171,7 @@ public class FileMementoService implements MementoService {
         }
     }
 
-    private SortedSet<Instant> listMementos(final IRI identifier) {
+    private SortedSet<Instant> listMementos(final Node identifier) {
         final File resourceDir = FileUtils.getResourceDirectory(directory, identifier, algorithm);
         if (!resourceDir.exists()) {
             return emptySortedSet();
@@ -187,7 +187,7 @@ public class FileMementoService implements MementoService {
         return unmodifiableSortedSet(instants);
     }
 
-    private Resource load(final IRI identifier, final File file) {
+    private Resource load(final Node identifier, final File file) {
         final FileResource resource = new FileResource(identifier, file, includeLdpType);
         if (resource.getModified() == null || resource.getInteractionModel() == null) {
             LOGGER.warn("Ignoring incomplete memento file {} for {}", file, identifier);
