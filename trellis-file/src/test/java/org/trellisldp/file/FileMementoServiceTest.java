@@ -40,12 +40,12 @@ import java.util.stream.Stream;
 
 import org.apache.jena.graph.Node;
 import org.apache.jena.sparql.core.Quad;
+import org.apache.jena.sparql.vocabulary.FOAF;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.Resource;
 import org.trellisldp.vocabulary.DC;
-import org.trellisldp.vocabulary.FOAF;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.Trellis;
 
@@ -245,7 +245,7 @@ class FileMementoServiceTest {
         when(mockResource.getMemberOfRelation()).thenReturn(of(DC.isPartOf));
         when(mockResource.getMemberRelation()).thenReturn(of(LDP.member));
         when(mockResource.getMembershipResource()).thenReturn(of(member));
-        when(mockResource.getInsertedContentRelation()).thenReturn(of(FOAF.primaryTopic));
+        when(mockResource.getInsertedContentRelation()).thenReturn(of(FOAF.primaryTopic.asNode()));
 
         svc.put(mockResource);
 
@@ -256,7 +256,7 @@ class FileMementoServiceTest {
         assertEquals(of(DC.isPartOf), res.getMemberOfRelation());
         assertEquals(of(LDP.member), res.getMemberRelation());
         assertEquals(of(member), res.getMembershipResource());
-        assertEquals(of(FOAF.primaryTopic), res.getInsertedContentRelation());
+        assertEquals(of(FOAF.primaryTopic.asNode()), res.getInsertedContentRelation());
         assertEquals(of(root), res.getContainer());
         assertFalse(res.getBinaryMetadata().isPresent());
         assertEquals(1L, res.stream(Trellis.PreferUserManaged).count());

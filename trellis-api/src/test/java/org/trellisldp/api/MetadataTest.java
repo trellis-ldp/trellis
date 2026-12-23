@@ -24,9 +24,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import org.apache.jena.graph.Node;
+import org.apache.jena.sparql.vocabulary.FOAF;
 import org.junit.jupiter.api.Test;
 import org.trellisldp.vocabulary.DC;
-import org.trellisldp.vocabulary.FOAF;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.Trellis;
 
@@ -43,7 +43,7 @@ class MetadataTest {
                 .interactionModel(LDP.IndirectContainer)
                 .container(root).memberRelation(LDP.member)
                 .membershipResource(member)
-                .insertedContentRelation(FOAF.primaryTopic)
+                .insertedContentRelation(FOAF.primaryTopic.asNode())
                 .property("key", "value")
                 .revision("blahblahblah").build();
         assertEquals(identifier, metadata.getIdentifier());
@@ -51,7 +51,7 @@ class MetadataTest {
         assertEquals(of(root), metadata.getContainer());
         assertEquals(of(member), metadata.getMembershipResource());
         assertEquals(of(LDP.member), metadata.getMemberRelation());
-        assertEquals(of(FOAF.primaryTopic), metadata.getInsertedContentRelation());
+        assertEquals(of(FOAF.primaryTopic.asNode()), metadata.getInsertedContentRelation());
         assertFalse(metadata.getMemberOfRelation().isPresent());
         assertTrue(metadata.getMetadataGraphNames().isEmpty());
         assertFalse(metadata.getBinary().isPresent());

@@ -34,8 +34,8 @@ import static org.apache.jena.riot.out.NodeFmtLib.strNT;
 import static org.apache.jena.riot.tokens.TokenizerText.fromString;
 import static org.apache.jena.sparql.core.Quad.create;
 import static org.apache.jena.sparql.core.Quad.defaultGraphIRI;
+import static org.apache.jena.vocabulary.RDF.Nodes.type;
 import static org.slf4j.LoggerFactory.getLogger;
-import static org.trellisldp.vocabulary.RDF.type;
 import static org.trellisldp.vocabulary.Trellis.PreferServerManaged;
 
 import java.io.BufferedWriter;

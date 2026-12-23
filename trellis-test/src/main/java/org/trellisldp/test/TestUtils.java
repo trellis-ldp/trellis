@@ -19,8 +19,8 @@ import static jakarta.ws.rs.core.HttpHeaders.LINK;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.time.Instant.now;
 import static org.apache.jena.graph.NodeFactory.createURI;
+import static org.apache.jena.vocabulary.RDF.Nodes.type;
 import static org.awaitility.Awaitility.await;
-import static org.trellisldp.vocabulary.RDF.type;
 
 import io.smallrye.jwt.build.Jwt;
 

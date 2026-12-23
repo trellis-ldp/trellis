@@ -51,6 +51,7 @@ import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.Quad;
+import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.trellisldp.api.Metadata;
@@ -59,7 +60,6 @@ import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.http.DefaultAuditService;
 import org.trellisldp.http.Prefer;
 import org.trellisldp.vocabulary.LDP;
-import org.trellisldp.vocabulary.RDFS;
 
 /**
  * @author acoburn
@@ -162,7 +162,7 @@ class PatchHandlerTest extends BaseTestHandler {
 
     @Test
     void testEntity() {
-        final Quad quad = Quad.create(PreferUserManaged, identifier, RDFS.label, createLiteralString("A label"));
+        final Quad quad = Quad.create(PreferUserManaged, identifier, RDFS.Nodes.label, createLiteralString("A label"));
 
         when(mockTrellisRequest.getContentType()).thenReturn(APPLICATION_SPARQL_UPDATE);
         when(mockResource.stream(PreferUserManaged)).thenAnswer(x -> of(quad));

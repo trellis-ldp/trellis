@@ -44,10 +44,10 @@ import java.util.stream.Stream;
 
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
+import org.apache.jena.vocabulary.SKOS;
 import org.junit.jupiter.api.function.Executable;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.LDP;
-import org.trellisldp.vocabulary.SKOS;
 import org.trellisldp.vocabulary.Trellis;
 
 /**
@@ -485,7 +485,7 @@ public interface LdpIndirectContainerTests extends CommonTests {
             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertAll("Check a member resource with Prefer", checkRdfResponse(res, LDP.RDFSource, TEXT_TURTLE_TYPE));
             final Node identifier = createURI(getMemberLocation());
-            assertTrue(g.contains(identifier, SKOS.prefLabel, null), "Check for a skos:prefLabel triple");
+            assertTrue(g.contains(identifier, SKOS.prefLabel.asNode(), null), "Check for a skos:prefLabel triple");
             assertFalse(g.contains(identifier, LDP.member, null), "Check for no ldp:member triple");
             assertFalse(g.contains(identifier, DC.relation, null), "Check for no dc:relation triple");
         }
@@ -500,7 +500,7 @@ public interface LdpIndirectContainerTests extends CommonTests {
             final Graph g = readEntityAsGraph(res.getEntity(), getBaseURL(), TURTLE);
             assertAll("Check a member resource with Prefer", checkRdfResponse(res, LDP.RDFSource, TEXT_TURTLE_TYPE));
             final Node identifier = createURI(getMemberLocation());
-            assertFalse(g.contains(identifier, SKOS.prefLabel, null), "Check for no skos:prefLabel triple");
+            assertFalse(g.contains(identifier, SKOS.prefLabel.asNode(), null), "Check for no skos:prefLabel triple");
             assertTrue(g.contains(identifier, LDP.member, null) || g.contains(identifier, DC.relation, null),
                     "Check for either an ldp:member or dc:relation triple");
         }

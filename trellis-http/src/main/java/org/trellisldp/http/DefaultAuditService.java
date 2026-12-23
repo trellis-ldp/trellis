@@ -17,7 +17,7 @@ package org.trellisldp.http;
 
 import static org.apache.jena.graph.NodeFactory.createBlankNode;
 import static org.apache.jena.graph.NodeFactory.createLiteralDT;
-import static org.trellisldp.vocabulary.RDF.type;
+import static org.apache.jena.vocabulary.RDF.Nodes.type;
 import static org.trellisldp.vocabulary.Trellis.PreferAudit;
 
 import jakarta.enterprise.context.ApplicationScoped;

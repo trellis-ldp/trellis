@@ -18,6 +18,7 @@ package org.trellisldp.aws;
 import static java.time.Instant.parse;
 import static org.apache.jena.graph.NodeFactory.createLiteralString;
 import static org.apache.jena.graph.NodeFactory.createURI;
+import static org.apache.jena.vocabulary.RDF.Nodes.type;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -86,7 +87,7 @@ class S3MementoServiceTest {
             assertTrue(all.contains(title));
             assertTrue(all.contains(acl));
             assertTrue(all.contains(Quad.create(Trellis.PreferServerManaged, identifier,
-                            org.trellisldp.vocabulary.RDF.type, LDP.RDFSource)));
+                            type, LDP.RDFSource)));
         }
     }
 

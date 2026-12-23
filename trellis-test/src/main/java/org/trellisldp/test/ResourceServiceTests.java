@@ -24,13 +24,13 @@ import static java.util.stream.Stream.generate;
 import static org.apache.jena.graph.NodeFactory.createLiteralDT;
 import static org.apache.jena.graph.NodeFactory.createLiteralString;
 import static org.apache.jena.graph.NodeFactory.createURI;
+import static org.apache.jena.vocabulary.RDF.Nodes.type;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_BNODE_PREFIX;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 import static org.trellisldp.api.TrellisUtils.normalizeIdentifier;
-import static org.trellisldp.vocabulary.RDF.type;
 
 import java.time.Instant;
 import java.util.Set;
@@ -42,6 +42,8 @@ import org.apache.jena.graph.Triple;
 import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.apache.jena.sparql.core.Quad;
+import org.apache.jena.sparql.vocabulary.FOAF;
+import org.apache.jena.vocabulary.SKOS;
 import org.junit.jupiter.api.function.Executable;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.Metadata;
@@ -49,10 +51,8 @@ import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
 import org.trellisldp.vocabulary.AS;
 import org.trellisldp.vocabulary.DC;
-import org.trellisldp.vocabulary.FOAF;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.PROV;
-import org.trellisldp.vocabulary.SKOS;
 import org.trellisldp.vocabulary.Trellis;
 
 /**
@@ -141,9 +141,11 @@ public interface ResourceServiceTests {
                             "Check that the LDP-RS was successfully created");
 
         dataset.clear();
-        dataset.add(Trellis.PreferUserManaged, identifier, SKOS.prefLabel, createLiteralString("preferred label"));
-        dataset.add(Trellis.PreferUserManaged, identifier, SKOS.altLabel, createLiteralString("alternate label"));
-        dataset.add(Trellis.PreferUserManaged, identifier, DC.type, SKOS.Concept);
+        dataset.add(Trellis.PreferUserManaged, identifier, SKOS.prefLabel.asNode(),
+                createLiteralString("preferred label"));
+        dataset.add(Trellis.PreferUserManaged, identifier, SKOS.altLabel.asNode(),
+                createLiteralString("alternate label"));
+        dataset.add(Trellis.PreferUserManaged, identifier, DC.type, SKOS.Concept.asNode());
 
         assertDoesNotThrow(() -> getResourceService().replace(Metadata.builder(identifier)
                     .interactionModel(LDP.RDFSource)
@@ -439,13 +441,14 @@ public interface ResourceServiceTests {
             final DatasetGraph dataset2 = buildDataset(child2, "Indirect Container Child 2", SUBJECT2);
             dataset0.add(Trellis.PreferUserManaged, identifier, LDP.membershipResource, member);
             dataset0.add(Trellis.PreferUserManaged, identifier, LDP.hasMemberRelation, DC.relation);
-            dataset0.add(Trellis.PreferUserManaged, identifier, LDP.insertedContentRelation, FOAF.primaryTopic);
+            dataset0.add(Trellis.PreferUserManaged, identifier, LDP.insertedContentRelation,
+                    FOAF.primaryTopic.asNode());
 
             assertEquals(MISSING_RESOURCE, getResourceService().get(normalized),
                     "Check for a missing resource");
             assertDoesNotThrow(() -> getResourceService().create(Metadata.builder(normalized)
                         .membershipResource(member).memberRelation(DC.relation)
-                        .insertedContentRelation(FOAF.primaryTopic)
+                        .insertedContentRelation(FOAF.primaryTopic.asNode())
                         .interactionModel(LDP.IndirectContainer)
                         .container(createURI(getIdentifierPrefix())).build(), dataset0),
                                 "Check that creating a resource succeeds");
@@ -466,7 +469,7 @@ public interface ResourceServiceTests {
             assertAll("Check the resource", checkResource(res, normalized, LDP.IndirectContainer, time, dataset0));
             assertEquals(of(member), res.getMembershipResource(), "Check for ldp:membershipResource");
             assertEquals(of(DC.relation), res.getMemberRelation(), "Check for ldp:hasMemberRelation");
-            assertEquals(of(FOAF.primaryTopic), res.getInsertedContentRelation(),
+            assertEquals(of(FOAF.primaryTopic.asNode()), res.getInsertedContentRelation(),
                     "Check for ldp:insertedContentRelation");
             assertFalse(res.getMemberOfRelation().isPresent(), "Check for no ldp:isMemberOfRelation");
             assertEquals(2L, res.stream(LDP.PreferContainment).count(), "Check the containment triple count");
@@ -551,7 +554,7 @@ public interface ResourceServiceTests {
         final DatasetGraph dataset = DatasetGraphFactory.create();
         dataset.add(Trellis.PreferUserManaged, resource, DC.title, createLiteralString(title));
         dataset.add(Trellis.PreferUserManaged, resource, DC.subject, createURI(subject));
-        dataset.add(Trellis.PreferUserManaged, resource, DC.type, SKOS.Concept);
+        dataset.add(Trellis.PreferUserManaged, resource, DC.type, SKOS.Concept.asNode());
         return dataset;
     }
 }

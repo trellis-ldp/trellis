@@ -60,6 +60,7 @@ import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.sparql.core.Quad;
+import org.apache.jena.vocabulary.RDF;
 import org.slf4j.Logger;
 import org.trellisldp.api.ConstraintViolation;
 import org.trellisldp.api.IOService;
@@ -69,7 +70,6 @@ import org.trellisldp.api.TrellisUtils;
 import org.trellisldp.http.Prefer;
 import org.trellisldp.http.TrellisRequest;
 import org.trellisldp.vocabulary.LDP;
-import org.trellisldp.vocabulary.RDF;
 import org.trellisldp.vocabulary.Trellis;
 
 /**
@@ -119,7 +119,7 @@ public final class HttpUtils {
      * @return true if the triple assigns an LDP type; false otherwise
      */
     static boolean isLdpType(final Triple triple) {
-        return RDF.type.equals(triple.getPredicate()) && triple.getObject().isURI()
+        return RDF.Nodes.type.equals(triple.getPredicate()) && triple.getObject().isURI()
             && triple.getObject().getURI().startsWith(LDP.getNamespace());
     }
 

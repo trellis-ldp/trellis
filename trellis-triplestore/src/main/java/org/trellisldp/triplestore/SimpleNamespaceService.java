@@ -27,18 +27,18 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
+import org.apache.jena.sparql.vocabulary.FOAF;
+import org.apache.jena.vocabulary.RDF;
+import org.apache.jena.vocabulary.RDFS;
+import org.apache.jena.vocabulary.SKOS;
+import org.apache.jena.vocabulary.VCARD4;
+import org.apache.jena.vocabulary.XSD;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.trellisldp.api.NamespaceService;
 import org.trellisldp.vocabulary.ACL;
 import org.trellisldp.vocabulary.AS;
 import org.trellisldp.vocabulary.DC;
-import org.trellisldp.vocabulary.FOAF;
 import org.trellisldp.vocabulary.LDP;
-import org.trellisldp.vocabulary.RDF;
-import org.trellisldp.vocabulary.RDFS;
-import org.trellisldp.vocabulary.SKOS;
-import org.trellisldp.vocabulary.VCARD;
-import org.trellisldp.vocabulary.XSD;
 
 /**
  * A simple, in-memory namespace service.
@@ -64,12 +64,12 @@ public class SimpleNamespaceService implements NamespaceService {
         namespaces.put("acl", ACL.getNamespace());
         namespaces.put("as", AS.getNamespace());
         namespaces.put("dc", DC.getNamespace());
-        namespaces.put("rdf", RDF.getNamespace());
-        namespaces.put("rdfs", RDFS.getNamespace());
-        namespaces.put("skos", SKOS.getNamespace());
-        namespaces.put("xsd", XSD.getNamespace());
-        namespaces.put("foaf", FOAF.getNamespace());
-        namespaces.put("vcard", VCARD.getNamespace());
+        namespaces.put("rdf", RDF.getURI());
+        namespaces.put("rdfs", RDFS.getURI());
+        namespaces.put("skos", SKOS.getURI());
+        namespaces.put("xsd", XSD.getURI());
+        namespaces.put("foaf", FOAF.getURI());
+        namespaces.put("vcard", VCARD4.getURI());
         mappingConfig.map(SimpleNamespaceService::configToMap).ifPresent(data -> data.forEach(namespaces::put));
     }
 

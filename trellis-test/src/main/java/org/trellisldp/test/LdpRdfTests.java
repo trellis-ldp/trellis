@@ -23,6 +23,7 @@ import static org.apache.jena.graph.NodeFactory.createLiteralString;
 import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.apache.jena.riot.Lang.NTRIPLES;
 import static org.apache.jena.riot.Lang.TURTLE;
+import static org.apache.jena.vocabulary.RDF.Nodes.type;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.trellisldp.http.HttpConstants.SLUG;
@@ -36,7 +37,6 @@ import static org.trellisldp.test.TestUtils.getResourceAsString;
 import static org.trellisldp.test.TestUtils.hasConstrainedBy;
 import static org.trellisldp.test.TestUtils.readEntityAsGraph;
 import static org.trellisldp.test.TestUtils.readEntityAsJson;
-import static org.trellisldp.vocabulary.RDF.type;
 
 import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.Response;
@@ -48,10 +48,10 @@ import java.util.stream.Stream;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
+import org.apache.jena.vocabulary.SKOS;
 import org.junit.jupiter.api.function.Executable;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.LDP;
-import org.trellisldp.vocabulary.SKOS;
 import org.trellisldp.vocabulary.Trellis;
 
 import tools.jackson.core.type.TypeReference;
@@ -207,8 +207,8 @@ public interface LdpRdfTests extends CommonTests {
             assertEquals(2L, g.stream().map(Triple::getPredicate).filter(isEqual(type).negate()).count(),
                     "Check the size of the resulting graph, absent any type triples");
             final Node identifier = createURI(getResourceLocation());
-            assertTrue(g.contains(identifier, type, SKOS.Concept), "Check for a rdf:type triple");
-            assertTrue(g.contains(identifier, SKOS.prefLabel, createLiteralLang("Resource Name", "eng")),
+            assertTrue(g.contains(identifier, type, SKOS.Concept.asNode()), "Check for a rdf:type triple");
+            assertTrue(g.contains(identifier, SKOS.prefLabel.asNode(), createLiteralLang("Resource Name", "eng")),
                     "Check for a skos:prefLabel triple");
             assertTrue(g.contains(identifier, DC.subject, createURI("http://example.org/subject/1")),
                     "Check for a dc:subject triple");

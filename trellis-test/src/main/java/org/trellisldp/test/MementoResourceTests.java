@@ -22,11 +22,11 @@ import static org.apache.jena.graph.NodeFactory.createLiteralLang;
 import static org.apache.jena.graph.NodeFactory.createLiteralString;
 import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.apache.jena.riot.Lang.TURTLE;
+import static org.apache.jena.vocabulary.RDF.Nodes.type;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.trellisldp.http.HttpConstants.MEMENTO_DATETIME;
 import static org.trellisldp.test.TestUtils.getLinks;
 import static org.trellisldp.test.TestUtils.readEntityAsGraph;
-import static org.trellisldp.vocabulary.RDF.type;
 
 import jakarta.ws.rs.core.Response;
 
@@ -41,10 +41,10 @@ import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.graph.Triple;
+import org.apache.jena.vocabulary.SKOS;
 import org.junit.jupiter.api.function.Executable;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.LDP;
-import org.trellisldp.vocabulary.SKOS;
 
 /**
  * Run Memento-related tests on a Trellis application.
@@ -141,8 +141,8 @@ public interface MementoResourceTests extends MementoCommonTests {
         assertEquals(2L, urls.size(), "Check that two mementos were found");
         assertTrue(graphs.containsKey(urls.get(0)), "Check that the first graph is present");
         Optional.ofNullable(graphs.get(urls.get(0))).ifPresent(g -> {
-            assertTrue(g.contains(subject, type, SKOS.Concept), "Check for a skos:Concept type");
-            assertTrue(g.contains(subject, SKOS.prefLabel, createLiteralLang("Resource Name", "eng")),
+            assertTrue(g.contains(subject, type, SKOS.Concept.asNode()), "Check for a skos:Concept type");
+            assertTrue(g.contains(subject, SKOS.prefLabel.asNode(), createLiteralLang("Resource Name", "eng")),
                     "Check for a skos:prefLabel property");
             assertTrue(g.contains(subject, DC.subject, createURI("http://example.org/subject/1")),
                     "Check for a dc:subject property");
@@ -152,8 +152,8 @@ public interface MementoResourceTests extends MementoCommonTests {
 
         assertTrue(graphs.containsKey(urls.get(1)), "Check that the last graph is present");
         Optional.ofNullable(graphs.get(urls.get(1))).ifPresent(g -> {
-            assertTrue(g.contains(subject, type, SKOS.Concept), "Check for a skos:Concept type");
-            assertTrue(g.contains(subject, SKOS.prefLabel, createLiteralLang("Resource Name", "eng")),
+            assertTrue(g.contains(subject, type, SKOS.Concept.asNode()), "Check for a skos:Concept type");
+            assertTrue(g.contains(subject, SKOS.prefLabel.asNode(), createLiteralLang("Resource Name", "eng")),
                     "Check for a skos:prefLabel property");
             assertTrue(g.contains(subject, DC.subject, createURI("http://example.org/subject/1")),
                     "Check for a dc:subject property");

@@ -25,12 +25,12 @@ import java.util.Collection;
 import java.util.List;
 
 import org.apache.jena.graph.Node;
+import org.apache.jena.vocabulary.SKOS;
 import org.junit.jupiter.api.Test;
 import org.trellisldp.api.Notification;
 import org.trellisldp.vocabulary.AS;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.PROV;
-import org.trellisldp.vocabulary.SKOS;
 
 /**
  * @author acoburn
@@ -47,7 +47,7 @@ class SimpleNotificationTest {
         final String state = "etag:123456";
 
         final Notification notification = new SimpleNotification(identifier, agent,
-                List.of(PROV.Activity, AS.Create), List.of(LDP.RDFSource, SKOS.Concept), state);
+                List.of(PROV.Activity, AS.Create), List.of(LDP.RDFSource, SKOS.Concept.asNode()), state);
         assertFalse(time.isAfter(notification.getCreated()), "Non-sequential notifications!");
         assertTrue(notification.getIdentifier().getURI()
                 .startsWith("urn:uuid:"), "Incorrect ID prefix for notification!");
@@ -57,7 +57,7 @@ class SimpleNotificationTest {
         final Collection<Node> targetTypes = notification.getObjectTypes();
         assertEquals(2L, targetTypes.size(), "Incorrect target type size!");
         assertTrue(targetTypes.contains(LDP.RDFSource), "Missing ldp:RDFSource type!");
-        assertTrue(targetTypes.contains(SKOS.Concept), "Missing skos:Concept type!");
+        assertTrue(targetTypes.contains(SKOS.Concept.asNode()), "Missing skos:Concept type!");
         final Collection<Node> notificationTypes = notification.getTypes();
         assertEquals(2L, notificationTypes.size(), "Incorrect notification type size!");
         assertTrue(notificationTypes.contains(AS.Create), "Missing as:Create from notification type!");

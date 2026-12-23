@@ -28,9 +28,9 @@ import static org.apache.jena.graph.NodeFactory.createLiteralString;
 import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.apache.jena.query.DatasetFactory.create;
 import static org.apache.jena.query.DatasetFactory.wrap;
+import static org.apache.jena.vocabulary.RDF.Nodes.type;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
-import static org.trellisldp.vocabulary.RDF.type;
 
 import java.time.Instant;
 import java.util.HashMap;
@@ -43,6 +43,8 @@ import org.apache.jena.rdfconnection.RDFConnection;
 import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.apache.jena.sparql.core.Quad;
+import org.apache.jena.sparql.vocabulary.FOAF;
+import org.apache.jena.vocabulary.SKOS;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.function.Executable;
@@ -54,9 +56,7 @@ import org.trellisldp.api.Session;
 import org.trellisldp.http.DefaultAuditService;
 import org.trellisldp.vocabulary.ACL;
 import org.trellisldp.vocabulary.DC;
-import org.trellisldp.vocabulary.FOAF;
 import org.trellisldp.vocabulary.LDP;
-import org.trellisldp.vocabulary.SKOS;
 import org.trellisldp.vocabulary.Trellis;
 
 /**
@@ -165,7 +165,7 @@ class TriplestoreResourceTest {
 
         final DatasetGraph dataset = buildLdpDataset(LDP.RDFSource);
         dataset.add(aclId, aclSubject, ACL.mode, ACL.Read);
-        dataset.add(aclId, aclSubject, ACL.agentClass, FOAF.Agent);
+        dataset.add(aclId, aclSubject, ACL.agentClass, FOAF.Agent.asNode());
         dataset.add(aclId, aclSubject, ACL.accessTo, identifier);
         auditService.creation(identifier, mockSession).forEach(q ->
                 dataset.add(auditId, q.getSubject(), q.getPredicate(), q.getObject()));
@@ -194,7 +194,7 @@ class TriplestoreResourceTest {
         final DatasetGraph dataset = buildLdpDataset(LDP.RDFSource);
         dataset.add(fooId, identifier, DC.references, createURI("https://example.com/Resource"));
         dataset.add(aclId, aclSubject, ACL.mode, ACL.Read);
-        dataset.add(aclId, aclSubject, ACL.agentClass, FOAF.Agent);
+        dataset.add(aclId, aclSubject, ACL.agentClass, FOAF.Agent.asNode());
         dataset.add(aclId, aclSubject, ACL.accessTo, identifier);
         auditService.creation(identifier, mockSession).forEach(q ->
                 dataset.add(auditId, q.getSubject(), q.getPredicate(), q.getObject()));
@@ -360,9 +360,9 @@ class TriplestoreResourceTest {
 
     static DatasetGraph buildLdpDataset(final Node ldpType) {
         final DatasetGraph dataset = DatasetGraphFactory.create();
-        dataset.add(identifier, identifier, type, SKOS.Concept);
-        dataset.add(identifier, identifier, SKOS.prefLabel, createLiteralString("resource"));
-        dataset.add(member, member, SKOS.prefLabel, createLiteralString("member resource"));
+        dataset.add(identifier, identifier, type, SKOS.Concept.asNode());
+        dataset.add(identifier, identifier, SKOS.prefLabel.asNode(), createLiteralString("resource"));
+        dataset.add(member, member, SKOS.prefLabel.asNode(), createLiteralString("member resource"));
         dataset.add(Trellis.PreferServerManaged, identifier, type, ldpType);
         dataset.add(Trellis.PreferServerManaged, identifier, DC.modified,
                 createLiteralDT(TIME, XSDDatatype.XSDdateTime));

@@ -45,11 +45,11 @@ import java.util.stream.Stream;
 
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
+import org.apache.jena.vocabulary.SKOS;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.function.Executable;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.LDP;
-import org.trellisldp.vocabulary.SKOS;
 
 /**
  * Run LDP-related tests on a Trellis application.
@@ -123,7 +123,7 @@ public interface LdpBasicContainerTests extends CommonTests {
             assertAll("Check a container response", checkRdfResponse(res, LDP.BasicContainer, TEXT_TURTLE_TYPE));
             final Node identifier = createURI(getContainerLocation());
             assertFalse(g.contains(identifier, DC.description, null), "Check for no dc:description triple");
-            assertFalse(g.contains(identifier, SKOS.prefLabel, null), "Check for no skos:prefLabel triple");
+            assertFalse(g.contains(identifier, SKOS.prefLabel.asNode(), null), "Check for no skos:prefLabel triple");
             assertTrue(g.contains(identifier, LDP.contains, null), "Check for an ldp:contains triple");
         }
     }

@@ -29,6 +29,7 @@ import static org.apache.jena.query.DatasetFactory.wrap;
 import static org.apache.jena.rdfconnection.RDFConnectionRemote.service;
 import static org.apache.jena.system.Txn.executeWrite;
 import static org.apache.jena.tdb2.DatabaseMgr.connectDatasetGraph;
+import static org.apache.jena.vocabulary.RDF.Nodes.type;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 import static org.trellisldp.api.TrellisUtils.createIRI;
@@ -37,7 +38,6 @@ import static org.trellisldp.triplestore.TriplestoreUtils.OBJECT;
 import static org.trellisldp.triplestore.TriplestoreUtils.PREDICATE;
 import static org.trellisldp.triplestore.TriplestoreUtils.SUBJECT;
 import static org.trellisldp.triplestore.TriplestoreUtils.getObject;
-import static org.trellisldp.vocabulary.RDF.type;
 import static org.trellisldp.vocabulary.Trellis.DeletedResource;
 import static org.trellisldp.vocabulary.Trellis.PreferAccessControl;
 import static org.trellisldp.vocabulary.Trellis.PreferAudit;
@@ -74,6 +74,7 @@ import org.apache.jena.sparql.modify.request.UpdateDeleteWhere;
 import org.apache.jena.sparql.syntax.ElementGroup;
 import org.apache.jena.sparql.syntax.ElementNamedGraph;
 import org.apache.jena.sparql.syntax.ElementPathBlock;
+import org.apache.jena.sparql.vocabulary.FOAF;
 import org.apache.jena.update.UpdateRequest;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
@@ -84,7 +85,6 @@ import org.trellisldp.api.ResourceService;
 import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.vocabulary.ACL;
 import org.trellisldp.vocabulary.DC;
-import org.trellisldp.vocabulary.FOAF;
 import org.trellisldp.vocabulary.LDP;
 
 /**
@@ -360,7 +360,7 @@ public class TriplestoreResourceService implements ResourceService {
             sink.addQuad(Quad.create(getExtIRI(root, ACL_EXT), triple(auth, ACL.mode,
                             ACL.Control)));
             sink.addQuad(Quad.create(getExtIRI(root, ACL_EXT), triple(auth, ACL.agentClass,
-                            FOAF.Agent)));
+                            FOAF.Agent.asNode())));
             sink.addQuad(Quad.create(getExtIRI(root, ACL_EXT), triple(auth, ACL.accessTo,
                             root)));
 

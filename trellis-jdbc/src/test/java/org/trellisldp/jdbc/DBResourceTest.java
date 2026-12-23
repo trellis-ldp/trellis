@@ -22,6 +22,7 @@ import static org.apache.jena.graph.NodeFactory.createBlankNode;
 import static org.apache.jena.graph.NodeFactory.createLiteralLang;
 import static org.apache.jena.graph.NodeFactory.createLiteralString;
 import static org.apache.jena.graph.NodeFactory.createURI;
+import static org.apache.jena.vocabulary.RDF.Nodes.type;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.condition.OS.WINDOWS;
 import static org.mockito.Mockito.doThrow;
@@ -29,7 +30,6 @@ import static org.mockito.Mockito.mock;
 import static org.trellisldp.api.Metadata.builder;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
-import static org.trellisldp.vocabulary.RDF.type;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -46,6 +46,9 @@ import org.apache.jena.graph.Node;
 import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.apache.jena.sparql.core.Quad;
+import org.apache.jena.sparql.vocabulary.FOAF;
+import org.apache.jena.vocabulary.OA;
+import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.trellisldp.api.BinaryMetadata;
@@ -57,10 +60,7 @@ import org.trellisldp.api.StorageConflictException;
 import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.vocabulary.ACL;
 import org.trellisldp.vocabulary.DC;
-import org.trellisldp.vocabulary.FOAF;
 import org.trellisldp.vocabulary.LDP;
-import org.trellisldp.vocabulary.OA;
-import org.trellisldp.vocabulary.RDFS;
 import org.trellisldp.vocabulary.Trellis;
 
 /**
@@ -190,9 +190,9 @@ class DBResourceTest {
         final Node container = createURI(TRELLIS_DATA_PREFIX + idService.getSupplier().get());
         final Node child = createURI(container.getURI() + "/" + idService.getSupplier().get());
         final DatasetGraph dataset = DatasetGraphFactory.create();
-        dataset.add(Trellis.PreferUserManaged, container, RDFS.label, createLiteralString("A container"));
+        dataset.add(Trellis.PreferUserManaged, container, RDFS.Nodes.label, createLiteralString("A container"));
         final DatasetGraph childDataset = DatasetGraphFactory.create();
-        childDataset.add(Trellis.PreferUserManaged, child, FOAF.primaryTopic, iri);
+        childDataset.add(Trellis.PreferUserManaged, child, FOAF.primaryTopic.asNode(), iri);
         assertDoesNotThrow(() -> {
             svc.create(builder(container).interactionModel(LDP.BasicContainer).container(root).build(), dataset);
             svc.create(builder(child).interactionModel(LDP.RDFSource).container(container).build(),
@@ -223,7 +223,7 @@ class DBResourceTest {
         dataset.add(Trellis.PreferAccessControl, identifier, ACL.mode, ACL.Write);
         dataset.add(Trellis.PreferAccessControl, identifier, ACL.mode, ACL.Control);
         dataset.add(Trellis.PreferAccessControl, identifier, ACL.mode, ACL.Append);
-        dataset.add(Trellis.PreferAccessControl, identifier, ACL.agentClass, FOAF.Agent);
+        dataset.add(Trellis.PreferAccessControl, identifier, ACL.agentClass, FOAF.Agent.asNode());
         dataset.add(Trellis.PreferAccessControl, identifier, ACL.accessTo,
                 createURI(TRELLIS_DATA_PREFIX + "auth"));
 
@@ -267,7 +267,7 @@ class DBResourceTest {
         final Node identifier = createURI(TRELLIS_DATA_PREFIX + idService.getSupplier().get());
         for (int i = 0; i < 5; i++) {
             final DatasetGraph dataset = DatasetGraphFactory.create();
-            dataset.add(Trellis.PreferAudit, identifier, RDFS.label, createLiteralString("Event " + i));
+            dataset.add(Trellis.PreferAudit, identifier, RDFS.Nodes.label, createLiteralString("Event " + i));
             assertDoesNotThrow(() -> svc.add(identifier, dataset));
         }
         assertDoesNotThrow(() -> svc.create(builder(identifier).interactionModel(LDP.RDFSource).container(root)
@@ -290,7 +290,7 @@ class DBResourceTest {
         dataset.add(Trellis.PreferAccessControl, identifier, ACL.mode, ACL.Write);
         dataset.add(Trellis.PreferAccessControl, identifier, ACL.mode, ACL.Control);
         dataset.add(Trellis.PreferAccessControl, identifier, ACL.mode, ACL.Append);
-        dataset.add(Trellis.PreferAccessControl, identifier, ACL.agentClass, FOAF.Agent);
+        dataset.add(Trellis.PreferAccessControl, identifier, ACL.agentClass, FOAF.Agent.asNode());
         dataset.add(Trellis.PreferAccessControl, identifier, ACL.accessTo,
                 createURI(TRELLIS_DATA_PREFIX + "auth"));
 
@@ -374,13 +374,13 @@ class DBResourceTest {
         final DatasetGraph icDataset = DatasetGraphFactory.create();
         icDataset.add(Trellis.PreferUserManaged, ic, LDP.membershipResource, member);
         icDataset.add(Trellis.PreferUserManaged, ic, LDP.hasMemberRelation, LDP.member);
-        icDataset.add(Trellis.PreferUserManaged, ic, LDP.insertedContentRelation, FOAF.primaryTopic);
+        icDataset.add(Trellis.PreferUserManaged, ic, LDP.insertedContentRelation, FOAF.primaryTopic.asNode());
         final DatasetGraph childDataset = DatasetGraphFactory.create();
-        childDataset.add(Trellis.PreferUserManaged, child, FOAF.primaryTopic, iri);
+        childDataset.add(Trellis.PreferUserManaged, child, FOAF.primaryTopic.asNode(), iri);
         assertDoesNotThrow(() -> {
             svc.create(builder(ic).interactionModel(LDP.IndirectContainer).container(root)
                     .membershipResource(member).memberRelation(LDP.member)
-                    .insertedContentRelation(FOAF.primaryTopic).build(), icDataset);
+                    .insertedContentRelation(FOAF.primaryTopic.asNode()).build(), icDataset);
             svc.create(builder(member).interactionModel(LDP.RDFSource).container(root).build(),
                     DatasetGraphFactory.create());
             svc.create(builder(child).interactionModel(LDP.RDFSource).container(ic).build(),
@@ -410,7 +410,7 @@ class DBResourceTest {
         final String annotations = "http://example.com/annotations";
         final DatasetGraph dataset = DatasetGraphFactory.create();
         dataset.add(Trellis.PreferUserManaged, identifier, LDP.inbox, createURI(inbox));
-        dataset.add(Trellis.PreferUserManaged, identifier, OA.annotationService, createURI(annotations));
+        dataset.add(Trellis.PreferUserManaged, identifier, OA.annotationService.asNode(), createURI(annotations));
         assertDoesNotThrow(() -> svc.create(builder(identifier).interactionModel(LDP.RDFSource).container(root).build(),
                     dataset));
         assertTrue(svc.get(identifier).stream(Trellis.PreferUserManaged).anyMatch(triple ->

@@ -18,6 +18,7 @@ package org.trellisldp.aws;
 import static java.util.Objects.requireNonNull;
 import static java.util.Optional.ofNullable;
 import static java.util.stream.Collectors.toUnmodifiableSet;
+import static org.apache.jena.vocabulary.RDF.Nodes.type;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 import static org.trellisldp.api.TrellisUtils.createIRI;
 
@@ -179,7 +180,7 @@ public class S3Resource implements Resource {
         final Stream<Quad> quads = dataset.stream();
         if (includeLdpType) {
             return Stream.concat(quads, Stream.of(Quad.create(Trellis.PreferServerManaged, getIdentifier(),
-                            org.trellisldp.vocabulary.RDF.type, getInteractionModel())));
+                            type, getInteractionModel())));
         }
         return quads;
     }
