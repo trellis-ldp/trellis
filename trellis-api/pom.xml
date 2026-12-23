@@ -5,12 +5,12 @@
   <parent>
     <groupId>org.trellisldp</groupId>
     <artifactId>trellis</artifactId>
-    <version>0.20.1-SNAPSHOT</version>
+    <version>0.21.0-SNAPSHOT</version>
   </parent>
 
   <groupId>org.trellisldp</groupId>
   <artifactId>trellis-api</artifactId>
-  <version>0.20.1-SNAPSHOT</version>
+  <version>0.21.0-SNAPSHOT</version>
   <name>Trellis API</name>
   <url>https://www.trellisldp.org</url>
   <description>
