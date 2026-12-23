@@ -35,10 +35,10 @@ import java.util.stream.Stream;
 
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
+import org.apache.jena.vocabulary.SKOS;
 import org.junit.jupiter.api.function.Executable;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.LDP;
-import org.trellisldp.vocabulary.SKOS;
 
 /**
  * Common test interface.
@@ -175,7 +175,7 @@ public interface CommonTests {
      */
     default Stream<Executable> checkRdfGraph(final Graph graph, final Node identifier) {
         return Stream.of(
-                () -> assertTrue(graph.contains(identifier, SKOS.prefLabel,
+                () -> assertTrue(graph.contains(identifier, SKOS.prefLabel.asNode(),
                                                 createLiteralLang(BASIC_CONTAINER_LABEL, ENG)),
                                  "Check for the presence of a skos:prefLabel triple"),
                 () -> assertTrue(graph.contains(identifier, DC.description, null),

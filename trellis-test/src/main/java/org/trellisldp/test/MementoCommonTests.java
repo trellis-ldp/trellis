@@ -24,6 +24,7 @@ import static jakarta.ws.rs.core.Response.Status.Family.SUCCESSFUL;
 import static java.util.Arrays.stream;
 import static java.util.stream.Collectors.toSet;
 import static java.util.stream.Stream.of;
+import static org.apache.jena.vocabulary.RDF.Nodes.type;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.trellisldp.http.HttpConstants.SLUG;
 import static org.trellisldp.http.RdfMediaType.APPLICATION_SPARQL_UPDATE;
@@ -31,7 +32,6 @@ import static org.trellisldp.http.RdfMediaType.TEXT_TURTLE;
 import static org.trellisldp.test.TestUtils.getLinks;
 import static org.trellisldp.test.TestUtils.hasType;
 import static org.trellisldp.test.TestUtils.meanwhile;
-import static org.trellisldp.vocabulary.RDF.type;
 
 import jakarta.ws.rs.core.Response;
 

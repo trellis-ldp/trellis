@@ -20,14 +20,14 @@ import static org.apache.jena.graph.NodeFactory.createLiteralDT;
 import static org.apache.jena.graph.NodeFactory.createLiteralLang;
 import static org.apache.jena.graph.NodeFactory.createLiteralString;
 import static org.apache.jena.graph.NodeFactory.createURI;
+import static org.apache.jena.vocabulary.RDF.Nodes.langString;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.trellisldp.vocabulary.RDF.langString;
 
 import org.apache.jena.datatypes.xsd.XSDDatatype;
 import org.apache.jena.graph.Node;
+import org.apache.jena.vocabulary.XSD;
 import org.junit.jupiter.api.Test;
 import org.trellisldp.vocabulary.LDP;
-import org.trellisldp.vocabulary.XSD;
 
 /**
  * DB Utility tests.
@@ -65,7 +65,7 @@ class DBUtilsTest {
         assertEquals(XSD.positiveInteger.getURI(), DBUtils.getObjectDatatype(literal));
 
         assertEquals(langString.getURI(), DBUtils.getObjectDatatype(createLiteralLang(lexicalForm, "en")));
-        assertEquals(XSD.string_.getURI(), DBUtils.getObjectDatatype(createLiteralString(lexicalForm)));
+        assertEquals(XSD.xstring.getURI(), DBUtils.getObjectDatatype(createLiteralString(lexicalForm)));
         assertNull(DBUtils.getObjectDatatype(createURI("http://example.com/")));
     }
 

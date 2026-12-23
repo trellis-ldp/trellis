@@ -18,12 +18,12 @@ package org.trellisldp.http;
 import static java.time.ZonedDateTime.parse;
 import static java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME;
 import static org.apache.jena.graph.NodeFactory.createLiteralDT;
+import static org.apache.jena.vocabulary.RDF.Nodes.type;
 import static org.trellisldp.api.TrellisUtils.createIRI;
 import static org.trellisldp.http.HttpConstants.DATETIME;
 import static org.trellisldp.http.HttpConstants.FROM;
 import static org.trellisldp.http.HttpConstants.MEMENTO;
 import static org.trellisldp.http.HttpConstants.UNTIL;
-import static org.trellisldp.vocabulary.RDF.type;
 
 import jakarta.enterprise.inject.Alternative;
 import jakarta.ws.rs.core.Link;

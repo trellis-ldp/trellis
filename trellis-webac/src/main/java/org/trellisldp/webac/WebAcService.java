@@ -51,6 +51,8 @@ import org.apache.jena.riot.RiotException;
 import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.apache.jena.sparql.core.Quad;
+import org.apache.jena.sparql.vocabulary.FOAF;
+import org.apache.jena.vocabulary.VCARD4;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
 import org.trellisldp.api.Metadata;
@@ -60,9 +62,7 @@ import org.trellisldp.api.Session;
 import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.api.TrellisUtils;
 import org.trellisldp.vocabulary.ACL;
-import org.trellisldp.vocabulary.FOAF;
 import org.trellisldp.vocabulary.Trellis;
-import org.trellisldp.vocabulary.VCARD;
 
 /**
  * A WebAc implementation, based on the rules defined by SOLID.
@@ -224,7 +224,7 @@ public class WebAcService {
     }
 
     private Predicate<Authorization> agentFilter(final Node agent) {
-        return auth -> auth.getAgentClass().contains(FOAF.Agent) ||
+        return auth -> auth.getAgentClass().contains(FOAF.Agent.asNode()) ||
             (auth.getAgentClass().contains(ACL.AuthenticatedAgent) && !Trellis.AnonymousAgent.equals(agent)) ||
             auth.getAgent().contains(agent) || auth.getAgentGroup().stream().anyMatch(isAgentInGroup(agent));
     }
@@ -233,7 +233,7 @@ public class WebAcService {
         return group -> {
             final Resource res = resourceService.get(TrellisUtils.normalizeIdentifier(group));
             try (final Stream<Node> triples = res.stream(Trellis.PreferUserManaged)
-                    .filter(t -> t.getSubject().equals(group) && t.getPredicate().equals(VCARD.hasMember))
+                    .filter(t -> t.getSubject().equals(group) && t.getPredicate().equals(VCARD4.hasMember.asNode()))
                     .map(Quad::getObject)) {
                 return triples.anyMatch(agent::equals);
             }
@@ -343,7 +343,7 @@ public class WebAcService {
             dataset.add(Quad.create(Trellis.PreferAccessControl, rootAuth, ACL.mode, ACL.Write));
             dataset.add(Quad.create(Trellis.PreferAccessControl, rootAuth, ACL.mode, ACL.Control));
             dataset.add(Quad.create(Trellis.PreferAccessControl, rootAuth, ACL.mode, ACL.Append));
-            dataset.add(Quad.create(Trellis.PreferAccessControl, rootAuth, ACL.agentClass, FOAF.Agent));
+            dataset.add(Quad.create(Trellis.PreferAccessControl, rootAuth, ACL.agentClass, FOAF.Agent.asNode()));
             dataset.add(Quad.create(Trellis.PreferAccessControl, rootAuth, ACL.default_, root));
             dataset.add(Quad.create(Trellis.PreferAccessControl, rootAuth, ACL.accessTo, root));
         }

@@ -21,8 +21,8 @@ import static java.util.Collections.unmodifiableSet;
 import static java.util.Objects.requireNonNull;
 import static java.util.Optional.ofNullable;
 import static java.util.stream.Stream.empty;
+import static org.apache.jena.vocabulary.RDF.Nodes.type;
 import static org.slf4j.LoggerFactory.getLogger;
-import static org.trellisldp.vocabulary.RDF.type;
 
 import java.io.File;
 import java.io.IOException;

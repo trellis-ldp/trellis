@@ -20,6 +20,7 @@ import static java.util.Optional.empty;
 import static java.util.Optional.of;
 import static org.apache.jena.graph.NodeFactory.createLiteralString;
 import static org.apache.jena.graph.NodeFactory.createURI;
+import static org.apache.jena.vocabulary.RDF.Nodes.type;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -27,7 +28,6 @@ import static org.mockito.MockitoAnnotations.openMocks;
 import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
-import static org.trellisldp.vocabulary.RDF.type;
 import static org.trellisldp.vocabulary.Trellis.PreferAccessControl;
 import static org.trellisldp.vocabulary.Trellis.PreferUserManaged;
 
@@ -40,6 +40,9 @@ import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
 import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.Quad;
+import org.apache.jena.sparql.vocabulary.FOAF;
+import org.apache.jena.vocabulary.RDFS;
+import org.apache.jena.vocabulary.VCARD4;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,12 +54,9 @@ import org.trellisldp.api.ResourceService;
 import org.trellisldp.api.Session;
 import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.vocabulary.ACL;
-import org.trellisldp.vocabulary.FOAF;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.PROV;
-import org.trellisldp.vocabulary.RDFS;
 import org.trellisldp.vocabulary.Trellis;
-import org.trellisldp.vocabulary.VCARD;
 
 /**
  * Tests to verify the correctness of WebAC authorization decisions.
@@ -190,7 +190,7 @@ class WebAcServiceTest {
         final Graph mockGraph = mock(Graph.class);
         final Node subject = createURI("https://example.com/Subject");
         when(mockGraph.stream()).thenAnswer(inv ->
-                Stream.of(Triple.create(subject, RDFS.label, createLiteralString("literal"))));
+                Stream.of(Triple.create(subject, RDFS.Nodes.label, createLiteralString("literal"))));
         when(mockGraph.stream(eq(subject), any(), any())).thenThrow(new RuntimeException("Expected"));
         assertThrows(TrellisRuntimeException.class, () ->
                 WebAcService.getAuthorizationFromGraph(resourceIRI, mockGraph));
@@ -599,14 +599,14 @@ class WebAcServiceTest {
         when(mockChildResource.stream(PreferAccessControl)).thenAnswer(inv -> Stream.of(
                 Quad.create(PreferAccessControl, authIRI1, type, ACL.Authorization),
                 Quad.create(PreferAccessControl, authIRI1, ACL.mode, ACL.Read),
-                Quad.create(PreferAccessControl, authIRI1, ACL.agentClass, FOAF.Agent),
+                Quad.create(PreferAccessControl, authIRI1, ACL.agentClass, FOAF.Agent.asNode()),
                 Quad.create(PreferAccessControl, authIRI1, ACL.accessTo, childIRI),
                 Quad.create(PreferAccessControl, authIRI1, ACL.default_, childIRI),
 
                 Quad.create(PreferAccessControl, authIRI3, type, ACL.Authorization),
                 Quad.create(PreferAccessControl, authIRI3, ACL.mode, ACL.Read),
                 Quad.create(PreferAccessControl, authIRI3, ACL.mode, ACL.Write),
-                Quad.create(PreferAccessControl, authIRI3, ACL.agentClass, FOAF.Agent),
+                Quad.create(PreferAccessControl, authIRI3, ACL.agentClass, FOAF.Agent.asNode()),
                 Quad.create(PreferAccessControl, authIRI3, ACL.accessTo, childIRI),
                 Quad.create(PreferAccessControl, authIRI3, ACL.default_, childIRI)));
         assertAll("Test foaf:Agent writability",
@@ -663,10 +663,10 @@ class WebAcServiceTest {
     void testGroup() {
         when(mockSession.getAgent()).thenReturn(acoburnIRI);
         when(mockGroupResource.stream(PreferUserManaged)).thenAnswer(inv -> Stream.of(
-                    Quad.create(PreferUserManaged, authIRI1, VCARD.hasMember, acoburnIRI),
-                    Quad.create(PreferUserManaged, groupIRI, VCARD.hasMember, addisonIRI),
-                    Quad.create(PreferUserManaged, groupIRI, type, VCARD.Group),
-                    Quad.create(PreferUserManaged, groupIRI, VCARD.hasMember, acoburnIRI)));
+                    Quad.create(PreferUserManaged, authIRI1, VCARD4.hasMember.asNode(), acoburnIRI),
+                    Quad.create(PreferUserManaged, groupIRI, VCARD4.hasMember.asNode(), addisonIRI),
+                    Quad.create(PreferUserManaged, groupIRI, type, VCARD4.Group.asNode()),
+                    Quad.create(PreferUserManaged, groupIRI, VCARD4.hasMember.asNode(), acoburnIRI)));
 
         when(mockChildResource.stream(PreferAccessControl)).thenAnswer(inv -> Stream.of(
                 Quad.create(PreferAccessControl, authIRI2, type, ACL.Authorization),
@@ -702,10 +702,10 @@ class WebAcServiceTest {
     void testGroup2() {
         when(mockSession.getAgent()).thenReturn(acoburnIRI);
         when(mockGroupResource.stream(PreferUserManaged)).thenAnswer(inv -> Stream.of(
-                    Quad.create(PreferUserManaged, authIRI1, VCARD.hasMember, acoburnIRI),
-                    Quad.create(PreferUserManaged, groupIRI2, VCARD.hasMember, addisonIRI),
-                    Quad.create(PreferUserManaged, groupIRI2, type, VCARD.Group),
-                    Quad.create(PreferUserManaged, groupIRI2, VCARD.hasMember, acoburnIRI)));
+                    Quad.create(PreferUserManaged, authIRI1, VCARD4.hasMember.asNode(), acoburnIRI),
+                    Quad.create(PreferUserManaged, groupIRI2, VCARD4.hasMember.asNode(), addisonIRI),
+                    Quad.create(PreferUserManaged, groupIRI2, type, VCARD4.Group.asNode()),
+                    Quad.create(PreferUserManaged, groupIRI2, VCARD4.hasMember.asNode(), acoburnIRI)));
 
         when(mockChildResource.stream(PreferAccessControl)).thenAnswer(inv -> Stream.of(
                 Quad.create(PreferAccessControl, authIRI2, type, ACL.Authorization),
@@ -827,7 +827,7 @@ class WebAcServiceTest {
         assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Control));
         assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.default_, rootIRI));
         assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.accessTo, rootIRI));
-        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.agentClass, FOAF.Agent));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.agentClass, FOAF.Agent.asNode()));
     }
 
     @Test
@@ -842,7 +842,7 @@ class WebAcServiceTest {
         assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Control));
         assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.default_, rootIRI));
         assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.accessTo, rootIRI));
-        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.agentClass, FOAF.Agent));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.agentClass, FOAF.Agent.asNode()));
     }
 
     @Test
@@ -854,7 +854,7 @@ class WebAcServiceTest {
         assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Read));
         assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.default_, rootIRI));
         assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.accessTo, rootIRI));
-        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.agentClass, FOAF.Agent));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.agentClass, FOAF.Agent.asNode()));
         assertFalse(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Write));
         assertFalse(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Append));
         assertFalse(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Control));
@@ -869,7 +869,7 @@ class WebAcServiceTest {
         assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Read));
         assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.default_, rootIRI));
         assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.accessTo, rootIRI));
-        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.agentClass, FOAF.Agent));
+        assertTrue(dataset.contains(PreferAccessControl, rootAuth, ACL.agentClass, FOAF.Agent.asNode()));
         assertFalse(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Write));
         assertFalse(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Append));
         assertFalse(dataset.contains(PreferAccessControl, rootAuth, ACL.mode, ACL.Control));

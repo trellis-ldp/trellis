@@ -24,13 +24,13 @@ import static java.util.function.Predicate.isEqual;
 import static java.util.stream.Stream.of;
 import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.apache.jena.riot.Lang.TURTLE;
+import static org.apache.jena.vocabulary.RDF.Nodes.type;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.trellisldp.http.HttpConstants.SLUG;
 import static org.trellisldp.http.RdfMediaType.APPLICATION_SPARQL_UPDATE;
 import static org.trellisldp.http.RdfMediaType.TEXT_TURTLE;
 import static org.trellisldp.test.TestUtils.getResourceAsString;
 import static org.trellisldp.test.TestUtils.readEntityAsGraph;
-import static org.trellisldp.vocabulary.RDF.type;
 
 import io.smallrye.jwt.build.Jwt;
 

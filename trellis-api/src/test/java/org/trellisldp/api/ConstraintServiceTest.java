@@ -28,9 +28,9 @@ import java.util.stream.Stream;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.sparql.graph.GraphFactory;
+import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.Test;
 import org.trellisldp.vocabulary.LDP;
-import org.trellisldp.vocabulary.RDFS;
 
 /**
  * @author acoburn
@@ -58,7 +58,7 @@ class ConstraintServiceTest {
 
     @Test
     void testNonLDP() {
-        assertEquals(0, ldpResourceTypes(RDFS.label).count(), "ldp types found when they shouldn't be");
+        assertEquals(0, ldpResourceTypes(RDFS.Nodes.label).count(), "ldp types found when they shouldn't be");
     }
 
     @Test

@@ -17,8 +17,8 @@ package org.trellisldp.http;
 
 import static jakarta.ws.rs.core.Link.fromUri;
 import static org.apache.jena.graph.NodeFactory.createURI;
+import static org.apache.jena.vocabulary.RDF.Nodes.type;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.trellisldp.vocabulary.RDF.type;
 
 import jakarta.ws.rs.core.Link;
 
