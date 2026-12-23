@@ -70,7 +70,6 @@
   <modules>
       <module>trellis-api</module>
       <module>trellis-aws</module>
-      <module>trellis-bom</module>
       <module>trellis-file</module>
       <module>trellis-http</module>
       <module>trellis-jdbc</module>
