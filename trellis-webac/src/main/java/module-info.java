@@ -26,7 +26,6 @@ module org.trellisldp.webac {
     requires jakarta.cdi;
     requires jakarta.inject;
     requires jakarta.annotation;
-    requires jakarta.xml.bind;
     requires jakarta.ws.rs;
     requires org.eclipse.microprofile.config;
     requires static micrometer.core;

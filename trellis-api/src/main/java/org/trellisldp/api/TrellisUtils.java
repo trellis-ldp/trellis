@@ -68,11 +68,6 @@ public final class TrellisUtils {
     public static final String TRELLIS_SESSION_PREFIX = TRELLIS_SCHEME + "session/";
 
     /**
-     * The name of the trellis admin role.
-     */
-    public static final String TRELLIS_ADMIN_ROLE = "trellis_admin_role";
-
-    /**
      * Create an IRI from a string, which may come from a client.
      *
      * <p>

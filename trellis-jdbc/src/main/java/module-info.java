@@ -25,7 +25,6 @@ module org.trellisldp.jdbc {
     requires jakarta.cdi;
     requires jakarta.inject;
     requires jakarta.annotation;
-    requires java.naming;
     requires java.sql;
     requires org.eclipse.microprofile.config;
     requires org.eclipse.microprofile.health;

@@ -89,9 +89,6 @@ public class DBResourceService implements ResourceService {
     /** Copied from trellis-http in order to avoid an explicit dependency. */
     private static final String CONFIG_HTTP_EXTENSION_GRAPHS = "trellis.http.extension-graphs";
 
-    /** Configuration key used to define a database connection url. */
-    public static final String CONFIG_JDBC_URL = "trellis.jdbc.url";
-
     /** Configuration key used to define the size of database write batches. */
     public static final String CONFIG_JDBC_BATCH_SIZE = "trellis.jdbc.batch-size";
 

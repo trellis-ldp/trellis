@@ -48,7 +48,6 @@ import java.util.Set;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
-import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.Quad;
 import org.apache.jena.sparql.graph.GraphFactory;
 import org.junit.jupiter.api.BeforeEach;
@@ -71,9 +70,6 @@ class HttpUtilsTest {
 
     @Mock
     private ResourceService mockResourceService;
-
-    @Mock
-    private DatasetGraph mockDataset;
 
     @BeforeEach
     void setUp() {
