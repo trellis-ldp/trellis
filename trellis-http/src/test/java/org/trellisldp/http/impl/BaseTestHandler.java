@@ -130,9 +130,6 @@ class BaseTestHandler {
     protected TrellisRequest mockTrellisRequest;
 
     @Captor
-    protected ArgumentCaptor<Node> iriArgument;
-
-    @Captor
     protected ArgumentCaptor<BinaryMetadata> metadataArgument;
 
     @BeforeEach

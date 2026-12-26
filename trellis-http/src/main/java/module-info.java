@@ -31,7 +31,6 @@ module org.trellisldp.http {
     requires jakarta.json;
     requires jakarta.transaction;
     requires jakarta.ws.rs;
-    requires jakarta.xml.bind;
     requires org.eclipse.microprofile.config;
     requires static micrometer.core;
     requires static org.eclipse.microprofile.openapi;
