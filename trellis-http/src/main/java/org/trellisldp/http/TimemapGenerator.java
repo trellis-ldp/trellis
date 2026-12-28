@@ -30,9 +30,10 @@ public interface TimemapGenerator {
     /**
      * Generate RDF triples from mementos.
      * @param identifier the identifier
+     * @param timemap the URL of the TimeMap
      * @param mementos the mementos
      * @return a stream of triples
      */
-    Stream<Triple> asRdf(String identifier, List<Link> mementos);
+    Stream<Triple> asRdf(String identifier, String timemap, List<Link> mementos);
 
 }

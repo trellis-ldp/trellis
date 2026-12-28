@@ -15,6 +15,7 @@
  */
 module org.trellisldp.http {
     exports org.trellisldp.http;
+    exports org.trellisldp.http.impl to org.trellisldp.ldp;
     exports org.trellisldp.jena;
 
     requires org.trellisldp.api;
@@ -29,11 +30,8 @@ module org.trellisldp.http {
     requires jakarta.inject;
     requires jakarta.annotation;
     requires jakarta.json;
-    requires jakarta.transaction;
     requires jakarta.ws.rs;
     requires org.eclipse.microprofile.config;
-    requires static micrometer.core;
-    requires static org.eclipse.microprofile.openapi;
 
     opens org.trellisldp.http;
     opens org.trellisldp.jena;

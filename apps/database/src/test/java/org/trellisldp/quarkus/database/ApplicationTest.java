@@ -116,7 +116,7 @@ class ApplicationTest {
         get("/").then().statusCode(200);
         final String metrics = get(metricsUrl).then().statusCode(200).extract().asString();
         assertTrue(metrics.lines().anyMatch(line -> line.startsWith("method_timed_seconds_count")
-                    && line.contains("class=\"org.trellisldp.http.TrellisHttpResource\"")
+                    && line.contains("class=\"org.trellisldp.ldp.TrellisHttpResource\"")
                     && line.contains("method=\"getResource\"")),
                 "Missing timer for the HTTP resource!");
         assertTrue(metrics.lines().anyMatch(line -> line.startsWith("method_timed_seconds_count")

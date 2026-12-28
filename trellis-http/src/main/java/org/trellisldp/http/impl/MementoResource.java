@@ -64,8 +64,8 @@ import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
 import org.apache.jena.riot.Lang;
 import org.trellisldp.http.AcceptDatetime;
+import org.trellisldp.http.ResourceAddressing;
 import org.trellisldp.http.ServiceBundler;
-import org.trellisldp.http.TrellisRequest;
 
 /**
  * @author acoburn
@@ -76,20 +76,22 @@ public final class MementoResource {
     private static final String LAST = "last";
     private static final String PREV = "prev";
     private static final String NEXT = "next";
-    private static final String TIMEMAP_PARAM = "?ext=timemap";
-    private static final String VERSION_PARAM = "?version=";
 
     private final ServiceBundler trellis;
+    private final ResourceAddressing addressing;
     private final boolean includeMementoDates;
 
     /**
      * Wrap a resource in some Memento-specific response builders.
      *
      * @param trellis the Trellis application bundle
+     * @param addressing the URLs that the protocol uses
      * @param includeMementoDates whether to include memento dates in link headers
      */
-    public MementoResource(final ServiceBundler trellis, final boolean includeMementoDates) {
+    public MementoResource(final ServiceBundler trellis, final ResourceAddressing addressing,
+            final boolean includeMementoDates) {
         this.trellis = trellis;
+        this.addressing = addressing;
         this.includeMementoDates = includeMementoDates;
     }
 
@@ -97,19 +99,19 @@ public final class MementoResource {
      * Create a response builder for a TimeMap response.
      *
      * @param mementos the mementos
+     * @param identifier the URL of the resource
+     * @param acceptableTypes the media types that the client accepts
      * @param baseUrl the base URL
-     * @param req the LDP request
      * @return a response builder object
      */
-    public ResponseBuilder getTimeMapBuilder(final SortedSet<Instant> mementos, final TrellisRequest req,
-            final String baseUrl) {
+    public ResponseBuilder getTimeMapBuilder(final SortedSet<Instant> mementos, final String identifier,
+            final List<MediaType> acceptableTypes, final String baseUrl) {
 
-        final List<MediaType> acceptableTypes = req.getAcceptableMediaTypes();
-        final String identifier = HttpUtils.buildResourceUrl(req, baseUrl);
-        final List<Link> allLinks = getMementoLinks(identifier, mementos).toList();
+        final List<Link> allLinks = getMementoLinks(addressing, identifier, mementos).toList();
 
         final ResponseBuilder builder = ok().link(identifier, ORIGINAL + " " + TIMEGATE);
-        builder.links(getMementoHeaders(identifier, mementos).map(this::filterLinkParams).toArray(Link[]::new))
+        builder.links(getMementoHeaders(addressing, identifier, mementos).map(this::filterLinkParams)
+                    .toArray(Link[]::new))
             .link(Resource.getURI(), TYPE).link(RDFSource.getURI(), TYPE)
             .header(ALLOW, join(",", GET, HEAD, OPTIONS));
 
@@ -120,7 +122,8 @@ public final class MementoResource {
             final Node jsonldProfile = profile != null ? profile : compacted;
 
             // Prepare the TimeMap now; only the serialization is deferred until the response body is written
-            final List<Triple> timemap = trellis.getTimemapGenerator().asRdf(identifier, allLinks).toList();
+            final List<Triple> timemap = trellis.getTimemapGenerator()
+                .asRdf(identifier, addressing.getTimemapUrl(identifier), allLinks).toList();
             return builder.type(syntax.getHeaderString()).entity((StreamingOutput) out ->
                 trellis.getIOService().write(timemap.stream(), out, syntax, baseUrl, jsonldProfile));
         }
@@ -133,18 +136,18 @@ public final class MementoResource {
      * Create a response builder for a TimeGate response.
      *
      * @param mementos the list of memento ranges
-     * @param req the LDP request
-     * @param baseUrl the base URL
+     * @param identifier the URL of the resource
+     * @param datetime the requested time
      * @return a response builder object
      */
-    public ResponseBuilder getTimeGateBuilder(final SortedSet<Instant> mementos, final TrellisRequest req,
-            final String baseUrl) {
-        final AcceptDatetime datetime = requireNonNull(req.getDatetime(), "Accept-Datetime may not be null!");
-        final String identifier = HttpUtils.buildResourceUrl(req, baseUrl);
+    public ResponseBuilder getTimeGateBuilder(final SortedSet<Instant> mementos, final String identifier,
+            final AcceptDatetime datetime) {
+        requireNonNull(datetime, "Accept-Datetime may not be null!");
         return status(FOUND)
-            .location(fromUri(identifier + VERSION_PARAM + datetime.instant().getEpochSecond()).build())
+            .location(fromUri(addressing.getVersionUrl(identifier, datetime.instant())).build())
             .link(identifier, ORIGINAL + " " + TIMEGATE)
-            .links(getMementoHeaders(identifier, mementos).map(this::filterLinkParams).toArray(Link[]::new));
+            .links(getMementoHeaders(addressing, identifier, mementos).map(this::filterLinkParams)
+                    .toArray(Link[]::new));
     }
 
     /**
@@ -159,54 +162,57 @@ public final class MementoResource {
     /**
      * Retrieve all of the Memento-related link headers given a collection of datetimes.
      *
+     * @param addressing the URLs that the protocol uses
      * @param identifier the public identifier for the resource
      * @param mementos a collection of memento values
      * @return a stream of link headers
      */
-    public static Stream<Link> getMementoLinks(final String identifier, final SortedSet<Instant> mementos) {
+    public static Stream<Link> getMementoLinks(final ResourceAddressing addressing, final String identifier,
+            final SortedSet<Instant> mementos) {
         if (mementos.isEmpty()) {
             return empty();
         }
         return concat(
                 of(
                     Link.fromUri(identifier).rel(TIMEGATE).rel(ORIGINAL).build(),
-                    Link.fromUri(identifier + TIMEMAP_PARAM).rel(TIMEMAP).type(APPLICATION_LINK_FORMAT)
+                    Link.fromUri(addressing.getTimemapUrl(identifier)).rel(TIMEMAP).type(APPLICATION_LINK_FORMAT)
                         .param(FROM, ofInstant(mementos.first().truncatedTo(SECONDS), UTC).format(RFC_1123_DATE_TIME))
                         .param(UNTIL, ofInstant(mementos.last().truncatedTo(SECONDS), UTC).format(RFC_1123_DATE_TIME))
                         .build()),
                 mementos.stream().map(time -> {
                     if (mementos.size() == 1) {
-                        return mementoToLink(identifier, time, List.of(FIRST, LAST));
+                        return mementoToLink(addressing, identifier, time, List.of(FIRST, LAST));
                     } else if (time.equals(mementos.first())) {
-                        return mementoToLink(identifier, time, List.of(FIRST));
+                        return mementoToLink(addressing, identifier, time, List.of(FIRST));
                     } else if (time.equals(mementos.last())) {
-                        return mementoToLink(identifier, time, List.of(LAST));
+                        return mementoToLink(addressing, identifier, time, List.of(LAST));
                     }
-                    return mementoToLink(identifier, time, emptyList());
+                    return mementoToLink(addressing, identifier, time, emptyList());
                 }));
     }
 
     /**
      * Get the memento headers.
+     * @param addressing the URLs that the protocol uses
      * @param identifier the identifier
      * @param mementos the mementos
      * @param time the time of the current memento
      * @return a stream of link headers
      */
-    public static Stream<Link> getMementoHeaders(final String identifier, final SortedSet<Instant> mementos,
-            final Instant time) {
+    public static Stream<Link> getMementoHeaders(final ResourceAddressing addressing, final String identifier,
+            final SortedSet<Instant> mementos, final Instant time) {
         if (mementos.isEmpty()) {
             return empty();
         } else if (mementos.size() == 1) {
             // No prev/next with only one Memento
             return of(
                 // TimeMap
-                Link.fromUri(identifier + TIMEMAP_PARAM).rel(TIMEMAP).type(APPLICATION_LINK_FORMAT)
+                Link.fromUri(addressing.getTimemapUrl(identifier)).rel(TIMEMAP).type(APPLICATION_LINK_FORMAT)
                     .param(FROM, ofInstant(mementos.first().truncatedTo(SECONDS), UTC).format(RFC_1123_DATE_TIME))
                     .param(UNTIL, ofInstant(mementos.last().truncatedTo(SECONDS), UTC).format(RFC_1123_DATE_TIME))
                     .build(),
                 // First, Last
-                Link.fromUri(identifier + VERSION_PARAM + mementos.first().truncatedTo(SECONDS).getEpochSecond())
+                Link.fromUri(addressing.getVersionUrl(identifier, mementos.first()))
                     .rel(FIRST).rel(LAST).rel(MEMENTO)
                     .param(DATETIME, ofInstant(mementos.first().truncatedTo(SECONDS), UTC).format(RFC_1123_DATE_TIME))
                     .build());
@@ -214,19 +220,19 @@ public final class MementoResource {
 
         final Stream.Builder<Link> builder = Stream.builder();
         // TimeMap link
-        builder.accept(Link.fromUri(identifier + TIMEMAP_PARAM).rel(TIMEMAP).type(APPLICATION_LINK_FORMAT)
+        builder.accept(Link.fromUri(addressing.getTimemapUrl(identifier)).rel(TIMEMAP).type(APPLICATION_LINK_FORMAT)
                     .param(FROM, ofInstant(mementos.first().truncatedTo(SECONDS), UTC).format(RFC_1123_DATE_TIME))
                     .param(UNTIL, ofInstant(mementos.last().truncatedTo(SECONDS), UTC).format(RFC_1123_DATE_TIME))
                     .build());
 
         // First link
-        final Link.Builder first = Link.fromUri(identifier + VERSION_PARAM + mementos.first().truncatedTo(SECONDS)
-                .getEpochSecond()).rel(FIRST).rel(MEMENTO)
+        final Link.Builder first = Link.fromUri(addressing.getVersionUrl(identifier, mementos.first()))
+                .rel(FIRST).rel(MEMENTO)
                 .param(DATETIME, ofInstant(mementos.first().truncatedTo(SECONDS), UTC).format(RFC_1123_DATE_TIME));
 
         // Last link
-        final Link.Builder last = Link.fromUri(identifier + VERSION_PARAM + mementos.last().truncatedTo(SECONDS)
-                .getEpochSecond()).rel(LAST).rel(MEMENTO)
+        final Link.Builder last = Link.fromUri(addressing.getVersionUrl(identifier, mementos.last()))
+                .rel(LAST).rel(MEMENTO)
                 .param(DATETIME, ofInstant(mementos.last().truncatedTo(SECONDS), UTC).format(RFC_1123_DATE_TIME));
 
         if (shouldAddPrevNextLinks(mementos, time)) {
@@ -239,7 +245,7 @@ public final class MementoResource {
                     first.rel(PREV);
                 } else {
                     // Prev link
-                    builder.accept(Link.fromUri(identifier + VERSION_PARAM + prev.truncatedTo(SECONDS).getEpochSecond())
+                    builder.accept(Link.fromUri(addressing.getVersionUrl(identifier, prev))
                             .rel(PREV).rel(MEMENTO)
                             .param(DATETIME, ofInstant(prev.truncatedTo(SECONDS), UTC).format(RFC_1123_DATE_TIME))
                             .build());
@@ -254,8 +260,7 @@ public final class MementoResource {
                     last.rel(NEXT);
                 } else {
                     // Next link
-                    builder.accept(Link.fromUri(identifier + VERSION_PARAM + next.truncatedTo(SECONDS)
-                            .getEpochSecond()).rel(NEXT).rel(MEMENTO)
+                    builder.accept(Link.fromUri(addressing.getVersionUrl(identifier, next)).rel(NEXT).rel(MEMENTO)
                             .param(DATETIME, ofInstant(next.truncatedTo(SECONDS), UTC).format(RFC_1123_DATE_TIME))
                             .build());
                 }
@@ -270,12 +275,14 @@ public final class MementoResource {
 
     /**
      * Get the memento headers.
+     * @param addressing the URLs that the protocol uses
      * @param identifier the identifier
      * @param mementos the mementos
      * @return a stream of link headers
      */
-    public static Stream<Link> getMementoHeaders(final String identifier, final SortedSet<Instant> mementos) {
-        return getMementoHeaders(identifier, mementos, null);
+    public static Stream<Link> getMementoHeaders(final ResourceAddressing addressing, final String identifier,
+            final SortedSet<Instant> mementos) {
+        return getMementoHeaders(addressing, identifier, mementos, null);
     }
 
     /**
@@ -301,15 +308,16 @@ public final class MementoResource {
 
     /**
      * Convert an instant to a memento link header.
+     * @param addressing the URLs that the protocol uses
      * @param identifier the identifier
      * @param time the time
      * @param rels any optional rel values
      * @return a link header
      */
-    public static Link mementoToLink(final String identifier, final Instant time, final List<String> rels) {
-        final Link.Builder builder = Link.fromUri(identifier + VERSION_PARAM + time.truncatedTo(SECONDS)
-                .getEpochSecond()).rel(MEMENTO).param(DATETIME, ofInstant(time.truncatedTo(SECONDS), UTC)
-                        .format(RFC_1123_DATE_TIME));
+    public static Link mementoToLink(final ResourceAddressing addressing, final String identifier, final Instant time,
+            final List<String> rels) {
+        final Link.Builder builder = Link.fromUri(addressing.getVersionUrl(identifier, time)).rel(MEMENTO)
+            .param(DATETIME, ofInstant(time.truncatedTo(SECONDS), UTC).format(RFC_1123_DATE_TIME));
         rels.forEach(builder::rel);
         return builder.build();
     }

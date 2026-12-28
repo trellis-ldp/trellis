@@ -37,9 +37,12 @@ import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.SecurityContext;
 import jakarta.ws.rs.core.UriInfo;
 
+import java.net.URI;
 import java.security.Principal;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.apache.jena.graph.Node;
@@ -52,6 +55,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.trellisldp.api.ResourceService;
 import org.trellisldp.api.Session;
+import org.trellisldp.http.ResourceAddressing;
 import org.trellisldp.vocabulary.ACL;
 import org.trellisldp.vocabulary.Trellis;
 
@@ -63,6 +67,7 @@ import org.trellisldp.vocabulary.Trellis;
 class WebAcFilterTest {
 
     private static final Set<Node> allModes = new HashSet<>();
+    private static final ResourceAddressing ADDRESSING = new QueryAddressing();
     private static final String WEBID = "https://example.com/user#me";
 
     static {
@@ -118,6 +123,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
         assertThrows(NotAuthorizedException.class, () -> filter.filter(mockContext),
                 "Unknown method allowed without Write access!");
 
@@ -145,6 +151,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
         modes.add(ACL.Read);
         assertDoesNotThrow(() -> filter.filter(mockContext), "Unexpected exception after adding Read ability!");
 
@@ -182,6 +189,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
         modes.add(ACL.Read);
         assertDoesNotThrow(() -> filter.filter(mockContext), "Unexpected exception after adding Read ability!");
 
@@ -214,6 +222,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
         modes.add(ACL.Read);
         assertDoesNotThrow(() -> filter.filter(mockContext), "Unexpected exception after adding Read ability!");
 
@@ -247,6 +256,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
         modes.add(ACL.Write);
         assertDoesNotThrow(() -> filter.filter(mockContext), "Unexpected exception after adding Write ability!");
 
@@ -278,6 +288,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
         modes.add(ACL.Write);
 
         assertThrows(NotAuthorizedException.class, () -> filter.filter(mockContext),
@@ -305,6 +316,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
         modes.add(ACL.Write);
         assertDoesNotThrow(() -> filter.filter(mockContext), "Unexpected exception after adding Write ability!");
 
@@ -333,6 +345,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
         modes.add(ACL.Write);
         assertDoesNotThrow(() -> filter.filter(mockContext), "Unexpected exception after adding Write ability!");
 
@@ -366,6 +379,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
         modes.add(ACL.Append);
         assertDoesNotThrow(() -> filter.filter(mockContext), "Unexpected exception after adding Append ability!");
 
@@ -405,6 +419,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
         modes.add(ACL.Read);
         assertDoesNotThrow(() -> filter.filter(mockContext), "Unexpected exception after adding Read ability!");
 
@@ -444,6 +459,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
         modes.add(ACL.Read);
         assertDoesNotThrow(() -> filter.filter(mockContext), "Unexpected exception after adding Read ability!");
 
@@ -482,6 +498,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
         modes.add(ACL.Read);
         assertDoesNotThrow(() -> filter.filter(mockContext), "Unexpected exception after adding Read ability!");
 
@@ -517,6 +534,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
         filter.challenges = List.of("Foo realm=\"my-realm\" scope=\"my-scope\"",
                     "Bar realm=\"my-realm\" scope=\"my-scope\"");
         filter.baseUrl = "http://example.com/";
@@ -537,6 +555,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
 
         assertTrue(headers.isEmpty());
         filter.filter(mockContext, mockResponseContext);
@@ -554,6 +573,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
 
         assertTrue(headers.isEmpty());
         filter.filter(mockContext, mockResponseContext);
@@ -571,6 +591,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
 
         assertTrue(headers.isEmpty());
         filter.filter(mockContext, mockResponseContext);
@@ -596,6 +617,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
 
         assertTrue(headers.isEmpty());
         filter.filter(mockContext, mockResponseContext);
@@ -627,6 +649,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
 
         assertTrue(headers.isEmpty());
         filter.filter(mockContext, mockResponseContext);
@@ -662,6 +685,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
 
         assertTrue(headers.isEmpty());
         filter.filter(mockContext, mockResponseContext);
@@ -693,6 +717,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
 
         assertTrue(headers.isEmpty());
         filter.filter(mockContext, mockResponseContext);
@@ -717,6 +742,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
 
         assertTrue(headers.isEmpty());
         filter.filter(mockContext, mockResponseContext);
@@ -741,6 +767,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
 
         assertTrue(headers.isEmpty());
         filter.filter(mockContext, mockResponseContext);
@@ -775,6 +802,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
 
         assertTrue(headers.isEmpty());
         filter.filter(mockContext, mockResponseContext);
@@ -798,6 +826,7 @@ class WebAcFilterTest {
         final WebAcFilter filter = new WebAcFilter();
         filter.accessService = mockWebAcService;
         filter.resourceService = mockResourceService;
+        filter.addressing = ADDRESSING;
 
         assertTrue(headers.isEmpty());
         filter.filter(mockContext, mockResponseContext);
@@ -855,6 +884,7 @@ class WebAcFilterTest {
             final WebAcFilter filter = new WebAcFilter();
             filter.accessService = mockWebAcService;
             filter.resourceService = mockResourceService;
+            filter.addressing = ADDRESSING;
 
             assertDoesNotThrow(() -> filter.filter(mockContext),
                     "No exception thrown when WebAC is disabled!");
@@ -868,5 +898,68 @@ class WebAcFilterTest {
         assertEquals("Bearer realm=\"trellis\" scope=\"webid\"",
                 WebAcFilter.buildChallenge("Bearer", "trellis", "webid"));
         assertEquals("Bearer", WebAcFilter.buildChallenge("Bearer", "", ""));
+    }
+
+    @Test
+    void testNoAclResources() {
+        when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
+        when(mockContext.getMethod()).thenReturn("GET");
+        when(mockUriInfo.getPath()).thenReturn("resource");
+        when(mockContext.getProperty(WebAcFilter.SESSION_WEBAC_MODES))
+            .thenReturn(new AuthorizedModes(effectiveAcl, allModes));
+        final MultivaluedMap<String, Object> headers = new MultivaluedHashMap<>();
+        lenient().when(mockResponseContext.getHeaders()).thenReturn(headers);
+        when(mockResponseContext.getStatusInfo()).thenReturn(OK);
+
+        final WebAcFilter filter = new WebAcFilter();
+        filter.accessService = mockWebAcService;
+        filter.resourceService = mockResourceService;
+        filter.addressing = new NoAclAddressing();
+        filter.filter(mockContext, mockResponseContext);
+        assertTrue(headers.isEmpty(), "Unexpected link to an ACL resource!");
+    }
+
+    private static final class QueryAddressing implements ResourceAddressing {
+        @Override
+        public boolean isAclRequest(final UriInfo uriInfo) {
+            return uriInfo.getQueryParameters().getOrDefault("ext", List.of()).contains("acl");
+        }
+
+        @Override
+        public Optional<URI> getAclUrl(final String path) {
+            return Optional.of(create(path + "?ext=acl"));
+        }
+
+        @Override
+        public String getTimemapUrl(final String identifier) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public String getVersionUrl(final String identifier, final Instant time) {
+            throw new UnsupportedOperationException();
+        }
+    }
+
+    private static final class NoAclAddressing implements ResourceAddressing {
+        @Override
+        public boolean isAclRequest(final UriInfo uriInfo) {
+            return false;
+        }
+
+        @Override
+        public Optional<URI> getAclUrl(final String path) {
+            return Optional.empty();
+        }
+
+        @Override
+        public String getTimemapUrl(final String identifier) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public String getVersionUrl(final String identifier, final Instant time) {
+            throw new UnsupportedOperationException();
+        }
     }
 }

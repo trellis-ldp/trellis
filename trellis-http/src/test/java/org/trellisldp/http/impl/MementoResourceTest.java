@@ -29,17 +29,22 @@ import static org.trellisldp.http.HttpConstants.TIMEMAP;
 import static org.trellisldp.http.HttpConstants.UNTIL;
 
 import jakarta.ws.rs.core.Link;
+import jakarta.ws.rs.core.UriInfo;
 
+import java.net.URI;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.SortedSet;
 import java.util.TreeSet;
 
 import org.junit.jupiter.api.Test;
+import org.trellisldp.http.ResourceAddressing;
 
 class MementoResourceTest {
 
     private static final String URL = "http://example.com/resource";
+    private static final ResourceAddressing ADDRESSING = new PathAddressing();
 
     @Test
     void testFilteredMementoLink() {
@@ -73,7 +78,7 @@ class MementoResourceTest {
 
     @Test
     void testFilterLinkFromConfiguration() {
-        final MementoResource mr = new MementoResource(null, false);
+        final MementoResource mr = new MementoResource(null, ADDRESSING, false);
         final Link link = fromUri("http://example.com/resource/memento/1").rel(MEMENTO)
             .param(DATETIME, ofInstant(now(), UTC).format(RFC_1123_DATE_TIME)).build();
         assertFalse(mr.filterLinkParams(link).getParams().containsKey(DATETIME));
@@ -85,7 +90,7 @@ class MementoResourceTest {
         final Instant time = now();
         mementos.add(time);
 
-        final List<Link> links = MementoResource.getMementoHeaders(URL, mementos, time).toList();
+        final List<Link> links = MementoResource.getMementoHeaders(ADDRESSING, URL, mementos, time).toList();
         assertEquals(2L, links.size());
         checkMementoHeaders(links, 0L, 0L, 1L);
     }
@@ -98,7 +103,7 @@ class MementoResourceTest {
         mementos.add(time.plusSeconds(1L));
         mementos.add(time.plusSeconds(2L));
 
-        final List<Link> links = MementoResource.getMementoHeaders(URL, mementos, time).toList();
+        final List<Link> links = MementoResource.getMementoHeaders(ADDRESSING, URL, mementos, time).toList();
         assertEquals(4L, links.size());
         checkMementoHeaders(links, 0L, 1L, 3L);
     }
@@ -112,7 +117,7 @@ class MementoResourceTest {
         mementos.add(time.plusSeconds(1L));
         mementos.add(time.plusSeconds(2L));
 
-        final List<Link> links = MementoResource.getMementoHeaders(URL, mementos, time.plusSeconds(1L))
+        final List<Link> links = MementoResource.getMementoHeaders(ADDRESSING, URL, mementos, time.plusSeconds(1L))
             .toList();
         assertEquals(3L, links.size());
         checkMementoHeaders(links, 1L, 1L, 2L);
@@ -126,7 +131,7 @@ class MementoResourceTest {
         mementos.add(time.plusSeconds(1L));
         mementos.add(time.plusSeconds(2L));
 
-        final List<Link> links = MementoResource.getMementoHeaders(URL, mementos, time.plusSeconds(2L))
+        final List<Link> links = MementoResource.getMementoHeaders(ADDRESSING, URL, mementos, time.plusSeconds(2L))
             .toList();
         assertEquals(4L, links.size());
         checkMementoHeaders(links, 1L, 0L, 3L);
@@ -140,7 +145,7 @@ class MementoResourceTest {
         mementos.add(time.plusSeconds(1L));
         mementos.add(time.plusSeconds(2L));
 
-        final List<Link> links = MementoResource.getMementoHeaders(URL, mementos, time.plusSeconds(3L))
+        final List<Link> links = MementoResource.getMementoHeaders(ADDRESSING, URL, mementos, time.plusSeconds(3L))
             .toList();
         assertEquals(3L, links.size());
         checkMementoHeaders(links, 0L, 0L, 2L);
@@ -154,7 +159,7 @@ class MementoResourceTest {
         mementos.add(time.plusSeconds(1L));
         mementos.add(time.plusSeconds(2L));
 
-        final List<Link> links = MementoResource.getMementoHeaders(URL, mementos, time.minusSeconds(1L))
+        final List<Link> links = MementoResource.getMementoHeaders(ADDRESSING, URL, mementos, time.minusSeconds(1L))
             .toList();
         assertEquals(3L, links.size());
         checkMementoHeaders(links, 0L, 0L, 2L);
@@ -163,7 +168,7 @@ class MementoResourceTest {
     @Test
     void testMementoLinksEmpty() {
         final SortedSet<Instant> mementos = new TreeSet<>();
-        final List<Link> links = MementoResource.getMementoLinks(URL, mementos).toList();
+        final List<Link> links = MementoResource.getMementoLinks(ADDRESSING, URL, mementos).toList();
         assertTrue(links.isEmpty());
     }
 
@@ -172,7 +177,7 @@ class MementoResourceTest {
         final SortedSet<Instant> mementos = new TreeSet<>();
         final Instant time = now();
         mementos.add(time);
-        final List<Link> links = MementoResource.getMementoLinks(URL, mementos).toList();
+        final List<Link> links = MementoResource.getMementoLinks(ADDRESSING, URL, mementos).toList();
         assertEquals(3L, links.size());
         checkMementoHeaders(links, 0L, 0L, 1L);
         assertEquals(1L, links.stream().filter(l -> l.getRels().contains("timegate")).count());
@@ -186,5 +191,52 @@ class MementoResourceTest {
         assertEquals(prev, links.stream().filter(l -> l.getRels().contains("prev")).count());
         assertEquals(next, links.stream().filter(l -> l.getRels().contains("next")).count());
         assertEquals(mementos, links.stream().filter(l -> l.getRels().contains("memento")).count());
+    }
+
+    @Test
+    void testLinksUseProtocolAddressing() {
+        final Instant time = Instant.ofEpochSecond(1496262729);
+        final SortedSet<Instant> mementos = new TreeSet<>(List.of(time, time.plusSeconds(1L), time.plusSeconds(2L),
+                    time.plusSeconds(3L), time.plusSeconds(4L)));
+        final List<String> versions = mementos.stream().map(t -> URL + "/versions/" + t.getEpochSecond()).toList();
+
+        final List<Link> links = MementoResource.getMementoLinks(ADDRESSING, URL, mementos).toList();
+        assertEquals(List.of(URL + "/timemap"), urls(links, "timemap"));
+        assertEquals(versions, urls(links, "memento"));
+
+        final List<Link> headers = MementoResource.getMementoHeaders(ADDRESSING, URL, mementos,
+                time.plusSeconds(2L)).toList();
+        assertEquals(List.of(URL + "/timemap"), urls(headers, "timemap"));
+        assertEquals(List.of(versions.get(0)), urls(headers, "first"));
+        assertEquals(List.of(versions.get(1)), urls(headers, "prev"));
+        assertEquals(List.of(versions.get(3)), urls(headers, "next"));
+        assertEquals(List.of(versions.get(4)), urls(headers, "last"));
+    }
+
+    private static List<String> urls(final List<Link> links, final String rel) {
+        return links.stream().filter(l -> l.getRels().contains(rel)).map(l -> l.getUri().toString()).toList();
+    }
+
+    /** An addressing scheme without query parameters. */
+    private static final class PathAddressing implements ResourceAddressing {
+        @Override
+        public boolean isAclRequest(final UriInfo uriInfo) {
+            return false;
+        }
+
+        @Override
+        public Optional<URI> getAclUrl(final String path) {
+            return Optional.empty();
+        }
+
+        @Override
+        public String getTimemapUrl(final String identifier) {
+            return identifier + "/timemap";
+        }
+
+        @Override
+        public String getVersionUrl(final String identifier, final Instant time) {
+            return identifier + "/versions/" + time.getEpochSecond();
+        }
     }
 }
