@@ -45,11 +45,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [triplestore, database]
+        app: [fedora-triplestore, fedora-database]
         include:
-          - app: triplestore
+          - app: fedora-triplestore
             report: report-mp-ts
-          - app: database
+          - app: fedora-database
             report: report-mp-pg
             # The website links to this copy
             alias: report
@@ -84,7 +84,14 @@ jobs:
         fi
         VERSION=${TAG#trellis-}
         echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-        echo "IMAGE=ghcr.io/trellis-ldp/trellis-$APP:$VERSION" >> "$GITHUB_ENV"
+        # Before 0.21.0, the images and their reports did not have the fedora- prefix
+        if [[ $(printf '%s\n' "$VERSION" 0.21.0 | sort -V | head -n 1) == 0.21.0 ]]; then
+          NAME=$APP
+        else
+          NAME=${APP#fedora-}
+        fi
+        echo "NAME=$NAME" >> "$GITHUB_ENV"
+        echo "IMAGE=ghcr.io/trellis-ldp/trellis-$NAME:$VERSION" >> "$GITHUB_ENV"
         echo "LABEL=$VERSION" >> "$GITHUB_ENV"
 
     - name: Build an image from this commit
@@ -115,7 +122,7 @@ jobs:
       if: ${{ inputs.tag || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
       run: |
         if [[ -n ${VERSION:-} ]]; then
-          TARGETS="releases/$VERSION/$APP"
+          TARGETS="releases/$VERSION/$NAME"
           NEWEST=$(git ls-remote --tags --refs origin 'trellis-*' | sed -n 's|.*/trellis-\([0-9.]*\)$|\1|p' \
             | sort -V | tail -n 1)
           if [[ $VERSION == "$NEWEST" ]]; then

@@ -21,8 +21,8 @@
 
   <modules>
     <module>common</module>
-    <module>triplestore</module>
-    <module>database</module>
+    <module>fedora-triplestore</module>
+    <module>fedora-database</module>
   </modules>
 
 </project>

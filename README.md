@@ -27,14 +27,15 @@ Docker containers for Trellis are published on the
 for all stable releases. More details are available on the
 [Trellis Wiki](https://github.com/trellis-ldp/trellis/wiki/Dockerized-Trellis).
 
-Starting with Trellis 0.20.0, two images are available, where `VERSION` is a Trellis release:
+Starting with Trellis 0.21.0, two images are available, where `VERSION` is a Trellis release. In 0.20.0, they were named
+`trellis-triplestore` and `trellis-database`:
 
 ```bash
 # Resources stored in an embedded or remote triplestore
-docker pull ghcr.io/trellis-ldp/trellis-triplestore:VERSION
+docker pull ghcr.io/trellis-ldp/trellis-fedora-triplestore:VERSION
 
 # Resources stored in a PostgreSQL database
-docker pull ghcr.io/trellis-ldp/trellis-database:VERSION
+docker pull ghcr.io/trellis-ldp/trellis-fedora-database:VERSION
 ```
 
 The database image applies its schema at startup. Point it at a PostgreSQL database with the standard
@@ -45,7 +46,7 @@ docker run -p 8080:8080 \
     -e QUARKUS_DATASOURCE_JDBC_URL=jdbc:postgresql://db.example.com:5432/trellis \
     -e QUARKUS_DATASOURCE_USERNAME=trellis \
     -e QUARKUS_DATASOURCE_PASSWORD=... \
-    ghcr.io/trellis-ldp/trellis-database:VERSION
+    ghcr.io/trellis-ldp/trellis-fedora-database:VERSION
 ```
 
 Both images serve linked data on port 8080. Health checks, Prometheus metrics and the OpenAPI document are served
@@ -60,9 +61,9 @@ Both images store binaries and mementos as files, under `/deployments/data` by d
 to keep them. The triplestore image also keeps its RDF data there, unless `TRELLIS_TRIPLESTORE_RDF_LOCATION`
 points it at a remote triplestore's URL.
 
-The `trellis-triplestore-aws` and `trellis-database-aws` images store binaries and mementos in Amazon S3 instead,
-and publish notifications to Amazon SNS. Set the buckets and the topic, along with the AWS region; credentials
-come from the standard AWS provider chain, such as environment variables or an IAM role:
+The `trellis-fedora-triplestore-aws` and `trellis-fedora-database-aws` images store binaries and mementos in
+Amazon S3 instead, and publish notifications to Amazon SNS. Set the buckets and the topic, along with the AWS region;
+credentials come from the standard AWS provider chain, such as environment variables or an IAM role:
 
 ```bash
 docker run -p 8080:8080 \
@@ -70,7 +71,7 @@ docker run -p 8080:8080 \
     -e TRELLIS_AWS_BINARY_BUCKET=my-binaries \
     -e TRELLIS_AWS_MEMENTO_BUCKET=my-mementos \
     -e TRELLIS_AWS_TOPIC=arn:aws:sns:us-east-1:123456789012:trellis \
-    ghcr.io/trellis-ldp/trellis-triplestore-aws:VERSION
+    ghcr.io/trellis-ldp/trellis-fedora-triplestore-aws:VERSION
 ```
 
 `TRELLIS_AWS_BINARY_PATH_PREFIX` and `TRELLIS_AWS_MEMENTO_PATH_PREFIX` add an optional prefix to the object keys.
@@ -93,11 +94,11 @@ The software can be built with [Maven](https://maven.apache.org/what-is-maven.ht
 Some tests run PostgreSQL in a container, so they need Docker. To build without running the tests, add
 `-DskipTests`. On Windows, the tests that need Docker are skipped.
 
-The applications are built in `apps/triplestore` and `apps/database`. For example, this runs the triplestore
-application, with its data stored under `data/` in the current directory:
+The applications are built in `apps/fedora-triplestore` and `apps/fedora-database`. For example, this runs the
+triplestore application, with its data stored under `data/` in the current directory:
 
 ```bash
-java -jar apps/triplestore/target/quarkus-app/quarkus-run.jar
+java -jar apps/fedora-triplestore/target/quarkus-app/quarkus-run.jar
 ```
 
 Add `-Paws` to build the applications with S3 and SNS. Their tests then run against an AWS emulator, started by

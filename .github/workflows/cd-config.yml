@@ -159,7 +159,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [triplestore, database]
+        app: [fedora-triplestore, fedora-database]
         # The -aws variant stores binaries and Mementos in S3 and publishes notifications to SNS
         variant: ['', '-aws']
 

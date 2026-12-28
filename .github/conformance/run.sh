@@ -2,7 +2,7 @@
 #
 # Run the LDP test suite against a Trellis container image.
 #
-# usage: run.sh <triplestore|database> <image> <version label> <output directory>
+# usage: run.sh <fedora-triplestore|fedora-database> <image> <version label> <output directory>
 #
 # Reports are written as {basic,direct,indirect}.{html,ttl,jsonld}. Conformance failures are recorded in the
 # reports and do not affect the exit status: this only fails if the suite could not be run properly.
