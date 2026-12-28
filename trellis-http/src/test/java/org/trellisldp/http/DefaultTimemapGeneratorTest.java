@@ -43,7 +43,12 @@ class DefaultTimemapGeneratorTest {
             fromUri(url).rel("foo").param("datetime", "Fri, 11 May 2018 15:39:25 GMT").build(),
             fromUri(url).rel("memento").param("bar", "Fri, 11 May 2018 15:49:25 GMT").build());
         // 4 standard links + 2 memento links + 6 for each memento link w/ datetime
-        assertEquals(12L, svc.asRdf(url, links).count());
+        final String timemap = "http://example.com/resource/timemap";
+        final List<Triple> triples = svc.asRdf(url, timemap, links).toList();
+        assertEquals(12L, triples.size());
+        // One link from the original resource, and one from the memento link w/ datetime
+        assertEquals(List.of(createURI(timemap), createURI(timemap)), triples.stream()
+                .filter(triple -> Memento.timemap.equals(triple.getPredicate())).map(Triple::getObject).toList());
     }
 
     @Test
@@ -51,7 +56,8 @@ class DefaultTimemapGeneratorTest {
         final String url = "http://example.com/resource/memento";
         final Link link = fromUri(url).rel("timemap").param("from", "Fri, 11 May 2018 15:29:25 GMT")
             .param("until", "Fri, 11 May 2018 20:12:47 GMT").build();
-        final List<Triple> triples = DefaultTimemapGenerator.buildTriplesFromLink(link).toList();
+        final List<Triple> triples = DefaultTimemapGenerator.buildTriplesFromLink(link,
+                createURI("http://example.com/resource"), createURI(url)).toList();
         assertEquals(3L, triples.size());
         assertTrue(triples.stream().anyMatch(triple -> createURI(url).equals(triple.getSubject()) &&
                     type.equals(triple.getPredicate()) && Memento.TimeMap.equals(triple.getObject())));

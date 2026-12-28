@@ -16,14 +16,11 @@
 package org.trellisldp.http;
 
 import static jakarta.ws.rs.core.HttpHeaders.CONTENT_TYPE;
-import static jakarta.ws.rs.core.HttpHeaders.LINK;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static java.util.Collections.emptyList;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.trellisldp.http.HttpConstants.*;
 
 import jakarta.ws.rs.core.HttpHeaders;
-import jakarta.ws.rs.core.Link;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.Request;
@@ -35,10 +32,8 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.util.List;
 
-import org.trellisldp.vocabulary.LDP;
-
 /**
- * A class representing an HTTP request with various LDP-related headers and query parameters.
+ * A class representing an HTTP request, with the headers that all protocols use.
  *
  * @author acoburn
  */
@@ -54,7 +49,6 @@ public class TrellisRequest {
     private final List<MediaType> acceptableMediaTypes;
 
     private final MultivaluedMap<String, String> headers;
-    private final MultivaluedMap<String, String> parameters;
     private final SecurityContext secCtx;
 
     /**
@@ -81,7 +75,6 @@ public class TrellisRequest {
         this.acceptableMediaTypes = headers.getAcceptableMediaTypes();
 
         // Extract URI values
-        this.parameters = uriInfo.getQueryParameters();
         this.baseUrl = buildBaseUrl(uriInfo.getBaseUri(), this.headers);
         this.trailingSlash = uriInfo.getPath().endsWith("/");
 
@@ -102,37 +95,6 @@ public class TrellisRequest {
      */
     public String getContentType() {
         return headers.getFirst(CONTENT_TYPE);
-    }
-
-    /**
-     * Get the slug header.
-     *
-     * @return the decoded value of the slug header
-     */
-    public String getSlug() {
-        final Slug slug = Slug.valueOf(headers.getFirst(SLUG));
-        if (slug != null && !slug.getValue().isEmpty()) {
-            return slug.getValue();
-        }
-        return null;
-    }
-
-    /**
-     * Get the first LDP Link header.
-     *
-     * @return the first LDP Link header
-     */
-    public Link getLink() {
-        for (final String header : headers.getOrDefault(LINK, emptyList())) {
-            final Link link = Link.valueOf(header);
-            if (Link.TYPE.equals(link.getRel())) {
-                final String uri = link.getUri().toString();
-                if (uri.startsWith(LDP.getNamespace()) && !uri.equals(LDP.Resource.getURI())) {
-                    return link;
-                }
-            }
-        }
-        return null;
     }
 
     /**
@@ -185,24 +147,6 @@ public class TrellisRequest {
      */
     public boolean hasTrailingSlash() {
         return trailingSlash;
-    }
-
-    /**
-     * Get the version value.
-     *
-     * @return the version query parameter
-     */
-    public Version getVersion() {
-        return Version.valueOf(parameters.getFirst("version"));
-    }
-
-    /**
-     * Get the ext value.
-     *
-     * @return the ext query parameter
-     */
-    public String getExt() {
-        return parameters.getFirst("ext");
     }
 
     /**

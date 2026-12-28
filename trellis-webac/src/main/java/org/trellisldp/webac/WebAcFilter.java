@@ -24,7 +24,6 @@ import static jakarta.ws.rs.Priorities.AUTHORIZATION;
 import static jakarta.ws.rs.core.HttpHeaders.LINK;
 import static jakarta.ws.rs.core.Link.fromUri;
 import static jakarta.ws.rs.core.Response.Status.Family.SUCCESSFUL;
-import static jakarta.ws.rs.core.UriBuilder.fromPath;
 import static java.util.Arrays.stream;
 import static java.util.Collections.emptyList;
 import static java.util.Optional.ofNullable;
@@ -66,6 +65,7 @@ import org.trellisldp.http.HttpConstants;
 import org.trellisldp.http.HttpSession;
 import org.trellisldp.http.LdpResource;
 import org.trellisldp.http.Prefer;
+import org.trellisldp.http.ResourceAddressing;
 import org.trellisldp.vocabulary.ACL;
 
 /**
@@ -109,6 +109,9 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
     @Inject
     ResourceService resourceService;
 
+    @Inject
+    ResourceAddressing addressing;
+
     List<String> challenges;
     String baseUrl;
 
@@ -148,8 +151,7 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
         final Prefer prefer = Prefer.valueOf(ctx.getHeaderString(PREFER));
 
         // Control-level access
-        if (ctx.getUriInfo().getQueryParameters().getOrDefault(HttpConstants.EXT, emptyList())
-                .contains(HttpConstants.ACL) || reqAudit(prefer)) {
+        if (addressing.isAclRequest(ctx.getUriInfo()) || reqAudit(prefer)) {
             verifyCanControl(modes.accessModes(), s, resourceIdentifier.getURI());
         // Everything else
         } else {
@@ -171,17 +173,15 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
         if (SUCCESSFUL.equals(res.getStatusInfo().getFamily()) && !DELETE.equals(req.getMethod())
                 && sessionModes instanceof AuthorizedModes modes) {
             if (modes.accessModes().contains(ACL.Control)) {
-                final boolean isAcl = req.getUriInfo().getQueryParameters()
-                    .getOrDefault(HttpConstants.EXT, emptyList()).contains(HttpConstants.ACL);
-                final String rel = isAcl ? HttpConstants.ACL + " self" : HttpConstants.ACL;
+                final String rel = addressing.isAclRequest(req.getUriInfo()) ? HttpConstants.ACL + " self"
+                    : HttpConstants.ACL;
                 final String path = req.getUriInfo().getPath();
-                res.getHeaders().add(LINK, fromUri(fromPath(path.startsWith(SLASH) ? path : SLASH + path)
-                            .queryParam(HttpConstants.EXT, HttpConstants.ACL).build()).rel(rel).build());
+                addressing.getAclUrl(path.startsWith(SLASH) ? path : SLASH + path)
+                    .ifPresent(url -> res.getHeaders().add(LINK, fromUri(url).rel(rel).build()));
                 ofNullable(modes.effectiveAcl()).map(Node::getURI)
                     .map(acl -> effectiveAclToUrlPath(acl, path, res))
-                    .ifPresent(urlPath -> res.getHeaders().add(LINK, fromUri(fromPath(urlPath)
-                                .queryParam(HttpConstants.EXT, HttpConstants.ACL).build())
-                            .rel(effectiveAcl.getURI()).build()));
+                    .flatMap(addressing::getAclUrl)
+                    .ifPresent(url -> res.getHeaders().add(LINK, fromUri(url).rel(effectiveAcl.getURI()).build()));
             }
         }
     }

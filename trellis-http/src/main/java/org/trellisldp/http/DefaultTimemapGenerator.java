@@ -47,27 +47,26 @@ public class DefaultTimemapGenerator implements TimemapGenerator {
     private static final String TIME_IRI_PREFIX = "http://reference.data.gov.uk/id/gregorian-instant/";
 
     @Override
-    public Stream<Triple> asRdf(final String identifier, final List<Link> mementos) {
+    public Stream<Triple> asRdf(final String identifier, final String timemap, final List<Link> mementos) {
         final Node originalResource = createIRI(identifier);
+        final Node timemapResource = createIRI(timemap);
         final List<Triple> descriptions = new ArrayList<>();
 
         descriptions.add(Triple.create(originalResource, type, Memento.OriginalResource));
         descriptions.add(Triple.create(originalResource, type, Memento.TimeGate));
         descriptions.add(Triple.create(originalResource, Memento.timegate, originalResource));
-        descriptions.add(Triple.create(originalResource, Memento.timemap,
-                    createIRI(identifier + "?ext=timemap")));
+        descriptions.add(Triple.create(originalResource, Memento.timemap, timemapResource));
 
         mementos.stream().filter(link -> link.getRels().contains(MEMENTO))
              .map(link -> Triple.create(originalResource, Memento.memento, createIRI(link.getUri().toString())))
              .forEach(descriptions::add);
 
         return Stream.concat(descriptions.stream(),
-                mementos.stream().flatMap(DefaultTimemapGenerator::buildTriplesFromLink));
+                mementos.stream().flatMap(link -> buildTriplesFromLink(link, originalResource, timemapResource)));
     }
 
-    static Stream<Triple> buildTriplesFromLink(final Link link) {
-        final String linkUri = link.getUri().toString();
-        final Node iri = createIRI(linkUri);
+    static Stream<Triple> buildTriplesFromLink(final Link link, final Node original, final Node timemap) {
+        final Node iri = createIRI(link.getUri().toString());
         final Stream.Builder<Triple> buffer = Stream.builder();
 
         // TimeMap triples
@@ -83,12 +82,10 @@ public class DefaultTimemapGenerator implements TimemapGenerator {
 
         // Memento triples
         if (isMementoLink(link)) {
-            final Node original = createIRI(linkUri.split("\\?")[0]);
-            final Node timemapUrl = createIRI(linkUri.split("\\?")[0] + "?ext=timemap");
             buffer.add(Triple.create(iri, type, Memento.Memento));
             buffer.add(Triple.create(iri, Memento.original, original));
             buffer.add(Triple.create(iri, Memento.timegate, original));
-            buffer.add(Triple.create(iri, Memento.timemap, timemapUrl));
+            buffer.add(Triple.create(iri, Memento.timemap, timemap));
             buffer.add(Triple.create(iri, Time.hasTime, createIRI(TIME_IRI_PREFIX +
                             parse(link.getParams().get(DATETIME), RFC_1123_DATE_TIME).toString())));
             buffer.add(Triple.create(iri, Memento.mementoDatetime, createLiteralDT(parse(

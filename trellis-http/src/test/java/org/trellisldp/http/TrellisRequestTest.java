@@ -22,7 +22,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import jakarta.ws.rs.core.HttpHeaders;
-import jakarta.ws.rs.core.Link;
 import jakarta.ws.rs.core.MultivaluedHashMap;
 import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.Request;
@@ -60,14 +59,11 @@ class TrellisRequestTest {
 
         final MultivaluedMap<String, String> headers = new MultivaluedHashMap<>();
         headers.add("Content-Type", RdfMediaType.TEXT_TURTLE);
-        final MultivaluedMap<String, String> queryParams = new MultivaluedHashMap<>();
-        queryParams.add("ext", "foo");
         final MultivaluedMap<String, String> pathParams = new MultivaluedHashMap<>();
         pathParams.add("path", "resource");
 
         when(mockUriInfo.getPath()).thenReturn("resource");
         when(mockUriInfo.getPathParameters()).thenReturn(pathParams);
-        when(mockUriInfo.getQueryParameters()).thenReturn(queryParams);
         when(mockUriInfo.getBaseUri()).thenReturn(uri);
         when(mockHeaders.getRequestHeaders()).thenReturn(headers);
         when(mockRequest.getMethod()).thenReturn(GET);
@@ -81,7 +77,6 @@ class TrellisRequestTest {
         assertNull(req.getSecurityContext());
         assertFalse(req.hasTrailingSlash());
         assertEquals("resource", req.getPath());
-        assertEquals("foo", req.getExt());
         assertEquals(RdfMediaType.TEXT_TURTLE, req.getContentType());
     }
 
@@ -97,7 +92,6 @@ class TrellisRequestTest {
 
         when(mockUriInfo.getPath()).thenReturn("resource/");
         when(mockUriInfo.getPathParameters()).thenReturn(pathParams);
-        when(mockUriInfo.getQueryParameters()).thenReturn(new MultivaluedHashMap<>());
         when(mockUriInfo.getBaseUri()).thenReturn(uri);
         when(mockHeaders.getRequestHeaders()).thenReturn(headers);
 
@@ -105,12 +99,9 @@ class TrellisRequestTest {
         assertEquals("https://app.example.com/", req.getBaseUrl());
         assertTrue(req.hasTrailingSlash());
         assertEquals("resource", req.getPath());
-        assertNull(req.getVersion());
         assertNull(req.getRange());
         assertNull(req.getPrefer());
         assertNull(req.getDatetime());
-        assertNull(req.getLink());
-        assertNull(req.getSlug());
     }
 
     @Test
@@ -125,7 +116,6 @@ class TrellisRequestTest {
 
         when(mockUriInfo.getPath()).thenReturn("resource");
         when(mockUriInfo.getPathParameters()).thenReturn(pathParams);
-        when(mockUriInfo.getQueryParameters()).thenReturn(new MultivaluedHashMap<>());
         when(mockUriInfo.getBaseUri()).thenReturn(uri);
         when(mockHeaders.getRequestHeaders()).thenReturn(headers);
 
@@ -145,7 +135,6 @@ class TrellisRequestTest {
 
         when(mockUriInfo.getPath()).thenReturn("resource");
         when(mockUriInfo.getPathParameters()).thenReturn(pathParams);
-        when(mockUriInfo.getQueryParameters()).thenReturn(new MultivaluedHashMap<>());
         when(mockUriInfo.getBaseUri()).thenReturn(uri);
         when(mockHeaders.getRequestHeaders()).thenReturn(headers);
 
@@ -166,102 +155,11 @@ class TrellisRequestTest {
 
         when(mockUriInfo.getPath()).thenReturn("resource");
         when(mockUriInfo.getPathParameters()).thenReturn(pathParams);
-        when(mockUriInfo.getQueryParameters()).thenReturn(new MultivaluedHashMap<>());
         when(mockUriInfo.getBaseUri()).thenReturn(uri);
         when(mockHeaders.getRequestHeaders()).thenReturn(headers);
 
         final TrellisRequest req = new TrellisRequest(mockRequest, mockUriInfo, mockHeaders);
         assertEquals("http://app.example.com/", req.getBaseUrl());
-    }
-
-    @Test
-    void testSlugHeader() {
-        final URI uri = create("http://example.com/");
-        final MultivaluedMap<String, String> queryParams = new MultivaluedHashMap<>();
-        final MultivaluedMap<String, String> headers = new MultivaluedHashMap<>();
-        headers.add("Slug", "new-resource");
-        final MultivaluedMap<String, String> pathParams = new MultivaluedHashMap<>();
-        pathParams.add("path", "resource");
-
-        when(mockUriInfo.getPath()).thenReturn("resource");
-        when(mockUriInfo.getPathParameters()).thenReturn(pathParams);
-        when(mockUriInfo.getQueryParameters()).thenReturn(queryParams);
-        when(mockUriInfo.getBaseUri()).thenReturn(uri);
-        when(mockHeaders.getRequestHeaders()).thenReturn(headers);
-        when(mockRequest.getMethod()).thenReturn(GET);
-        when(mockHeaders.getAcceptableMediaTypes()).thenReturn(List.of(RdfMediaType.TEXT_TURTLE_TYPE));
-
-        final TrellisRequest req = new TrellisRequest(mockRequest, mockUriInfo, mockHeaders);
-        assertEquals("new-resource", req.getSlug());
-    }
-
-    @Test
-    void testEmptySlugHeader() {
-        final URI uri = create("http://example.com/");
-        final MultivaluedMap<String, String> queryParams = new MultivaluedHashMap<>();
-        final MultivaluedMap<String, String> headers = new MultivaluedHashMap<>();
-        headers.add("Slug", "");
-        final MultivaluedMap<String, String> pathParams = new MultivaluedHashMap<>();
-        pathParams.add("path", "resource");
-
-        when(mockUriInfo.getPath()).thenReturn("resource");
-        when(mockUriInfo.getPathParameters()).thenReturn(pathParams);
-        when(mockUriInfo.getQueryParameters()).thenReturn(queryParams);
-        when(mockUriInfo.getBaseUri()).thenReturn(uri);
-        when(mockHeaders.getRequestHeaders()).thenReturn(headers);
-        when(mockRequest.getMethod()).thenReturn(GET);
-        when(mockHeaders.getAcceptableMediaTypes()).thenReturn(List.of(RdfMediaType.TEXT_TURTLE_TYPE));
-
-        final TrellisRequest req = new TrellisRequest(mockRequest, mockUriInfo, mockHeaders);
-        assertNull(req.getSlug());
-    }
-
-    @Test
-    void testLinkHeader() {
-        final URI uri = create("http://example.com/");
-        final MultivaluedMap<String, String> queryParams = new MultivaluedHashMap<>();
-        final MultivaluedMap<String, String> headers = new MultivaluedHashMap<>();
-        headers.add("Link", "<http://www.w3.org/ns/ldp#Resource>; rel=\"type\"");
-        headers.add("Link", "<http://example.com/SomeType>; rel=\"type\"");
-        headers.add("Link", "<http://www.w3.org/ns/ldp#BasicContainer>; rel=\"about\"");
-        final String rawLink = "<http://www.w3.org/ns/ldp#BasicContainer>; rel=\"type\"";
-        headers.add("Link", rawLink);
-        final MultivaluedMap<String, String> pathParams = new MultivaluedHashMap<>();
-        pathParams.add("path", "resource");
-
-        when(mockUriInfo.getPath()).thenReturn("resource");
-        when(mockUriInfo.getPathParameters()).thenReturn(pathParams);
-        when(mockUriInfo.getQueryParameters()).thenReturn(queryParams);
-        when(mockUriInfo.getBaseUri()).thenReturn(uri);
-        when(mockHeaders.getRequestHeaders()).thenReturn(headers);
-        when(mockRequest.getMethod()).thenReturn(GET);
-        when(mockHeaders.getAcceptableMediaTypes()).thenReturn(List.of(RdfMediaType.TEXT_TURTLE_TYPE));
-
-        final TrellisRequest req = new TrellisRequest(mockRequest, mockUriInfo, mockHeaders);
-        assertEquals(Link.valueOf(rawLink), req.getLink());
-    }
-
-    @Test
-    void testSkippedLinkHeaders() {
-        final URI uri = create("http://example.com/");
-        final MultivaluedMap<String, String> queryParams = new MultivaluedHashMap<>();
-        final MultivaluedMap<String, String> headers = new MultivaluedHashMap<>();
-        headers.add("Link", "<http://www.w3.org/ns/ldp#Resource>; rel=\"type\"");
-        headers.add("Link", "<http://example.com/SomeType>; rel=\"type\"");
-        headers.add("Link", "<http://www.w3.org/ns/ldp#BasicContainer>; rel=\"about\"");
-        final MultivaluedMap<String, String> pathParams = new MultivaluedHashMap<>();
-        pathParams.add("path", "resource");
-
-        when(mockUriInfo.getPath()).thenReturn("resource");
-        when(mockUriInfo.getPathParameters()).thenReturn(pathParams);
-        when(mockUriInfo.getQueryParameters()).thenReturn(queryParams);
-        when(mockUriInfo.getBaseUri()).thenReturn(uri);
-        when(mockHeaders.getRequestHeaders()).thenReturn(headers);
-        when(mockRequest.getMethod()).thenReturn(GET);
-        when(mockHeaders.getAcceptableMediaTypes()).thenReturn(List.of(RdfMediaType.TEXT_TURTLE_TYPE));
-
-        final TrellisRequest req = new TrellisRequest(mockRequest, mockUriInfo, mockHeaders);
-        assertNull(req.getLink());
     }
 
     @ParameterizedTest
@@ -275,7 +173,6 @@ class TrellisRequestTest {
 
         when(mockUriInfo.getPath()).thenReturn(path);
         when(mockUriInfo.getPathParameters()).thenReturn(pathParams);
-        when(mockUriInfo.getQueryParameters()).thenReturn(new MultivaluedHashMap<>());
         when(mockHeaders.getRequestHeaders()).thenReturn(new MultivaluedHashMap<>());
         when(mockUriInfo.getBaseUri()).thenReturn(create("http://example.com"));
         when(mockRequest.getMethod()).thenReturn(GET);

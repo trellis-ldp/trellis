@@ -19,7 +19,6 @@ import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 import static jakarta.ws.rs.core.Response.Status.PRECONDITION_FAILED;
 import static jakarta.ws.rs.core.Response.notModified;
 import static jakarta.ws.rs.core.Response.status;
-import static jakarta.ws.rs.core.UriBuilder.fromUri;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.time.ZonedDateTime.parse;
 import static java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME;
@@ -32,7 +31,6 @@ import static org.apache.jena.riot.Lang.TURTLE;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.Resource.SpecialResources.*;
 import static org.trellisldp.api.TrellisUtils.createIRI;
-import static org.trellisldp.api.TrellisUtils.normalizePath;
 import static org.trellisldp.http.HttpConstants.*;
 import static org.trellisldp.vocabulary.JSONLD.compacted;
 
@@ -68,7 +66,6 @@ import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
 import org.trellisldp.api.TrellisUtils;
 import org.trellisldp.http.Prefer;
-import org.trellisldp.http.TrellisRequest;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.Trellis;
 
@@ -118,7 +115,7 @@ public final class HttpUtils {
      * @param triple the triple
      * @return true if the triple assigns an LDP type; false otherwise
      */
-    static boolean isLdpType(final Triple triple) {
+    public static boolean isLdpType(final Triple triple) {
         return RDF.Nodes.type.equals(triple.getPredicate()) && triple.getObject().isURI()
             && triple.getObject().getURI().startsWith(LDP.getNamespace());
     }
@@ -225,7 +222,7 @@ public final class HttpUtils {
      * @param value the value
      * @return the hex-encoded digest of the UTF-8 bytes of the value
      */
-    static String sha256Hex(final String value) {
+    public static String sha256Hex(final String value) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(UTF_8)));
         } catch (final NoSuchAlgorithmException ex) {
@@ -437,17 +434,6 @@ public final class HttpUtils {
         return !DELETED_RESOURCE.equals(resource) && !MISSING_RESOURCE.equals(resource);
     }
 
-    /**
-     * Build a canonical url for a resource.
-     * @param req the trellis request
-     * @param baseUrl the base url
-     * @return an absolute URL
-     */
-    public static String buildResourceUrl(final TrellisRequest req, final String baseUrl) {
-        return fromUri(baseUrl).path(normalizePath(req.getPath()) + (req.hasTrailingSlash() ? "/" : "")).build()
-            .toString();
-    }
-
     private HttpUtils() {
         // prevent instantiation
     }
@@ -461,7 +447,7 @@ public final class HttpUtils {
      * @param identifier the identifier of the resource, used for relative IRIs
      * @return the error
      */
-    static ConstraintViolationException constraintViolation(final List<ConstraintViolation> violations,
+    public static ConstraintViolationException constraintViolation(final List<ConstraintViolation> violations,
             final IOService ioService, final Lang syntax, final String identifier) {
         final ResponseBuilder builder = status(CONFLICT);
         violations.stream().map(v -> v.constraint().getURI()).distinct()
