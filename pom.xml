@@ -488,8 +488,8 @@
             <excludeArtifacts>
               <excludeArtifact>trellis-apps-parent</excludeArtifact>
               <excludeArtifact>trellis-quarkus-common</excludeArtifact>
-              <excludeArtifact>trellis-quarkus-triplestore</excludeArtifact>
-              <excludeArtifact>trellis-quarkus-database</excludeArtifact>
+              <excludeArtifact>trellis-quarkus-fedora-triplestore</excludeArtifact>
+              <excludeArtifact>trellis-quarkus-fedora-database</excludeArtifact>
               <excludeArtifact>trellis-report</excludeArtifact>
               <excludeArtifact>trellis-test</excludeArtifact>
             </excludeArtifacts>
@@ -710,7 +710,7 @@
             <id>aggregate</id>
             <inherited>false</inherited>
             <configuration>
-                <skippedModules>trellis-test,trellis-quarkus-common,trellis-quarkus-triplestore,trellis-quarkus-database</skippedModules>
+                <skippedModules>trellis-test,trellis-quarkus-common,trellis-quarkus-fedora-triplestore,trellis-quarkus-fedora-database</skippedModules>
             </configuration>
             <reports>
               <report>aggregate</report>

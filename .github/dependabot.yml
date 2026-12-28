@@ -18,8 +18,8 @@ updates:
       interval: "monthly"
   - package-ecosystem: "docker"
     directories:
-      - "/apps/triplestore/src/main/docker"
-      - "/apps/database/src/main/docker"
+      - "/apps/fedora-triplestore/src/main/docker"
+      - "/apps/fedora-database/src/main/docker"
     groups:
       docker:
         patterns:
