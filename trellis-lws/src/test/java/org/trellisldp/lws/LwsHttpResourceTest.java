@@ -38,6 +38,7 @@ import static org.trellisldp.http.HttpConstants.PREFER;
 import static org.trellisldp.http.HttpConstants.PREFERENCE_APPLIED;
 import static org.trellisldp.http.HttpConstants.RANGE;
 
+import jakarta.inject.Singleton;
 import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.client.Entity;
 import jakarta.ws.rs.client.Invocation;
@@ -95,6 +96,7 @@ import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.BinaryService;
 import org.trellisldp.api.ConstraintService;
 import org.trellisldp.api.ConstraintViolation;
+import org.trellisldp.api.IOService;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.Notification;
 import org.trellisldp.api.NotificationService;
@@ -138,6 +140,8 @@ class LwsHttpResourceTest extends JerseyTest {
     // The content of the last resource that was created or replaced
     private final Set<Quad> stored = new HashSet<>();
 
+    private final IOService ioService = JenaIOService.newJenaIOService();
+
     @Mock
     private ServiceBundler bundler;
 
@@ -179,6 +183,16 @@ class LwsHttpResourceTest extends JerseyTest {
             protected void configure() {
                 bind(bundler).to(ServiceBundler.class);
                 bind(new LwsAddressing(Map.of("ext", EXTENSION_GRAPH))).to(LwsAddressing.class);
+                bind(resourceService).to(ResourceService.class);
+                bind(binaryService).to(BinaryService.class);
+                bind(auditService).to(AuditService.class);
+                bind(notificationService).to(NotificationService.class);
+                bind(ioService).to(IOService.class);
+                bindAsContract(ChangeRecorder.class).in(Singleton.class);
+                bindAsContract(GetHandler.class).in(Singleton.class);
+                bindAsContract(PostHandler.class).in(Singleton.class);
+                bindAsContract(UpdateHandler.class).in(Singleton.class);
+                bindAsContract(DeleteHandler.class).in(Singleton.class);
             }
         });
         return config;
@@ -206,9 +220,7 @@ class LwsHttpResourceTest extends JerseyTest {
         reset(resourceService, binaryService, binary, auditService, notificationService, constraintService);
         when(bundler.getResourceService()).thenReturn(resourceService);
         when(bundler.getBinaryService()).thenReturn(binaryService);
-        when(bundler.getIOService()).thenReturn(JenaIOService.newJenaIOService());
-        when(bundler.getAuditService()).thenReturn(auditService);
-        when(bundler.getNotificationService()).thenReturn(notificationService);
+        when(bundler.getIOService()).thenReturn(ioService);
         when(bundler.getConstraintServices()).thenAnswer(inv -> List.of(constraintService));
         when(auditService.creation(any(), any())).thenAnswer(inv -> audit(inv.getArgument(0)));
         when(auditService.update(any(), any())).thenAnswer(inv -> audit(inv.getArgument(0)));
@@ -788,7 +800,7 @@ class LwsHttpResourceTest extends JerseyTest {
         final RequestContext context = new RequestContext(request, bundler, addressing,
                 addressing.parse("/" + BINARY).orElseThrow(), getBaseUri().toString());
         final InputStream body = new ByteArrayInputStream("{}".getBytes(UTF_8));
-        try (final Response res = new UpdateHandler(context, body).replace(false)) {
+        try (final Response res = updateHandler(false).replace(context, body)) {
             assertEquals(204, res.getStatus());
         }
 
@@ -940,8 +952,9 @@ class LwsHttpResourceTest extends JerseyTest {
         when(request.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         final RequestContext context = new RequestContext(request, bundler, addressing,
                 addressing.parse("/" + RDF_SOURCE).orElseThrow(), getBaseUri().toString());
-        final UpdateHandler handler = new UpdateHandler(context, InputStream.nullInputStream());
-        final ClientErrorException ex = assertThrows(ClientErrorException.class, () -> handler.replace(true));
+        final UpdateHandler handler = updateHandler(true);
+        final InputStream body = InputStream.nullInputStream();
+        final ClientErrorException ex = assertThrows(ClientErrorException.class, () -> handler.replace(context, body));
         assertEquals(428, ex.getResponse().getStatus());
         verifyNothingWritten();
     }
@@ -983,7 +996,11 @@ class LwsHttpResourceTest extends JerseyTest {
         when(request.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         final RequestContext context = new RequestContext(request, bundler, new LwsAddressing(Map.of()), path,
                 getBaseUri().toString());
-        try (final Response res = new DeleteHandler(context, true).delete()) {
+        final DeleteHandler handler = new DeleteHandler(true);
+        handler.resourceService = resourceService;
+        handler.binaryService = binaryService;
+        handler.recorder = changeRecorder();
+        try (final Response res = handler.delete(context)) {
             assertEquals(204, res.getStatus());
         }
         final InOrder order = inOrder(binaryService, resourceService);
@@ -1041,6 +1058,22 @@ class LwsHttpResourceTest extends JerseyTest {
             assertEquals(status == 405, res.getHeaderString(ALLOW) != null);
         }
         verifyNothingWritten();
+    }
+
+    private UpdateHandler updateHandler(final boolean preconditionRequired) {
+        final UpdateHandler handler = new UpdateHandler(preconditionRequired);
+        handler.resourceService = resourceService;
+        handler.ioService = ioService;
+        handler.recorder = changeRecorder();
+        return handler;
+    }
+
+    private ChangeRecorder changeRecorder() {
+        final ChangeRecorder recorder = new ChangeRecorder();
+        recorder.resourceService = resourceService;
+        recorder.auditService = auditService;
+        recorder.notificationService = notificationService;
+        return recorder;
     }
 
     private Metadata verifyCreated(final String parent) {

@@ -21,7 +21,9 @@ import static jakarta.ws.rs.core.HttpHeaders.VARY;
 import static jakarta.ws.rs.core.MediaType.APPLICATION_OCTET_STREAM;
 import static jakarta.ws.rs.core.Response.noContent;
 import static jakarta.ws.rs.core.Response.ok;
+import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.trellisldp.http.HttpConstants.ACCEPT_RANGES;
+import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_JSONLD_PROFILE;
 import static org.trellisldp.http.HttpConstants.ORIGIN;
 import static org.trellisldp.http.HttpConstants.PREFER;
 import static org.trellisldp.http.HttpConstants.PREFERENCE_APPLIED;
@@ -35,6 +37,8 @@ import static org.trellisldp.http.impl.HttpUtils.ldpResourceTypes;
 import static org.trellisldp.http.impl.HttpUtils.triplePreferences;
 import static org.trellisldp.http.impl.HttpUtils.unskolemizeTriples;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.InternalServerErrorException;
 import jakarta.ws.rs.NotAcceptableException;
 import jakarta.ws.rs.core.EntityTag;
@@ -53,9 +57,11 @@ import org.apache.jena.graph.Triple;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.sparql.core.Quad;
 import org.trellisldp.api.BinaryMetadata;
+import org.trellisldp.api.BinaryService;
+import org.trellisldp.api.IOService;
 import org.trellisldp.api.Resource;
+import org.trellisldp.api.ResourceService;
 import org.trellisldp.http.Prefer;
-import org.trellisldp.http.ServiceBundler;
 import org.trellisldp.http.TrellisRequest;
 import org.trellisldp.http.impl.BinaryContent;
 import org.trellisldp.vocabulary.LDP;
@@ -64,7 +70,8 @@ import org.trellisldp.vocabulary.Trellis;
 /**
  * Builds the responses to GET, HEAD and OPTIONS requests.
  */
-final class GetHandler {
+@ApplicationScoped
+class GetHandler {
 
     private static final String DESCRIBED_BY = "describedby";
     private static final String DESCRIBES = "describes";
@@ -73,32 +80,31 @@ final class GetHandler {
     private static final Set<Node> RESOURCE_GRAPHS = Set.of(Trellis.PreferUserManaged, Trellis.PreferServerManaged,
             LDP.PreferContainment);
 
-    private final RequestContext context;
-    private final TrellisRequest request;
-    private final ServiceBundler services;
-    private final LwsPath path;
+    @Inject
+    ResourceService resourceService;
+
+    @Inject
+    IOService ioService;
+
+    @Inject
+    BinaryService binaryService;
+
     private final String jsonLdProfile;
 
     /**
-     * Create a handler for one request.
-     *
-     * @param context the request
-     * @param jsonLdProfile the default JSON-LD profile, may be null
+     * Create the handler from the configuration.
      */
-    GetHandler(final RequestContext context, final String jsonLdProfile) {
-        this.context = context;
-        this.request = context.request();
-        this.services = context.services();
-        this.path = context.path();
-        this.jsonLdProfile = jsonLdProfile;
+    GetHandler() {
+        this.jsonLdProfile = getConfig().getOptionalValue(CONFIG_HTTP_JSONLD_PROFILE, String.class).orElse(null);
     }
 
     /**
      * Build the response to a GET or HEAD request.
      *
+     * @param context the request
      * @return the response
      */
-    Response get() {
+    Response get(final RequestContext context) {
         final Resource resource = context.findResource();
         final EntityTag etag = RequestContext.getEntityTag(resource);
         final ResponseBuilder builder = ok().tag(etag);
@@ -106,32 +112,35 @@ final class GetHandler {
         if (resource.getModified() != null) {
             builder.lastModified(Date.from(resource.getModified()));
         }
-        addLinks(builder, resource);
+        addLinks(context, builder, resource);
 
-        if (path.type() == LwsPath.Type.RESOURCE && isBinary(resource)) {
-            return getBinary(builder, resource, etag);
+        if (context.path().type() == LwsPath.Type.RESOURCE && isBinary(resource)) {
+            return getBinary(context, builder, resource, etag);
         }
-        return getRdf(builder, resource, etag);
+        return getRdf(context, builder, resource, etag);
     }
 
     /**
      * Build the response to an OPTIONS request.
      *
+     * @param context the request
      * @return the response
      */
-    Response options() {
+    Response options(final RequestContext context) {
         final ResponseBuilder builder = noContent();
         context.addMethods(builder, context.findResource());
         return builder.build();
     }
 
-    private Response getBinary(final ResponseBuilder builder, final Resource resource, final EntityTag etag) {
+    private Response getBinary(final RequestContext context, final ResponseBuilder builder, final Resource resource,
+            final EntityTag etag) {
+        final TrellisRequest request = context.request();
         final BinaryMetadata metadata = resource.getBinaryMetadata()
             .orElseThrow(() -> new InternalServerErrorException("Missing binary metadata"));
         final String mimeType = metadata.getMimeType().orElse(APPLICATION_OCTET_STREAM);
 
         // The RDF about a binary is in its description, so there is no other representation to negotiate here
-        if (getSyntax(services.getIOService(), request.getAcceptableMediaTypes(), mimeType) != null) {
+        if (getSyntax(ioService, request.getAcceptableMediaTypes(), mimeType) != null) {
             throw new NotAcceptableException();
         }
         checkConditions(request, etag, resource.getModified());
@@ -141,17 +150,20 @@ final class GetHandler {
         if (HEAD.equals(request.getMethod())) {
             return builder.build();
         }
-        return BinaryContent.addEntity(builder, request, services.getBinaryService().get(metadata.getIdentifier()),
+        return BinaryContent.addEntity(builder, request, binaryService.get(metadata.getIdentifier()),
                 etag, resource.getModified()).build();
     }
 
-    private Response getRdf(final ResponseBuilder builder, final Resource resource, final EntityTag etag) {
-        final Lang syntax = getSyntax(services.getIOService(), request.getAcceptableMediaTypes(), null);
+    private Response getRdf(final RequestContext context, final ResponseBuilder builder, final Resource resource,
+            final EntityTag etag) {
+        final TrellisRequest request = context.request();
+        final LwsPath path = context.path();
+        final Lang syntax = getSyntax(ioService, request.getAcceptableMediaTypes(), null);
         checkConditions(request, etag, resource.getModified());
 
         builder.type(syntax.getHeaderString());
         final Set<Node> graphs = switch (path.type()) {
-            case RESOURCE -> getPreferredGraphs(builder);
+            case RESOURCE -> getPreferredGraphs(request, builder);
             case EXTENSION -> Set.of(context.getExtensionGraph());
             default -> Set.of(Trellis.PreferUserManaged);
         };
@@ -165,16 +177,16 @@ final class GetHandler {
         final List<Triple> triples;
         try (final Stream<Quad> quads = resource.stream(graphs)) {
             triples = quads.map(GetHandler::toLwsIdentifiers)
-                .map(unskolemizeTriples(services.getResourceService(), context.baseUrl())).toList();
+                .map(unskolemizeTriples(resourceService, context.baseUrl())).toList();
         }
         final Node requestedProfile = getProfile(request.getAcceptableMediaTypes(), syntax);
         final Node profile = requestedProfile != null ? requestedProfile : getDefaultProfile(jsonLdProfile);
-        final String url = getRepresentationUrl();
+        final String url = getRepresentationUrl(context);
         return builder.entity((StreamingOutput) out ->
-                services.getIOService().write(triples.stream(), out, syntax, url, profile)).build();
+                ioService.write(triples.stream(), out, syntax, url, profile)).build();
     }
 
-    private Set<Node> getPreferredGraphs(final ResponseBuilder builder) {
+    private static Set<Node> getPreferredGraphs(final TrellisRequest request, final ResponseBuilder builder) {
         final Prefer prefer = request.getPrefer();
         if (prefer == null || prefer.getPreference().filter(PREFER_REPRESENTATION::equals).isEmpty()) {
             return RESOURCE_GRAPHS;
@@ -185,7 +197,9 @@ final class GetHandler {
         return graphs;
     }
 
-    private void addLinks(final ResponseBuilder builder, final Resource resource) {
+    private static void addLinks(final RequestContext context, final ResponseBuilder builder,
+            final Resource resource) {
+        final LwsPath path = context.path();
         final boolean primary = path.type() == LwsPath.Type.RESOURCE;
         ldpResourceTypes(primary ? resource.getInteractionModel() : LDP.RDFSource)
             .forEach(type -> builder.link(type.getURI(), Link.TYPE));
@@ -198,7 +212,8 @@ final class GetHandler {
         }
     }
 
-    private String getRepresentationUrl() {
+    private static String getRepresentationUrl(final RequestContext context) {
+        final LwsPath path = context.path();
         final String url = context.getResourceUrl();
         return switch (path.type()) {
             case DESCRIPTION -> context.addressing().getDescriptionUrl(url);

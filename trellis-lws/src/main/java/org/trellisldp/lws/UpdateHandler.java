@@ -23,10 +23,14 @@ import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 import static jakarta.ws.rs.core.Response.noContent;
 import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.toSet;
+import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
+import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_PRECONDITION_REQUIRED;
 import static org.trellisldp.http.impl.HttpUtils.checkConditions;
 import static org.trellisldp.http.impl.HttpUtils.checkRequiredPreconditions;
 import static org.trellisldp.http.impl.HttpUtils.unskolemizeTriples;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.NotSupportedException;
 import jakarta.ws.rs.core.MultivaluedMap;
@@ -56,33 +60,44 @@ import org.trellisldp.vocabulary.Trellis;
 /**
  * Changes the content or the description of a resource.
  */
-final class UpdateHandler {
+@ApplicationScoped
+class UpdateHandler {
 
-    private final RequestContext context;
-    private final RequestEntity entity;
-    private final ResourceService resourceService;
-    private final IOService ioService;
+    @Inject
+    ResourceService resourceService;
+
+    @Inject
+    IOService ioService;
+
+    @Inject
+    ChangeRecorder recorder;
+
+    private final boolean preconditionRequired;
 
     /**
-     * Create a handler for one request.
-     *
-     * @param context the request
-     * @param entity the request body
+     * Create the handler from the configuration.
      */
-    UpdateHandler(final RequestContext context, final InputStream entity) {
-        this.context = context;
-        this.entity = new RequestEntity(context, entity);
-        this.resourceService = context.services().getResourceService();
-        this.ioService = context.services().getIOService();
+    UpdateHandler() {
+        this(getConfig().getOptionalValue(CONFIG_HTTP_PRECONDITION_REQUIRED, Boolean.class).orElse(Boolean.FALSE));
+    }
+
+    /**
+     * Create the handler.
+     *
+     * @param preconditionRequired whether a PUT request must have an If-Match or an If-Unmodified-Since header
+     */
+    UpdateHandler(final boolean preconditionRequired) {
+        this.preconditionRequired = preconditionRequired;
     }
 
     /**
      * Replace the content or the description of the resource.
      *
-     * @param preconditionRequired whether the request must have an If-Match or an If-Unmodified-Since header
+     * @param context the request
+     * @param body the request body
      * @return the response
      */
-    Response replace(final boolean preconditionRequired) {
+    Response replace(final RequestContext context, final InputStream body) {
         final Resource resource = context.findResource();
         context.checkMethod(resource, PUT);
         final MultivaluedMap<String, String> headers = context.request().getHeaders();
@@ -90,17 +105,18 @@ final class UpdateHandler {
                 headers.getFirst(IF_UNMODIFIED_SINCE));
         checkConditions(context.request(), RequestContext.getEntityTag(resource), resource.getModified());
 
+        final RequestEntity entity = new RequestEntity(context, body);
         final Lang syntax = entity.getSyntax(ioService.supportedReadSyntaxes());
         if (context.path().type() == LwsPath.Type.RESOURCE && LDP.NonRDFSource.equals(resource.getInteractionModel())) {
             if (syntax != null) {
                 throw new NotSupportedException("An RDF document cannot be stored as an ldp:NonRDFSource");
             }
-            replaceBinary(resource);
+            replaceBinary(context, entity, resource);
         } else {
             if (syntax == null) {
                 throw new NotSupportedException("The content of this type of resource must be RDF");
             }
-            storeRdf(resource, entity.readTriples(context.getResourceUrl(), syntax), syntax);
+            storeRdf(context, entity, resource, entity.readTriples(context.getResourceUrl(), syntax), syntax);
         }
         return noContent().build();
     }
@@ -108,12 +124,15 @@ final class UpdateHandler {
     /**
      * Apply an update command to the RDF of the resource.
      *
+     * @param context the request
+     * @param body the request body
      * @return the response
      */
-    Response patch() {
+    Response patch(final RequestContext context, final InputStream body) {
         final Resource resource = context.findResource();
         context.checkMethod(resource, PATCH);
         checkConditions(context.request(), RequestContext.getEntityTag(resource), resource.getModified());
+        final RequestEntity entity = new RequestEntity(context, body);
         final Lang syntax = entity.getSyntax(ioService.supportedUpdateSyntaxes());
         if (syntax == null) {
             throw new NotSupportedException("The media type of the update is not supported");
@@ -122,35 +141,36 @@ final class UpdateHandler {
         final Graph graph = GraphMemFactory.createDefaultGraph();
         getTriples(resource).stream().map(unskolemizeTriples(resourceService, context.baseUrl()))
             .forEach(graph::add);
-        storeRdf(resource, entity.update(graph, context.getResourceUrl(), syntax), Lang.TURTLE);
+        storeRdf(context, entity, resource, entity.update(graph, context.getResourceUrl(), syntax), Lang.TURTLE);
         return noContent().build();
     }
 
-    private void replaceBinary(final Resource resource) {
+    private void replaceBinary(final RequestContext context, final RequestEntity entity, final Resource resource) {
         final String contentType = context.request().getContentType();
         final String mimeType = contentType != null ? contentType
             : resource.getBinaryMetadata().flatMap(BinaryMetadata::getMimeType).orElse(null);
         final DatasetGraph dataset = DatasetGraphFactory.create();
         try {
             entity.storeBinary(resource.getIdentifier(), mimeType, binary -> {
-                final Resource current = lock(resource);
+                final Resource current = lock(context, resource);
                 copyGraphs(current, Set.of(Trellis.PreferUserManaged), dataset);
-                store(current, Metadata.builder(current).binary(binary), dataset);
+                store(context, current, Metadata.builder(current).binary(binary), dataset);
             });
         } finally {
             dataset.close();
         }
     }
 
-    private void storeRdf(final Resource resource, final List<Triple> triples, final Lang syntax) {
+    private void storeRdf(final RequestContext context, final RequestEntity entity, final Resource resource,
+            final List<Triple> triples, final Lang syntax) {
         final DatasetGraph dataset = DatasetGraphFactory.create();
         try {
             triples.forEach(triple -> dataset.add(Quad.create(Trellis.PreferUserManaged, triple)));
             // The rules for a container or a binary also apply to its description
             entity.checkConstraints(resource.getIdentifier(), context.getResourceUrl(), resource.getInteractionModel(),
                     dataset.getGraph(Trellis.PreferUserManaged), syntax);
-            final Resource current = lock(resource);
-            store(current, Metadata.builder(current), dataset);
+            final Resource current = lock(context, resource);
+            store(context, current, Metadata.builder(current), dataset);
         } finally {
             dataset.close();
         }
@@ -163,7 +183,7 @@ final class UpdateHandler {
      * changed the resource before that. Without this check, the update would restore a deleted resource or silently
      * undo the other change.
      */
-    private Resource lock(final Resource resource) {
+    private Resource lock(final RequestContext context, final Resource resource) {
         resourceService.touch(resource.getIdentifier());
         final Resource current = context.getExisting(resource.getIdentifier());
         if (!getBinaryIdentifier(resource).equals(getBinaryIdentifier(current))
@@ -173,14 +193,14 @@ final class UpdateHandler {
         return current;
     }
 
-    private void store(final Resource current, final Metadata.Builder metadata, final DatasetGraph dataset) {
+    private void store(final RequestContext context, final Resource current, final Metadata.Builder metadata,
+            final DatasetGraph dataset) {
         // Storing a resource replaces all of its graphs, so keep the ones that this request does not change. The audit
         // log is separate: it only ever grows.
         copyGraphs(current, current.getMetadataGraphNames().stream().filter(not(Trellis.PreferAudit::equals))
                 .collect(toSet()), dataset);
-        final ChangeRecorder recorder = new ChangeRecorder(context);
-        resourceService.replace(metadata.agent(recorder.getAgent()).build(), dataset);
-        recorder.updated(current.getIdentifier());
+        resourceService.replace(metadata.agent(context.getAgent()).build(), dataset);
+        recorder.updated(context, current.getIdentifier());
     }
 
     private static void copyGraphs(final Resource resource, final Set<Node> graphs, final DatasetGraph dataset) {

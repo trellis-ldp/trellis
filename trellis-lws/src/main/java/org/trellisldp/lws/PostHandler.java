@@ -24,6 +24,8 @@ import static java.util.UUID.randomUUID;
 import static java.util.stream.Collectors.toSet;
 import static org.trellisldp.http.impl.HttpUtils.ldpResourceTypes;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.NotSupportedException;
 import jakarta.ws.rs.core.Link;
@@ -41,6 +43,7 @@ import org.apache.jena.riot.Lang;
 import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.apache.jena.sparql.core.Quad;
+import org.trellisldp.api.IOService;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
@@ -50,7 +53,8 @@ import org.trellisldp.vocabulary.Trellis;
 /**
  * Creates a resource in a container.
  */
-final class PostHandler {
+@ApplicationScoped
+class PostHandler {
 
     // One header can hold several links
     private static final Pattern LINK_SEPARATOR = Pattern.compile(",\\s*(?=<)");
@@ -59,34 +63,30 @@ final class PostHandler {
     private static final Set<String> SUPPORTED_TYPES = Set.of(LDP.Container.getURI(), LDP.BasicContainer.getURI(),
             LDP.RDFSource.getURI(), LDP.NonRDFSource.getURI(), LDP.Resource.getURI());
 
-    private final RequestContext context;
-    private final RequestEntity entity;
-    private final ResourceService resourceService;
+    @Inject
+    ResourceService resourceService;
 
-    /**
-     * Create a handler for one request.
-     *
-     * @param context the request
-     * @param entity the request body
-     */
-    PostHandler(final RequestContext context, final InputStream entity) {
-        this.context = context;
-        this.entity = new RequestEntity(context, entity);
-        this.resourceService = context.services().getResourceService();
-    }
+    @Inject
+    IOService ioService;
+
+    @Inject
+    ChangeRecorder recorder;
 
     /**
      * Create the resource.
      *
+     * @param context the request
+     * @param body the request body
      * @return the response
      */
-    Response create() {
+    Response create(final RequestContext context, final InputStream body) {
         final Resource parent = context.findResource();
         context.checkMethod(parent, POST);
 
+        final RequestEntity entity = new RequestEntity(context, body);
         final String contentType = context.request().getContentType();
-        final Lang syntax = entity.getSyntax(context.services().getIOService().supportedReadSyntaxes());
-        final Node model = getInteractionModel(syntax);
+        final Lang syntax = entity.getSyntax(ioService.supportedReadSyntaxes());
+        final Node model = getInteractionModel(context, syntax);
         final String url = context.addressing().getResourceUrl(context.baseUrl(), randomUUID());
         final Node identifier = resourceService.getResourceIdentifier(context.baseUrl(),
                 url.substring(context.baseUrl().length()));
@@ -95,12 +95,12 @@ final class PostHandler {
             if (syntax != null) {
                 throw new NotSupportedException("An RDF document cannot be stored as an ldp:NonRDFSource");
             }
-            createBinary(parent, identifier, contentType);
+            createBinary(context, entity, parent, identifier, contentType);
         } else {
             if (syntax == null && contentType != null) {
                 throw new NotSupportedException("The content of this type of resource must be RDF");
             }
-            createRdf(parent, identifier, url, model, syntax != null ? syntax : Lang.TURTLE);
+            createRdf(context, entity, parent, identifier, url, model, syntax != null ? syntax : Lang.TURTLE);
         }
 
         final ResponseBuilder builder = created(URI.create(url));
@@ -108,47 +108,48 @@ final class PostHandler {
         return builder.build();
     }
 
-    private void createBinary(final Resource parent, final Node identifier, final String contentType) {
+    private void createBinary(final RequestContext context, final RequestEntity entity, final Resource parent,
+            final Node identifier, final String contentType) {
         final DatasetGraph dataset = DatasetGraphFactory.create();
         try {
-            entity.storeBinary(identifier, contentType, binary -> store(parent,
+            entity.storeBinary(identifier, contentType, binary -> store(context, parent,
                         Metadata.builder(identifier).interactionModel(LDP.NonRDFSource).binary(binary), dataset));
         } finally {
             dataset.close();
         }
     }
 
-    private void createRdf(final Resource parent, final Node identifier, final String url, final Node model,
-            final Lang syntax) {
+    private void createRdf(final RequestContext context, final RequestEntity entity, final Resource parent,
+            final Node identifier, final String url, final Node model, final Lang syntax) {
         final DatasetGraph dataset = DatasetGraphFactory.create();
         try {
             entity.readTriples(url, syntax).forEach(triple ->
                     dataset.add(Quad.create(Trellis.PreferUserManaged, triple)));
             entity.checkConstraints(identifier, url, model, dataset.getGraph(Trellis.PreferUserManaged), syntax);
-            store(parent, Metadata.builder(identifier).interactionModel(model), dataset);
+            store(context, parent, Metadata.builder(identifier).interactionModel(model), dataset);
         } finally {
             dataset.close();
         }
     }
 
-    private void store(final Resource parent, final Metadata.Builder metadata, final DatasetGraph dataset) {
+    private void store(final RequestContext context, final Resource parent, final Metadata.Builder metadata,
+            final DatasetGraph dataset) {
         // In a database, this locks the parent until the end of the transaction. The parent could have been deleted
         // before that, so check it again: a resource must always have a parent.
         resourceService.touch(parent.getIdentifier());
         final Resource container = context.getExisting(parent.getIdentifier());
 
-        final ChangeRecorder recorder = new ChangeRecorder(context);
-        final Metadata md = metadata.container(parent.getIdentifier()).agent(recorder.getAgent()).build();
+        final Metadata md = metadata.container(parent.getIdentifier()).agent(context.getAgent()).build();
         resourceService.create(md, dataset);
-        recorder.created(md.getIdentifier(), md.getInteractionModel());
-        recorder.membersChanged(container);
+        recorder.created(context, md.getIdentifier(), md.getInteractionModel());
+        recorder.membersChanged(context, container);
     }
 
     /**
      * Get the type of the new resource from the Link headers, or from the media type if there are none.
      */
-    private Node getInteractionModel(final Lang syntax) {
-        final Set<String> types = getRequestedTypes();
+    private static Node getInteractionModel(final RequestContext context, final Lang syntax) {
+        final Set<String> types = getRequestedTypes(context);
         final boolean container = types.stream().anyMatch(CONTAINER_TYPES::contains);
         final boolean rdf = types.contains(LDP.RDFSource.getURI());
         final boolean binary = types.contains(LDP.NonRDFSource.getURI());
@@ -163,7 +164,7 @@ final class PostHandler {
         return rdf || !binary && syntax != null ? LDP.RDFSource : LDP.NonRDFSource;
     }
 
-    private Set<String> getRequestedTypes() {
+    private static Set<String> getRequestedTypes(final RequestContext context) {
         final List<String> headers = context.request().getHeaders().getOrDefault(LINK, List.of());
         try {
             return headers.stream().flatMap(LINK_SEPARATOR::splitAsStream).map(Link::valueOf)
