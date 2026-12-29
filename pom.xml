@@ -37,7 +37,7 @@
     <compiler.plugin.version>3.16.0</compiler.plugin.version>
     <dependency.plugin.version>3.11.0</dependency.plugin.version>
     <deploy.plugin.version>3.2.0</deploy.plugin.version>
-    <enforcer.plugin.version>3.7.0</enforcer.plugin.version>
+    <enforcer.plugin.version>3.8.0</enforcer.plugin.version>
     <install.plugin.version>3.2.0</install.plugin.version>
     <gpg.plugin.version>3.2.8</gpg.plugin.version>
     <jacoco.plugin.version>0.8.16</jacoco.plugin.version>
