@@ -75,6 +75,38 @@ class ApplicationTest {
         given().when().get("/storage/description").then().assertThat().statusCode(200);
     }
 
+    @Test
+    void writeResources() {
+        final String type = "<http://www.w3.org/ns/ldp#BasicContainer>; rel=\"type\"";
+        final String container = given().header("Link", type).contentType("text/turtle")
+            .body("<> <http://purl.org/dc/terms/title> \"A container\" .").when().post("/storage/").then().assertThat()
+            .statusCode(201)
+            .header("Location", matchesPattern(".*/storage/[0-9a-f-]{36}"))
+            .extract().header("Location");
+        final String binary = given().contentType("text/plain").body("Some text").when().post(container).then()
+            .assertThat()
+            .statusCode(201)
+            .header("Location", matchesPattern(".*/storage/[0-9a-f-]{36}"))
+            .extract().header("Location");
+
+        given().when().get("/storage/").then().assertThat().statusCode(200).body(containsString(container));
+        given().when().get(container).then().assertThat()
+            .statusCode(200)
+            .body(containsString("A container"), containsString(binary));
+        given().when().get(binary).then().assertThat()
+            .statusCode(200)
+            .contentType("text/plain")
+            .body(equalTo("Some text"));
+
+        given().when().delete(container).then().assertThat().statusCode(409);
+        given().when().delete(binary).then().assertThat().statusCode(204);
+        given().when().get(binary).then().assertThat().statusCode(410);
+        given().when().get(container).then().assertThat().statusCode(200).body(not(containsString(binary)));
+        given().when().delete(container).then().assertThat().statusCode(204);
+        given().when().post(container).then().assertThat().statusCode(410);
+        given().when().delete("/storage/").then().assertThat().statusCode(405).header("Allow", containsString("POST"));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"/", "/storage/acl", "/?ext=acl", "/storage/linkset", "/%73torage/"})
     void noLdpResources(final String path) {

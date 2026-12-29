@@ -15,31 +15,42 @@
  */
 package org.trellisldp.lws;
 
+import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_BASE_URL;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_JSONLD_PROFILE;
+import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_PURGE_BINARY_ON_DELETE;
 
 import io.micrometer.core.annotation.Timed;
 
 import jakarta.annotation.security.PermitAll;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+import jakarta.ws.rs.ClientErrorException;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HEAD;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.OPTIONS;
+import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Request;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.SecurityContext;
 import jakarta.ws.rs.core.UriInfo;
+
+import java.io.InputStream;
 
 import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.RequestBody;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.trellisldp.api.StorageConflictException;
 import org.trellisldp.http.LdpResource;
 import org.trellisldp.http.ServiceBundler;
 import org.trellisldp.http.TrellisRequest;
@@ -75,8 +86,12 @@ public class LwsHttpResource {
     @Context
     HttpHeaders headers;
 
+    @Context
+    SecurityContext security;
+
     private final String baseUrl;
     private final String jsonLdProfile;
+    private final boolean purgeBinaries;
 
     /**
      * Create the HTTP resource from the configuration.
@@ -85,6 +100,8 @@ public class LwsHttpResource {
         final Config config = getConfig();
         this.baseUrl = config.getOptionalValue(CONFIG_HTTP_BASE_URL, String.class).orElse(null);
         this.jsonLdProfile = config.getOptionalValue(CONFIG_HTTP_JSONLD_PROFILE, String.class).orElse(null);
+        this.purgeBinaries = config.getOptionalValue(CONFIG_HTTP_PURGE_BINARY_ON_DELETE, Boolean.class)
+            .orElse(Boolean.FALSE);
     }
 
     /**
@@ -108,7 +125,7 @@ public class LwsHttpResource {
             @Content(mediaType = "application/n-triples",
                      schema = @Schema(implementation = LinkedWebStorageResource.class))})
     public Response getResource() {
-        return getHandler().get();
+        return new GetHandler(getContext(), jsonLdProfile).get();
     }
 
     /**
@@ -124,7 +141,7 @@ public class LwsHttpResource {
         description = "The resource",
         content = {})
     public Response getResourceHeaders() {
-        return getHandler().get();
+        return new GetHandler(getContext(), jsonLdProfile).get();
     }
 
     /**
@@ -140,15 +157,57 @@ public class LwsHttpResource {
         description = "The options of the resource",
         content = {})
     public Response options() {
-        return getHandler().options();
+        return new GetHandler(getContext(), jsonLdProfile).options();
     }
 
-    private GetHandler getHandler() {
+    /**
+     * Create a resource in a container.
+     *
+     * @param body the content of the new resource
+     * @return the response
+     */
+    @POST
+    @Transactional
+    @Timed
+    @Operation(summary = "Create a resource in a container")
+    @APIResponse(
+        responseCode = "201",
+        description = "The resource was created",
+        content = {})
+    public Response createResource(
+            @RequestBody(description = "The content of the new resource",
+                         content = @Content(mediaType = "*/*",
+                                            schema = @Schema(implementation = LinkedWebStorageResource.class)))
+            final InputStream body) {
+        return new PostHandler(getContext(), body).create();
+    }
+
+    /**
+     * Delete a resource.
+     *
+     * @return the response
+     */
+    @DELETE
+    @Transactional
+    @Timed
+    @Operation(summary = "Delete a resource")
+    @APIResponse(
+        responseCode = "204",
+        description = "The resource was deleted",
+        content = {})
+    public Response deleteResource() {
+        try {
+            return new DeleteHandler(getContext(), purgeBinaries).delete();
+        } catch (final StorageConflictException ex) {
+            throw new ClientErrorException("The resource conflicts with another request", CONFLICT, ex);
+        }
+    }
+
+    private RequestContext getContext() {
         final LwsPath path = addressing.parse(getEncodedPath()).orElseThrow(NotFoundException::new);
-        final TrellisRequest req = new TrellisRequest(request, uriInfo, headers);
+        final TrellisRequest req = new TrellisRequest(request, uriInfo, headers, security);
         final String base = baseUrl != null ? baseUrl : req.getBaseUrl();
-        return new GetHandler(req, services, addressing, path, base.endsWith(SLASH) ? base : base + SLASH,
-                jsonLdProfile);
+        return new RequestContext(req, services, addressing, path, base.endsWith(SLASH) ? base : base + SLASH);
     }
 
     /**
