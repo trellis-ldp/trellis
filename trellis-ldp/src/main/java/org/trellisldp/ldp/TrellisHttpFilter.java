@@ -28,7 +28,7 @@ import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.trellisldp.http.HttpConstants.*;
-import static org.trellisldp.ldp.TrellisExtensions.buildExtensionMapFromConfig;
+import static org.trellisldp.http.TrellisExtensions.buildExtensionMapFromConfig;
 import static org.trellisldp.vocabulary.LDP.PreferContainment;
 import static org.trellisldp.vocabulary.LDP.PreferMembership;
 import static org.trellisldp.vocabulary.Trellis.PreferServerManaged;

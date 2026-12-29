@@ -20,6 +20,8 @@ updates:
     directories:
       - "/apps/fedora-triplestore/src/main/docker"
       - "/apps/fedora-database/src/main/docker"
+      - "/apps/lws-triplestore/src/main/docker"
+      - "/apps/lws-database/src/main/docker"
     groups:
       docker:
         patterns:

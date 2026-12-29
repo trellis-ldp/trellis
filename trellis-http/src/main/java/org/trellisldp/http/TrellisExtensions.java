@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.trellisldp.ldp;
+package org.trellisldp.http;
 
 import static java.util.Arrays.stream;
 import static java.util.Collections.singletonMap;

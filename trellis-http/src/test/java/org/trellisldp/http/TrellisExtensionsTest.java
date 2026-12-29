@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.trellisldp.ldp;
+package org.trellisldp.http;
 
 import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;

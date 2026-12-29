@@ -36,6 +36,11 @@
     </dependency>
     <dependency>
       <groupId>org.trellisldp</groupId>
+      <artifactId>trellis-lws</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.trellisldp</groupId>
       <artifactId>trellis-notification</artifactId>
       <version>${project.version}</version>
     </dependency>
