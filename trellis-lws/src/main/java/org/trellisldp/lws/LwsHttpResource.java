@@ -19,6 +19,7 @@ import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_BASE_URL;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_JSONLD_PROFILE;
+import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_PRECONDITION_REQUIRED;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_PURGE_BINARY_ON_DELETE;
 
 import io.micrometer.core.annotation.Timed;
@@ -33,7 +34,9 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HEAD;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.OPTIONS;
+import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
@@ -92,6 +95,7 @@ public class LwsHttpResource {
     private final String baseUrl;
     private final String jsonLdProfile;
     private final boolean purgeBinaries;
+    private final boolean preconditionRequired;
 
     /**
      * Create the HTTP resource from the configuration.
@@ -101,6 +105,8 @@ public class LwsHttpResource {
         this.baseUrl = config.getOptionalValue(CONFIG_HTTP_BASE_URL, String.class).orElse(null);
         this.jsonLdProfile = config.getOptionalValue(CONFIG_HTTP_JSONLD_PROFILE, String.class).orElse(null);
         this.purgeBinaries = config.getOptionalValue(CONFIG_HTTP_PURGE_BINARY_ON_DELETE, Boolean.class)
+            .orElse(Boolean.FALSE);
+        this.preconditionRequired = config.getOptionalValue(CONFIG_HTTP_PRECONDITION_REQUIRED, Boolean.class)
             .orElse(Boolean.FALSE);
     }
 
@@ -180,6 +186,50 @@ public class LwsHttpResource {
                                             schema = @Schema(implementation = LinkedWebStorageResource.class)))
             final InputStream body) {
         return new PostHandler(getContext(), body).create();
+    }
+
+    /**
+     * Replace the content of a resource.
+     *
+     * @param body the new content of the resource
+     * @return the response
+     */
+    @PUT
+    @Transactional
+    @Timed
+    @Operation(summary = "Replace the content of a resource")
+    @APIResponse(
+        responseCode = "204",
+        description = "The resource was changed",
+        content = {})
+    public Response replaceResource(
+            @RequestBody(description = "The new content of the resource",
+                         content = @Content(mediaType = "*/*",
+                                            schema = @Schema(implementation = LinkedWebStorageResource.class)))
+            final InputStream body) {
+        return new UpdateHandler(getContext(), body).replace(preconditionRequired);
+    }
+
+    /**
+     * Update the RDF of a resource.
+     *
+     * @param body the update command
+     * @return the response
+     */
+    @PATCH
+    @Transactional
+    @Timed
+    @Operation(summary = "Update the RDF of a resource")
+    @APIResponse(
+        responseCode = "204",
+        description = "The resource was changed",
+        content = {})
+    public Response updateResource(
+            @RequestBody(description = "The update command",
+                         content = @Content(mediaType = "application/sparql-update",
+                                            schema = @Schema(implementation = LinkedWebStorageResource.class)))
+            final InputStream body) {
+        return new UpdateHandler(getContext(), body).patch();
     }
 
     /**

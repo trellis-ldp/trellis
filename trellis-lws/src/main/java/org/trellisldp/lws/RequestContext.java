@@ -19,7 +19,9 @@ import static jakarta.ws.rs.HttpMethod.DELETE;
 import static jakarta.ws.rs.HttpMethod.GET;
 import static jakarta.ws.rs.HttpMethod.HEAD;
 import static jakarta.ws.rs.HttpMethod.OPTIONS;
+import static jakarta.ws.rs.HttpMethod.PATCH;
 import static jakarta.ws.rs.HttpMethod.POST;
+import static jakarta.ws.rs.HttpMethod.PUT;
 import static jakarta.ws.rs.core.HttpHeaders.ALLOW;
 import static jakarta.ws.rs.core.MediaType.WILDCARD;
 import static jakarta.ws.rs.core.Response.Status.GONE;
@@ -27,6 +29,7 @@ import static java.util.stream.Collectors.joining;
 import static java.util.stream.Stream.concat;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 import static org.trellisldp.api.TrellisUtils.createIRI;
+import static org.trellisldp.http.HttpConstants.ACCEPT_PATCH;
 import static org.trellisldp.http.HttpConstants.ACCEPT_POST;
 import static org.trellisldp.http.impl.HttpUtils.isContainer;
 import static org.trellisldp.http.impl.HttpUtils.sha256Hex;
@@ -129,6 +132,10 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
             builder.header(ACCEPT_POST, concat(services.getIOService().supportedReadSyntaxes().stream()
                         .map(Lang::getHeaderString), Stream.of(WILDCARD)).collect(joining(",")));
         }
+        if (allowed.contains(PATCH)) {
+            builder.header(ACCEPT_PATCH, services.getIOService().supportedUpdateSyntaxes().stream()
+                    .map(Lang::getHeaderString).collect(joining(",")));
+        }
     }
 
     Node getExtensionGraph() {
@@ -183,13 +190,17 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
     }
 
     private List<String> allowedMethods(final Resource resource) {
-        if (path.type() != LwsPath.Type.RESOURCE) {
+        if (path.type() == LwsPath.Type.DESCRIPTION) {
+            return List.of(GET, HEAD, OPTIONS, PUT, PATCH);
+        } else if (path.type() != LwsPath.Type.RESOURCE) {
             return List.of(GET, HEAD, OPTIONS);
         } else if (LwsAddressing.ROOT.equals(path.resource())) {
             return List.of(GET, HEAD, OPTIONS, POST);
         } else if (isContainer(resource.getInteractionModel())) {
             return List.of(GET, HEAD, OPTIONS, POST, DELETE);
+        } else if (LDP.NonRDFSource.equals(resource.getInteractionModel())) {
+            return List.of(GET, HEAD, OPTIONS, PUT, DELETE);
         }
-        return List.of(GET, HEAD, OPTIONS, DELETE);
+        return List.of(GET, HEAD, OPTIONS, PUT, PATCH, DELETE);
     }
 }
