@@ -18,9 +18,6 @@ package org.trellisldp.lws;
 import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_BASE_URL;
-import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_JSONLD_PROFILE;
-import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_PRECONDITION_REQUIRED;
-import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_PURGE_BINARY_ON_DELETE;
 
 import io.micrometer.core.annotation.Timed;
 
@@ -47,7 +44,6 @@ import jakarta.ws.rs.core.UriInfo;
 
 import java.io.InputStream;
 
-import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
@@ -80,6 +76,18 @@ public class LwsHttpResource {
     @Inject
     LwsAddressing addressing;
 
+    @Inject
+    GetHandler getHandler;
+
+    @Inject
+    PostHandler postHandler;
+
+    @Inject
+    UpdateHandler updateHandler;
+
+    @Inject
+    DeleteHandler deleteHandler;
+
     @Context
     Request request;
 
@@ -93,21 +101,12 @@ public class LwsHttpResource {
     SecurityContext security;
 
     private final String baseUrl;
-    private final String jsonLdProfile;
-    private final boolean purgeBinaries;
-    private final boolean preconditionRequired;
 
     /**
      * Create the HTTP resource from the configuration.
      */
     public LwsHttpResource() {
-        final Config config = getConfig();
-        this.baseUrl = config.getOptionalValue(CONFIG_HTTP_BASE_URL, String.class).orElse(null);
-        this.jsonLdProfile = config.getOptionalValue(CONFIG_HTTP_JSONLD_PROFILE, String.class).orElse(null);
-        this.purgeBinaries = config.getOptionalValue(CONFIG_HTTP_PURGE_BINARY_ON_DELETE, Boolean.class)
-            .orElse(Boolean.FALSE);
-        this.preconditionRequired = config.getOptionalValue(CONFIG_HTTP_PRECONDITION_REQUIRED, Boolean.class)
-            .orElse(Boolean.FALSE);
+        this.baseUrl = getConfig().getOptionalValue(CONFIG_HTTP_BASE_URL, String.class).orElse(null);
     }
 
     /**
@@ -131,7 +130,7 @@ public class LwsHttpResource {
             @Content(mediaType = "application/n-triples",
                      schema = @Schema(implementation = LinkedWebStorageResource.class))})
     public Response getResource() {
-        return new GetHandler(getContext(), jsonLdProfile).get();
+        return getHandler.get(getContext());
     }
 
     /**
@@ -147,7 +146,7 @@ public class LwsHttpResource {
         description = "The resource",
         content = {})
     public Response getResourceHeaders() {
-        return new GetHandler(getContext(), jsonLdProfile).get();
+        return getHandler.get(getContext());
     }
 
     /**
@@ -163,7 +162,7 @@ public class LwsHttpResource {
         description = "The options of the resource",
         content = {})
     public Response options() {
-        return new GetHandler(getContext(), jsonLdProfile).options();
+        return getHandler.options(getContext());
     }
 
     /**
@@ -185,7 +184,7 @@ public class LwsHttpResource {
                          content = @Content(mediaType = "*/*",
                                             schema = @Schema(implementation = LinkedWebStorageResource.class)))
             final InputStream body) {
-        return new PostHandler(getContext(), body).create();
+        return postHandler.create(getContext(), body);
     }
 
     /**
@@ -207,7 +206,7 @@ public class LwsHttpResource {
                          content = @Content(mediaType = "*/*",
                                             schema = @Schema(implementation = LinkedWebStorageResource.class)))
             final InputStream body) {
-        return new UpdateHandler(getContext(), body).replace(preconditionRequired);
+        return updateHandler.replace(getContext(), body);
     }
 
     /**
@@ -229,7 +228,7 @@ public class LwsHttpResource {
                          content = @Content(mediaType = "application/sparql-update",
                                             schema = @Schema(implementation = LinkedWebStorageResource.class)))
             final InputStream body) {
-        return new UpdateHandler(getContext(), body).patch();
+        return updateHandler.patch(getContext(), body);
     }
 
     /**
@@ -247,7 +246,7 @@ public class LwsHttpResource {
         content = {})
     public Response deleteResource() {
         try {
-            return new DeleteHandler(getContext(), purgeBinaries).delete();
+            return deleteHandler.delete(getContext());
         } catch (final StorageConflictException ex) {
             throw new ClientErrorException("The resource conflicts with another request", CONFLICT, ex);
         }

@@ -18,12 +18,17 @@ package org.trellisldp.lws;
 import static jakarta.ws.rs.HttpMethod.DELETE;
 import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 import static jakarta.ws.rs.core.Response.noContent;
+import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
+import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_PURGE_BINARY_ON_DELETE;
 import static org.trellisldp.http.impl.HttpUtils.checkConditions;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.core.Response;
 
 import org.trellisldp.api.BinaryMetadata;
+import org.trellisldp.api.BinaryService;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
@@ -32,28 +37,43 @@ import org.trellisldp.vocabulary.LDP;
 /**
  * Deletes a resource.
  */
-final class DeleteHandler {
+@ApplicationScoped
+class DeleteHandler {
 
-    private final RequestContext context;
+    @Inject
+    ResourceService resourceService;
+
+    @Inject
+    BinaryService binaryService;
+
+    @Inject
+    ChangeRecorder recorder;
+
     private final boolean purgeBinaries;
 
     /**
-     * Create a handler for one request.
+     * Create the handler from the configuration.
+     */
+    DeleteHandler() {
+        this(getConfig().getOptionalValue(CONFIG_HTTP_PURGE_BINARY_ON_DELETE, Boolean.class).orElse(Boolean.FALSE));
+    }
+
+    /**
+     * Create the handler.
      *
-     * @param context the request
      * @param purgeBinaries whether to remove the content of a deleted binary
      */
-    DeleteHandler(final RequestContext context, final boolean purgeBinaries) {
-        this.context = context;
+    DeleteHandler(final boolean purgeBinaries) {
         this.purgeBinaries = purgeBinaries;
     }
 
     /**
      * Delete the resource.
      *
+     * @param context the request
      * @return the response
      */
-    Response delete() {
+    Response delete(final RequestContext context) {
         final Resource resource = context.findResource();
         context.checkMethod(resource, DELETE);
         checkConditions(context.request(), RequestContext.getEntityTag(resource), resource.getModified());
@@ -62,18 +82,16 @@ final class DeleteHandler {
             throw new ClientErrorException("The container is not empty", CONFLICT);
         }
 
-        final ResourceService service = context.services().getResourceService();
-        service.delete(Metadata.builder(resource).build());
-        final ChangeRecorder recorder = new ChangeRecorder(context);
-        recorder.deleted(resource);
+        resourceService.delete(Metadata.builder(resource).build());
+        recorder.deleted(context, resource);
         resource.getContainer().ifPresent(container -> {
-            service.touch(container);
-            recorder.membersChanged(service.get(container));
+            resourceService.touch(container);
+            recorder.membersChanged(context, resourceService.get(container));
         });
         // Do this last, so that a failed deletion does not leave a resource without its content
         if (purgeBinaries) {
             resource.getBinaryMetadata().map(BinaryMetadata::getIdentifier)
-                .ifPresent(context.services().getBinaryService()::purgeContent);
+                .ifPresent(binaryService::purgeContent);
         }
         return noContent().build();
     }

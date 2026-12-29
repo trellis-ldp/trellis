@@ -19,12 +19,17 @@ import static org.trellisldp.http.impl.HttpUtils.exists;
 import static org.trellisldp.http.impl.HttpUtils.ldpResourceTypes;
 import static org.trellisldp.http.impl.HttpUtils.skolemizeQuads;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import java.util.List;
 
 import org.apache.jena.graph.Node;
 import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.apache.jena.sparql.core.Quad;
+import org.trellisldp.api.AuditService;
+import org.trellisldp.api.NotificationService;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
 import org.trellisldp.api.Session;
@@ -36,45 +41,40 @@ import org.trellisldp.vocabulary.PROV;
 /**
  * Records the changes that a request makes, in the audit log and as notifications.
  */
-final class ChangeRecorder {
+@ApplicationScoped
+class ChangeRecorder {
 
-    private final RequestContext context;
-    private final Session session;
+    @Inject
+    ResourceService resourceService;
 
-    /**
-     * Create a recorder for one request.
-     *
-     * @param context the request
-     */
-    ChangeRecorder(final RequestContext context) {
-        this.context = context;
-        this.session = HttpSession.from(context.request().getSecurityContext());
-    }
+    @Inject
+    AuditService auditService;
 
-    Node getAgent() {
-        return session.getAgent();
-    }
+    @Inject
+    NotificationService notificationService;
 
     /**
      * Record that a resource was created. Call this after the resource has been stored.
      *
+     * @param context the request
      * @param identifier the identifier of the resource
      * @param model the interaction model of the resource
      */
-    void created(final Node identifier, final Node model) {
-        audit(identifier, context.services().getAuditService().creation(identifier, session));
-        notify(identifier, AS.Create, model, null);
+    void created(final RequestContext context, final Node identifier, final Node model) {
+        audit(context, identifier, auditService.creation(identifier, getSession(context)));
+        notify(context, identifier, AS.Create, model, null);
     }
 
     /**
      * Record that a resource was deleted. Call this after the resource has been deleted.
      *
+     * @param context the request
      * @param resource the resource, as it was before
      */
-    void deleted(final Resource resource) {
-        audit(resource.getIdentifier(),
-                context.services().getAuditService().deletion(resource.getIdentifier(), session));
-        notify(resource.getIdentifier(), AS.Delete, resource.getInteractionModel(),
+    void deleted(final RequestContext context, final Resource resource) {
+        audit(context, resource.getIdentifier(),
+                auditService.deletion(resource.getIdentifier(), getSession(context)));
+        notify(context, resource.getIdentifier(), AS.Delete, resource.getInteractionModel(),
                 RequestContext.getEntityTag(resource).getValue());
     }
 
@@ -82,42 +82,48 @@ final class ChangeRecorder {
      * Record that the content or the description of a resource was changed. Call this after the resource has been
      * stored.
      *
+     * @param context the request
      * @param identifier the identifier of the resource
      */
-    void updated(final Node identifier) {
-        audit(identifier, context.services().getAuditService().update(identifier, session));
-        notifyUpdate(context.services().getResourceService().get(identifier));
+    void updated(final RequestContext context, final Node identifier) {
+        audit(context, identifier, auditService.update(identifier, getSession(context)));
+        notifyUpdate(context, resourceService.get(identifier));
     }
 
     /**
      * Record that the members of a container have changed.
      *
+     * @param context the request
      * @param container the container, with its current state
      */
-    void membersChanged(final Resource container) {
-        notifyUpdate(container);
+    void membersChanged(final RequestContext context, final Resource container) {
+        notifyUpdate(context, container);
     }
 
-    private void notifyUpdate(final Resource resource) {
+    private void notifyUpdate(final RequestContext context, final Resource resource) {
         if (exists(resource)) {
-            notify(resource.getIdentifier(), AS.Update, resource.getInteractionModel(),
+            notify(context, resource.getIdentifier(), AS.Update, resource.getInteractionModel(),
                     RequestContext.getEntityTag(resource).getValue());
         }
     }
 
-    private void audit(final Node identifier, final List<Quad> quads) {
-        final ResourceService service = context.services().getResourceService();
+    private void audit(final RequestContext context, final Node identifier, final List<Quad> quads) {
         final DatasetGraph dataset = DatasetGraphFactory.create();
         try {
-            quads.stream().map(skolemizeQuads(service, context.baseUrl())).forEachOrdered(dataset::add);
-            service.add(identifier, dataset);
+            quads.stream().map(skolemizeQuads(resourceService, context.baseUrl())).forEachOrdered(dataset::add);
+            resourceService.add(identifier, dataset);
         } finally {
             dataset.close();
         }
     }
 
-    private void notify(final Node identifier, final Node activity, final Node model, final String state) {
-        context.services().getNotificationService().emit(new SimpleNotification(context.getUrl(identifier),
-                    getAgent(), List.of(PROV.Activity, activity), ldpResourceTypes(model).toList(), state));
+    private void notify(final RequestContext context, final Node identifier, final Node activity, final Node model,
+            final String state) {
+        notificationService.emit(new SimpleNotification(context.getUrl(identifier),
+                    context.getAgent(), List.of(PROV.Activity, activity), ldpResourceTypes(model).toList(), state));
+    }
+
+    private static Session getSession(final RequestContext context) {
+        return HttpSession.from(context.request().getSecurityContext());
     }
 }
