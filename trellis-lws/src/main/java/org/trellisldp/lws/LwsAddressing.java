@@ -1,0 +1,253 @@
+/*
+ * Copyright (c) Aaron Coburn and individual contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.trellisldp.lws;
+
+import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
+import static org.trellisldp.http.HttpConstants.ACL;
+import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_EXTENSION_GRAPHS;
+import static org.trellisldp.http.HttpConstants.DESCRIPTION;
+import static org.trellisldp.http.HttpConstants.TIMEMAP;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.event.Startup;
+import jakarta.ws.rs.core.UriInfo;
+
+import java.net.URI;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import org.apache.jena.graph.Node;
+import org.eclipse.microprofile.config.Config;
+import org.trellisldp.http.ResourceAddressing;
+import org.trellisldp.http.TrellisExtensions;
+
+/**
+ * Builds and reads the URLs of the LWS protocol.
+ *
+ * <p>Every resource below the root container is at {@code {root}/{uuid}}, whether it is a container or not. Only the
+ * root container ends with a slash. The auxiliary resources of a resource use reserved names after its path, such as
+ * {@code {root}/{uuid}/linkset}, or {@code {root}/linkset} for the root container.
+ */
+@ApplicationScoped
+public class LwsAddressing implements ResourceAddressing {
+
+    /** The path of the root container, without a leading slash. */
+    public static final String ROOT = "storage/";
+
+    static final String LINKSET = "linkset";
+    static final String VERSIONS = "versions";
+    static final String PAGES = "pages";
+
+    private static final String SLASH = "/";
+    private static final Set<String> RESERVED = Set.of(ACL, DESCRIPTION, LINKSET, PAGES, TIMEMAP, VERSIONS);
+
+    // Each resource has exactly one URL, so other spellings of the same UUID or number are not recognized
+    private static final Pattern UUID_PATTERN = Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
+    private static final Pattern VERSION_PATTERN = Pattern.compile("0|[1-9][0-9]{0,11}");
+
+    // Names that can be used in a URL path without encoding, except for "." and ".."
+    private static final Pattern NAME_PATTERN = Pattern.compile("(?!\\.{1,2}$)[A-Za-z0-9._~-]+");
+
+    private final Set<String> extensions;
+
+    /**
+     * Create the addressing from the configuration.
+     *
+     * @throws IllegalArgumentException if the name of an extension graph cannot be used in a URL
+     */
+    public LwsAddressing() {
+        this(getConfig());
+    }
+
+    LwsAddressing(final Config config) {
+        this(config.getOptionalValue(CONFIG_HTTP_EXTENSION_GRAPHS, String.class)
+                .map(TrellisExtensions::buildExtensionMap).map(Map<String, Node>::keySet).orElseGet(Set::of));
+    }
+
+    LwsAddressing(final Set<String> extensions) {
+        extensions.forEach(LwsAddressing::checkExtensionName);
+        this.extensions = Set.copyOf(extensions);
+    }
+
+    /**
+     * Create this bean at startup, so that an invalid extension name stops the application.
+     *
+     * @param event the startup event
+     */
+    void onStartup(@Observes final Startup event) {
+        // The constructor checks the configuration
+    }
+
+    /**
+     * Read a URL path.
+     *
+     * @param path the URL path, relative to the base URL and still percent-encoded, with or without a leading slash
+     * @return the parts of the path, or empty if no resource can have this path
+     */
+    public Optional<LwsPath> parse(final String path) {
+        final String relative = path.startsWith(SLASH) ? path.substring(1) : path;
+        if (!relative.startsWith(ROOT)) {
+            return Optional.empty();
+        }
+        final String name = relative.substring(ROOT.length());
+        if (name.isEmpty()) {
+            return Optional.of(new LwsPath(ROOT, LwsPath.Type.RESOURCE, Optional.empty()));
+        }
+        final int slash = name.indexOf(SLASH);
+        final String first = slash < 0 ? name : name.substring(0, slash);
+        if (!isUuid(first)) {
+            return parseAuxiliary(ROOT, name);
+        }
+        final String resource = ROOT + first;
+        if (slash < 0) {
+            return Optional.of(new LwsPath(resource, LwsPath.Type.RESOURCE, Optional.empty()));
+        }
+        return parseAuxiliary(resource, name.substring(slash + 1));
+    }
+
+    /**
+     * Get the URL of the root container.
+     *
+     * @param baseUrl the base URL of the server
+     * @return the URL of the root container
+     */
+    public String getRootUrl(final String baseUrl) {
+        return append(baseUrl, ROOT);
+    }
+
+    /**
+     * Get the URL of a resource below the root container.
+     *
+     * @param baseUrl the base URL of the server
+     * @param id the ID of the resource
+     * @return the URL of the resource
+     */
+    public String getResourceUrl(final String baseUrl, final UUID id) {
+        return getRootUrl(baseUrl) + id;
+    }
+
+    /**
+     * Get the URL of the description of a resource.
+     *
+     * @param identifier the URL of the resource
+     * @return the URL of the description
+     */
+    public String getDescriptionUrl(final String identifier) {
+        return append(identifier, DESCRIPTION);
+    }
+
+    /**
+     * Get the URL of the linkset of a resource.
+     *
+     * @param identifier the URL of the resource
+     * @return the URL of the linkset
+     */
+    public String getLinksetUrl(final String identifier) {
+        return append(identifier, LINKSET);
+    }
+
+    /**
+     * Get the URL of one page of a container listing.
+     *
+     * @param identifier the URL of the container
+     * @param cursor the ID of the last member of the previous page
+     * @return the URL of the page
+     */
+    public String getPageUrl(final String identifier, final UUID cursor) {
+        return append(identifier, PAGES + SLASH + cursor);
+    }
+
+    /**
+     * Get the URL of an extension graph of a resource.
+     *
+     * @param identifier the URL of the resource
+     * @param name the name of a configured extension graph
+     * @return the URL of the extension graph
+     * @throws IllegalArgumentException if there is no extension graph with this name
+     */
+    public String getExtensionUrl(final String identifier, final String name) {
+        if (!extensions.contains(name)) {
+            throw new IllegalArgumentException("Unknown extension graph: " + name);
+        }
+        return append(identifier, name);
+    }
+
+    @Override
+    public String getTimemapUrl(final String identifier) {
+        return append(identifier, TIMEMAP);
+    }
+
+    @Override
+    public String getVersionUrl(final String identifier, final Instant time) {
+        return append(identifier, VERSIONS + SLASH + time.getEpochSecond());
+    }
+
+    @Override
+    public boolean isAclRequest(final UriInfo uriInfo) {
+        return false;
+    }
+
+    @Override
+    public Optional<URI> getAclUrl(final String path) {
+        return Optional.empty();
+    }
+
+    private Optional<LwsPath> parseAuxiliary(final String resource, final String name) {
+        final int slash = name.indexOf(SLASH);
+        if (slash >= 0) {
+            final String value = name.substring(slash + 1);
+            return switch (name.substring(0, slash)) {
+                case VERSIONS -> Optional.of(value).filter(v -> VERSION_PATTERN.matcher(v).matches())
+                    .map(v -> new LwsPath(resource, LwsPath.Type.VERSION, Optional.of(v)));
+                case PAGES -> Optional.of(value).filter(LwsAddressing::isUuid)
+                    .map(v -> new LwsPath(resource, LwsPath.Type.PAGE, Optional.of(v)));
+                default -> Optional.empty();
+            };
+        }
+        return switch (name) {
+            case DESCRIPTION -> Optional.of(new LwsPath(resource, LwsPath.Type.DESCRIPTION, Optional.empty()));
+            case LINKSET -> Optional.of(new LwsPath(resource, LwsPath.Type.LINKSET, Optional.empty()));
+            case TIMEMAP -> Optional.of(new LwsPath(resource, LwsPath.Type.TIMEMAP, Optional.empty()));
+            default -> Optional.of(name).filter(extensions::contains)
+                .map(ext -> new LwsPath(resource, LwsPath.Type.EXTENSION, Optional.of(ext)));
+        };
+    }
+
+    private static void checkExtensionName(final String name) {
+        if (RESERVED.contains(name)) {
+            throw new IllegalArgumentException("Invalid value in " + CONFIG_HTTP_EXTENSION_GRAPHS + ": the name '"
+                    + name + "' is reserved");
+        }
+        // Under the root container, a UUID is the name of a resource
+        if (isUuid(name) || !NAME_PATTERN.matcher(name).matches()) {
+            throw new IllegalArgumentException("Invalid value in " + CONFIG_HTTP_EXTENSION_GRAPHS + ": the name '"
+                    + name + "' cannot be used in a URL");
+        }
+    }
+
+    private static boolean isUuid(final String value) {
+        return UUID_PATTERN.matcher(value).matches();
+    }
+
+    private static String append(final String url, final String path) {
+        return url.endsWith(SLASH) ? url + path : url + SLASH + path;
+    }
+}

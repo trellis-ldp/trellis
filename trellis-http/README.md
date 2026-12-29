@@ -4,8 +4,8 @@ This module contains the HTTP code that the Trellis protocol modules share, such
 negotiation, conditional and range requests, sessions, and the generic parts of [Memento](https://tools.ietf.org/html/rfc7089).
 This module is independent of any particular persistence implementation.
 
-The shared code does not decide how the URLs of a resource look. A protocol module, such as `trellis-ldp`, implements
-`ResourceAddressing` for that.
+The shared code does not decide how the URLs of a resource look. A protocol module, such as `trellis-ldp` or
+`trellis-lws`, implements `ResourceAddressing` for that.
 
 ## Audit
 

@@ -23,6 +23,8 @@
     <module>common</module>
     <module>fedora-triplestore</module>
     <module>fedora-database</module>
+    <module>lws-triplestore</module>
+    <module>lws-database</module>
   </modules>
 
 </project>

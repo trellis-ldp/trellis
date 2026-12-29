@@ -75,6 +75,7 @@ import org.trellisldp.api.StorageConflictException;
 import org.trellisldp.http.LdpResource;
 import org.trellisldp.http.ResourceAddressing;
 import org.trellisldp.http.ServiceBundler;
+import org.trellisldp.http.TrellisExtensions;
 import org.trellisldp.http.impl.MementoResource;
 import org.trellisldp.ldp.impl.DeleteHandler;
 import org.trellisldp.ldp.impl.GetConfiguration;

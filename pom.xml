@@ -74,6 +74,7 @@
       <module>trellis-http</module>
       <module>trellis-jdbc</module>
       <module>trellis-ldp</module>
+      <module>trellis-lws</module>
       <module>trellis-notification</module>
       <module>trellis-test</module>
       <module>trellis-triplestore</module>
@@ -490,6 +491,8 @@
               <excludeArtifact>trellis-quarkus-common</excludeArtifact>
               <excludeArtifact>trellis-quarkus-fedora-triplestore</excludeArtifact>
               <excludeArtifact>trellis-quarkus-fedora-database</excludeArtifact>
+              <excludeArtifact>trellis-quarkus-lws-triplestore</excludeArtifact>
+              <excludeArtifact>trellis-quarkus-lws-database</excludeArtifact>
               <excludeArtifact>trellis-report</excludeArtifact>
               <excludeArtifact>trellis-test</excludeArtifact>
             </excludeArtifacts>
@@ -710,7 +713,7 @@
             <id>aggregate</id>
             <inherited>false</inherited>
             <configuration>
-                <skippedModules>trellis-test,trellis-quarkus-common,trellis-quarkus-fedora-triplestore,trellis-quarkus-fedora-database</skippedModules>
+                <skippedModules>trellis-test,trellis-quarkus-common,trellis-quarkus-fedora-triplestore,trellis-quarkus-fedora-database,trellis-quarkus-lws-triplestore,trellis-quarkus-lws-database</skippedModules>
             </configuration>
             <reports>
               <report>aggregate</report>

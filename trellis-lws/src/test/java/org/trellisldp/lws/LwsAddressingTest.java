@@ -1,0 +1,157 @@
+/*
+ * Copyright (c) Aaron Coburn and individual contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.trellisldp.lws;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_EXTENSION_GRAPHS;
+
+import jakarta.ws.rs.core.UriInfo;
+
+import java.time.Instant;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import org.eclipse.microprofile.config.Config;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class LwsAddressingTest {
+
+    private static final String BASE = "https://example.com";
+    private static final String ID = "0b8f3b1c-7a52-4c1e-9d3e-5f6a7b8c9d0e";
+    private static final String CURSOR = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
+    private static final String ROOT = "storage/";
+    private static final String RESOURCE = ROOT + ID;
+
+    private final LwsAddressing addressing = new LwsAddressing(Set.of("audit"));
+
+    @ParameterizedTest
+    @ValueSource(strings = {ROOT, RESOURCE})
+    void testParseResource(final String resource) {
+        assertParsed(resource, resource, LwsPath.Type.RESOURCE, null);
+        assertParsed("/" + resource, resource, LwsPath.Type.RESOURCE, null);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {ROOT, RESOURCE + "/"})
+    void testParseAuxiliary(final String prefix) {
+        final String resource = ROOT.equals(prefix) ? ROOT : RESOURCE;
+        assertParsed(prefix + "description", resource, LwsPath.Type.DESCRIPTION, null);
+        assertParsed(prefix + "linkset", resource, LwsPath.Type.LINKSET, null);
+        assertParsed(prefix + "timemap", resource, LwsPath.Type.TIMEMAP, null);
+        assertParsed(prefix + "versions/1496262729", resource, LwsPath.Type.VERSION, "1496262729");
+        assertParsed(prefix + "pages/" + CURSOR, resource, LwsPath.Type.PAGE, CURSOR);
+        assertParsed(prefix + "audit", resource, LwsPath.Type.EXTENSION, "audit");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"acl", "unknown", "", "description/", "linkset/foo", "audit/", "versions", "versions/",
+        "versions/foo", "versions/-1", "versions/01", "versions/1496262729/", "versions/9999999999999", "pages",
+        "pages/", "pages/2", "pages/" + CURSOR + "/", CURSOR, "a/b/c"})
+    void testParseUnknownAuxiliary(final String name) {
+        assertEquals(Optional.empty(), addressing.parse(RESOURCE + "/" + name));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "/", "storage", "/storage", "//storage/", "storage//", "storage/acl", "storage/foo",
+        "storage/versions", "storage/pages", "storage/0B8F3B1C-7A52-4C1E-9D3E-5F6A7B8C9D0E", "storage/1-1-1-1-1",
+        "other/" + ID, ID, "storage/%61udit", "storage/a/" + ID})
+    void testParseUnknownPath(final String path) {
+        assertEquals(Optional.empty(), addressing.parse(path));
+    }
+
+    @Test
+    void testResourceUrls() {
+        assertEquals(BASE + "/storage/", addressing.getRootUrl(BASE));
+        assertEquals(BASE + "/storage/", addressing.getRootUrl(BASE + "/"));
+        assertEquals(BASE + "/storage/" + ID, addressing.getResourceUrl(BASE, UUID.fromString(ID)));
+        assertEquals(BASE + "/storage/" + ID, addressing.getResourceUrl(BASE + "/", UUID.fromString(ID)));
+    }
+
+    @Test
+    void testBuiltUrlsAreParsed() {
+        final Instant time = Instant.ofEpochSecond(1496262729, 999_999_999);
+        for (final String resource : Set.of(ROOT, RESOURCE)) {
+            final String url = BASE + "/" + resource;
+            final String prefix = url.endsWith("/") ? url : url + "/";
+            assertUrl(prefix + "description", addressing.getDescriptionUrl(url), resource, LwsPath.Type.DESCRIPTION);
+            assertUrl(prefix + "linkset", addressing.getLinksetUrl(url), resource, LwsPath.Type.LINKSET);
+            assertUrl(prefix + "timemap", addressing.getTimemapUrl(url), resource, LwsPath.Type.TIMEMAP);
+            assertUrl(prefix + "versions/1496262729", addressing.getVersionUrl(url, time), resource,
+                    LwsPath.Type.VERSION);
+            assertUrl(prefix + "pages/" + CURSOR, addressing.getPageUrl(url, UUID.fromString(CURSOR)), resource,
+                    LwsPath.Type.PAGE);
+            assertUrl(prefix + "audit", addressing.getExtensionUrl(url, "audit"), resource, LwsPath.Type.EXTENSION);
+        }
+    }
+
+    @Test
+    void testUnknownExtensionUrl() {
+        assertThrows(IllegalArgumentException.class, () -> addressing.getExtensionUrl(BASE + "/storage/", "acl"));
+    }
+
+    @Test
+    void testNoAclResources() {
+        final UriInfo uriInfo = mock(UriInfo.class);
+        when(uriInfo.getPath()).thenReturn(RESOURCE + "/acl");
+        assertFalse(addressing.isAclRequest(uriInfo));
+        assertEquals(Optional.empty(), addressing.getAclUrl("/" + RESOURCE));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"acl", "description", "linkset", "pages", "timemap", "versions"})
+    void testReservedExtensionNames(final String name) {
+        final Config config = config("audit=https://example.com/audit," + name + "=https://example.com/graph");
+        final var ex = assertThrows(IllegalArgumentException.class, () -> new LwsAddressing(config));
+        assertTrue(ex.getMessage().contains("'" + name + "' is reserved"), ex.getMessage());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {ID, "a/b", "a b", "%61", "é", ".", ".."})
+    void testInvalidExtensionNames(final String name) {
+        final Config config = config(name + "=https://example.com/graph");
+        assertThrows(IllegalArgumentException.class, () -> new LwsAddressing(config));
+    }
+
+    @Test
+    void testExtensionsFromConfig() {
+        final LwsAddressing configured = new LwsAddressing(config("foo=https://example.com/foo"));
+        assertTrue(configured.parse(RESOURCE + "/foo").isPresent());
+        assertTrue(configured.parse(RESOURCE + "/audit").isEmpty());
+        assertTrue(new LwsAddressing().parse(RESOURCE + "/acl").isEmpty());
+    }
+
+    private void assertUrl(final String expected, final String url, final String resource, final LwsPath.Type type) {
+        assertEquals(expected, url);
+        final LwsPath path = addressing.parse(url.substring(BASE.length())).orElseThrow();
+        assertEquals(resource, path.resource());
+        assertEquals(type, path.type());
+    }
+
+    private void assertParsed(final String path, final String resource, final LwsPath.Type type, final String value) {
+        assertEquals(Optional.of(new LwsPath(resource, type, Optional.ofNullable(value))), addressing.parse(path));
+    }
+
+    private static Config config(final String extensions) {
+        final Config config = mock(Config.class);
+        when(config.getOptionalValue(CONFIG_HTTP_EXTENSION_GRAPHS, String.class)).thenReturn(Optional.of(extensions));
+        return config;
+    }
+}
