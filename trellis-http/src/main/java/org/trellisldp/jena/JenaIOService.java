@@ -23,7 +23,7 @@ import static org.apache.jena.riot.Lang.NTRIPLES;
 import static org.apache.jena.riot.Lang.TURTLE;
 import static org.apache.jena.riot.system.StreamRDFWriter.defaultSerialization;
 import static org.apache.jena.riot.system.StreamRDFWriter.getWriterStream;
-import static org.apache.jena.update.UpdateAction.execute;
+import static org.apache.jena.sparql.exec.UpdateExec.dataset;
 import static org.apache.jena.update.UpdateFactory.create;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.Syntax.SPARQL_UPDATE;
@@ -66,7 +66,8 @@ import org.apache.jena.atlas.AtlasException;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
-import org.apache.jena.query.QueryParseException;
+import org.apache.jena.query.ARQ;
+import org.apache.jena.query.QueryException;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFDataMgr;
 import org.apache.jena.riot.RDFFormat;
@@ -78,7 +79,9 @@ import org.apache.jena.riot.system.jsonld.JenaToTitanium;
 import org.apache.jena.riot.system.jsonld.TitaniumJsonLdOptions;
 import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.sparql.core.DatasetGraphFactory;
+import org.apache.jena.sparql.modify.request.UpdateLoad;
 import org.apache.jena.update.UpdateException;
+import org.apache.jena.update.UpdateRequest;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
 import org.trellisldp.api.IOService;
@@ -245,8 +248,13 @@ public class JenaIOService implements IOService {
         }
 
         try {
-            execute(create(update, base), graph);
-        } catch (final UpdateException | QueryParseException ex) {
+            final UpdateRequest request = create(update, base);
+            // A client must not be able to make the server read files or send requests
+            if (request.getOperations().stream().anyMatch(UpdateLoad.class::isInstance)) {
+                throw new TrellisRuntimeException("The LOAD operation is not supported");
+            }
+            dataset(graph).update(request).set(ARQ.httpServiceAllowed, false).execute();
+        } catch (final UpdateException | QueryException ex) {
             throw new TrellisRuntimeException(ex);
         }
     }
