@@ -19,6 +19,7 @@ import static jakarta.ws.rs.core.HttpHeaders.ACCEPT;
 import static jakarta.ws.rs.core.HttpHeaders.ALLOW;
 import static jakarta.ws.rs.core.HttpHeaders.IF_MATCH;
 import static jakarta.ws.rs.core.HttpHeaders.IF_NONE_MATCH;
+import static jakarta.ws.rs.core.HttpHeaders.LINK;
 import static jakarta.ws.rs.core.HttpHeaders.VARY;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.apache.jena.graph.NodeFactory.createLiteralString;
@@ -29,6 +30,7 @@ import static org.mockito.MockitoAnnotations.openMocks;
 import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
+import static org.trellisldp.http.HttpConstants.ACCEPT_POST;
 import static org.trellisldp.http.HttpConstants.ACCEPT_RANGES;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_BASE_URL;
 import static org.trellisldp.http.HttpConstants.PREFER;
@@ -39,6 +41,7 @@ import jakarta.ws.rs.client.Entity;
 import jakarta.ws.rs.client.Invocation;
 import jakarta.ws.rs.core.Application;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.MultivaluedHashMap;
 import jakarta.ws.rs.core.Response;
 
 import java.io.ByteArrayInputStream;
@@ -49,6 +52,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -62,6 +66,7 @@ import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFParser;
+import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.Quad;
 import org.apache.jena.vocabulary.RDF;
 import org.glassfish.hk2.utilities.binding.AbstractBinder;
@@ -74,18 +79,30 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
+import org.trellisldp.api.AuditService;
 import org.trellisldp.api.Binary;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.BinaryService;
+import org.trellisldp.api.ConstraintService;
+import org.trellisldp.api.ConstraintViolation;
+import org.trellisldp.api.Metadata;
+import org.trellisldp.api.Notification;
+import org.trellisldp.api.NotificationService;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
+import org.trellisldp.api.StorageConflictException;
 import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.http.ServiceBundler;
+import org.trellisldp.http.TrellisRequest;
 import org.trellisldp.http.WebApplicationExceptionMapper;
 import org.trellisldp.jena.JenaIOService;
 import org.trellisldp.vocabulary.ACL;
+import org.trellisldp.vocabulary.AS;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.Trellis;
@@ -100,12 +117,17 @@ class LwsHttpResourceTest extends JerseyTest {
     private static final String MISSING = ROOT + "0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c04";
     private static final String DELETED = ROOT + "0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c05";
     private static final String FAILING = ROOT + "0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c06";
+    private static final String EMPTY = ROOT + "0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c07";
+    private static final String UUID_PATTERN = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}";
     private static final String TURTLE = "text/turtle";
     private static final String CONTENT = "Some binary data";
     private static final Instant MODIFIED = Instant.ofEpochSecond(1496262729);
     private static final Node EXTENSION_GRAPH = createURI("http://example.com/Extension");
     private static final Node BINARY_ID = createURI("file:///binary");
     private static final Node TITLE = createLiteralString("A title");
+
+    // The content of the last resource that was created
+    private final Set<Quad> created = new HashSet<>();
 
     @Mock
     private ServiceBundler bundler;
@@ -118,6 +140,15 @@ class LwsHttpResourceTest extends JerseyTest {
 
     @Mock
     private Binary binary;
+
+    @Mock
+    private AuditService auditService;
+
+    @Mock
+    private NotificationService notificationService;
+
+    @Mock
+    private ConstraintService constraintService;
 
     @Override
     protected Application configure() {
@@ -157,15 +188,29 @@ class LwsHttpResourceTest extends JerseyTest {
 
     @BeforeEach
     void setUpServices() {
-        reset(resourceService, binaryService, binary);
+        reset(resourceService, binaryService, binary, auditService, notificationService, constraintService);
         when(bundler.getResourceService()).thenReturn(resourceService);
         when(bundler.getBinaryService()).thenReturn(binaryService);
         when(bundler.getIOService()).thenReturn(JenaIOService.newJenaIOService());
+        when(bundler.getAuditService()).thenReturn(auditService);
+        when(bundler.getNotificationService()).thenReturn(notificationService);
+        when(bundler.getConstraintServices()).thenAnswer(inv -> List.of(constraintService));
+        when(auditService.creation(any(), any())).thenAnswer(inv -> audit(inv.getArgument(0)));
+        when(auditService.deletion(any(), any())).thenAnswer(inv -> audit(inv.getArgument(0)));
+        when(constraintService.constrainedBy(any(), any(), any())).thenAnswer(inv -> Stream.empty());
 
         when(resourceService.getResourceIdentifier(any(), any())).thenCallRealMethod();
         when(resourceService.toExternal(any(), any())).thenCallRealMethod();
+        when(resourceService.toInternal(any(), any())).thenCallRealMethod();
+        when(resourceService.skolemize(any())).thenCallRealMethod();
         when(resourceService.unskolemize(any())).thenCallRealMethod();
         when(resourceService.get(any())).thenAnswer(inv -> MISSING_RESOURCE);
+
+        created.clear();
+        doAnswer(inv -> {
+            inv.<DatasetGraph>getArgument(1).find().forEachRemaining(created::add);
+            return null;
+        }).when(resourceService).create(any(), any());
 
         // The storage layer adds a slash to the identifiers of containers
         final Node root = id("storage");
@@ -192,6 +237,11 @@ class LwsHttpResourceTest extends JerseyTest {
         when(resourceService.get(id(DELETED))).thenAnswer(inv -> DELETED_RESOURCE);
         when(resourceService.get(id(FAILING))).thenThrow(new TrellisRuntimeException("Expected"));
 
+        when(data.getContainer()).thenReturn(Optional.of(id(CONTAINER)));
+        final Resource emptyContainer = add(EMPTY, LDP.BasicContainer, List.of());
+        when(emptyContainer.getContainer()).thenReturn(Optional.of(id("storage")));
+
+        when(binaryService.generateIdentifier(any())).thenReturn("file:///new");
         when(binaryService.get(BINARY_ID)).thenReturn(binary);
         when(binary.size()).thenReturn((long) CONTENT.length());
         when(binary.getContent()).thenAnswer(inv -> new ByteArrayInputStream(CONTENT.getBytes(UTF_8)));
@@ -217,7 +267,8 @@ class LwsHttpResourceTest extends JerseyTest {
         try (final Response res = request(ROOT).get()) {
             assertEquals(200, res.getStatus());
             assertTrue(res.getMediaType().isCompatible(MediaType.valueOf(TURTLE)));
-            assertEquals("GET,HEAD,OPTIONS", res.getHeaderString(ALLOW));
+            assertEquals("GET,HEAD,OPTIONS,POST", res.getHeaderString(ALLOW));
+            assertAcceptPost(res);
             assertEquals(MODIFIED, res.getLastModified().toInstant());
             assertEquals("Accept,Origin,Prefer", res.getHeaderString(VARY));
             assertNotNull(res.getEntityTag());
@@ -405,12 +456,30 @@ class LwsHttpResourceTest extends JerseyTest {
         }
     }
 
-    @Test
-    void testOptions() {
-        try (final Response res = request(CONTAINER).options()) {
-            assertEquals(204, res.getStatus());
-            assertEquals("GET,HEAD,OPTIONS", res.getHeaderString(ALLOW));
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        ROOT + " | GET,HEAD,OPTIONS,POST",
+        CONTAINER + " | GET,HEAD,OPTIONS,POST,DELETE",
+        RDF_SOURCE + " | GET,HEAD,OPTIONS,DELETE",
+        BINARY + " | GET,HEAD,OPTIONS,DELETE",
+        BINARY + "/description | GET,HEAD,OPTIONS",
+        RDF_SOURCE + "/ext | GET,HEAD,OPTIONS"})
+    void testAllowedMethods(final String path, final String methods) {
+        try (final Response get = request(path).get(); final Response options = request(path).options()) {
+            assertEquals(204, options.getStatus());
+            assertEquals(methods, options.getHeaderString(ALLOW));
+            assertEquals(methods, get.getHeaderString(ALLOW));
+            if (methods.contains("POST")) {
+                assertAcceptPost(options);
+                assertAcceptPost(get);
+            } else {
+                assertNull(options.getHeaderString(ACCEPT_POST));
+            }
         }
+    }
+
+    @Test
+    void testOptionsNotFound() {
         try (final Response res = request(MISSING).options()) {
             assertEquals(404, res.getStatus());
         }
@@ -452,10 +521,296 @@ class LwsHttpResourceTest extends JerseyTest {
     }
 
     @Test
-    void testWriteMethods() {
-        try (final Response res = request(ROOT).post(Entity.entity("", TURTLE))) {
-            assertEquals(405, res.getStatus());
+    void testCreateRdfSource() {
+        final String body = "<> <" + DC.title.getURI() + "> \"A title\" ; a <http://example.com/Type>, <"
+            + LDP.BasicContainer.getURI() + "> ; <" + LDP.contains.getURI() + "> <http://example.com/member> .";
+        try (final Response res = request(ROOT).header("Slug", "name").post(Entity.entity(body, TURTLE))) {
+            assertEquals(201, res.getStatus());
+            assertEquals(Set.of(LDP.RDFSource.getURI(), LDP.Resource.getURI()), links(res, "type"));
+
+            final Node id = createdId(res, ROOT);
+            final Metadata metadata = verifyCreated("storage");
+            assertEquals(id, metadata.getIdentifier());
+            assertEquals(LDP.RDFSource, metadata.getInteractionModel());
+            assertEquals(Optional.of(Trellis.AnonymousAgent), metadata.getAgent());
+            assertTrue(metadata.getBinary().isEmpty());
+            // The server manages the LDP types and the containment triples
+            assertEquals(Set.of(
+                        Quad.create(Trellis.PreferUserManaged, id, DC.title, TITLE),
+                        Quad.create(Trellis.PreferUserManaged, id, RDF.type.asNode(),
+                            createURI("http://example.com/Type"))), created);
+            verifyNotifications(uri(ROOT + getUuid(res)), AS.Create, uri(ROOT));
         }
+        verify(binaryService, never()).setContent(any(), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"BasicContainer", "Container"})
+    void testCreateContainer(final String type) {
+        try (final Response res = request(CONTAINER).header(LINK, type("Resource") + ", " + type(type))
+                .post(Entity.entity("<> <" + DC.title.getURI() + "> \"A title\" .", TURTLE))) {
+            assertEquals(201, res.getStatus());
+            assertTrue(links(res, "type").contains(LDP.BasicContainer.getURI()));
+            // The parent is only in the metadata, and never in the URL
+            final Node id = createdId(res, ROOT);
+            assertEquals(LDP.BasicContainer, verifyCreated(CONTAINER).getInteractionModel());
+            assertEquals(Set.of(Quad.create(Trellis.PreferUserManaged, id, DC.title, TITLE)), created);
+        }
+    }
+
+    @Test
+    void testCreateContainerWithoutContent() {
+        try (final Response res = request(ROOT).header(LINK, type("BasicContainer")).post(null)) {
+            assertEquals(201, res.getStatus());
+            assertEquals(LDP.BasicContainer, verifyCreated("storage").getInteractionModel());
+            assertTrue(created.isEmpty());
+        }
+    }
+
+    @Test
+    void testCreateBinary() {
+        try (final Response res = request(CONTAINER).post(Entity.entity(CONTENT, "text/plain"))) {
+            assertEquals(201, res.getStatus());
+            assertEquals(Set.of(LDP.NonRDFSource.getURI(), LDP.Resource.getURI()), links(res, "type"));
+
+            final Metadata metadata = verifyCreated(CONTAINER);
+            assertEquals(LDP.NonRDFSource, metadata.getInteractionModel());
+            final BinaryMetadata content = metadata.getBinary().orElseThrow();
+            assertEquals(createURI("file:///new"), content.getIdentifier());
+            assertEquals(Optional.of("text/plain"), content.getMimeType());
+            verifyNotifications(uri(ROOT + getUuid(res)), AS.Create, uri(CONTAINER));
+        }
+        final InOrder order = inOrder(binaryService, resourceService);
+        order.verify(binaryService).setContent(any(), any());
+        order.verify(resourceService).touch(id(CONTAINER));
+        order.verify(resourceService).create(any(), any());
+        verify(binaryService, never()).purgeContent(any());
+    }
+
+    @Test
+    void testCreateBinaryFailure() {
+        doThrow(new TrellisRuntimeException("Expected")).when(resourceService).create(any(), any());
+        try (final Response res = request(CONTAINER).post(Entity.entity(CONTENT, "text/plain"))) {
+            assertEquals(500, res.getStatus());
+        }
+        verify(binaryService).purgeContent(createURI("file:///new"));
+        verifyNoInteractions(notificationService);
+    }
+
+    @Test
+    void testCreateBinaryAndPurgeFailure() {
+        doThrow(new TrellisRuntimeException("Expected")).when(resourceService).create(any(), any());
+        doThrow(new TrellisRuntimeException("Purge")).when(binaryService).purgeContent(any());
+        try (final Response res = request(CONTAINER).post(Entity.entity(CONTENT, "text/plain"))) {
+            assertEquals(500, res.getStatus());
+        }
+        verify(binaryService).purgeContent(any());
+    }
+
+    @Test
+    void testCreateInContainerThatIsBeingDeleted() {
+        doAnswer(inv -> {
+            when(resourceService.get(id(CONTAINER))).thenAnswer(get -> DELETED_RESOURCE);
+            return null;
+        }).when(resourceService).touch(id(CONTAINER));
+        try (final Response res = request(CONTAINER).post(Entity.entity(CONTENT, "text/plain"))) {
+            assertEquals(410, res.getStatus());
+        }
+        verify(resourceService, never()).create(any(), any());
+        verify(binaryService).purgeContent(createURI("file:///new"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"DirectContainer", "IndirectContainer", "Unknown"})
+    void testCreateUnsupportedType(final String type) {
+        try (final Response res = request(ROOT).header(LINK, type(type)).post(Entity.entity("", TURTLE))) {
+            assertEquals(400, res.getStatus());
+            assertEquals(Set.of(Trellis.UnsupportedInteractionModel.getURI()),
+                    links(res, LDP.constrainedBy.getURI()));
+        }
+        verifyNothingWritten();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "<http://www.w3.org/ns/ldp#BasicContainer>; rel=\"type\" | application/json | 415",
+        "<http://www.w3.org/ns/ldp#RDFSource>; rel=\"type\" | text/plain | 415",
+        "<http://www.w3.org/ns/ldp#NonRDFSource>; rel=\"type\" | text/turtle | 415",
+        "<http://www.w3.org/ns/ldp#Resource>; rel=\"type\" | text/turtle | 400",
+        "invalid | text/turtle | 400"})
+    void testCreateInvalid(final String link, final String type, final int status) {
+        try (final Response res = request(ROOT).header(LINK, link).post(Entity.entity("Not RDF", type))) {
+            assertEquals(status, res.getStatus());
+        }
+        verifyNothingWritten();
+    }
+
+    @Test
+    void testCreateConflictingTypes() {
+        try (final Response res = request(ROOT).header(LINK, type("NonRDFSource")).header(LINK, type("RDFSource"))
+                .post(Entity.entity("", TURTLE))) {
+            assertEquals(400, res.getStatus());
+        }
+        verifyNothingWritten();
+    }
+
+    @Test
+    void testCreateConstraintViolation() {
+        when(constraintService.constrainedBy(any(), any(), any())).thenAnswer(inv ->
+                Stream.of(new ConstraintViolation(Trellis.InvalidProperty,
+                        Triple.create(inv.getArgument(0), DC.title, TITLE))));
+        try (final Response res = request(ROOT).post(Entity.entity("", TURTLE))) {
+            assertEquals(409, res.getStatus());
+            assertEquals(Set.of(Trellis.InvalidProperty.getURI()), links(res, LDP.constrainedBy.getURI()));
+        }
+        verifyNothingWritten();
+    }
+
+    @ParameterizedTest
+    @CsvSource({RDF_SOURCE + ",405", BINARY + ",405", CONTAINER + "/description,405", MISSING + ",404",
+        DELETED + ",410", ROOT + "acl,404"})
+    void testCreateNotAllowed(final String path, final int status) {
+        try (final Response res = request(path).post(Entity.entity("", TURTLE))) {
+            assertEquals(status, res.getStatus());
+            assertEquals(status == 405, res.getHeaderString(ALLOW) != null);
+        }
+        verifyNothingWritten();
+    }
+
+    @Test
+    void testDelete() {
+        try (final Response res = request(BINARY).delete()) {
+            assertEquals(204, res.getStatus());
+        }
+        final ArgumentCaptor<Metadata> metadata = ArgumentCaptor.forClass(Metadata.class);
+        verify(resourceService).delete(metadata.capture());
+        assertEquals(id(BINARY), metadata.getValue().getIdentifier());
+        assertEquals(Optional.of(id(CONTAINER)), metadata.getValue().getContainer());
+        verify(resourceService).add(eq(id(BINARY)), any());
+        verify(resourceService).touch(id(CONTAINER));
+        verifyNotifications(uri(BINARY), AS.Delete, uri(CONTAINER));
+        // By default, the content stays
+        verify(binaryService, never()).purgeContent(any());
+    }
+
+    @Test
+    void testDeleteAndPurgeBinary() {
+        final LwsPath path = new LwsAddressing(Map.of()).parse("/" + BINARY).orElseThrow();
+        final TrellisRequest request = mock(TrellisRequest.class);
+        when(request.getMethod()).thenReturn("DELETE");
+        when(request.getHeaders()).thenReturn(new MultivaluedHashMap<>());
+        final RequestContext context = new RequestContext(request, bundler, new LwsAddressing(Map.of()), path,
+                getBaseUri().toString());
+        try (final Response res = new DeleteHandler(context, true).delete()) {
+            assertEquals(204, res.getStatus());
+        }
+        final InOrder order = inOrder(binaryService, resourceService);
+        order.verify(resourceService).delete(any());
+        order.verify(binaryService).purgeContent(BINARY_ID);
+    }
+
+    @Test
+    void testDeleteEmptyContainer() {
+        try (final Response res = request(EMPTY).delete()) {
+            assertEquals(204, res.getStatus());
+        }
+        verify(resourceService).delete(any());
+        verifyNotifications(uri(EMPTY), AS.Delete, uri(ROOT));
+    }
+
+    @Test
+    void testDeleteContainerWithMembers() {
+        try (final Response res = request(CONTAINER).delete()) {
+            assertEquals(409, res.getStatus());
+        }
+        verifyNothingWritten();
+    }
+
+    @Test
+    void testDeleteStorageConflict() {
+        doThrow(new StorageConflictException("Expected")).when(resourceService).delete(any());
+        try (final Response res = request(EMPTY).delete()) {
+            assertEquals(409, res.getStatus());
+        }
+        verifyNoInteractions(notificationService);
+    }
+
+    @Test
+    void testDeleteConditions() {
+        try (final Response res = request(EMPTY).header(IF_MATCH, "\"other\"").delete()) {
+            assertEquals(412, res.getStatus());
+        }
+        verifyNothingWritten();
+        final String etag;
+        try (final Response res = request(EMPTY).get()) {
+            etag = res.getHeaderString("ETag");
+        }
+        try (final Response res = request(EMPTY).header(IF_MATCH, etag).delete()) {
+            assertEquals(204, res.getStatus());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({ROOT + ",405", CONTAINER + "/description,405", RDF_SOURCE + "/ext,405", MISSING + ",404",
+        DELETED + ",410", ROOT + "acl,404"})
+    void testDeleteNotAllowed(final String path, final int status) {
+        try (final Response res = request(path).delete()) {
+            assertEquals(status, res.getStatus());
+            assertEquals(status == 405, res.getHeaderString(ALLOW) != null);
+        }
+        verifyNothingWritten();
+    }
+
+    private Metadata verifyCreated(final String parent) {
+        final ArgumentCaptor<Metadata> metadata = ArgumentCaptor.forClass(Metadata.class);
+        verify(resourceService).create(metadata.capture(), any());
+        final Node identifier = metadata.getValue().getIdentifier();
+        assertEquals(Optional.of(id(parent)), metadata.getValue().getContainer());
+        verify(resourceService).touch(id(parent));
+        verify(resourceService).add(eq(identifier), any());
+        return metadata.getValue();
+    }
+
+    private void verifyNotifications(final String url, final Node activity, final String parent) {
+        final ArgumentCaptor<Notification> notifications = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationService, times(2)).emit(notifications.capture());
+        final Notification first = notifications.getAllValues().get(0);
+        assertEquals(Optional.of(createURI(url)), first.getObject());
+        assertTrue(first.getTypes().contains(activity));
+        final Notification second = notifications.getAllValues().get(1);
+        assertEquals(Optional.of(createURI(parent)), second.getObject());
+        assertTrue(second.getTypes().contains(AS.Update));
+    }
+
+    private void verifyNothingWritten() {
+        verify(resourceService, never()).create(any(), any());
+        verify(resourceService, never()).delete(any());
+        verify(resourceService, never()).touch(any());
+        verify(binaryService, never()).setContent(any(), any());
+        verifyNoInteractions(notificationService);
+    }
+
+    private Node createdId(final Response res, final String parent) {
+        assertTrue(res.getLocation().toString().matches(uri(parent) + UUID_PATTERN));
+        return id(ROOT + getUuid(res));
+    }
+
+    private static String getUuid(final Response res) {
+        final String location = res.getLocation().toString();
+        return location.substring(location.lastIndexOf('/') + 1);
+    }
+
+    private static void assertAcceptPost(final Response res) {
+        final List<String> types = List.of(res.getHeaderString(ACCEPT_POST).split(","));
+        assertTrue(types.containsAll(List.of(TURTLE, "application/ld+json", "*/*")));
+    }
+
+    private static String type(final String name) {
+        return "<" + LDP.getNamespace() + name + ">; rel=\"type\"";
+    }
+
+    private static List<Quad> audit(final Node identifier) {
+        return List.of(Quad.create(Trellis.PreferAudit, identifier, DC.creator, id("agent")));
     }
 
     private Invocation.Builder request(final String path) {
