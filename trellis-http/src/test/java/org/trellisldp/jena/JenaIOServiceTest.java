@@ -46,11 +46,17 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
 import org.apache.jena.graph.Graph;
@@ -65,6 +71,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.trellisldp.api.IOService;
@@ -404,6 +413,62 @@ class JenaIOServiceTest {
         assertEquals(1L, graph.size(), "Incorrect graph size after removing triples!");
         assertEquals("trellis:data/", graph.stream().findFirst().map(Triple::getSubject)
                 .map(Node::getURI).get(), "Incorrect graph subject from updates!");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "LOAD <%s>",
+        "LOAD SILENT <%s>",
+        "LOAD <%s> INTO GRAPH <http://example.com/graph>",
+        "INSERT DATA { <> <http://purl.org/dc/terms/title> \"Title\" } ; LOAD <%s>"})
+    void testUpdateLoad(final String update, @TempDir final Path dir) throws IOException {
+        final Path file = Files.writeString(dir.resolve("data.nt"),
+                "<http://example.com/s> <http://example.com/p> \"A local file\" .");
+        final String command = String.format(update, file.toUri());
+        final Graph graph = GraphFactory.createDefaultGraph();
+        assertThrows(TrellisRuntimeException.class, () -> service.update(graph, command, SPARQL_UPDATE, IDENTIFIER));
+        assertTrue(graph.isEmpty(), "The graph changed!");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "INSERT { ?s ?p ?o } WHERE { SERVICE <%s> { ?s ?p ?o } }",
+        "INSERT { ?s ?p ?o } WHERE { SERVICE SILENT <%s> { ?s ?p ?o } }",
+        "INSERT { <> <http://example.com/p> 1 } WHERE { FILTER NOT EXISTS { SERVICE <%s> { ?s ?p ?o } } }",
+        "INSERT { ?s ?p ?o } WHERE { { SELECT * WHERE { SERVICE <%s> { ?s ?p ?o } } } }",
+        "LOAD <%s>"})
+    void testUpdateSendsNoRequests(final String update) throws IOException {
+        final Graph graph = GraphFactory.createDefaultGraph();
+        try (final ServerSocket server = new ServerSocket(0, 5, InetAddress.getLoopbackAddress())) {
+            final AtomicInteger connections = new AtomicInteger();
+            final Thread thread = new Thread(() -> {
+                while (!server.isClosed()) {
+                    try (final Socket socket = server.accept()) {
+                        connections.incrementAndGet();
+                    } catch (final IOException ex) {
+                        // The socket was closed
+                    }
+                }
+            });
+            thread.setDaemon(true);
+            thread.start();
+            final String command = String.format(update, "http://localhost:" + server.getLocalPort() + "/");
+            try {
+                service.update(graph, command, SPARQL_UPDATE, IDENTIFIER);
+            } catch (final TrellisRuntimeException ex) {
+                // SPARQL hides this error in a FILTER or in a SILENT operation
+            }
+            assertEquals(0, connections.get(), "The server sent a request!");
+        }
+    }
+
+    @Test
+    void testUpdateService() {
+        final Graph graph = GraphFactory.createDefaultGraph();
+        assertThrows(TrellisRuntimeException.class, () -> service.update(graph,
+                    "INSERT { ?s ?p ?o } WHERE { SERVICE <http://localhost:1/> { ?s ?p ?o } }", SPARQL_UPDATE,
+                    IDENTIFIER));
+        assertTrue(graph.isEmpty(), "The graph changed!");
     }
 
     @Test
