@@ -18,11 +18,20 @@ module org.trellisldp.lws {
 
     requires transitive org.trellisldp.http;
 
-    requires org.apache.jena.core;
+    requires org.trellisldp.api;
 
+    requires org.apache.jena.arq;
+    requires org.apache.jena.base;
+    requires org.apache.jena.core;
+    requires org.slf4j;
+
+    requires jakarta.annotation;
     requires jakarta.cdi;
+    requires jakarta.inject;
     requires jakarta.ws.rs;
     requires org.eclipse.microprofile.config;
+    requires static micrometer.core;
+    requires static org.eclipse.microprofile.openapi;
 
     opens org.trellisldp.lws;
 }

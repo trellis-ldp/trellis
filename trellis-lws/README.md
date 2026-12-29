@@ -4,7 +4,27 @@ This module implements the [Linked Web Storage](https://w3c.github.io/lws-protoc
 Trellis server. It uses the shared HTTP code in `trellis-http`, and it is independent of any particular persistence
 implementation.
 
-**This module is under development.** It builds and reads URLs, but it does not serve any resources yet.
+**This module is under development.** Clients can read resources, but they cannot create, change or delete them yet.
+Linksets, versions and the pages of a container listing are not available yet either.
+
+**Do not use this module in production.** Access grants are not implemented yet. When an application starts, it creates
+the root container with a fixed ACL that lets everyone read and write every resource. Clients cannot read or change
+this ACL.
+
+## Reading resources
+
+| Request | Response |
+|---|---|
+| Container | The RDF from the client, and an `ldp:contains` triple for each member |
+| RDF resource | The RDF from the client |
+| Any other resource | The content of the resource, with support for range requests |
+| Description | The RDF from the client about a container or a binary resource |
+
+Containers and RDF resources also include the triples that the server manages. A client can leave out parts of the
+response with a `Prefer: return=representation` header.
+
+The `describedby` link of a resource refers to its description. An RDF resource describes itself, so it has no separate
+description.
 
 ## URLs
 
@@ -21,5 +41,6 @@ implementation.
 The auxiliary resources of the root container are directly under it, for example `/storage/linkset`.
 
 The names `acl`, `description`, `linkset`, `pages`, `timemap` and `versions` are reserved. An application does not start
-if one of them is used as a name in `trellis.http.extension-graphs`. There are no ACL resources, so a URL that ends with
+if one of them is used as a name in `trellis.http.extension-graphs`, or if a name refers to a graph that the server
+uses itself, such as `trellis:PreferAccessControl`. There are no ACL resources, so a URL that ends with
 `/acl` never refers to a resource.

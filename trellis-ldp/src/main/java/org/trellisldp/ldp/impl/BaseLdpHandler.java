@@ -15,10 +15,6 @@
  */
 package org.trellisldp.ldp.impl;
 
-import static jakarta.ws.rs.core.HttpHeaders.IF_MATCH;
-import static jakarta.ws.rs.core.HttpHeaders.IF_MODIFIED_SINCE;
-import static jakarta.ws.rs.core.HttpHeaders.IF_NONE_MATCH;
-import static jakarta.ws.rs.core.HttpHeaders.IF_UNMODIFIED_SINCE;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toSet;
 import static org.trellisldp.api.TrellisUtils.normalizePath;
@@ -86,11 +82,7 @@ class BaseLdpHandler {
      * @param etag the resource's etag
      */
     protected void checkCache(final Instant modified, final EntityTag etag) {
-        HttpUtils.checkIfMatch(getRequest().getHeaders().getFirst(IF_MATCH), etag);
-        HttpUtils.checkIfUnmodifiedSince(getRequest().getHeaders().getFirst(IF_UNMODIFIED_SINCE), modified);
-        HttpUtils.checkIfNoneMatch(getRequest().getMethod(), getRequest().getHeaders().getFirst(IF_NONE_MATCH), etag);
-        HttpUtils.checkIfModifiedSince(getRequest().getMethod(), getRequest().getHeaders().getFirst(IF_MODIFIED_SINCE),
-                modified);
+        HttpUtils.checkConditions(getRequest(), etag, modified);
     }
 
     /**

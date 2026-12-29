@@ -38,6 +38,8 @@ import org.apache.jena.graph.Node;
 import org.eclipse.microprofile.config.Config;
 import org.trellisldp.http.ResourceAddressing;
 import org.trellisldp.http.TrellisExtensions;
+import org.trellisldp.vocabulary.LDP;
+import org.trellisldp.vocabulary.Trellis;
 
 /**
  * Builds and reads the URLs of the LWS protocol.
@@ -66,12 +68,16 @@ public class LwsAddressing implements ResourceAddressing {
     // Names that can be used in a URL path without encoding, except for "." and ".."
     private static final Pattern NAME_PATTERN = Pattern.compile("(?!\\.{1,2}$)[A-Za-z0-9._~-]+");
 
-    private final Set<String> extensions;
+    // The graphs that the server uses itself. Mapping a name to one of them would expose or hide server data.
+    private static final Set<Node> INTERNAL_GRAPHS = Set.of(Trellis.PreferAccessControl, Trellis.PreferAudit,
+            Trellis.PreferServerManaged, Trellis.PreferUserManaged, LDP.PreferContainment, LDP.PreferMembership);
+
+    private final Map<String, Node> extensions;
 
     /**
      * Create the addressing from the configuration.
      *
-     * @throws IllegalArgumentException if the name of an extension graph cannot be used in a URL
+     * @throws IllegalArgumentException if an extension graph cannot be used
      */
     public LwsAddressing() {
         this(getConfig());
@@ -79,16 +85,16 @@ public class LwsAddressing implements ResourceAddressing {
 
     LwsAddressing(final Config config) {
         this(config.getOptionalValue(CONFIG_HTTP_EXTENSION_GRAPHS, String.class)
-                .map(TrellisExtensions::buildExtensionMap).map(Map<String, Node>::keySet).orElseGet(Set::of));
+                .map(TrellisExtensions::buildExtensionMap).orElseGet(Map::of));
     }
 
-    LwsAddressing(final Set<String> extensions) {
-        extensions.forEach(LwsAddressing::checkExtensionName);
-        this.extensions = Set.copyOf(extensions);
+    LwsAddressing(final Map<String, Node> extensions) {
+        extensions.forEach(LwsAddressing::checkExtension);
+        this.extensions = Map.copyOf(extensions);
     }
 
     /**
-     * Create this bean at startup, so that an invalid extension name stops the application.
+     * Create this bean at startup, so that an invalid extension graph stops the application.
      *
      * @param event the startup event
      */
@@ -184,10 +190,20 @@ public class LwsAddressing implements ResourceAddressing {
      * @throws IllegalArgumentException if there is no extension graph with this name
      */
     public String getExtensionUrl(final String identifier, final String name) {
-        if (!extensions.contains(name)) {
+        if (!extensions.containsKey(name)) {
             throw new IllegalArgumentException("Unknown extension graph: " + name);
         }
         return append(identifier, name);
+    }
+
+    /**
+     * Get an extension graph.
+     *
+     * @param name the name of the extension graph
+     * @return the graph name, or empty if there is no extension graph with this name
+     */
+    public Optional<Node> getExtensionGraph(final String name) {
+        return Optional.ofNullable(extensions.get(name));
     }
 
     @Override
@@ -226,12 +242,12 @@ public class LwsAddressing implements ResourceAddressing {
             case DESCRIPTION -> Optional.of(new LwsPath(resource, LwsPath.Type.DESCRIPTION, Optional.empty()));
             case LINKSET -> Optional.of(new LwsPath(resource, LwsPath.Type.LINKSET, Optional.empty()));
             case TIMEMAP -> Optional.of(new LwsPath(resource, LwsPath.Type.TIMEMAP, Optional.empty()));
-            default -> Optional.of(name).filter(extensions::contains)
+            default -> Optional.of(name).filter(extensions::containsKey)
                 .map(ext -> new LwsPath(resource, LwsPath.Type.EXTENSION, Optional.of(ext)));
         };
     }
 
-    private static void checkExtensionName(final String name) {
+    private static void checkExtension(final String name, final Node graph) {
         if (RESERVED.contains(name)) {
             throw new IllegalArgumentException("Invalid value in " + CONFIG_HTTP_EXTENSION_GRAPHS + ": the name '"
                     + name + "' is reserved");
@@ -240,6 +256,10 @@ public class LwsAddressing implements ResourceAddressing {
         if (isUuid(name) || !NAME_PATTERN.matcher(name).matches()) {
             throw new IllegalArgumentException("Invalid value in " + CONFIG_HTTP_EXTENSION_GRAPHS + ": the name '"
                     + name + "' cannot be used in a URL");
+        }
+        if (INTERNAL_GRAPHS.contains(graph)) {
+            throw new IllegalArgumentException("Invalid value in " + CONFIG_HTTP_EXTENSION_GRAPHS + ": the graph of '"
+                    + name + "' is used by the server");
         }
     }
 

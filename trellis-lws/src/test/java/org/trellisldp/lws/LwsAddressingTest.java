@@ -15,6 +15,7 @@
  */
 package org.trellisldp.lws;
 
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -23,10 +24,12 @@ import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_EXTENSION_GRAPHS;
 import jakarta.ws.rs.core.UriInfo;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import org.apache.jena.graph.Node;
 import org.eclipse.microprofile.config.Config;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -39,8 +42,9 @@ class LwsAddressingTest {
     private static final String CURSOR = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
     private static final String ROOT = "storage/";
     private static final String RESOURCE = ROOT + ID;
+    private static final Node AUDIT = createURI("https://example.com/audit");
 
-    private final LwsAddressing addressing = new LwsAddressing(Set.of("audit"));
+    private final LwsAddressing addressing = new LwsAddressing(Map.of("audit", AUDIT));
 
     @ParameterizedTest
     @ValueSource(strings = {ROOT, RESOURCE})
@@ -128,6 +132,23 @@ class LwsAddressingTest {
     void testInvalidExtensionNames(final String name) {
         final Config config = config(name + "=https://example.com/graph");
         assertThrows(IllegalArgumentException.class, () -> new LwsAddressing(config));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"http://www.trellisldp.org/ns/trellis#PreferAccessControl",
+        "http://www.trellisldp.org/ns/trellis#PreferAudit", "http://www.trellisldp.org/ns/trellis#PreferServerManaged",
+        "http://www.trellisldp.org/ns/trellis#PreferUserManaged", "http://www.w3.org/ns/ldp#PreferContainment",
+        "http://www.w3.org/ns/ldp#PreferMembership"})
+    void testInternalExtensionGraphs(final String graph) {
+        final Config config = config("foo=" + graph);
+        final var ex = assertThrows(IllegalArgumentException.class, () -> new LwsAddressing(config));
+        assertTrue(ex.getMessage().contains("'foo' is used by the server"), ex.getMessage());
+    }
+
+    @Test
+    void testExtensionGraph() {
+        assertEquals(Optional.of(AUDIT), addressing.getExtensionGraph("audit"));
+        assertEquals(Optional.empty(), addressing.getExtensionGraph("acl"));
     }
 
     @Test
