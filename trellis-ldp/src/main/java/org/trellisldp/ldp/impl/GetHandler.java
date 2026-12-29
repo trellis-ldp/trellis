@@ -29,10 +29,7 @@ import static jakarta.ws.rs.core.MediaType.APPLICATION_OCTET_STREAM;
 import static jakarta.ws.rs.core.MediaType.WILDCARD;
 import static jakarta.ws.rs.core.Response.Status.GONE;
 import static jakarta.ws.rs.core.Response.Status.NO_CONTENT;
-import static jakarta.ws.rs.core.Response.Status.PARTIAL_CONTENT;
-import static jakarta.ws.rs.core.Response.Status.REQUESTED_RANGE_NOT_SATISFIABLE;
 import static jakarta.ws.rs.core.Response.ok;
-import static jakarta.ws.rs.core.Response.status;
 import static java.lang.String.join;
 import static java.util.Date.from;
 import static java.util.stream.Collectors.joining;
@@ -46,9 +43,7 @@ import static org.trellisldp.http.HttpConstants.ACCEPT_DATETIME;
 import static org.trellisldp.http.HttpConstants.ACCEPT_PATCH;
 import static org.trellisldp.http.HttpConstants.ACCEPT_POST;
 import static org.trellisldp.http.HttpConstants.ACCEPT_RANGES;
-import static org.trellisldp.http.HttpConstants.CONTENT_RANGE;
 import static org.trellisldp.http.HttpConstants.DESCRIPTION;
-import static org.trellisldp.http.HttpConstants.IF_RANGE;
 import static org.trellisldp.http.HttpConstants.MEMENTO_DATETIME;
 import static org.trellisldp.http.HttpConstants.ORIGIN;
 import static org.trellisldp.http.HttpConstants.PREFER;
@@ -56,7 +51,6 @@ import static org.trellisldp.http.HttpConstants.PREFERENCE_APPLIED;
 import static org.trellisldp.http.Prefer.PREFER_MINIMAL;
 import static org.trellisldp.http.Prefer.PREFER_REPRESENTATION;
 import static org.trellisldp.http.Prefer.PREFER_RETURN;
-import static org.trellisldp.http.impl.HttpUtils.checkIfRange;
 import static org.trellisldp.http.impl.HttpUtils.getDefaultProfile;
 import static org.trellisldp.http.impl.HttpUtils.getProfile;
 import static org.trellisldp.http.impl.HttpUtils.getSyntax;
@@ -66,7 +60,6 @@ import static org.trellisldp.http.impl.HttpUtils.triplePreferences;
 import static org.trellisldp.http.impl.HttpUtils.unskolemizeTriples;
 
 import jakarta.ws.rs.ClientErrorException;
-import jakarta.ws.rs.InternalServerErrorException;
 import jakarta.ws.rs.NotAcceptableException;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.RedirectionException;
@@ -76,9 +69,6 @@ import jakarta.ws.rs.core.Response.ResponseBuilder;
 import jakarta.ws.rs.core.StreamingOutput;
 import jakarta.ws.rs.core.UriBuilder;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -96,10 +86,10 @@ import org.trellisldp.api.Binary;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.Resource;
 import org.trellisldp.http.Prefer;
-import org.trellisldp.http.Range;
 import org.trellisldp.http.ResourceAddressing;
 import org.trellisldp.http.ServiceBundler;
 import org.trellisldp.http.Version;
+import org.trellisldp.http.impl.BinaryContent;
 import org.trellisldp.http.impl.MementoResource;
 import org.trellisldp.ldp.LdpAddressing;
 import org.trellisldp.ldp.LdpRequest;
@@ -389,41 +379,7 @@ public class GetHandler extends BaseLdpHandler {
         // The content itself is streamed when the response body is written: binary storage does not
         // take part in a transaction, and binaries may be too large to hold in memory.
         final Binary binary = getServices().getBinaryService().get(dsid);
-        final InputStream in = getBinaryStream(binary, builder, etag, modified);
-        return builder.entity((StreamingOutput) out -> copy(in, out));
-    }
-
-    private static void copy(final InputStream from, final OutputStream to) throws IOException {
-        if (from != null) {
-            from.transferTo(to);
-            from.close();
-        } else {
-            throw new InternalServerErrorException("Invalid data stream");
-        }
-    }
-
-    /**
-     * Open the binary content, applying any Range header as defined by RFC 9110, Section 14.
-     *
-     * <p>
-     * A satisfiable range yields a 206 (Partial Content) response with a Content-Range header; an unsatisfiable
-     * one, a 416 (Range Not Satisfiable) response. The full content is sent if there is no single byte range,
-     * if an If-Range validator does not match or if the content is empty.
-     */
-    private InputStream getBinaryStream(final Binary binary, final ResponseBuilder builder, final EntityTag etag,
-            final Instant modified) {
-        final Range range = getRequest().getRange();
-        if (range != null && checkIfRange(getRequest().getHeaders().getFirst(IF_RANGE), etag, modified)) {
-            final long size = binary.size();
-            if (size > 0) {
-                final Range segment = range.resolve(size).orElseThrow(() -> new ClientErrorException(
-                            status(REQUESTED_RANGE_NOT_SATISFIABLE).header(CONTENT_RANGE, "bytes */" + size).build()));
-                builder.status(PARTIAL_CONTENT)
-                    .header(CONTENT_RANGE, "bytes " + segment.first() + "-" + segment.last() + "/" + size);
-                return binary.getContent(segment.first(), segment.last());
-            }
-        }
-        return binary.getContent();
+        return BinaryContent.addEntity(builder, getRequest(), binary, etag, modified);
     }
 
     private String buildVaryHeader(final boolean isLdpRs) {

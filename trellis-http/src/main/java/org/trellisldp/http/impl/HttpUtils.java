@@ -15,6 +15,10 @@
  */
 package org.trellisldp.http.impl;
 
+import static jakarta.ws.rs.core.HttpHeaders.IF_MATCH;
+import static jakarta.ws.rs.core.HttpHeaders.IF_MODIFIED_SINCE;
+import static jakarta.ws.rs.core.HttpHeaders.IF_NONE_MATCH;
+import static jakarta.ws.rs.core.HttpHeaders.IF_UNMODIFIED_SINCE;
 import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 import static jakarta.ws.rs.core.Response.Status.PRECONDITION_FAILED;
 import static jakarta.ws.rs.core.Response.notModified;
@@ -40,6 +44,7 @@ import jakarta.ws.rs.NotAcceptableException;
 import jakarta.ws.rs.RedirectionException;
 import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.Response.ResponseBuilder;
 import jakarta.ws.rs.ext.RuntimeDelegate;
 
@@ -66,6 +71,7 @@ import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
 import org.trellisldp.api.TrellisUtils;
 import org.trellisldp.http.Prefer;
+import org.trellisldp.http.TrellisRequest;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.Trellis;
 
@@ -363,6 +369,21 @@ public final class HttpUtils {
             throw new RedirectionException(notModified().build());
         }
         throw new ClientErrorException(status(PRECONDITION_FAILED).build());
+    }
+
+    /**
+     * Check the If-Match, If-Unmodified-Since, If-None-Match and If-Modified-Since headers of a request.
+     *
+     * @param request the request
+     * @param etag the resource etag
+     * @param modified the resource modification date, if known
+     */
+    public static void checkConditions(final TrellisRequest request, final EntityTag etag, final Instant modified) {
+        final MultivaluedMap<String, String> headers = request.getHeaders();
+        checkIfMatch(headers.getFirst(IF_MATCH), etag);
+        checkIfUnmodifiedSince(headers.getFirst(IF_UNMODIFIED_SINCE), modified);
+        checkIfNoneMatch(request.getMethod(), headers.getFirst(IF_NONE_MATCH), etag);
+        checkIfModifiedSince(request.getMethod(), headers.getFirst(IF_MODIFIED_SINCE), modified);
     }
 
     /**

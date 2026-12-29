@@ -15,7 +15,7 @@
  */
 module org.trellisldp.http {
     exports org.trellisldp.http;
-    exports org.trellisldp.http.impl to org.trellisldp.ldp;
+    exports org.trellisldp.http.impl to org.trellisldp.ldp, org.trellisldp.lws;
     exports org.trellisldp.jena;
 
     requires org.trellisldp.api;

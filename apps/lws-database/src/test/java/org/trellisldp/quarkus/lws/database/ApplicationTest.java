@@ -16,6 +16,7 @@
 package org.trellisldp.quarkus.lws.database;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.condition.OS.WINDOWS;
 
@@ -26,6 +27,7 @@ import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
 
 import java.net.URL;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
@@ -57,10 +59,29 @@ class ApplicationTest {
         assertEquals(ROOT + "timemap", addressing.getTimemapUrl(ROOT));
     }
 
+    @Test
+    void rootContainer() {
+        given().when().get("/storage/").then().assertThat()
+            .statusCode(200)
+            .contentType("text/turtle")
+            .header("Link", notNullValue())
+            .body(containsString("BasicContainer"));
+        final List<String> links = given().when().head("/storage/").then().assertThat()
+            .statusCode(200)
+            .extract().headers().getValues("Link");
+        assertTrue(links.stream().anyMatch(l -> l.contains("/storage/description>") && l.contains("describedby")));
+        assertTrue(links.stream().noneMatch(l -> l.contains("acl")));
+    }
+
+    @Test
+    void rootDescription() {
+        given().when().get("/storage/description").then().assertThat().statusCode(200);
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"/", "/storage/", "/storage/acl", "/?ext=acl"})
+    @ValueSource(strings = {"/", "/storage/acl", "/?ext=acl", "/storage/linkset", "/%73torage/"})
     void noLdpResources(final String path) {
-        given().when().get(path).then().assertThat()
+        given().urlEncodingEnabled(false).when().get(path).then().assertThat()
             .statusCode(404)
             .contentType("application/problem+json");
     }
