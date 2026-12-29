@@ -1,0 +1,201 @@
+/*
+ * Copyright (c) Aaron Coburn and individual contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.trellisldp.lws;
+
+import static jakarta.ws.rs.HttpMethod.PATCH;
+import static jakarta.ws.rs.HttpMethod.PUT;
+import static jakarta.ws.rs.core.HttpHeaders.IF_MATCH;
+import static jakarta.ws.rs.core.HttpHeaders.IF_UNMODIFIED_SINCE;
+import static jakarta.ws.rs.core.Response.Status.CONFLICT;
+import static jakarta.ws.rs.core.Response.noContent;
+import static java.util.function.Predicate.not;
+import static java.util.stream.Collectors.toSet;
+import static org.trellisldp.http.impl.HttpUtils.checkConditions;
+import static org.trellisldp.http.impl.HttpUtils.checkRequiredPreconditions;
+import static org.trellisldp.http.impl.HttpUtils.unskolemizeTriples;
+
+import jakarta.ws.rs.ClientErrorException;
+import jakarta.ws.rs.NotSupportedException;
+import jakarta.ws.rs.core.MultivaluedMap;
+import jakarta.ws.rs.core.Response;
+
+import java.io.InputStream;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.GraphMemFactory;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
+import org.apache.jena.riot.Lang;
+import org.apache.jena.sparql.core.DatasetGraph;
+import org.apache.jena.sparql.core.DatasetGraphFactory;
+import org.apache.jena.sparql.core.Quad;
+import org.trellisldp.api.BinaryMetadata;
+import org.trellisldp.api.IOService;
+import org.trellisldp.api.Metadata;
+import org.trellisldp.api.Resource;
+import org.trellisldp.api.ResourceService;
+import org.trellisldp.vocabulary.LDP;
+import org.trellisldp.vocabulary.Trellis;
+
+/**
+ * Changes the content or the description of a resource.
+ */
+final class UpdateHandler {
+
+    private final RequestContext context;
+    private final RequestEntity entity;
+    private final ResourceService resourceService;
+    private final IOService ioService;
+
+    /**
+     * Create a handler for one request.
+     *
+     * @param context the request
+     * @param entity the request body
+     */
+    UpdateHandler(final RequestContext context, final InputStream entity) {
+        this.context = context;
+        this.entity = new RequestEntity(context, entity);
+        this.resourceService = context.services().getResourceService();
+        this.ioService = context.services().getIOService();
+    }
+
+    /**
+     * Replace the content or the description of the resource.
+     *
+     * @param preconditionRequired whether the request must have an If-Match or an If-Unmodified-Since header
+     * @return the response
+     */
+    Response replace(final boolean preconditionRequired) {
+        final Resource resource = context.findResource();
+        context.checkMethod(resource, PUT);
+        final MultivaluedMap<String, String> headers = context.request().getHeaders();
+        checkRequiredPreconditions(preconditionRequired, headers.getFirst(IF_MATCH),
+                headers.getFirst(IF_UNMODIFIED_SINCE));
+        checkConditions(context.request(), RequestContext.getEntityTag(resource), resource.getModified());
+
+        final Lang syntax = entity.getSyntax(ioService.supportedReadSyntaxes());
+        if (context.path().type() == LwsPath.Type.RESOURCE && LDP.NonRDFSource.equals(resource.getInteractionModel())) {
+            if (syntax != null) {
+                throw new NotSupportedException("An RDF document cannot be stored as an ldp:NonRDFSource");
+            }
+            replaceBinary(resource);
+        } else {
+            if (syntax == null) {
+                throw new NotSupportedException("The content of this type of resource must be RDF");
+            }
+            storeRdf(resource, entity.readTriples(context.getResourceUrl(), syntax), syntax);
+        }
+        return noContent().build();
+    }
+
+    /**
+     * Apply an update command to the RDF of the resource.
+     *
+     * @return the response
+     */
+    Response patch() {
+        final Resource resource = context.findResource();
+        context.checkMethod(resource, PATCH);
+        checkConditions(context.request(), RequestContext.getEntityTag(resource), resource.getModified());
+        final Lang syntax = entity.getSyntax(ioService.supportedUpdateSyntaxes());
+        if (syntax == null) {
+            throw new NotSupportedException("The media type of the update is not supported");
+        }
+
+        final Graph graph = GraphMemFactory.createDefaultGraph();
+        getTriples(resource).stream().map(unskolemizeTriples(resourceService, context.baseUrl()))
+            .forEach(graph::add);
+        storeRdf(resource, entity.update(graph, context.getResourceUrl(), syntax), Lang.TURTLE);
+        return noContent().build();
+    }
+
+    private void replaceBinary(final Resource resource) {
+        final String contentType = context.request().getContentType();
+        final String mimeType = contentType != null ? contentType
+            : resource.getBinaryMetadata().flatMap(BinaryMetadata::getMimeType).orElse(null);
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        try {
+            entity.storeBinary(resource.getIdentifier(), mimeType, binary -> {
+                final Resource current = lock(resource);
+                copyGraphs(current, Set.of(Trellis.PreferUserManaged), dataset);
+                store(current, Metadata.builder(current).binary(binary), dataset);
+            });
+        } finally {
+            dataset.close();
+        }
+    }
+
+    private void storeRdf(final Resource resource, final List<Triple> triples, final Lang syntax) {
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        try {
+            triples.forEach(triple -> dataset.add(Quad.create(Trellis.PreferUserManaged, triple)));
+            // The rules for a container or a binary also apply to its description
+            entity.checkConstraints(resource.getIdentifier(), context.getResourceUrl(), resource.getInteractionModel(),
+                    dataset.getGraph(Trellis.PreferUserManaged), syntax);
+            final Resource current = lock(resource);
+            store(current, Metadata.builder(current), dataset);
+        } finally {
+            dataset.close();
+        }
+    }
+
+    /**
+     * Get the current state of the resource, just before changing it.
+     *
+     * <p>In a database, this locks the resource until the end of the transaction. Another request could have deleted or
+     * changed the resource before that. Without this check, the update would restore a deleted resource or silently
+     * undo the other change.
+     */
+    private Resource lock(final Resource resource) {
+        resourceService.touch(resource.getIdentifier());
+        final Resource current = context.getExisting(resource.getIdentifier());
+        if (!getBinaryIdentifier(resource).equals(getBinaryIdentifier(current))
+                || !Set.copyOf(getTriples(resource)).equals(Set.copyOf(getTriples(current)))) {
+            throw new ClientErrorException("The resource conflicts with another request", CONFLICT);
+        }
+        return current;
+    }
+
+    private void store(final Resource current, final Metadata.Builder metadata, final DatasetGraph dataset) {
+        // Storing a resource replaces all of its graphs, so keep the ones that this request does not change. The audit
+        // log is separate: it only ever grows.
+        copyGraphs(current, current.getMetadataGraphNames().stream().filter(not(Trellis.PreferAudit::equals))
+                .collect(toSet()), dataset);
+        final ChangeRecorder recorder = new ChangeRecorder(context);
+        resourceService.replace(metadata.agent(recorder.getAgent()).build(), dataset);
+        recorder.updated(current.getIdentifier());
+    }
+
+    private static void copyGraphs(final Resource resource, final Set<Node> graphs, final DatasetGraph dataset) {
+        try (final Stream<Quad> quads = resource.stream(graphs)) {
+            quads.forEachOrdered(dataset::add);
+        }
+    }
+
+    private static String getBinaryIdentifier(final Resource resource) {
+        return resource.getBinaryMetadata().map(BinaryMetadata::getIdentifier).map(Node::getURI).orElse("");
+    }
+
+    private static List<Triple> getTriples(final Resource resource) {
+        try (final Stream<Quad> quads = resource.stream(Trellis.PreferUserManaged)) {
+            return quads.map(Quad::asTriple).toList();
+        }
+    }
+}

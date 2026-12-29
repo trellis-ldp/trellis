@@ -79,14 +79,29 @@ final class ChangeRecorder {
     }
 
     /**
+     * Record that the content or the description of a resource was changed. Call this after the resource has been
+     * stored.
+     *
+     * @param identifier the identifier of the resource
+     */
+    void updated(final Node identifier) {
+        audit(identifier, context.services().getAuditService().update(identifier, session));
+        notifyUpdate(context.services().getResourceService().get(identifier));
+    }
+
+    /**
      * Record that the members of a container have changed.
      *
      * @param container the container, with its current state
      */
     void membersChanged(final Resource container) {
-        if (exists(container)) {
-            notify(container.getIdentifier(), AS.Update, container.getInteractionModel(),
-                    RequestContext.getEntityTag(container).getValue());
+        notifyUpdate(container);
+    }
+
+    private void notifyUpdate(final Resource resource) {
+        if (exists(resource)) {
+            notify(resource.getIdentifier(), AS.Update, resource.getInteractionModel(),
+                    RequestContext.getEntityTag(resource).getValue());
         }
     }
 

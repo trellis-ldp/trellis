@@ -16,6 +16,7 @@
 package org.trellisldp.quarkus.lws.triplestore;
 
 import static io.restassured.RestAssured.given;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -37,6 +38,7 @@ import org.trellisldp.http.ResourceAddressing;
 class ApplicationTest {
 
     private static final String ROOT = "https://example.com/storage/";
+    private static final String SPARQL_UPDATE = "application/sparql-update";
 
     @TestHTTPResource(value = "/health/ready", management = true)
     URL readyUrl;
@@ -107,11 +109,78 @@ class ApplicationTest {
         given().when().delete("/storage/").then().assertThat().statusCode(405).header("Allow", containsString("POST"));
     }
 
+    @Test
+    void changeResources() {
+        final String turtle = "text/turtle";
+        final String title = "<> <http://purl.org/dc/terms/title> ";
+        final String type = "<http://www.w3.org/ns/ldp#BasicContainer>; rel=\"type\"";
+        final String container = given().header("Link", type).contentType(turtle).body(title + "\"Container 1\" .")
+            .when().post("/storage/").then().assertThat().statusCode(201).extract().header("Location");
+        final String rdf = given().contentType(turtle).body(title + "\"RDF 1\" .").when().post(container).then()
+            .assertThat().statusCode(201).extract().header("Location");
+        final String binary = given().contentType("text/plain").body("Text 1").when().post(container).then()
+            .assertThat().statusCode(201).extract().header("Location");
+
+        // RDF resources
+        final String etag = given().when().get(rdf).then().assertThat()
+            .statusCode(200)
+            .header("Accept-Patch", equalTo(SPARQL_UPDATE))
+            .extract().header("ETag");
+        given().header("If-Match", etag).contentType(turtle).body(title + "\"RDF 2\" .").when().put(rdf).then()
+            .assertThat().statusCode(204);
+        given().header("If-Match", etag).contentType(turtle).body(title + "\"RDF 3\" .").when().put(rdf).then()
+            .assertThat().statusCode(412);
+        given().contentType(SPARQL_UPDATE).body(bytes("INSERT DATA { " + title + "\"Added\" }")).when().patch(rdf)
+            .then().assertThat().statusCode(204);
+        given().when().get(rdf).then().assertThat()
+            .statusCode(200)
+            .body(containsString("RDF 2"), containsString("Added"), not(containsString("RDF 1")));
+
+        // Binary resources and their descriptions
+        given().contentType(turtle).body(title + "\"Binary\" .").when().put(binary + "/description").then()
+            .assertThat().statusCode(204);
+        given().contentType("application/json").body("{}").when().put(binary).then().assertThat().statusCode(204);
+        given().when().get(binary).then().assertThat()
+            .statusCode(200)
+            .contentType(ContentType.JSON)
+            .body(equalTo("{}"));
+        given().when().get(binary + "/description").then().assertThat()
+            .statusCode(200)
+            .body(containsString("Binary"));
+
+        // The members of a container do not change with its description
+        given().contentType(turtle).body(title + "\"Container 2\" .").when().put(container + "/description").then()
+            .assertThat().statusCode(204);
+        given().when().get(container).then().assertThat()
+            .statusCode(200)
+            .body(containsString("Container 2"), not(containsString("Container 1")), containsString(rdf),
+                    containsString(binary));
+        given().contentType(SPARQL_UPDATE).body(bytes("INSERT DATA { " + title + "\"Root\" }")).when()
+            .patch("/storage/description").then().assertThat().statusCode(204);
+        given().when().get("/storage/").then().assertThat()
+            .statusCode(200)
+            .body(containsString("Root"), containsString(container));
+        given().contentType(SPARQL_UPDATE).body(bytes("DELETE DATA { " + title + "\"Root\" }")).when()
+            .patch("/storage/description").then().assertThat().statusCode(204);
+
+        // An update never creates or restores a resource
+        given().when().delete(rdf).then().assertThat().statusCode(204);
+        given().contentType(turtle).body(title + "\"RDF 4\" .").when().put(rdf).then().assertThat().statusCode(410);
+        given().when().get(rdf).then().assertThat().statusCode(410);
+        given().when().delete(binary).then().assertThat().statusCode(204);
+        given().when().delete(container).then().assertThat().statusCode(204);
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"/", "/storage/acl", "/?ext=acl", "/storage/linkset", "/%73torage/"})
     void noLdpResources(final String path) {
         given().urlEncodingEnabled(false).when().get(path).then().assertThat()
             .statusCode(404)
             .contentType("application/problem+json");
+    }
+
+    private static byte[] bytes(final String value) {
+        // REST Assured only encodes strings for the media types that it knows
+        return value.getBytes(UTF_8);
     }
 }

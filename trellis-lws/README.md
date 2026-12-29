@@ -4,8 +4,8 @@ This module implements the [Linked Web Storage](https://w3c.github.io/lws-protoc
 Trellis server. It uses the shared HTTP code in `trellis-http`, and it is independent of any particular persistence
 implementation.
 
-**This module is under development.** Clients can create, read and delete resources, but they cannot change them yet.
-Linksets, versions and the pages of a container listing are not available yet either.
+**This module is under development.** Clients can create, read, change and delete resources. Linksets, versions and the
+pages of a container listing are not available yet.
 
 **Do not use this module in production.** Access grants are not implemented yet. When an application starts, it creates
 the root container with a fixed ACL that lets everyone read and write every resource. Clients cannot read or change
@@ -42,6 +42,27 @@ Direct and indirect containers are not supported.
 A `DELETE` request removes a resource. A container must be empty, and the root container cannot be deleted. By default,
 the server keeps the content of a deleted binary resource. To remove it, set `trellis.http.purge-binary-on-delete` to
 `true`.
+
+## Changing resources
+
+| Resource | `PUT` | `PATCH` |
+|---|---|---|
+| RDF resource | Replaces the RDF from the client | Changes the RDF from the client |
+| Binary resource | Replaces the content, but not the description | Not allowed |
+| Description of a container or a binary resource | Replaces the RDF from the client | Changes the RDF from the client |
+| Container | Not allowed. Use its description | Not allowed. Use its description |
+| Configured extension graph | Not allowed | Not allowed |
+
+A `PATCH` request uses SPARQL Update (`application/sparql-update`).
+
+These requests never create a resource. If the resource does not exist, the response is `404 Not Found`, or `410 Gone`
+if it was deleted. A resource also keeps its type: an RDF resource cannot become a binary resource, or the reverse.
+
+To avoid overwriting the changes of another client, send an `If-Match` header with the `ETag` of the resource. To
+require this for `PUT` requests, set `trellis.http.precondition-required` to `true`. If the server detects that another
+request changed the resource at the same time, the response is `409 Conflict`.
+
+The server keeps the earlier content of a binary resource after a `PUT` request, but clients cannot read it.
 
 ## URLs
 
