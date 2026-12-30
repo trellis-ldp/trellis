@@ -24,8 +24,10 @@ import static java.util.stream.Collectors.toMap;
 import static org.apache.jena.riot.Lang.NTRIPLES;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.TrellisUtils.createIRI;
+import static org.trellisldp.api.TrellisUtils.normalizeIdentifier;
 import static org.trellisldp.jdbc.DBQueries.query;
 import static org.trellisldp.jdbc.DBQueries.update;
+import static org.trellisldp.jdbc.DBUtils.getBinaryMetadata;
 import static org.trellisldp.jdbc.DBUtils.getObjectDatatype;
 import static org.trellisldp.jdbc.DBUtils.getObjectLang;
 import static org.trellisldp.jdbc.DBUtils.getObjectValue;
@@ -42,6 +44,7 @@ import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.HashSet;
@@ -64,6 +67,7 @@ import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
 import org.trellisldp.api.BinaryMetadata;
+import org.trellisldp.api.ContainerMember;
 import org.trellisldp.api.IdentifierService;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.Resource;
@@ -178,6 +182,29 @@ public class DBResourceService implements ResourceService {
     public Resource get(final Node identifier) {
         return DBResource.findResource(ds, identifier, extensions, includeLdpType,
                 supportDirectContainment, supportIndirectContainment);
+    }
+
+    @Override
+    public List<ContainerMember> getMembers(final Node identifier, final Node after, final int limit) {
+        // The collation matches the index on this table. Every subject sorts after an empty string.
+        final String query
+            = "SELECT subject, interaction_model, modified, binary_location, binary_format FROM resource "
+            + "WHERE is_part_of = ? AND subject COLLATE \"C\" > ? ORDER BY subject COLLATE \"C\" LIMIT ?";
+        return query(ds, query, DBResourceService::readMember, normalizeIdentifier(identifier).getURI(),
+                after != null ? after.getURI() : "", limit);
+    }
+
+    @Override
+    public long countMembers(final Node identifier) {
+        final String query = "SELECT count(*) FROM resource WHERE is_part_of = ?";
+        return query(ds, query, rs -> rs.getLong(1), normalizeIdentifier(identifier).getURI()).get(0);
+    }
+
+    private static ContainerMember readMember(final ResultSet rs) throws SQLException {
+        final Node ixnModel = createIRI(rs.getString("interaction_model"));
+        return new ContainerMember(createIRI(rs.getString("subject")), ixnModel,
+                Instant.ofEpochMilli(rs.getLong("modified")), Optional.ofNullable(getBinaryMetadata(ixnModel,
+                        rs.getString("binary_location"), rs.getString("binary_format"))));
     }
 
     @Override

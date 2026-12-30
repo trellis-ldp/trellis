@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 package org.trellisldp.test;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+
+import org.junit.jupiter.api.Test;
 import org.trellisldp.api.ResourceService;
 
 class InMemoryResourceServiceTest implements ResourceServiceTests {
@@ -23,5 +27,10 @@ class InMemoryResourceServiceTest implements ResourceServiceTests {
     @Override
     public ResourceService getResourceService() {
         return testService;
+    }
+
+    @Test
+    void testContainerMembers() {
+        assertAll("Test reading container members", this::testMembers, this::testMembersEmpty);
     }
 }

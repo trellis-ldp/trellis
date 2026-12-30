@@ -16,6 +16,7 @@
 package org.trellisldp.test;
 
 import static java.time.Instant.now;
+import static java.time.temporal.ChronoUnit.MILLIS;
 import static java.util.Arrays.asList;
 import static java.util.Optional.of;
 import static java.util.function.Predicate.isEqual;
@@ -33,6 +34,7 @@ import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 import static org.trellisldp.api.TrellisUtils.normalizeIdentifier;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -46,6 +48,7 @@ import org.apache.jena.sparql.vocabulary.FOAF;
 import org.apache.jena.vocabulary.SKOS;
 import org.junit.jupiter.api.function.Executable;
 import org.trellisldp.api.BinaryMetadata;
+import org.trellisldp.api.ContainerMember;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
@@ -89,6 +92,8 @@ public interface ResourceServiceTests {
                 this::testLdpBC,
                 this::testLdpDC,
                 this::testLdpIC,
+                this::testMembers,
+                this::testMembersEmpty,
                 this::testIdentifierGeneration);
     }
 
@@ -482,6 +487,113 @@ public interface ResourceServiceTests {
             assertEquals(6L, res.stream(Trellis.PreferUserManaged).filter(q ->
                         !q.getPredicate().equals(type)).count(), "Check the total triple count");
         }
+    }
+
+    /**
+     * Test reading the members of a container in pages.
+     */
+    default void testMembers() {
+        final ResourceService svc = getResourceService();
+        final Instant time = now().truncatedTo(MILLIS);
+        final Node container = createURI(getIdentifierPrefix() + svc.generateIdentifier());
+        final String base = container.getURI() + SLASH;
+        createMember(container, createURI(getIdentifierPrefix()), LDP.BasicContainer, null);
+
+        // Sorted by code point, which differs from the order of most languages
+        final Node upper = createURI(base + "B");
+        final Node lower = createURI(base + "a");
+        final Node dash = createURI(base + "b-2");
+        final Node digit = createURI(base + "b1");
+        final BinaryMetadata text = BinaryMetadata.builder(createURI(getBinaryIdentifier(digit)))
+            .mimeType("image/png").build();
+        final BinaryMetadata unknown = BinaryMetadata.builder(createURI(getBinaryIdentifier(lower))).build();
+        createMember(digit, container, LDP.NonRDFSource, text);
+        createMember(lower, container, LDP.NonRDFSource, unknown);
+        createMember(dash, container, LDP.BasicContainer, null);
+        createMember(upper, container, LDP.RDFSource, null);
+        // This is a member of another container
+        createMember(createURI(dash.getURI() + "/child"), dash, LDP.RDFSource, null);
+
+        final List<ContainerMember> members = svc.getMembers(container, null, 10);
+        assertEquals(List.of(upper, lower, dash, digit), members.stream().map(ContainerMember::identifier).toList(),
+                "Check the order of the members");
+        assertEquals(List.of(LDP.RDFSource, LDP.NonRDFSource, LDP.BasicContainer, LDP.NonRDFSource),
+                members.stream().map(ContainerMember::interactionModel).toList(), "Check the types");
+        members.forEach(member -> {
+            assertFalse(member.modified().isBefore(time), "Check the modification time (1)");
+            assertFalse(member.modified().isAfter(now()), "Check the modification time (2)");
+            assertEquals(svc.get(member.identifier()).getModified(), member.modified(),
+                    "Check that the modification time is the one of the resource");
+        });
+        assertEquals(List.of(false, true, false, true), members.stream().map(m -> m.binary().isPresent()).toList(),
+                "Check which members have a binary");
+        assertEquals(of(unknown.getIdentifier()), members.get(1).binary().map(BinaryMetadata::getIdentifier),
+                "Check the location of the binary without a media type");
+        assertEquals(of(text.getIdentifier()), members.get(3).binary().map(BinaryMetadata::getIdentifier),
+                "Check the location of the binary with a media type");
+        assertFalse(members.get(1).binary().flatMap(BinaryMetadata::getMimeType).isPresent(),
+                "Check for no media type");
+        assertEquals(text.getMimeType(), members.get(3).binary().flatMap(BinaryMetadata::getMimeType),
+                "Check the media type");
+        assertEquals(4L, svc.countMembers(container), "Check the number of members");
+        assertEquals(4L, svc.countMembers(createURI(base)), "Check that a trailing slash makes no difference");
+        assertEquals(members.size(), svc.getMembers(createURI(base), null, 10).size(),
+                "Check that a trailing slash makes no difference");
+
+        assertEquals(List.of(upper, lower), getMemberIdentifiers(container, null, 2), "Check the first page");
+        assertEquals(List.of(dash, digit), getMemberIdentifiers(container, lower, 2), "Check the second page");
+        assertEquals(List.of(), getMemberIdentifiers(container, digit, 2), "Check the page after the last member");
+
+        svc.delete(Metadata.builder(lower).interactionModel(LDP.NonRDFSource).container(container).build());
+        assertEquals(List.of(dash, digit), getMemberIdentifiers(container, lower, 2),
+                "Check the page after a deleted member");
+        assertEquals(List.of(upper, dash, digit), getMemberIdentifiers(container, null, 10),
+                "Check that a deleted resource is not a member");
+        assertEquals(3L, svc.countMembers(container), "Check the number of members after a deletion");
+    }
+
+    /**
+     * Test reading the members of resources that have none.
+     */
+    default void testMembersEmpty() {
+        final Node container = createURI(getIdentifierPrefix() + getResourceService().generateIdentifier());
+        final Node resource = createURI(container.getURI() + "/child");
+        assertEquals(List.of(), getMemberIdentifiers(container, null, 10), "Check a missing resource");
+        assertEquals(0L, getResourceService().countMembers(container), "Check the count of a missing resource");
+
+        createMember(container, createURI(getIdentifierPrefix()), LDP.BasicContainer, null);
+        assertEquals(List.of(), getMemberIdentifiers(container, null, 10), "Check an empty container");
+        assertEquals(0L, getResourceService().countMembers(container), "Check the count of an empty container");
+
+        createMember(resource, container, LDP.RDFSource, null);
+        assertEquals(List.of(), getMemberIdentifiers(resource, null, 10), "Check a resource that is not a container");
+        assertEquals(0L, getResourceService().countMembers(resource),
+                "Check the count of a resource that is not a container");
+    }
+
+    /**
+     * Get the identifiers of one page of members.
+     * @param container the container
+     * @param after the last member of the previous page, or null for the first page
+     * @param limit the maximum number of members
+     * @return the identifiers
+     */
+    private List<Node> getMemberIdentifiers(final Node container, final Node after, final int limit) {
+        return getResourceService().getMembers(container, after, limit).stream().map(ContainerMember::identifier)
+            .toList();
+    }
+
+    /**
+     * Create a resource in a container.
+     * @param identifier the identifier of the resource
+     * @param container the identifier of the container
+     * @param ldpType the LDP type
+     * @param binary the binary metadata, or null if there is none
+     */
+    private void createMember(final Node identifier, final Node container, final Node ldpType,
+            final BinaryMetadata binary) {
+        getResourceService().create(Metadata.builder(identifier).interactionModel(ldpType).container(container)
+                .binary(binary).build(), buildDataset(identifier, "Member Test", SUBJECT1));
     }
 
     /**

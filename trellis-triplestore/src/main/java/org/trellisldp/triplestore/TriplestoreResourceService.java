@@ -37,7 +37,10 @@ import static org.trellisldp.api.TrellisUtils.normalizeIdentifier;
 import static org.trellisldp.triplestore.TriplestoreUtils.OBJECT;
 import static org.trellisldp.triplestore.TriplestoreUtils.PREDICATE;
 import static org.trellisldp.triplestore.TriplestoreUtils.SUBJECT;
+import static org.trellisldp.triplestore.TriplestoreUtils.TYPE;
 import static org.trellisldp.triplestore.TriplestoreUtils.getObject;
+import static org.trellisldp.triplestore.TriplestoreUtils.getSubject;
+import static org.trellisldp.triplestore.TriplestoreUtils.getType;
 import static org.trellisldp.vocabulary.Trellis.DeletedResource;
 import static org.trellisldp.vocabulary.Trellis.PreferAccessControl;
 import static org.trellisldp.vocabulary.Trellis.PreferAudit;
@@ -54,6 +57,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -61,23 +65,34 @@ import org.apache.jena.datatypes.xsd.XSDDatatype;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.query.Query;
+import org.apache.jena.query.QuerySolution;
 import org.apache.jena.rdfconnection.RDFConnection;
 import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.apache.jena.sparql.core.Quad;
 import org.apache.jena.sparql.core.Var;
+import org.apache.jena.sparql.expr.E_GreaterThan;
+import org.apache.jena.sparql.expr.E_Str;
+import org.apache.jena.sparql.expr.Expr;
+import org.apache.jena.sparql.expr.ExprVar;
+import org.apache.jena.sparql.expr.NodeValue;
+import org.apache.jena.sparql.expr.aggregate.AggCount;
 import org.apache.jena.sparql.modify.request.QuadAcc;
 import org.apache.jena.sparql.modify.request.QuadDataAcc;
 import org.apache.jena.sparql.modify.request.UpdateDataInsert;
 import org.apache.jena.sparql.modify.request.UpdateDeleteInsert;
 import org.apache.jena.sparql.modify.request.UpdateDeleteWhere;
+import org.apache.jena.sparql.syntax.ElementFilter;
 import org.apache.jena.sparql.syntax.ElementGroup;
 import org.apache.jena.sparql.syntax.ElementNamedGraph;
+import org.apache.jena.sparql.syntax.ElementOptional;
 import org.apache.jena.sparql.syntax.ElementPathBlock;
 import org.apache.jena.sparql.vocabulary.FOAF;
 import org.apache.jena.update.UpdateRequest;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
+import org.trellisldp.api.BinaryMetadata;
+import org.trellisldp.api.ContainerMember;
 import org.trellisldp.api.IdentifierService;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.Resource;
@@ -101,6 +116,9 @@ public class TriplestoreResourceService implements ResourceService {
     public static final String CONFIG_TRIPLESTORE_LDP_TYPE = "trellis.triplestore.ldp-type";
 
     private static final String MODIFIED = "modified";
+    private static final String BINARY = "binary";
+    private static final String FORMAT = "format";
+    private static final String COUNT = "count";
 
     private static final Logger LOGGER = getLogger(TriplestoreResourceService.class);
     private static final String ACL_EXT = "acl";
@@ -373,6 +391,101 @@ public class TriplestoreResourceService implements ResourceService {
     @Override
     public Resource get(final Node identifier) {
         return TriplestoreResource.findResource(rdfConnection, identifier, extensions, includeLdpType);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>This code is equivalent to the SPARQL query below.
+     *
+     * <pre><code>
+     * SELECT ?subject ?type ?modified ?binary ?format
+     * WHERE {
+     *   GRAPH trellis:PreferServerManaged {
+     *     ?subject dc:isPartOf IDENTIFIER .
+     *     ?subject rdf:type ?type .
+     *     ?subject dc:modified ?modified .
+     *     OPTIONAL {
+     *       ?subject dc:hasPart ?binary .
+     *       OPTIONAL { ?binary dc:format ?format }
+     *     }
+     *     FILTER (STR(?subject) &gt; "AFTER")
+     *   }
+     * }
+     * ORDER BY STR(?subject)
+     * LIMIT limit
+     * </code></pre>
+     */
+    @Override
+    public List<ContainerMember> getMembers(final Node identifier, final Node after, final int limit) {
+        final Var modified = Var.alloc(MODIFIED);
+        final Var binary = Var.alloc(BINARY);
+        final Var format = Var.alloc(FORMAT);
+        final Expr member = new E_Str(new ExprVar(SUBJECT));
+
+        final ElementPathBlock members = new ElementPathBlock();
+        members.addTriple(triple(SUBJECT, DC.isPartOf, normalizeIdentifier(identifier)));
+        members.addTriple(triple(SUBJECT, type, TYPE));
+        members.addTriple(triple(SUBJECT, DC.modified, modified));
+
+        final ElementPathBlock location = new ElementPathBlock();
+        location.addTriple(triple(SUBJECT, DC.hasPart, binary));
+        final ElementPathBlock mediaType = new ElementPathBlock();
+        mediaType.addTriple(triple(binary, DC.format, format));
+        final ElementGroup content = new ElementGroup();
+        content.addElement(location);
+        content.addElement(new ElementOptional(mediaType));
+
+        final ElementGroup elg = new ElementGroup();
+        elg.addElement(members);
+        elg.addElement(new ElementOptional(content));
+        if (after != null) {
+            elg.addElement(new ElementFilter(new E_GreaterThan(member, NodeValue.makeString(after.getURI()))));
+        }
+
+        final Query q = new Query();
+        q.setQuerySelectType();
+        List.of(SUBJECT, TYPE, modified, binary, format).forEach(q::addResultVar);
+        q.setQueryPattern(new ElementNamedGraph(PreferServerManaged, elg));
+        q.addOrderBy(member, Query.ORDER_ASCENDING);
+        q.setLimit(limit);
+
+        final List<ContainerMember> results = new ArrayList<>();
+        rdfConnection.querySelect(q, qs -> results.add(readMember(qs)));
+        return results;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>This code is equivalent to the SPARQL query below.
+     *
+     * <pre><code>
+     * SELECT (COUNT(*) AS ?count)
+     * WHERE { GRAPH trellis:PreferServerManaged { ?subject dc:isPartOf IDENTIFIER } }
+     * </code></pre>
+     */
+    @Override
+    public long countMembers(final Node identifier) {
+        final ElementPathBlock epb = new ElementPathBlock();
+        epb.addTriple(triple(SUBJECT, DC.isPartOf, normalizeIdentifier(identifier)));
+
+        final Query q = new Query();
+        q.setQuerySelectType();
+        q.addResultVar(Var.alloc(COUNT), q.allocAggregate(new AggCount()));
+        q.setQueryPattern(new ElementNamedGraph(PreferServerManaged, epb));
+
+        final AtomicLong count = new AtomicLong();
+        rdfConnection.querySelect(q, qs -> count.set(qs.getLiteral(COUNT).getLong()));
+        return count.get();
+    }
+
+    private static ContainerMember readMember(final QuerySolution qs) {
+        final Optional<BinaryMetadata> binary = Optional.ofNullable(qs.getResource(BINARY))
+            .map(location -> BinaryMetadata.builder(location.asNode())
+                    .mimeType(qs.contains(FORMAT) ? qs.getLiteral(FORMAT).getLexicalForm() : null).build());
+        return new ContainerMember(getSubject(qs), getType(qs),
+                Instant.parse(qs.getLiteral(MODIFIED).getLexicalForm()), binary);
     }
 
     @Override
