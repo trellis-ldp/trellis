@@ -1158,6 +1158,42 @@ class LwsHttpResourceTest extends JerseyTest {
         verifyNothingWritten();
     }
 
+    @ParameterizedTest
+    @CsvSource({EMPTY + ",204", BINARY + ",204", CONTAINER + ",409"})
+    void testDeleteDepthZero(final String path, final int status) {
+        try (final Response res = request(path).header("Depth", "0").delete()) {
+            assertEquals(status, res.getStatus());
+        }
+        verify(resourceService, times(status == 204 ? 1 : 0)).delete(any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1", "-1", "00", "none", "0, infinity", ""})
+    void testDeleteInvalidDepth(final String depth) {
+        try (final Response res = request(EMPTY).header("Depth", depth).delete()) {
+            assertEquals(400, res.getStatus());
+        }
+        verifyNothingWritten();
+    }
+
+    @ParameterizedTest
+    @CsvSource({CONTAINER + ",infinity", EMPTY + ",infinity", BINARY + ",infinity", CONTAINER + ",Infinity"})
+    void testDeleteRecursive(final String path, final String depth) {
+        try (final Response res = request(path).header("Depth", depth).delete()) {
+            assertEquals(501, res.getStatus());
+        }
+        verifyNothingWritten();
+    }
+
+    @ParameterizedTest
+    @CsvSource({ROOT + ",405", MISSING + ",404", DELETED + ",410"})
+    void testDeleteRecursiveNotAllowed(final String path, final int status) {
+        try (final Response res = request(path).header("Depth", "infinity").delete()) {
+            assertEquals(status, res.getStatus());
+        }
+        verifyNothingWritten();
+    }
+
     @Test
     void testDeleteStorageConflict() {
         doThrow(new StorageConflictException("Expected")).when(resourceService).delete(any());
