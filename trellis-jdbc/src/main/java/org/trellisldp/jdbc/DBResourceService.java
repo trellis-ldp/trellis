@@ -196,8 +196,10 @@ public class DBResourceService implements ResourceService {
 
     @Override
     public long countMembers(final Node identifier) {
-        final String query = "SELECT count(*) FROM resource WHERE is_part_of = ?";
-        return query(ds, query, rs -> rs.getLong(1), normalizeIdentifier(identifier).getURI()).get(0);
+        // Database triggers maintain this value when a transaction commits
+        final String query = "SELECT member_count FROM resource WHERE subject = ?";
+        return query(ds, query, rs -> rs.getLong(1), normalizeIdentifier(identifier).getURI()).stream()
+            .findFirst().orElse(0L);
     }
 
     private static ContainerMember readMember(final ResultSet rs) throws SQLException {
