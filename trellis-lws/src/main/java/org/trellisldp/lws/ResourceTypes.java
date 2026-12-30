@@ -26,12 +26,12 @@ import org.trellisldp.vocabulary.LDP;
  * The types in the Link headers of requests and responses.
  *
  * <p>LWS has its own types for containers and for other resources, which may be removed from the specification. They
- * are only used in Link headers, and only this class knows about them: everywhere else, a resource has an LDP type.
+ * are only used in Link headers and in container listings: everywhere else, a resource has an LDP type.
  */
 final class ResourceTypes {
 
     private static final String LWS_CONTAINER = "https://www.w3.org/ns/lws#Container";
-    private static final String LWS_DATA_RESOURCE = "https://www.w3.org/ns/lws#DataResource";
+    static final String LWS_DATA_RESOURCE = "https://www.w3.org/ns/lws#DataResource";
 
     /**
      * Replace the LWS name for a container with the LDP name.

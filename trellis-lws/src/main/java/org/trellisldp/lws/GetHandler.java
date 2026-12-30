@@ -25,7 +25,6 @@ import static jakarta.ws.rs.core.Response.noContent;
 import static jakarta.ws.rs.core.Response.ok;
 import static jakarta.ws.rs.core.Response.status;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.trellisldp.http.HttpConstants.ACCEPT_DATETIME;
 import static org.trellisldp.http.HttpConstants.ACCEPT_RANGES;
@@ -65,9 +64,7 @@ import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.stream.Stream;
@@ -105,9 +102,6 @@ class GetHandler {
     // A client can name any graph in a Prefer header, so only these graphs are ever returned
     private static final Set<Node> RESOURCE_GRAPHS = Set.of(Trellis.PreferUserManaged, Trellis.PreferServerManaged,
             LDP.PreferContainment);
-
-    // The RDF from the client about a container is only in its description
-    private static final Set<Node> LISTING_GRAPHS = Set.of(Trellis.PreferServerManaged, LDP.PreferContainment);
 
     @Inject
     ResourceService resourceService;
@@ -164,7 +158,8 @@ class GetHandler {
             addVersionLinks(context, builder, resource, false);
             return getBinary(context, builder, resource, etag);
         }
-        return getRdf(context, builder, resource, etag);
+        return isListing(context.path(), resource) ? getListing(context, builder, resource, etag)
+            : getRdf(context, builder, resource, etag);
     }
 
     /**
@@ -252,31 +247,18 @@ class GetHandler {
             final EntityTag etag) {
         final TrellisRequest request = context.request();
         final LwsPath path = context.path();
-        if (isListing(path, resource)) {
-            final Optional<MediaType> type = ContainerListing.getMediaType(ioService,
-                    request.getAcceptableMediaTypes());
-            if (type.isPresent()) {
-                return getListing(context, builder.type(type.get()), resource, etag);
-            }
-        }
         final Lang syntax = getSyntax(ioService, request.getAcceptableMediaTypes(), null);
         checkConditions(request, etag, resource.getModified());
 
         builder.type(syntax.getHeaderString());
         final Set<Node> graphs = switch (path.type()) {
-            case RESOURCE, VERSION, PAGE -> getPreferredGraphs(request, builder, isListing(path, resource)
-                    ? LISTING_GRAPHS : RESOURCE_GRAPHS);
+            case RESOURCE, VERSION -> getPreferredGraphs(request, builder);
             case EXTENSION -> Set.of(context.getExtensionGraph());
             default -> Set.of(Trellis.PreferUserManaged);
         };
         builder.header(VARY, isPrimary(path) ? getVary(context, PREFER) : getVary(context));
-        final Optional<ContainerPages.Page> page = getPage(context, resource, graphs);
-        final boolean paged = page.isPresent() && isPaged(context, page.get());
-        if (paged) {
-            addPageLinks(context, builder, page.get());
-        }
         if (isPrimary(path)) {
-            addVersionLinks(context, builder, resource, paged);
+            addVersionLinks(context, builder, resource, false);
         }
         if (HEAD.equals(request.getMethod())) {
             return builder.build();
@@ -284,11 +266,10 @@ class GetHandler {
 
         // Read the triples now, so that a storage error is reported with a proper error response
         final List<Triple> triples = new ArrayList<>();
-        try (final Stream<Quad> quads = resource.stream(page.isPresent() ? withoutContainment(graphs) : graphs)) {
+        try (final Stream<Quad> quads = resource.stream(graphs)) {
             quads.map(quad -> toLwsIdentifiers(context.addressing(), quad))
                 .map(unskolemizeTriples(resourceService, context.baseUrl())).forEach(triples::add);
         }
-        page.ifPresent(p -> addMembers(context, triples, p));
         final Node requestedProfile = getProfile(request.getAcceptableMediaTypes(), syntax);
         final Node profile = requestedProfile != null ? requestedProfile : getDefaultProfile(jsonLdProfile);
         final String url = getRepresentationUrl(context);
@@ -298,19 +279,23 @@ class GetHandler {
 
     /**
      * Build a listing in the form that LWS defines. It always has the members, so a Prefer header does not change it.
+     *
+     * <p>The RDF from the client about a container is not in the listing, but in the description of the container.
      */
     private Response getListing(final RequestContext context, final ResponseBuilder builder, final Resource resource,
             final EntityTag etag) {
+        final MediaType type = ContainerListing.getMediaType(ioService, context.request().getAcceptableMediaTypes());
         final ContainerPages.Page page = pages.read(context.getIdentifier(), context.getPageCursor());
-        final byte[] listing = Json.write(ContainerListing.from(context.getResourceUrl(),
-                    resourceService.countMembers(context.getIdentifier()), page.members(), context::getUrl));
+        final ContainerListing listing = ContainerListing.from(context.getResourceUrl(),
+                resourceService.countMembers(context.getIdentifier()), page.members(), context::getUrl);
+        final byte[] json = Json.write(listing);
         // The members can change without the container. An empty container keeps its entity tag, for conditional DELETE
         final EntityTag tag = page.members().isEmpty() ? etag
-            : RequestContext.getEntityTag(etag.getValue() + new String(listing, UTF_8));
+            : RequestContext.getEntityTag(etag.getValue() + new String(json, UTF_8));
         final Instant modified = page.getModified(resource.getModified());
         checkConditions(context.request(), tag, modified);
 
-        builder.tag(tag).lastModified(Date.from(modified)).header(VARY, getVary(context, PREFER));
+        builder.type(type).tag(tag).lastModified(Date.from(modified)).header(VARY, getVary(context));
         final boolean paged = isPaged(context, page);
         if (paged) {
             addPageLinks(context, builder, page);
@@ -319,7 +304,12 @@ class GetHandler {
         if (HEAD.equals(context.request().getMethod())) {
             return builder.build();
         }
-        return builder.entity(listing).build();
+        if (ContainerListing.isJson(type)) {
+            return builder.entity(json).build();
+        }
+        final Lang syntax = getSyntax(ioService, List.of(type), null);
+        return builder.entity((StreamingOutput) out ->
+                ioService.write(listing.triples().stream(), out, syntax, context.getResourceUrl())).build();
     }
 
     /**
@@ -335,17 +325,6 @@ class GetHandler {
         return context.path().type() == LwsPath.Type.PAGE || page.next().isPresent();
     }
 
-    /**
-     * Read the requested page of a container listing.
-     */
-    private Optional<ContainerPages.Page> getPage(final RequestContext context, final Resource resource,
-            final Set<Node> graphs) {
-        if (isListing(context.path(), resource) && graphs.contains(LDP.PreferContainment)) {
-            return Optional.of(pages.read(context.getIdentifier(), context.getPageCursor()));
-        }
-        return Optional.empty();
-    }
-
     private static void addPageLinks(final RequestContext context, final ResponseBuilder builder,
             final ContainerPages.Page page) {
         final String url = context.getResourceUrl();
@@ -353,31 +332,14 @@ class GetHandler {
         page.next().ifPresent(cursor -> builder.link(context.addressing().getPageUrl(url, cursor), NEXT));
     }
 
-    private static void addMembers(final RequestContext context, final List<Triple> triples,
-            final ContainerPages.Page page) {
-        final Node container = createURI(context.getResourceUrl());
-        page.members().forEach(member -> triples.add(
-                    Triple.create(container, LDP.contains, createURI(context.getUrl(member.identifier())))));
-    }
-
-    /**
-     * Leave out the members, because reading them from the resource always reads all of them.
-     */
-    private static Set<Node> withoutContainment(final Set<Node> graphs) {
-        final Set<Node> others = new HashSet<>(graphs);
-        others.remove(LDP.PreferContainment);
-        return others;
-    }
-
-    private static Set<Node> getPreferredGraphs(final TrellisRequest request, final ResponseBuilder builder,
-            final Set<Node> available) {
+    private static Set<Node> getPreferredGraphs(final TrellisRequest request, final ResponseBuilder builder) {
         final Prefer prefer = request.getPrefer();
         if (prefer == null || prefer.getPreference().filter(PREFER_REPRESENTATION::equals).isEmpty()) {
-            return available;
+            return RESOURCE_GRAPHS;
         }
         builder.header(PREFERENCE_APPLIED, PREFER_RETURN + "=" + PREFER_REPRESENTATION);
         final Set<Node> graphs = triplePreferences(prefer);
-        graphs.retainAll(available);
+        graphs.retainAll(RESOURCE_GRAPHS);
         return graphs;
     }
 
