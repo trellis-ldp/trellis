@@ -17,12 +17,14 @@ package org.trellisldp.test;
 
 import static java.time.Instant.now;
 import static java.util.Collections.emptySet;
+import static java.util.Comparator.comparing;
 import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.vocabulary.LDP.PreferContainment;
 import static org.trellisldp.vocabulary.LDP.contains;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -37,6 +39,7 @@ import org.apache.jena.sparql.core.Quad;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.trellisldp.api.BinaryMetadata;
+import org.trellisldp.api.ContainerMember;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
@@ -128,6 +131,20 @@ public class InMemoryResourceService implements ResourceService {
     @Override
     public void touch(final Node identifier) {
         resources.get(TrellisUtils.normalizeIdentifier(identifier)).modified = now();
+    }
+
+    @Override
+    public List<ContainerMember> getMembers(final Node identifier, final Node after, final int limit) {
+        return containment.getOrDefault(TrellisUtils.normalizeIdentifier(identifier), emptySet()).stream()
+            .filter(member -> after == null || member.getURI().compareTo(after.getURI()) > 0)
+            .sorted(comparing(Node::getURI)).limit(limit).map(resources::get)
+            .map(res -> new ContainerMember(res.getIdentifier(), res.getInteractionModel(), res.getModified(),
+                        res.getBinaryMetadata())).toList();
+    }
+
+    @Override
+    public long countMembers(final Node identifier) {
+        return containment.getOrDefault(TrellisUtils.normalizeIdentifier(identifier), emptySet()).size();
     }
 
     @Override

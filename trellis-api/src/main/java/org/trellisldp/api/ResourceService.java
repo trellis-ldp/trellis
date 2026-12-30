@@ -20,6 +20,7 @@ import static org.trellisldp.api.TrellisUtils.TRELLIS_BNODE_PREFIX;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 import static org.trellisldp.api.TrellisUtils.createIRI;
 
+import java.util.List;
 import java.util.Set;
 
 import org.apache.jena.graph.Node;
@@ -154,6 +155,29 @@ public interface ResourceService extends RetrievalService<Resource> {
      * @param identifier the identifier of the resource
      */
     void touch(Node identifier);
+
+    /**
+     * Get the members of a container, one page at a time.
+     *
+     * <p>Members are sorted by the code points of their identifiers. To read the next page, pass the identifier of the
+     * last member of the previous page. That member does not need to exist any more. A member that stays in the
+     * container while a client reads every page appears exactly once.
+     *
+     * @apiNote To find out whether there is another page, ask for one more member than the page holds.
+     * @param identifier the identifier of the container
+     * @param after only return members that sort after this identifier, or null to start with the first member
+     * @param limit the maximum number of members to return, which must be positive
+     * @return the members, or an empty list if there are none or if the resource is not a container
+     */
+    List<ContainerMember> getMembers(Node identifier, Node after, int limit);
+
+    /**
+     * Count the members of a container.
+     *
+     * @param identifier the identifier of the container
+     * @return the number of members, or zero if the resource is not a container
+     */
+    long countMembers(Node identifier);
 
     /**
      * Return a collection of interaction models supported by this Resource Service.
