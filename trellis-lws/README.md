@@ -4,8 +4,8 @@ This module implements the [Linked Web Storage](https://w3c.github.io/lws-protoc
 Trellis server. It uses the shared HTTP code in `trellis-http`, and it is independent of any particular persistence
 implementation.
 
-**This module is under development.** Clients can create, read, change and delete resources. Linksets, versions and the
-pages of a container listing are not available yet.
+**This module is under development.** Clients can create, read, change and delete resources. Linksets and the pages of
+a container listing are not available yet.
 
 **Do not use this module in production.** Access grants are not implemented yet. When an application starts, it creates
 the root container with a fixed ACL that lets everyone read and write every resource. Clients cannot read or change
@@ -62,7 +62,31 @@ To avoid overwriting the changes of another client, send an `If-Match` header wi
 require this for `PUT` requests, set `trellis.http.precondition-required` to `true`. If the server detects that another
 request changed the resource at the same time, the response is `409 Conflict`.
 
-The server keeps the earlier content of a binary resource after a `PUT` request, but clients cannot read it.
+The server keeps the earlier content of a binary resource after a `PUT` request. Clients can read it only if the server
+keeps versions.
+
+## Versions
+
+Versions are not part of LWS, so they are off by default. To turn them on, set `trellis.http.versioning` to `true`. The
+server then stores a version each time that a client creates a resource or changes its content or its description. The
+storage layer must also support versions: `trellis.file.memento` must not be `false`.
+
+Clients can read versions with [Memento](https://www.rfc-editor.org/rfc/rfc7089):
+
+| Request | Response |
+|---|---|
+| `{resource}/timemap` | The list of the versions |
+| `{resource}/versions/{time}` | The resource as it was at that time, in seconds since 1970 |
+| `{resource}` with an `Accept-Datetime` header | A redirect to the version from that time |
+
+- Versions are read-only.
+- There is at most one version for each second. If a resource changes more than once in a second, only one of those
+  changes has a version.
+- A resource has no versions from the time when they were turned off.
+- A version of a container includes the members that it had at that time. Adding or removing a member does not store a
+  new version.
+- The versions of a deleted resource are not available.
+- If the server cannot store a version, it logs a warning, and the request still succeeds.
 
 ## URLs
 
@@ -72,7 +96,7 @@ The server keeps the earlier content of a binary resource after a `PUT` request,
 | Every other resource | `/storage/{uuid}` |
 | Description | `{resource}/description` |
 | Linkset | `{resource}/linkset` |
-| Versions | `{resource}/timemap` and `{resource}/versions/{time}` |
+| Versions, if they are turned on | `{resource}/timemap` and `{resource}/versions/{time}` |
 | Page of a container listing | `{resource}/pages/{cursor}` |
 | Configured extension graph | `{resource}/{name}` |
 

@@ -15,6 +15,7 @@
  */
 package org.trellisldp.lws;
 
+import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.http.impl.HttpUtils.exists;
 import static org.trellisldp.http.impl.HttpUtils.ldpResourceTypes;
 import static org.trellisldp.http.impl.HttpUtils.skolemizeQuads;
@@ -28,7 +29,9 @@ import org.apache.jena.graph.Node;
 import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.apache.jena.sparql.core.Quad;
+import org.slf4j.Logger;
 import org.trellisldp.api.AuditService;
+import org.trellisldp.api.MementoService;
 import org.trellisldp.api.NotificationService;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
@@ -39,10 +42,12 @@ import org.trellisldp.vocabulary.AS;
 import org.trellisldp.vocabulary.PROV;
 
 /**
- * Records the changes that a request makes, in the audit log and as notifications.
+ * Records the changes that a request makes: in the audit log, as notifications and as versions of the resource.
  */
 @ApplicationScoped
 class ChangeRecorder {
+
+    private static final Logger LOGGER = getLogger(ChangeRecorder.class);
 
     @Inject
     ResourceService resourceService;
@@ -53,6 +58,9 @@ class ChangeRecorder {
     @Inject
     NotificationService notificationService;
 
+    @Inject
+    MementoService mementoService;
+
     /**
      * Record that a resource was created. Call this after the resource has been stored.
      *
@@ -62,6 +70,7 @@ class ChangeRecorder {
      */
     void created(final RequestContext context, final Node identifier, final Node model) {
         audit(context, identifier, auditService.creation(identifier, getSession(context)));
+        addVersion(context, identifier);
         notify(context, identifier, AS.Create, model, null);
     }
 
@@ -87,6 +96,7 @@ class ChangeRecorder {
      */
     void updated(final RequestContext context, final Node identifier) {
         audit(context, identifier, auditService.update(identifier, getSession(context)));
+        addVersion(context, identifier);
         notifyUpdate(context, resourceService.get(identifier));
     }
 
@@ -98,6 +108,17 @@ class ChangeRecorder {
      */
     void membersChanged(final RequestContext context, final Resource container) {
         notifyUpdate(context, container);
+    }
+
+    private void addVersion(final RequestContext context, final Node identifier) {
+        if (context.versioning()) {
+            try {
+                mementoService.put(resourceService, identifier);
+            } catch (final RuntimeException ex) {
+                // The change itself was successful
+                LOGGER.warn("Unable to store a version of {}", identifier, ex);
+            }
+        }
     }
 
     private void notifyUpdate(final RequestContext context, final Resource resource) {

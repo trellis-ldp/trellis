@@ -172,7 +172,8 @@ class ApplicationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/", "/storage/acl", "/?ext=acl", "/storage/linkset", "/%73torage/"})
+    @ValueSource(strings = {"/", "/storage/acl", "/?ext=acl", "/storage/linkset", "/storage/timemap",
+        "/%73torage/"})
     void noLdpResources(final String path) {
         given().urlEncodingEnabled(false).when().get(path).then().assertThat()
             .statusCode(404)
