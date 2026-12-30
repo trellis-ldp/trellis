@@ -130,6 +130,9 @@ import org.trellisldp.vocabulary.Trellis;
 class LwsHttpResourceTest extends JerseyTest {
 
     private static final Pattern LINK_PATTERN = Pattern.compile("<([^>]*)>[^<]*?;\\s*rel=\"([^\"]*)\"");
+    private static final String STORAGE_LINK = "https://www.w3.org/ns/lws#storage";
+    private static final String LWS_CONTAINER = "https://www.w3.org/ns/lws#Container";
+    private static final String LWS_DATA_RESOURCE = "https://www.w3.org/ns/lws#DataResource";
     private static final String ROOT = "storage/";
     private static final String CONTAINER = ROOT + "0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c01";
     private static final String RDF_SOURCE = ROOT + "0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c02";
@@ -272,11 +275,12 @@ class LwsHttpResourceTest extends JerseyTest {
                 Quad.create(LDP.PreferContainment, id(ROOT), LDP.contains, id(CONTAINER + "/")),
                 Quad.create(LDP.PreferContainment, root, LDP.contains, id(RDF_SOURCE)),
                 Quad.create(Trellis.PreferAccessControl, root, ACL.mode, ACL.Read)));
-        add(CONTAINER, LDP.BasicContainer, List.of(
+        final Resource container = add(CONTAINER, LDP.BasicContainer, List.of(
                 Quad.create(Trellis.PreferServerManaged, id(CONTAINER + "/"), RDF.type.asNode(), LDP.BasicContainer),
                 Quad.create(LDP.PreferContainment, id(CONTAINER + "/"), LDP.contains, id(BINARY)),
                 Quad.create(Trellis.PreferUserManaged, id(CONTAINER), DC.title, TITLE),
                 Quad.create(Trellis.PreferUserManaged, id(CONTAINER), DC.relation, id(CONTAINER + "/"))));
+        when(container.getContainer()).thenReturn(Optional.of(id("storage")));
         final Resource rdfSource = add(RDF_SOURCE, LDP.RDFSource, List.of(
                 Quad.create(Trellis.PreferServerManaged, id(RDF_SOURCE), RDF.type.asNode(), LDP.RDFSource),
                 Quad.create(Trellis.PreferUserManaged, id(RDF_SOURCE), DC.title, TITLE),
@@ -341,14 +345,37 @@ class LwsHttpResourceTest extends JerseyTest {
             assertNotNull(res.getEntityTag());
             assertFalse(res.getEntityTag().isWeak());
             assertEquals(Set.of(uri(ROOT + "description")), links(res, "describedby"));
-            assertEquals(Set.of(LDP.BasicContainer.getURI(), LDP.Container.getURI(), LDP.RDFSource.getURI(),
-                        LDP.Resource.getURI()), links(res, "type"));
-            assertEquals(Set.of("describedby", "type"),
+            assertContainerTypes(res);
+            assertEquals(Set.of(uri("")), links(res, STORAGE_LINK));
+            assertEquals(Set.of("describedby", STORAGE_LINK, "type"),
                     res.getLinks().stream().map(l -> l.getRel()).collect(Collectors.toSet()));
             assertEquals(Set.of(
                         Triple.create(url(ROOT), RDF.type.asNode(), LDP.BasicContainer),
                         Triple.create(url(ROOT), LDP.contains, url(CONTAINER)),
                         Triple.create(url(ROOT), LDP.contains, url(RDF_SOURCE))), triples(res, ROOT));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({CONTAINER + "," + ROOT, RDF_SOURCE + "," + ROOT, BINARY + "," + CONTAINER})
+    void testParentLink(final String path, final String parent) {
+        try (final Response res = request(path).get()) {
+            assertEquals(200, res.getStatus());
+            assertEquals(Set.of(uri(parent)), links(res, "up"));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", CONTAINER, RDF_SOURCE, BINARY, CONTAINER + "/description", RDF_SOURCE + "/ext",
+        RDF_SOURCE + "/timemap", RDF_SOURCE + FIRST_PATH})
+    void testStorageLink(final String path) {
+        turnOnVersions();
+        addVersions(RDF_SOURCE, LDP.RDFSource);
+        try (final Response get = request(path).get(); final Response head = request(path).head()) {
+            assertEquals(200, get.getStatus());
+            assertEquals(200, head.getStatus());
+            assertEquals(Set.of(uri("")), links(get, STORAGE_LINK));
+            assertEquals(Set.of(uri("")), links(head, STORAGE_LINK));
         }
     }
 
@@ -392,6 +419,8 @@ class LwsHttpResourceTest extends JerseyTest {
         try (final Response res = request(RDF_SOURCE).get()) {
             assertEquals(200, res.getStatus());
             assertEquals(Set.of(uri(RDF_SOURCE)), links(res, "describedby"));
+            assertEquals(Set.of(LWS_DATA_RESOURCE, LDP.RDFSource.getURI(), LDP.Resource.getURI()),
+                    links(res, "type"));
             assertEquals(Set.of(
                         Triple.create(url(RDF_SOURCE), RDF.type.asNode(), LDP.RDFSource),
                         Triple.create(url(RDF_SOURCE), DC.title, TITLE)), triples(res, RDF_SOURCE));
@@ -456,7 +485,8 @@ class LwsHttpResourceTest extends JerseyTest {
             assertEquals("bytes", res.getHeaderString(ACCEPT_RANGES));
             assertEquals("Accept,Origin", res.getHeaderString(VARY));
             assertEquals(Set.of(uri(BINARY + "/description")), links(res, "describedby"));
-            assertEquals(Set.of(LDP.NonRDFSource.getURI(), LDP.Resource.getURI()), links(res, "type"));
+            assertEquals(Set.of(LWS_DATA_RESOURCE, LDP.NonRDFSource.getURI(), LDP.Resource.getURI()),
+                    links(res, "type"));
             assertEquals(CONTENT, res.readEntity(String.class));
         }
         try (final Response res = request(BINARY + "/description").get()) {
@@ -660,7 +690,8 @@ class LwsHttpResourceTest extends JerseyTest {
             + LDP.BasicContainer.getURI() + "> ; <" + LDP.contains.getURI() + "> <http://example.com/member> .";
         try (final Response res = request(ROOT).header("Slug", "name").post(Entity.entity(body, TURTLE))) {
             assertEquals(201, res.getStatus());
-            assertEquals(Set.of(LDP.RDFSource.getURI(), LDP.Resource.getURI()), links(res, "type"));
+            assertEquals(Set.of(LWS_DATA_RESOURCE, LDP.RDFSource.getURI(), LDP.Resource.getURI()),
+                    links(res, "type"));
 
             final Node id = createdId(res, ROOT);
             final Metadata metadata = verifyCreated("storage");
@@ -679,12 +710,13 @@ class LwsHttpResourceTest extends JerseyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"BasicContainer", "Container"})
+    @ValueSource(strings = {"http://www.w3.org/ns/ldp#BasicContainer", "http://www.w3.org/ns/ldp#Container",
+        LWS_CONTAINER})
     void testCreateContainer(final String type) {
-        try (final Response res = request(CONTAINER).header(LINK, type("Resource") + ", " + type(type))
+        try (final Response res = request(CONTAINER).header(LINK, type("Resource") + ", <" + type + ">; rel=\"type\"")
                 .post(Entity.entity("<> <" + DC.title.getURI() + "> \"A title\" .", TURTLE))) {
             assertEquals(201, res.getStatus());
-            assertTrue(links(res, "type").contains(LDP.BasicContainer.getURI()));
+            assertContainerTypes(res);
             // The parent is only in the metadata, and never in the URL
             final Node id = createdId(res, ROOT);
             assertEquals(LDP.BasicContainer, verifyCreated(CONTAINER).getInteractionModel());
@@ -705,7 +737,8 @@ class LwsHttpResourceTest extends JerseyTest {
     void testCreateBinary() {
         try (final Response res = request(CONTAINER).post(Entity.entity(CONTENT, "text/plain"))) {
             assertEquals(201, res.getStatus());
-            assertEquals(Set.of(LDP.NonRDFSource.getURI(), LDP.Resource.getURI()), links(res, "type"));
+            assertEquals(Set.of(LWS_DATA_RESOURCE, LDP.NonRDFSource.getURI(), LDP.Resource.getURI()),
+                    links(res, "type"));
 
             final Metadata metadata = verifyCreated(CONTAINER);
             assertEquals(LDP.NonRDFSource, metadata.getInteractionModel());
@@ -779,9 +812,11 @@ class LwsHttpResourceTest extends JerseyTest {
         verifyNothingWritten();
     }
 
-    @Test
-    void testCreateConflictingTypes() {
-        try (final Response res = request(ROOT).header(LINK, type("NonRDFSource")).header(LINK, type("RDFSource"))
+    @ParameterizedTest
+    @ValueSource(strings = {"http://www.w3.org/ns/ldp#RDFSource", LWS_CONTAINER})
+    void testCreateConflictingTypes(final String type) {
+        try (final Response res = request(ROOT).header(LINK, type("NonRDFSource"))
+                .header(LINK, "<" + type + ">; rel=\"type\"")
                 .post(Entity.entity("", TURTLE))) {
             assertEquals(400, res.getStatus());
         }
@@ -1172,7 +1207,7 @@ class LwsHttpResourceTest extends JerseyTest {
             assertEquals(200, res.getStatus());
             assertEquals("Accept,Origin,Prefer", res.getHeaderString(VARY));
             assertNull(res.getHeaderString(MEMENTO_DATETIME));
-            assertEquals(Set.of("describedby", "type"),
+            assertEquals(Set.of("describedby", STORAGE_LINK, "type", "up"),
                     res.getLinks().stream().map(l -> l.getRel()).collect(Collectors.toSet()));
         }
         try (final Response res = update(RDF_SOURCE, "PUT")) {
@@ -1301,7 +1336,8 @@ class LwsHttpResourceTest extends JerseyTest {
                 assertEquals(FIRST_VERSION, res.getLastModified().toInstant());
                 assertVersionLinks(res, RDF_SOURCE);
                 assertEquals(Set.of(uri(RDF_SOURCE + LAST_PATH)), links(res, "next"));
-                assertEquals(Set.of(LDP.RDFSource.getURI(), LDP.Resource.getURI()), links(res, "type"));
+                assertEquals(Set.of(LWS_DATA_RESOURCE, LDP.RDFSource.getURI(), LDP.Resource.getURI()),
+                        links(res, "type"));
                 // Versions are stored with every graph, but only the graphs of the resource itself are returned
                 assertEquals(Set.of(Triple.create(url(RDF_SOURCE), DC.title, createLiteralString("Old title"))),
                         triples(res, RDF_SOURCE));
@@ -1346,6 +1382,7 @@ class LwsHttpResourceTest extends JerseyTest {
             assertEquals(302, res.getStatus());
             assertEquals(uri(RDF_SOURCE + expected), res.getLocation().toString());
             assertTrue(res.getHeaderString(VARY).contains(ACCEPT_DATETIME));
+            assertEquals(Set.of(uri("")), links(res, STORAGE_LINK));
             assertVersionLinks(res, RDF_SOURCE);
         }
     }
@@ -1500,6 +1537,11 @@ class LwsHttpResourceTest extends JerseyTest {
     private static String getUuid(final Response res) {
         final String location = res.getLocation().toString();
         return location.substring(location.lastIndexOf('/') + 1);
+    }
+
+    private static void assertContainerTypes(final Response res) {
+        assertEquals(Set.of(LWS_CONTAINER, LDP.BasicContainer.getURI(), LDP.Container.getURI(),
+                    LDP.RDFSource.getURI(), LDP.Resource.getURI()), links(res, "type"));
     }
 
     private static void assertAcceptPost(final Response res) {
