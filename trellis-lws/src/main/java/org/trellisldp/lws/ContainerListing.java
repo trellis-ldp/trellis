@@ -15,13 +15,17 @@
  */
 package org.trellisldp.lws;
 
+import static com.fasterxml.jackson.annotation.JsonInclude.Include.NON_ABSENT;
 import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON_TYPE;
+import static jakarta.ws.rs.core.MediaType.APPLICATION_OCTET_STREAM;
 import static org.trellisldp.http.impl.HttpUtils.isContainer;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 
 import jakarta.ws.rs.core.MediaType;
 
-import java.io.OutputStream;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -33,25 +37,80 @@ import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.ContainerMember;
 import org.trellisldp.api.IOService;
 
-import tools.jackson.core.JsonGenerator;
-
 /**
  * One page of a container listing, in the JSON form that LWS defines.
  *
  * <p>The document is JSON-LD, but its structure is always the same, so it is written directly as JSON.
  *
- * @param container the URL of the container
+ * @param context the JSON-LD context
+ * @param id the URL of the container
+ * @param type the type of the container
  * @param totalItems the number of members on all of the pages
- * @param page the members on this page
+ * @param items the members on this page
  * @see <a href="https://w3c.github.io/lws-protocol/lws10-core/#container-representation">Container Representation</a>
  */
-record ContainerListing(String container, long totalItems, ContainerPages.Page page) {
+@JsonPropertyOrder({"@context", "id", "type", "totalItems", "items"})
+record ContainerListing(@JsonProperty("@context") String context, String id, String type, long totalItems,
+        List<Item> items) {
 
     private static final MediaType JSON_LD = new MediaType("application", "ld+json",
             Map.of("profile", Json.LWS_CONTEXT));
+    private static final String CONTAINER = "Container";
 
     // Every RDF resource is available as Turtle
-    private static final String RDF_FORMAT = "text/turtle";
+    private static final List<Representation> RDF = List.of(new Representation("text/turtle", Optional.empty()));
+
+    /**
+     * A member of the container.
+     *
+     * @param id the URL of the member
+     * @param type the type of the member
+     * @param representations the available representations, or empty if the member is a container
+     * @param modified the modification date
+     */
+    @JsonInclude(NON_ABSENT)
+    @JsonPropertyOrder({"id", "type", "representations", "modified"})
+    record Item(String id, String type, Optional<List<Representation>> representations, String modified) {
+
+        static Item from(final ContainerMember member, final String url) {
+            final String modified = member.modified().toString();
+            if (isContainer(member.interactionModel())) {
+                return new Item(url, CONTAINER, Optional.empty(), modified);
+            }
+            return new Item(url, "DataResource",
+                    Optional.of(member.binary().map(Representation::from).map(List::of).orElse(RDF)), modified);
+        }
+    }
+
+    /**
+     * A representation of a member.
+     *
+     * @param format the media type
+     * @param size the size in bytes, if it was recorded
+     */
+    @JsonInclude(NON_ABSENT)
+    @JsonPropertyOrder({"format", "size"})
+    record Representation(String format, Optional<Long> size) {
+
+        static Representation from(final BinaryMetadata binary) {
+            return new Representation(binary.getMimeType().orElse(APPLICATION_OCTET_STREAM), binary.getSize());
+        }
+    }
+
+    /**
+     * Create a listing.
+     *
+     * @param container the URL of the container
+     * @param totalItems the number of members on all of the pages
+     * @param members the members on this page
+     * @param urls gets the URL of a member from its identifier
+     * @return the listing
+     */
+    static ContainerListing from(final String container, final long totalItems, final List<ContainerMember> members,
+            final Function<Node, String> urls) {
+        return new ContainerListing(Json.LWS_CONTEXT, container, CONTAINER, totalItems, members.stream()
+                .map(member -> Item.from(member, urls.apply(member.identifier()))).toList());
+    }
 
     /**
      * Get the media type of the listing, if the client prefers JSON to the other RDF syntaxes.
@@ -67,78 +126,5 @@ record ContainerListing(String container, long totalItems, ContainerPages.Page p
         return acceptableTypes.stream().flatMap(type -> available.stream().filter(type::isCompatible)).findFirst()
             .filter(type -> type.isCompatible(JSON_LD) || type.isCompatible(APPLICATION_JSON_TYPE))
             .map(type -> type.isCompatible(JSON_LD) ? JSON_LD : type);
-    }
-
-    /**
-     * Get a value that is different whenever the content of the listing is different.
-     *
-     * @param revision the revision of the container
-     * @return the revision of the listing. If there are no members, this is the revision of the container
-     */
-    String getRevision(final String revision) {
-        if (page.members().isEmpty()) {
-            return revision;
-        }
-        final StringBuilder builder = new StringBuilder(revision).append('\n').append(totalItems)
-            .append('\n').append(page.next().isPresent());
-        page.members().forEach(member -> builder.append('\n').append(member.identifier().getURI())
-                .append(' ').append(member.modified()).append(' ').append(isContainer(member.interactionModel()))
-                .append(' ').append(getFormat(member))
-                .append(' ').append(member.binary().flatMap(BinaryMetadata::getSize).orElse(null)));
-        return builder.toString();
-    }
-
-    /**
-     * Get the time when the content of the listing last changed.
-     *
-     * @param modified the modification date of the container
-     * @return the latest modification date of the container and the members on this page
-     */
-    Instant getModified(final Instant modified) {
-        return Stream.concat(Stream.of(modified), page.members().stream().map(ContainerMember::modified))
-            .max(Instant::compareTo).orElse(modified);
-    }
-
-    /**
-     * Write the listing.
-     *
-     * @param output the output stream, which is not closed
-     * @param urls gets the URL of a member from its identifier
-     */
-    void write(final OutputStream output, final Function<Node, String> urls) {
-        try (final JsonGenerator json = Json.createGenerator(output)) {
-            json.writeStartObject();
-            json.writeStringProperty("@context", Json.LWS_CONTEXT);
-            json.writeStringProperty("id", container);
-            json.writeStringProperty("type", "Container");
-            json.writeNumberProperty("totalItems", totalItems);
-            json.writeArrayPropertyStart("items");
-            page.members().forEach(member -> writeMember(json, member, urls.apply(member.identifier())));
-            json.writeEndArray();
-            json.writeEndObject();
-        }
-    }
-
-    private static void writeMember(final JsonGenerator json, final ContainerMember member, final String url) {
-        final boolean isContainer = isContainer(member.interactionModel());
-        json.writeStartObject();
-        json.writeStringProperty("id", url);
-        json.writeStringProperty("type", isContainer ? "Container" : "DataResource");
-        if (!isContainer) {
-            json.writeArrayPropertyStart("representations");
-            json.writeStartObject();
-            json.writeStringProperty("format", getFormat(member));
-            member.binary().flatMap(BinaryMetadata::getSize)
-                .ifPresent(size -> json.writeNumberProperty("size", size.longValue()));
-            json.writeEndObject();
-            json.writeEndArray();
-        }
-        json.writeStringProperty("modified", member.modified().toString());
-        json.writeEndObject();
-    }
-
-    private static String getFormat(final ContainerMember member) {
-        return member.binary().map(binary -> binary.getMimeType().orElse(MediaType.APPLICATION_OCTET_STREAM))
-            .orElse(RDF_FORMAT);
     }
 }

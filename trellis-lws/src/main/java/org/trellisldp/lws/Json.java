@@ -15,12 +15,8 @@
  */
 package org.trellisldp.lws;
 
-import java.io.OutputStream;
-
-import tools.jackson.core.JsonGenerator;
-import tools.jackson.core.ObjectWriteContext;
-import tools.jackson.core.StreamWriteFeature;
-import tools.jackson.core.json.JsonFactory;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The parts that the JSON documents of LWS have in common.
@@ -30,17 +26,10 @@ final class Json {
     /** The JSON-LD context of LWS, which is also the profile of a container listing. */
     static final String LWS_CONTEXT = "https://www.w3.org/ns/lws/v1";
 
-    private static final JsonFactory FACTORY = JsonFactory.builder().disable(StreamWriteFeature.AUTO_CLOSE_TARGET)
-        .build();
+    private static final ObjectMapper MAPPER = JsonMapper.builder().build();
 
-    /**
-     * Create a JSON generator.
-     *
-     * @param output the output stream, which is not closed with the generator
-     * @return the generator
-     */
-    static JsonGenerator createGenerator(final OutputStream output) {
-        return FACTORY.createGenerator(ObjectWriteContext.empty(), output);
+    static byte[] write(final Object document) {
+        return MAPPER.writeValueAsBytes(document);
     }
 
     private Json() {

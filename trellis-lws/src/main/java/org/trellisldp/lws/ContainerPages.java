@@ -22,6 +22,7 @@ import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.event.Startup;
 import jakarta.inject.Inject;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -49,6 +50,17 @@ public class ContainerPages {
      * @param next the cursor of the next page, or empty if this is the last page
      */
     record Page(List<ContainerMember> members, Optional<UUID> next) {
+
+        /**
+         * Get the time when the content of this page last changed.
+         *
+         * @param container the modification date of the container
+         * @return the latest modification date of the container and the members on this page
+         */
+        Instant getModified(final Instant container) {
+            return members.stream().map(ContainerMember::modified).filter(container::isBefore)
+                .max(Instant::compareTo).orElse(container);
+        }
     }
 
     @Inject

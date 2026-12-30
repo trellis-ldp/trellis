@@ -24,6 +24,7 @@ import static jakarta.ws.rs.core.Response.Status.PERMANENT_REDIRECT;
 import static jakarta.ws.rs.core.Response.noContent;
 import static jakarta.ws.rs.core.Response.ok;
 import static jakarta.ws.rs.core.Response.status;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.trellisldp.http.HttpConstants.ACCEPT_DATETIME;
@@ -191,7 +192,8 @@ class GetHandler {
         if (HEAD.equals(request.getMethod())) {
             return builder.build();
         }
-        return builder.entity(StorageDescription.write(context.getStorageUrl(), context.getResourceUrl())).build();
+        return builder.entity(Json.write(StorageDescription.from(context.getStorageUrl(), context.getResourceUrl())))
+            .build();
     }
 
     private Response getTimeMap(final RequestContext context) {
@@ -254,7 +256,7 @@ class GetHandler {
             final Optional<MediaType> type = ContainerListing.getMediaType(ioService,
                     request.getAcceptableMediaTypes());
             if (type.isPresent()) {
-                return getListing(context, builder.type(type.get()), resource);
+                return getListing(context, builder.type(type.get()), resource, etag);
             }
         }
         final Lang syntax = getSyntax(ioService, request.getAcceptableMediaTypes(), null);
@@ -297,15 +299,18 @@ class GetHandler {
     /**
      * Build a listing in the form that LWS defines. It always has the members, so a Prefer header does not change it.
      */
-    private Response getListing(final RequestContext context, final ResponseBuilder builder, final Resource resource) {
+    private Response getListing(final RequestContext context, final ResponseBuilder builder, final Resource resource,
+            final EntityTag etag) {
         final ContainerPages.Page page = pages.read(context.getIdentifier(), context.getPageCursor());
-        final ContainerListing listing = new ContainerListing(context.getResourceUrl(),
-                resourceService.countMembers(context.getIdentifier()), page);
-        final EntityTag etag = context.getListingEntityTag(resource, listing);
-        final Instant modified = listing.getModified(resource.getModified());
-        checkConditions(context.request(), etag, modified);
+        final byte[] listing = Json.write(ContainerListing.from(context.getResourceUrl(),
+                    resourceService.countMembers(context.getIdentifier()), page.members(), context::getUrl));
+        // The members can change without the container. An empty container keeps its entity tag, for conditional DELETE
+        final EntityTag tag = page.members().isEmpty() ? etag
+            : RequestContext.getEntityTag(etag.getValue() + new String(listing, UTF_8));
+        final Instant modified = page.getModified(resource.getModified());
+        checkConditions(context.request(), tag, modified);
 
-        builder.tag(etag).lastModified(Date.from(modified)).header(VARY, getVary(context, PREFER));
+        builder.tag(tag).lastModified(Date.from(modified)).header(VARY, getVary(context, PREFER));
         final boolean paged = isPaged(context, page);
         if (paged) {
             addPageLinks(context, builder, page);
@@ -314,7 +319,7 @@ class GetHandler {
         if (HEAD.equals(context.request().getMethod())) {
             return builder.build();
         }
-        return builder.entity((StreamingOutput) out -> listing.write(out, context::getUrl)).build();
+        return builder.entity(listing).build();
     }
 
     /**

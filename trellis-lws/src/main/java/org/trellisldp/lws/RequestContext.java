@@ -198,24 +198,7 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
      * @return the entity tag, which is different for each page
      */
     EntityTag getPageEntityTag(final Resource container) {
-        return getEntityTag(getPageRevision(container));
-    }
-
-    /**
-     * Get the entity tag of a container listing that describes its members. Unlike the revision of the container, it
-     * also changes when one of these members changes.
-     *
-     * @param container the container
-     * @param listing the requested page of the listing
-     * @return the entity tag. For a container without members, this is the entity tag of the container
-     */
-    EntityTag getListingEntityTag(final Resource container, final ContainerListing listing) {
-        return getEntityTag(listing.getRevision(
-                    path.type() == LwsPath.Type.PAGE ? getPageRevision(container) : container.getRevision()));
-    }
-
-    private String getPageRevision(final Resource container) {
-        return container.getRevision() + "/" + path.value().orElseThrow();
+        return getEntityTag(container.getRevision() + "/" + path.value().orElseThrow());
     }
 
     /**
