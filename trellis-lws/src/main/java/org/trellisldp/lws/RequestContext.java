@@ -25,12 +25,14 @@ import static jakarta.ws.rs.HttpMethod.PUT;
 import static jakarta.ws.rs.core.HttpHeaders.ALLOW;
 import static jakarta.ws.rs.core.MediaType.WILDCARD;
 import static jakarta.ws.rs.core.Response.Status.GONE;
+import static java.util.Collections.emptySortedSet;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Stream.concat;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 import static org.trellisldp.api.TrellisUtils.createIRI;
 import static org.trellisldp.http.HttpConstants.ACCEPT_PATCH;
 import static org.trellisldp.http.HttpConstants.ACCEPT_POST;
+import static org.trellisldp.http.impl.HttpUtils.exists;
 import static org.trellisldp.http.impl.HttpUtils.isContainer;
 import static org.trellisldp.http.impl.HttpUtils.sha256Hex;
 
@@ -40,7 +42,9 @@ import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.Response.ResponseBuilder;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.SortedSet;
 import java.util.stream.Stream;
 
 import org.apache.jena.graph.Node;
@@ -60,9 +64,10 @@ import org.trellisldp.vocabulary.LDP;
  * @param addressing the URLs of the server
  * @param path the requested path
  * @param baseUrl the base URL of the server, with a trailing slash
+ * @param versioning whether the server keeps the versions of resources
  */
 record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddressing addressing, LwsPath path,
-        String baseUrl) {
+        String baseUrl, boolean versioning) {
 
     private static final String SLASH = "/";
     private static final String ROOT_IDENTIFIER = TRELLIS_DATA_PREFIX + LwsAddressing.ROOT;
@@ -70,23 +75,35 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
     /**
      * Find the resource that the path refers to.
      *
-     * @return the resource. For an auxiliary resource, this is the resource that it belongs to
+     * @return the resource. For a version, this is the resource as it was at that time. For any other auxiliary
+     *      resource, this is the resource that it belongs to
      * @throws ClientErrorException if there is no such resource
      */
     Resource findResource() {
-        final Resource resource = getExisting(
-                services.getResourceService().getResourceIdentifier(baseUrl, path.resource()));
+        // The versions of a deleted resource are not available either
+        final Resource resource = getExisting(getIdentifier());
         final boolean found = switch (path.type()) {
             case RESOURCE -> true;
             // An RDF source is its own description
             case DESCRIPTION -> !LDP.RDFSource.equals(resource.getInteractionModel());
             case EXTENSION -> hasTriples(resource, getExtensionGraph());
-            case LINKSET, TIMEMAP, VERSION, PAGE -> false;
+            case TIMEMAP -> !getVersions().isEmpty();
+            case VERSION -> getVersions().contains(getVersionTime());
+            case LINKSET, PAGE -> false;
         };
         if (!found) {
             throw new NotFoundException();
         }
-        return resource;
+        return path.type() == LwsPath.Type.VERSION ? getVersion() : resource;
+    }
+
+    /**
+     * Get the times of the versions of the requested resource.
+     *
+     * @return the times. This is empty if the server does not keep versions
+     */
+    SortedSet<Instant> getVersions() {
+        return versioning ? services.getMementoService().mementos(getIdentifier()) : emptySortedSet();
     }
 
     /**
@@ -197,6 +214,22 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
             return createIRI(uri.substring(0, uri.length() - 1));
         }
         return node;
+    }
+
+    private Node getIdentifier() {
+        return services.getResourceService().getResourceIdentifier(baseUrl, path.resource());
+    }
+
+    private Instant getVersionTime() {
+        return Instant.ofEpochSecond(Long.parseLong(path.value().orElseThrow()));
+    }
+
+    private Resource getVersion() {
+        final Resource version = services.getMementoService().get(getIdentifier(), getVersionTime());
+        if (!exists(version)) {
+            throw new NotFoundException();
+        }
+        return version;
     }
 
     private List<String> allowedMethods(final Resource resource) {

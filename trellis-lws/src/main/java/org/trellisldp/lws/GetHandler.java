@@ -22,11 +22,16 @@ import static jakarta.ws.rs.core.MediaType.APPLICATION_OCTET_STREAM;
 import static jakarta.ws.rs.core.Response.noContent;
 import static jakarta.ws.rs.core.Response.ok;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
+import static org.trellisldp.http.HttpConstants.ACCEPT_DATETIME;
 import static org.trellisldp.http.HttpConstants.ACCEPT_RANGES;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_JSONLD_PROFILE;
+import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_MEMENTO_HEADER_DATES;
+import static org.trellisldp.http.HttpConstants.MEMENTO_DATETIME;
 import static org.trellisldp.http.HttpConstants.ORIGIN;
+import static org.trellisldp.http.HttpConstants.ORIGINAL;
 import static org.trellisldp.http.HttpConstants.PREFER;
 import static org.trellisldp.http.HttpConstants.PREFERENCE_APPLIED;
+import static org.trellisldp.http.HttpConstants.TIMEGATE;
 import static org.trellisldp.http.Prefer.PREFER_REPRESENTATION;
 import static org.trellisldp.http.Prefer.PREFER_RETURN;
 import static org.trellisldp.http.impl.HttpUtils.checkConditions;
@@ -39,6 +44,7 @@ import static org.trellisldp.http.impl.HttpUtils.unskolemizeTriples;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.InternalServerErrorException;
 import jakarta.ws.rs.NotAcceptableException;
 import jakarta.ws.rs.core.EntityTag;
@@ -47,9 +53,12 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.ResponseBuilder;
 import jakarta.ws.rs.core.StreamingOutput;
 
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Set;
+import java.util.SortedSet;
 import java.util.stream.Stream;
 
 import org.apache.jena.graph.Node;
@@ -61,9 +70,11 @@ import org.trellisldp.api.BinaryService;
 import org.trellisldp.api.IOService;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
+import org.trellisldp.http.AcceptDatetime;
 import org.trellisldp.http.Prefer;
 import org.trellisldp.http.TrellisRequest;
 import org.trellisldp.http.impl.BinaryContent;
+import org.trellisldp.http.impl.MementoResource;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.Trellis;
 
@@ -90,12 +101,15 @@ class GetHandler {
     BinaryService binaryService;
 
     private final String jsonLdProfile;
+    private final boolean includeMementoDates;
 
     /**
      * Create the handler from the configuration.
      */
     GetHandler() {
         this.jsonLdProfile = getConfig().getOptionalValue(CONFIG_HTTP_JSONLD_PROFILE, String.class).orElse(null);
+        this.includeMementoDates = getConfig().getOptionalValue(CONFIG_HTTP_MEMENTO_HEADER_DATES, Boolean.class)
+            .orElse(Boolean.TRUE);
     }
 
     /**
@@ -106,6 +120,12 @@ class GetHandler {
      */
     Response get(final RequestContext context) {
         final Resource resource = context.findResource();
+        if (context.path().type() == LwsPath.Type.TIMEMAP) {
+            return getTimeMap(context);
+        } else if (hasVersions(context) && context.request().getHeaders().containsKey(ACCEPT_DATETIME)) {
+            return getTimeGate(context);
+        }
+
         final EntityTag etag = RequestContext.getEntityTag(resource);
         final ResponseBuilder builder = ok().tag(etag);
         context.addMethods(builder, resource);
@@ -114,7 +134,7 @@ class GetHandler {
         }
         addLinks(context, builder, resource);
 
-        if (context.path().type() == LwsPath.Type.RESOURCE && isBinary(resource)) {
+        if (isPrimary(context.path()) && isBinary(resource)) {
             return getBinary(context, builder, resource, etag);
         }
         return getRdf(context, builder, resource, etag);
@@ -132,6 +152,36 @@ class GetHandler {
         return builder.build();
     }
 
+    private Response getTimeMap(final RequestContext context) {
+        return getMementoResource(context).getTimeMapBuilder(context.getVersions(), context.getResourceUrl(),
+                context.request().getAcceptableMediaTypes(), context.baseUrl())
+            .header(VARY, String.join(",", ACCEPT, ORIGIN)).build();
+    }
+
+    /**
+     * Redirect to the version that was current at the requested time, or to the first one if the time is before that
+     * (RFC 7089, Section 4.5.3).
+     */
+    private Response getTimeGate(final RequestContext context) {
+        final AcceptDatetime datetime = context.request().getDatetime();
+        if (datetime == null) {
+            throw new BadRequestException("Invalid Accept-Datetime header");
+        }
+        final SortedSet<Instant> versions = context.getVersions();
+        if (versions.isEmpty()) {
+            throw new NotAcceptableException();
+        }
+        final SortedSet<Instant> earlier = versions.headSet(datetime.instant().plusSeconds(1));
+        final Instant version = earlier.isEmpty() ? versions.first() : earlier.last();
+        return getMementoResource(context)
+            .getTimeGateBuilder(versions, context.getResourceUrl(), new AcceptDatetime(version))
+            .header(VARY, getVary(context)).build();
+    }
+
+    private MementoResource getMementoResource(final RequestContext context) {
+        return new MementoResource(context.services(), context.addressing(), includeMementoDates);
+    }
+
     private Response getBinary(final RequestContext context, final ResponseBuilder builder, final Resource resource,
             final EntityTag etag) {
         final TrellisRequest request = context.request();
@@ -145,7 +195,7 @@ class GetHandler {
         }
         checkConditions(request, etag, resource.getModified());
 
-        builder.type(mimeType).header(ACCEPT_RANGES, "bytes").header(VARY, String.join(",", ACCEPT, ORIGIN));
+        builder.type(mimeType).header(ACCEPT_RANGES, "bytes").header(VARY, getVary(context));
         // The Range header applies only to GET (RFC 9110, Section 14.2)
         if (HEAD.equals(request.getMethod())) {
             return builder.build();
@@ -163,12 +213,11 @@ class GetHandler {
 
         builder.type(syntax.getHeaderString());
         final Set<Node> graphs = switch (path.type()) {
-            case RESOURCE -> getPreferredGraphs(request, builder);
+            case RESOURCE, VERSION -> getPreferredGraphs(request, builder);
             case EXTENSION -> Set.of(context.getExtensionGraph());
             default -> Set.of(Trellis.PreferUserManaged);
         };
-        builder.header(VARY, path.type() == LwsPath.Type.RESOURCE ? String.join(",", ACCEPT, ORIGIN, PREFER)
-                : String.join(",", ACCEPT, ORIGIN));
+        builder.header(VARY, isPrimary(path) ? getVary(context, PREFER) : getVary(context));
         if (HEAD.equals(request.getMethod())) {
             return builder.build();
         }
@@ -197,19 +246,57 @@ class GetHandler {
         return graphs;
     }
 
-    private static void addLinks(final RequestContext context, final ResponseBuilder builder,
+    private void addLinks(final RequestContext context, final ResponseBuilder builder,
             final Resource resource) {
         final LwsPath path = context.path();
-        final boolean primary = path.type() == LwsPath.Type.RESOURCE;
-        ldpResourceTypes(primary ? resource.getInteractionModel() : LDP.RDFSource)
+        ldpResourceTypes(isPrimary(path) ? resource.getInteractionModel() : LDP.RDFSource)
             .forEach(type -> builder.link(type.getURI(), Link.TYPE));
-        if (primary) {
+        if (path.type() == LwsPath.Type.RESOURCE) {
             final boolean describesItself = LDP.RDFSource.equals(resource.getInteractionModel());
             final String url = context.getResourceUrl();
             builder.link(describesItself ? url : context.addressing().getDescriptionUrl(url), DESCRIBED_BY);
         } else if (path.type() == LwsPath.Type.DESCRIPTION) {
             builder.link(context.getResourceUrl(), DESCRIBES);
         }
+        if (isPrimary(path)) {
+            addVersionLinks(context, builder, resource);
+        }
+    }
+
+    private void addVersionLinks(final RequestContext context, final ResponseBuilder builder,
+            final Resource resource) {
+        final SortedSet<Instant> versions = context.getVersions();
+        if (!versions.isEmpty()) {
+            final boolean version = context.path().type() == LwsPath.Type.VERSION;
+            final MementoResource mementos = getMementoResource(context);
+            builder.link(context.getResourceUrl(), ORIGINAL + " " + TIMEGATE);
+            MementoResource.getMementoHeaders(context.addressing(), context.getResourceUrl(), versions,
+                    version ? resource.getModified() : null)
+                .map(mementos::filterLinkParams).forEach(builder::links);
+            if (version) {
+                builder.header(MEMENTO_DATETIME, Date.from(resource.getModified()));
+            }
+        }
+    }
+
+    private static boolean hasVersions(final RequestContext context) {
+        return context.versioning() && context.path().type() == LwsPath.Type.RESOURCE;
+    }
+
+    /**
+     * Check whether the path refers to a resource or to a version of it, and not to something about the resource.
+     */
+    private static boolean isPrimary(final LwsPath path) {
+        return path.type() == LwsPath.Type.RESOURCE || path.type() == LwsPath.Type.VERSION;
+    }
+
+    private static String getVary(final RequestContext context, final String... names) {
+        final List<String> headers = new ArrayList<>(List.of(ACCEPT, ORIGIN));
+        headers.addAll(List.of(names));
+        if (hasVersions(context)) {
+            headers.add(ACCEPT_DATETIME);
+        }
+        return String.join(",", headers);
     }
 
     private static String getRepresentationUrl(final RequestContext context) {

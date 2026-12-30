@@ -30,10 +30,13 @@ import static org.mockito.MockitoAnnotations.openMocks;
 import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
+import static org.trellisldp.http.HttpConstants.ACCEPT_DATETIME;
 import static org.trellisldp.http.HttpConstants.ACCEPT_PATCH;
 import static org.trellisldp.http.HttpConstants.ACCEPT_POST;
 import static org.trellisldp.http.HttpConstants.ACCEPT_RANGES;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_BASE_URL;
+import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_VERSIONING;
+import static org.trellisldp.http.HttpConstants.MEMENTO_DATETIME;
 import static org.trellisldp.http.HttpConstants.PREFER;
 import static org.trellisldp.http.HttpConstants.PREFERENCE_APPLIED;
 import static org.trellisldp.http.HttpConstants.RANGE;
@@ -60,6 +63,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -74,11 +78,13 @@ import org.apache.jena.sparql.core.Quad;
 import org.apache.jena.vocabulary.RDF;
 import org.glassfish.hk2.utilities.binding.AbstractBinder;
 import org.glassfish.jersey.client.ClientConfig;
+import org.glassfish.jersey.client.ClientProperties;
 import org.glassfish.jersey.client.HttpUrlConnectorProvider;
 import org.glassfish.jersey.server.ResourceConfig;
 import org.glassfish.jersey.test.JerseyTest;
 import org.glassfish.jersey.test.TestProperties;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -97,6 +103,7 @@ import org.trellisldp.api.BinaryService;
 import org.trellisldp.api.ConstraintService;
 import org.trellisldp.api.ConstraintViolation;
 import org.trellisldp.api.IOService;
+import org.trellisldp.api.MementoService;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.Notification;
 import org.trellisldp.api.NotificationService;
@@ -104,6 +111,7 @@ import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
 import org.trellisldp.api.StorageConflictException;
 import org.trellisldp.api.TrellisRuntimeException;
+import org.trellisldp.http.DefaultTimemapGenerator;
 import org.trellisldp.http.ServiceBundler;
 import org.trellisldp.http.TrellisRequest;
 import org.trellisldp.http.WebApplicationExceptionMapper;
@@ -133,6 +141,9 @@ class LwsHttpResourceTest extends JerseyTest {
         + "INSERT DATA { " + NEW_TITLE + " }";
     private static final String CONTENT = "Some binary data";
     private static final Instant MODIFIED = Instant.ofEpochSecond(1496262729);
+    private static final Instant FIRST_VERSION = Instant.ofEpochSecond(1496262000);
+    private static final String FIRST_PATH = "/versions/1496262000";
+    private static final String LAST_PATH = "/versions/1496262729";
     private static final Node EXTENSION_GRAPH = createURI("http://example.com/Extension");
     private static final Node BINARY_ID = createURI("file:///binary");
     private static final Node TITLE = createLiteralString("A title");
@@ -161,6 +172,9 @@ class LwsHttpResourceTest extends JerseyTest {
     private NotificationService notificationService;
 
     @Mock
+    private MementoService mementoService;
+
+    @Mock
     private ConstraintService constraintService;
 
     @Override
@@ -187,6 +201,7 @@ class LwsHttpResourceTest extends JerseyTest {
                 bind(binaryService).to(BinaryService.class);
                 bind(auditService).to(AuditService.class);
                 bind(notificationService).to(NotificationService.class);
+                bind(mementoService).to(MementoService.class);
                 bind(ioService).to(IOService.class);
                 bindAsContract(ChangeRecorder.class).in(Singleton.class);
                 bindAsContract(GetHandler.class).in(Singleton.class);
@@ -217,9 +232,12 @@ class LwsHttpResourceTest extends JerseyTest {
 
     @BeforeEach
     void setUpServices() {
-        reset(resourceService, binaryService, binary, auditService, notificationService, constraintService);
+        reset(resourceService, binaryService, binary, auditService, notificationService, constraintService,
+                mementoService);
         when(bundler.getResourceService()).thenReturn(resourceService);
         when(bundler.getBinaryService()).thenReturn(binaryService);
+        when(bundler.getMementoService()).thenReturn(mementoService);
+        when(bundler.getTimemapGenerator()).thenReturn(new DefaultTimemapGenerator());
         when(bundler.getIOService()).thenReturn(ioService);
         when(bundler.getConstraintServices()).thenAnswer(inv -> List.of(constraintService));
         when(auditService.creation(any(), any())).thenAnswer(inv -> audit(inv.getArgument(0)));
@@ -281,17 +299,28 @@ class LwsHttpResourceTest extends JerseyTest {
         when(binary.getContent(5, 10)).thenAnswer(inv -> new ByteArrayInputStream("binary".getBytes(UTF_8)));
     }
 
+    @AfterEach
+    void turnOffVersions() {
+        System.clearProperty(CONFIG_HTTP_VERSIONING);
+    }
+
     private Resource add(final String path, final Node model, final List<Quad> quads) {
+        final Resource resource = newResource(path, model, MODIFIED, quads);
+        when(resourceService.get(id(path))).thenAnswer(inv -> resource);
+        return resource;
+    }
+
+    private static Resource newResource(final String path, final Node model, final Instant modified,
+            final List<Quad> quads) {
         final Resource resource = mock(Resource.class);
         when(resource.getIdentifier()).thenReturn(id(path));
         when(resource.getInteractionModel()).thenReturn(model);
-        when(resource.getModified()).thenReturn(MODIFIED);
+        when(resource.getModified()).thenReturn(modified);
         when(resource.getBinaryMetadata()).thenReturn(Optional.empty());
         when(resource.getRevision()).thenCallRealMethod();
         when(resource.stream()).thenAnswer(inv -> quads.stream());
         when(resource.stream(any(Node.class))).thenCallRealMethod();
         when(resource.stream(anyCollection())).thenCallRealMethod();
-        when(resourceService.get(id(path))).thenAnswer(inv -> resource);
         return resource;
     }
 
@@ -798,7 +827,7 @@ class LwsHttpResourceTest extends JerseyTest {
         // The test client always sends a Content-Type header
         when(request.getContentType()).thenReturn(type.isEmpty() ? null : type);
         final RequestContext context = new RequestContext(request, bundler, addressing,
-                addressing.parse("/" + BINARY).orElseThrow(), getBaseUri().toString());
+                addressing.parse("/" + BINARY).orElseThrow(), getBaseUri().toString(), false);
         final InputStream body = new ByteArrayInputStream("{}".getBytes(UTF_8));
         try (final Response res = updateHandler(false).replace(context, body)) {
             assertEquals(204, res.getStatus());
@@ -951,7 +980,7 @@ class LwsHttpResourceTest extends JerseyTest {
         when(request.getMethod()).thenReturn("PUT");
         when(request.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         final RequestContext context = new RequestContext(request, bundler, addressing,
-                addressing.parse("/" + RDF_SOURCE).orElseThrow(), getBaseUri().toString());
+                addressing.parse("/" + RDF_SOURCE).orElseThrow(), getBaseUri().toString(), false);
         final UpdateHandler handler = updateHandler(true);
         final InputStream body = InputStream.nullInputStream();
         final ClientErrorException ex = assertThrows(ClientErrorException.class, () -> handler.replace(context, body));
@@ -995,7 +1024,7 @@ class LwsHttpResourceTest extends JerseyTest {
         when(request.getMethod()).thenReturn("DELETE");
         when(request.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         final RequestContext context = new RequestContext(request, bundler, new LwsAddressing(Map.of()), path,
-                getBaseUri().toString());
+                getBaseUri().toString(), false);
         final DeleteHandler handler = new DeleteHandler(true);
         handler.resourceService = resourceService;
         handler.binaryService = binaryService;
@@ -1060,6 +1089,274 @@ class LwsHttpResourceTest extends JerseyTest {
         verifyNothingWritten();
     }
 
+    @Test
+    void testVersionsAreOffByDefault() {
+        addVersions(RDF_SOURCE, LDP.RDFSource);
+        for (final String path : List.of("/timemap", FIRST_PATH)) {
+            try (final Response get = request(RDF_SOURCE + path).get();
+                    final Response options = request(RDF_SOURCE + path).options()) {
+                assertEquals(404, get.getStatus());
+                assertEquals(404, options.getStatus());
+            }
+        }
+        try (final Response res = requestAt(RDF_SOURCE, "Wed, 31 May 2017 20:25:00 GMT")) {
+            assertEquals(200, res.getStatus());
+            assertEquals("Accept,Origin,Prefer", res.getHeaderString(VARY));
+            assertNull(res.getHeaderString(MEMENTO_DATETIME));
+            assertEquals(Set.of("describedby", "type"),
+                    res.getLinks().stream().map(l -> l.getRel()).collect(Collectors.toSet()));
+        }
+        try (final Response res = update(RDF_SOURCE, "PUT")) {
+            assertEquals(204, res.getStatus());
+        }
+        try (final Response res = request(ROOT).post(Entity.entity(NEW_TITLE, TURTLE))) {
+            assertEquals(201, res.getStatus());
+        }
+        verifyNoInteractions(mementoService);
+    }
+
+    @ParameterizedTest
+    @CsvSource({RDF_SOURCE + ",PUT", RDF_SOURCE + ",PATCH", BINARY + ",PUT", BINARY + "/description,PUT",
+        CONTAINER + "/description,PATCH"})
+    void testUpdateStoresVersion(final String path, final String method) {
+        turnOnVersions();
+        try (final Response res = update(path, method)) {
+            assertEquals(204, res.getStatus());
+        }
+        final Node id = id(path.replace("/description", ""));
+        final InOrder order = inOrder(resourceService, mementoService);
+        order.verify(resourceService).replace(any(), any());
+        order.verify(mementoService).put(resourceService, id);
+    }
+
+    @Test
+    void testCreateStoresVersion() {
+        turnOnVersions();
+        try (final Response res = request(ROOT).post(Entity.entity(NEW_TITLE, TURTLE))) {
+            assertEquals(201, res.getStatus());
+            final InOrder order = inOrder(resourceService, mementoService);
+            order.verify(resourceService).create(any(), any());
+            order.verify(mementoService).put(resourceService, createdId(res, ROOT));
+        }
+        // There is no new version of the container
+        verify(mementoService).put(any(), any());
+    }
+
+    @Test
+    void testStoreVersionFailure() {
+        turnOnVersions();
+        doThrow(new TrellisRuntimeException("Expected")).when(mementoService).put(any(), any());
+        try (final Response res = update(RDF_SOURCE, "PUT")) {
+            assertEquals(204, res.getStatus());
+        }
+        verifyUpdateNotification(uri(RDF_SOURCE));
+    }
+
+    @Test
+    void testFailedUpdateStoresNoVersion() {
+        turnOnVersions();
+        try (final Response res = updateIfMatch(RDF_SOURCE, "PUT", "\"other\"")) {
+            assertEquals(412, res.getStatus());
+        }
+        verify(mementoService, never()).put(any(), any());
+    }
+
+    @Test
+    void testVersionLinks() {
+        turnOnVersions();
+        addVersions(RDF_SOURCE, LDP.RDFSource);
+        try (final Response res = request(RDF_SOURCE).get()) {
+            assertEquals(200, res.getStatus());
+            assertEquals("Accept,Origin,Prefer,Accept-Datetime", res.getHeaderString(VARY));
+            assertNull(res.getHeaderString(MEMENTO_DATETIME));
+            assertVersionLinks(res, RDF_SOURCE);
+            assertEquals(Set.of(uri(RDF_SOURCE)), links(res, "describedby"));
+        }
+        try (final Response res = request(RDF_SOURCE + "/ext").get()) {
+            assertEquals(200, res.getStatus());
+            assertEquals("Accept,Origin", res.getHeaderString(VARY));
+            assertTrue(links(res, "timemap").isEmpty());
+        }
+    }
+
+    @Test
+    void testResourceWithoutVersions() {
+        turnOnVersions();
+        when(mementoService.mementos(any())).thenReturn(new TreeSet<>());
+        try (final Response res = request(RDF_SOURCE).get()) {
+            assertEquals(200, res.getStatus());
+            assertTrue(links(res, "timemap").isEmpty());
+            assertTrue(links(res, "timegate").isEmpty());
+        }
+        try (final Response res = request(RDF_SOURCE + "/timemap").get()) {
+            assertEquals(404, res.getStatus());
+        }
+        try (final Response res = requestAt(RDF_SOURCE, "Wed, 31 May 2017 20:25:00 GMT")) {
+            assertEquals(406, res.getStatus());
+        }
+    }
+
+    @Test
+    void testTimeMap() {
+        turnOnVersions();
+        addVersions(RDF_SOURCE, LDP.RDFSource);
+        try (final Response res = request(RDF_SOURCE + "/timemap").get()) {
+            assertEquals(200, res.getStatus());
+            assertEquals("application/link-format", res.getMediaType().toString());
+            assertEquals("GET,HEAD,OPTIONS", res.getHeaderString(ALLOW));
+            assertEquals("Accept,Origin", res.getHeaderString(VARY));
+            assertVersionLinks(res, RDF_SOURCE);
+            final String body = res.readEntity(String.class);
+            assertTrue(body.contains("<" + uri(RDF_SOURCE + FIRST_PATH) + ">"));
+            assertTrue(body.contains("<" + uri(RDF_SOURCE + LAST_PATH) + ">"));
+        }
+        try (final Response res = request(RDF_SOURCE + "/timemap").header(ACCEPT, TURTLE).get()) {
+            assertEquals(200, res.getStatus());
+            assertTrue(res.getMediaType().isCompatible(MediaType.valueOf(TURTLE)));
+            assertFalse(triples(res, RDF_SOURCE).isEmpty());
+        }
+    }
+
+    @Test
+    void testRdfVersion() {
+        turnOnVersions();
+        addVersions(RDF_SOURCE, LDP.RDFSource);
+        final String prefer = "return=representation; include=\"" + Trellis.PreferAccessControl.getURI() + " "
+            + Trellis.PreferAudit.getURI() + " " + EXTENSION_GRAPH.getURI() + "\"";
+        for (final String value : List.of("return=minimal", prefer)) {
+            try (final Response res = request(RDF_SOURCE + FIRST_PATH).header(PREFER, value).get()) {
+                assertEquals(200, res.getStatus());
+                assertEquals("GET,HEAD,OPTIONS", res.getHeaderString(ALLOW));
+                assertEquals("Accept,Origin,Prefer", res.getHeaderString(VARY));
+                assertEquals("Wed, 31 May 2017 20:20:00 GMT", res.getHeaderString(MEMENTO_DATETIME));
+                assertEquals(FIRST_VERSION, res.getLastModified().toInstant());
+                assertVersionLinks(res, RDF_SOURCE);
+                assertEquals(Set.of(uri(RDF_SOURCE + LAST_PATH)), links(res, "next"));
+                assertEquals(Set.of(LDP.RDFSource.getURI(), LDP.Resource.getURI()), links(res, "type"));
+                // Versions are stored with every graph, but only the graphs of the resource itself are returned
+                assertEquals(Set.of(Triple.create(url(RDF_SOURCE), DC.title, createLiteralString("Old title"))),
+                        triples(res, RDF_SOURCE));
+            }
+        }
+    }
+
+    @Test
+    void testBinaryVersion() {
+        turnOnVersions();
+        final Resource version = addVersions(BINARY, LDP.NonRDFSource);
+        final Node content = createURI("file:///old");
+        final Binary old = mock(Binary.class);
+        when(version.getBinaryMetadata())
+            .thenReturn(Optional.of(BinaryMetadata.builder(content).mimeType("text/csv").build()));
+        when(binaryService.get(content)).thenReturn(old);
+        when(old.getContent()).thenAnswer(inv -> new ByteArrayInputStream("old".getBytes(UTF_8)));
+        try (final Response res = request(BINARY + FIRST_PATH).get()) {
+            assertEquals(200, res.getStatus());
+            assertEquals("text/csv", res.getMediaType().toString());
+            assertEquals("Accept,Origin", res.getHeaderString(VARY));
+            assertEquals("old", res.readEntity(String.class));
+            assertVersionLinks(res, BINARY);
+        }
+        try (final Response res = request(BINARY).get()) {
+            assertEquals("Accept,Origin,Accept-Datetime", res.getHeaderString(VARY));
+            assertEquals(CONTENT, res.readEntity(String.class));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "Wed, 31 May 2017 20:32:09 GMT | " + LAST_PATH,
+        "Wed, 31 May 2017 20:32:08 GMT | " + FIRST_PATH,
+        "Wed, 31 May 2017 20:20:00 GMT | " + FIRST_PATH,
+        "Fri, 01 Jan 2010 00:00:00 GMT | " + FIRST_PATH,
+        "Wed, 01 Jan 2020 00:00:00 GMT | " + LAST_PATH})
+    void testTimeGate(final String datetime, final String expected) {
+        turnOnVersions();
+        addVersions(RDF_SOURCE, LDP.RDFSource);
+        try (final Response res = requestAt(RDF_SOURCE, datetime)) {
+            assertEquals(302, res.getStatus());
+            assertEquals(uri(RDF_SOURCE + expected), res.getLocation().toString());
+            assertTrue(res.getHeaderString(VARY).contains(ACCEPT_DATETIME));
+            assertVersionLinks(res, RDF_SOURCE);
+        }
+    }
+
+    @Test
+    void testInvalidAcceptDatetime() {
+        turnOnVersions();
+        addVersions(RDF_SOURCE, LDP.RDFSource);
+        try (final Response res = requestAt(RDF_SOURCE, "yesterday")) {
+            assertEquals(400, res.getStatus());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({RDF_SOURCE + "/versions/1496262001,404", MISSING + FIRST_PATH + ",404", MISSING + "/timemap,404",
+        DELETED + FIRST_PATH + ",410", DELETED + "/timemap,410", RDF_SOURCE + "/linkset,404"})
+    void testVersionNotFound(final String path, final int status) {
+        turnOnVersions();
+        // The storage layer returns the nearest version, but each version has only one URL
+        final Resource version = addVersions(RDF_SOURCE, LDP.RDFSource);
+        when(mementoService.get(any(), any())).thenReturn(version);
+        try (final Response res = request(path).get()) {
+            assertEquals(status, res.getStatus());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/timemap", FIRST_PATH})
+    void testVersionsAreReadOnly(final String path) {
+        turnOnVersions();
+        addVersions(RDF_SOURCE, LDP.RDFSource);
+        for (final String method : List.of("PUT", "PATCH")) {
+            try (final Response res = update(RDF_SOURCE + path, method)) {
+                assertEquals(405, res.getStatus());
+            }
+        }
+        try (final Response post = request(RDF_SOURCE + path).post(Entity.entity(NEW_TITLE, TURTLE));
+                final Response delete = request(RDF_SOURCE + path).delete();
+                final Response options = request(RDF_SOURCE + path).options()) {
+            assertEquals(405, post.getStatus());
+            assertEquals(405, delete.getStatus());
+            assertEquals(204, options.getStatus());
+            assertEquals("GET,HEAD,OPTIONS", options.getHeaderString(ALLOW));
+        }
+        verifyNothingWritten();
+    }
+
+    private static void turnOnVersions() {
+        System.setProperty(CONFIG_HTTP_VERSIONING, "true");
+    }
+
+    /**
+     * Add an old version of a resource, and one that is the same as the resource.
+     */
+    private Resource addVersions(final String path, final Node model) {
+        final Resource current = resourceService.get(id(path));
+        final Resource version = newResource(path, model, FIRST_VERSION, List.of(
+                Quad.create(Trellis.PreferUserManaged, id(path), DC.title, createLiteralString("Old title")),
+                Quad.create(Trellis.PreferAudit, id(path), DC.creator, id("agent")),
+                Quad.create(Trellis.PreferAccessControl, id(path), ACL.mode, ACL.Read),
+                Quad.create(EXTENSION_GRAPH, id(path), DC.subject, TITLE)));
+        when(mementoService.mementos(id(path))).thenReturn(new TreeSet<>(Set.of(FIRST_VERSION, MODIFIED)));
+        when(mementoService.get(id(path), FIRST_VERSION)).thenReturn(version);
+        when(mementoService.get(id(path), MODIFIED)).thenReturn(current);
+        return version;
+    }
+
+    private void assertVersionLinks(final Response res, final String path) {
+        assertEquals(Set.of(uri(path)), links(res, "original"));
+        assertEquals(Set.of(uri(path)), links(res, "timegate"));
+        assertEquals(Set.of(uri(path + "/timemap")), links(res, "timemap"));
+        assertEquals(Set.of(uri(path + FIRST_PATH)), links(res, "first"));
+        assertEquals(Set.of(uri(path + LAST_PATH)), links(res, "last"));
+    }
+
+    private Response requestAt(final String path, final String datetime) {
+        return client().target(getBaseUri()).path(path).property(ClientProperties.FOLLOW_REDIRECTS, false).request()
+            .header(ACCEPT_DATETIME, datetime).get();
+    }
+
     private UpdateHandler updateHandler(final boolean preconditionRequired) {
         final UpdateHandler handler = new UpdateHandler(preconditionRequired);
         handler.resourceService = resourceService;
@@ -1073,6 +1370,7 @@ class LwsHttpResourceTest extends JerseyTest {
         recorder.resourceService = resourceService;
         recorder.auditService = auditService;
         recorder.notificationService = notificationService;
+        recorder.mementoService = mementoService;
         return recorder;
     }
 
