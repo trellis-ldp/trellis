@@ -85,7 +85,10 @@ class VersioningTest {
     public static class VersioningEnabled implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
-            return Map.of("trellis.http.versioning", "true");
+            // The application that ran before this one still holds the lock on the default location
+            return Map.of(
+                    "trellis.http.versioning", "true",
+                    "trellis.triplestore.rdf-location", "target/data/versioning-rdf");
         }
     }
 }

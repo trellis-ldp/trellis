@@ -64,6 +64,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -125,6 +126,7 @@ import org.trellisldp.vocabulary.Trellis;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class LwsHttpResourceTest extends JerseyTest {
 
+    private static final Pattern LINK_PATTERN = Pattern.compile("<([^>]*)>[^<]*?;\\s*rel=\"([^\"]*)\"");
     private static final String ROOT = "storage/";
     private static final String CONTAINER = ROOT + "0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c01";
     private static final String RDF_SOURCE = ROOT + "0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c02";
@@ -1492,8 +1494,11 @@ class LwsHttpResourceTest extends JerseyTest {
     }
 
     private static Set<String> links(final Response res, final String rel) {
-        return res.getLinks().stream().filter(link -> link.getRels().contains(rel))
-            .map(link -> link.getUri().toString()).collect(Collectors.toSet());
+        // Response::getLinks can't read parameters that contain a comma, such as dates
+        return res.getStringHeaders().getOrDefault(LINK, List.of()).stream()
+            .flatMap(header -> LINK_PATTERN.matcher(header).results())
+            .filter(link -> List.of(link.group(2).split(" ")).contains(rel))
+            .map(link -> link.group(1)).collect(Collectors.toSet());
     }
 
     private static Node id(final String path) {
