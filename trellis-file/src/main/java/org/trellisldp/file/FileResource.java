@@ -110,7 +110,8 @@ public class FileResource implements Resource {
     @Override
     public Optional<BinaryMetadata> getBinaryMetadata() {
         return asIRI(DC.hasPart).map(id ->
-                BinaryMetadata.builder(id).mimeType(asLiteral(DC.format).orElse(null)).build());
+                BinaryMetadata.builder(id).mimeType(asLiteral(DC.format).orElse(null))
+                    .size(asLiteral(DC.extent).map(Long::valueOf).orElse(null)).build());
     }
 
     @Override

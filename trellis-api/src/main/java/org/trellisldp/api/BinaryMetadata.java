@@ -35,7 +35,7 @@ import org.apache.jena.graph.Node;
  * through the {@link BinaryMetadata} class, but rather an identifier is returned, which may
  * be resolved by an external system.
  *
- * <p>The {@link BinaryMetadata} class also provides access methods for the MIME Type of the resource.
+ * <p>The {@link BinaryMetadata} class also provides access methods for the MIME Type and the size of the resource.
  *
  * @author acoburn
  */
@@ -43,6 +43,7 @@ public final class BinaryMetadata {
 
     private final Node identifier;
     private final String mimeType;
+    private final Long size;
     private final Map<String, List<String>> hints;
 
     /**
@@ -50,11 +51,14 @@ public final class BinaryMetadata {
      *
      * @param identifier the identifier
      * @param mimeType the mimeType, may be {@code null}
+     * @param size the size in bytes, may be {@code null}
      * @param hints hints for persistence, may not be {@code null}
      */
-    private BinaryMetadata(final Node identifier, final String mimeType, final Map<String, List<String>> hints) {
+    private BinaryMetadata(final Node identifier, final String mimeType, final Long size,
+            final Map<String, List<String>> hints) {
         this.identifier = requireNonNull(identifier, "Identifier may not be null!");
         this.mimeType = mimeType;
+        this.size = size;
         this.hints = requireNonNull(hints, "Hints may not be null!");
     }
 
@@ -74,6 +78,15 @@ public final class BinaryMetadata {
      */
     public Optional<String> getMimeType() {
         return ofNullable(mimeType);
+    }
+
+    /**
+     * Retrieve the size of the content in bytes, if it was recorded.
+     *
+     * @return the size
+     */
+    public Optional<Long> getSize() {
+        return ofNullable(size);
     }
 
     /**
@@ -100,6 +113,7 @@ public final class BinaryMetadata {
     public static final class Builder {
         private final Node identifier;
         private String mimeType;
+        private Long size;
         private Map<String, List<String>> hints;
 
         /**
@@ -121,6 +135,16 @@ public final class BinaryMetadata {
         }
 
         /**
+         * Set the size of the content.
+         * @param size the size in bytes, may be {@code null} if it is not known
+         * @return this builder
+         */
+        public Builder size(final Long size) {
+            this.size = size;
+            return this;
+        }
+
+        /**
          * Set the hints for persistence.
          * @param hints the hints, may not be {@code null}
          * @return this builder
@@ -135,7 +159,7 @@ public final class BinaryMetadata {
          * @return the built BinaryMetadata
          */
         public BinaryMetadata build() {
-            return new BinaryMetadata(identifier, mimeType, hints == null ? emptyMap() : hints);
+            return new BinaryMetadata(identifier, mimeType, size, hints == null ? emptyMap() : hints);
         }
     }
 }

@@ -63,7 +63,7 @@ class ResourceData {
         this.insertedContentRelation = rs.getString("ldp_inserted_content_relation");
 
         this.binary = DBUtils.getBinaryMetadata(this.interactionModel, rs.getString("binary_location"),
-                rs.getString("binary_format"));
+                rs.getString("binary_format"), rs.getObject("binary_size", Long.class));
     }
 
     public long getId() {

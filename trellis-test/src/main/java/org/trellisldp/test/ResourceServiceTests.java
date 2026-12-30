@@ -71,6 +71,8 @@ public interface ResourceServiceTests {
 
     String SLASH = "/";
 
+    long LARGE_SIZE = 5_000_000_000L;
+
     /**
      * Get the resource service implementation.
      * @return the resource service implementation
@@ -251,7 +253,8 @@ public interface ResourceServiceTests {
         final Node identifier = createURI(getIdentifierPrefix() + getResourceService().generateIdentifier());
         final DatasetGraph dataset = buildDataset(identifier, "Create LDP-NR Test", SUBJECT2);
         final Node binaryLocation = createURI(getBinaryIdentifier(identifier));
-        final BinaryMetadata binary = BinaryMetadata.builder(binaryLocation).mimeType("text/plain").build();
+        final BinaryMetadata binary = BinaryMetadata.builder(binaryLocation).mimeType("text/plain")
+            .size(LARGE_SIZE).build();
 
         assertEquals(MISSING_RESOURCE, getResourceService().get(identifier),
                 "Check for no pre-existing LDP-NR");
@@ -266,6 +269,7 @@ public interface ResourceServiceTests {
         res.getBinaryMetadata().ifPresent(b -> {
             assertEquals(binaryLocation, b.getIdentifier(), "Check the binary identifier");
             assertEquals(of("text/plain"), b.getMimeType(), "Check the binary mimeType");
+            assertEquals(of(LARGE_SIZE), b.getSize(), "Check the binary size");
         });
     }
 
@@ -506,7 +510,7 @@ public interface ResourceServiceTests {
         final Node dash = createURI(base + "b-2");
         final Node digit = createURI(base + "b1");
         final BinaryMetadata text = BinaryMetadata.builder(createURI(getBinaryIdentifier(digit)))
-            .mimeType("image/png").build();
+            .mimeType("image/png").size(0L).build();
         final BinaryMetadata unknown = BinaryMetadata.builder(createURI(getBinaryIdentifier(lower))).build();
         createMember(digit, container, LDP.NonRDFSource, text);
         createMember(lower, container, LDP.NonRDFSource, unknown);
@@ -536,6 +540,10 @@ public interface ResourceServiceTests {
                 "Check for no media type");
         assertEquals(text.getMimeType(), members.get(3).binary().flatMap(BinaryMetadata::getMimeType),
                 "Check the media type");
+        assertFalse(members.get(1).binary().flatMap(BinaryMetadata::getSize).isPresent(), "Check for no size");
+        assertEquals(of(0L), members.get(3).binary().flatMap(BinaryMetadata::getSize), "Check the size");
+        assertFalse(svc.get(lower).getBinaryMetadata().flatMap(BinaryMetadata::getSize).isPresent(),
+                "Check for no size in the resource");
         assertEquals(4L, svc.countMembers(container), "Check the number of members");
         assertEquals(4L, svc.countMembers(createURI(base)), "Check that a trailing slash makes no difference");
         assertEquals(members.size(), svc.getMembers(createURI(base), null, 10).size(),

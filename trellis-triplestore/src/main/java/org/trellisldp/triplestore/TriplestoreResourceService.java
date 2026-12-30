@@ -118,6 +118,7 @@ public class TriplestoreResourceService implements ResourceService {
     private static final String MODIFIED = "modified";
     private static final String BINARY = "binary";
     private static final String FORMAT = "format";
+    private static final String SIZE = "size";
     private static final String COUNT = "count";
 
     private static final Logger LOGGER = getLogger(TriplestoreResourceService.class);
@@ -203,6 +204,8 @@ public class TriplestoreResourceService implements ResourceService {
             dataset.add(PreferServerManaged, metadata.getIdentifier(), DC.hasPart, binary.getIdentifier());
             binary.getMimeType().map(NodeFactory::createLiteralString).ifPresent(mimeType ->
                     dataset.add(PreferServerManaged, binary.getIdentifier(), DC.format, mimeType));
+            binary.getSize().map(size -> createLiteralDT(size.toString(), XSDDatatype.XSDlong)).ifPresent(size ->
+                    dataset.add(PreferServerManaged, binary.getIdentifier(), DC.extent, size));
         });
 
         storeResource(metadata.getIdentifier(), dataset, eventTime, operation);
@@ -399,7 +402,7 @@ public class TriplestoreResourceService implements ResourceService {
      * <p>This code is equivalent to the SPARQL query below.
      *
      * <pre><code>
-     * SELECT ?subject ?type ?modified ?binary ?format
+     * SELECT ?subject ?type ?modified ?binary ?format ?size
      * WHERE {
      *   GRAPH trellis:PreferServerManaged {
      *     ?subject dc:isPartOf IDENTIFIER .
@@ -408,6 +411,7 @@ public class TriplestoreResourceService implements ResourceService {
      *     OPTIONAL {
      *       ?subject dc:hasPart ?binary .
      *       OPTIONAL { ?binary dc:format ?format }
+     *       OPTIONAL { ?binary dc:extent ?size }
      *     }
      *     FILTER (STR(?subject) &gt; "AFTER")
      *   }
@@ -421,6 +425,7 @@ public class TriplestoreResourceService implements ResourceService {
         final Var modified = Var.alloc(MODIFIED);
         final Var binary = Var.alloc(BINARY);
         final Var format = Var.alloc(FORMAT);
+        final Var size = Var.alloc(SIZE);
         final Expr member = new E_Str(new ExprVar(SUBJECT));
 
         final ElementPathBlock members = new ElementPathBlock();
@@ -432,9 +437,12 @@ public class TriplestoreResourceService implements ResourceService {
         location.addTriple(triple(SUBJECT, DC.hasPart, binary));
         final ElementPathBlock mediaType = new ElementPathBlock();
         mediaType.addTriple(triple(binary, DC.format, format));
+        final ElementPathBlock extent = new ElementPathBlock();
+        extent.addTriple(triple(binary, DC.extent, size));
         final ElementGroup content = new ElementGroup();
         content.addElement(location);
         content.addElement(new ElementOptional(mediaType));
+        content.addElement(new ElementOptional(extent));
 
         final ElementGroup elg = new ElementGroup();
         elg.addElement(members);
@@ -445,7 +453,7 @@ public class TriplestoreResourceService implements ResourceService {
 
         final Query q = new Query();
         q.setQuerySelectType();
-        List.of(SUBJECT, TYPE, modified, binary, format).forEach(q::addResultVar);
+        List.of(SUBJECT, TYPE, modified, binary, format, size).forEach(q::addResultVar);
         q.setQueryPattern(new ElementNamedGraph(PreferServerManaged, elg));
         q.addOrderBy(member, Query.ORDER_ASCENDING);
         q.setLimit(limit);
@@ -483,7 +491,8 @@ public class TriplestoreResourceService implements ResourceService {
     private static ContainerMember readMember(final QuerySolution qs) {
         final Optional<BinaryMetadata> binary = Optional.ofNullable(qs.getResource(BINARY))
             .map(location -> BinaryMetadata.builder(location.asNode())
-                    .mimeType(qs.contains(FORMAT) ? qs.getLiteral(FORMAT).getLexicalForm() : null).build());
+                    .mimeType(qs.contains(FORMAT) ? qs.getLiteral(FORMAT).getLexicalForm() : null)
+                    .size(qs.contains(SIZE) ? qs.getLiteral(SIZE).getLong() : null).build());
         return new ContainerMember(getSubject(qs), getType(qs),
                 Instant.parse(qs.getLiteral(MODIFIED).getLexicalForm()), binary);
     }

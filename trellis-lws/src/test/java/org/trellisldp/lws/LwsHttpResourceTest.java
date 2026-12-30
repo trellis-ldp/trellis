@@ -302,6 +302,10 @@ class LwsHttpResourceTest extends JerseyTest {
         when(emptyContainer.getContainer()).thenReturn(Optional.of(id("storage")));
 
         when(binaryService.generateIdentifier(any())).thenReturn("file:///new");
+        doAnswer(inv -> {
+            inv.<InputStream>getArgument(1).readAllBytes();
+            return null;
+        }).when(binaryService).setContent(any(), any());
         when(binaryService.get(BINARY_ID)).thenReturn(binary);
         when(binary.size()).thenReturn((long) CONTENT.length());
         when(binary.getContent()).thenAnswer(inv -> new ByteArrayInputStream(CONTENT.getBytes(UTF_8)));
@@ -745,6 +749,7 @@ class LwsHttpResourceTest extends JerseyTest {
             final BinaryMetadata content = metadata.getBinary().orElseThrow();
             assertEquals(createURI("file:///new"), content.getIdentifier());
             assertEquals(Optional.of("text/plain"), content.getMimeType());
+            assertEquals(Optional.of((long) CONTENT.getBytes(UTF_8).length), content.getSize());
             verifyNotifications(uri(ROOT + getUuid(res)), AS.Create, uri(CONTAINER));
         }
         final InOrder order = inOrder(binaryService, resourceService);
@@ -942,11 +947,12 @@ class LwsHttpResourceTest extends JerseyTest {
         final BinaryMetadata content = metadata.getBinary().orElseThrow();
         assertEquals(createURI("file:///new"), content.getIdentifier());
         assertEquals(Optional.of(type.isEmpty() ? "text/plain" : type), content.getMimeType());
+        assertEquals(Optional.of(2L), content.getSize());
         assertEquals(Set.of(Quad.create(Trellis.PreferUserManaged, id(BINARY), DC.title, TITLE)), stored);
         verifyUpdateNotification(uri(BINARY));
 
         final InOrder order = inOrder(binaryService, resourceService);
-        order.verify(binaryService).setContent(any(), same(body));
+        order.verify(binaryService).setContent(any(), any());
         order.verify(resourceService).touch(id(BINARY));
         order.verify(resourceService).replace(any(), any());
         verify(binaryService, never()).purgeContent(any());

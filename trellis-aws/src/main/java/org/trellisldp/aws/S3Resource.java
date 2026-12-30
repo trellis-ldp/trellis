@@ -77,6 +77,8 @@ public class S3Resource implements Resource {
     public static final String BINARY_LOCATION = "trellis.binarylocation";
     /** The user metadata key for the MIME type of the binary content. */
     public static final String BINARY_TYPE = "trellis.binarymimetype";
+    /** The user metadata key for the size of the binary content in bytes. */
+    public static final String BINARY_SIZE = "trellis.binarysize";
     /** The user metadata key for the comma-separated list of metadata graphs. */
     public static final String METADATA_GRAPHS = "trellis.metadatagraphs";
 
@@ -165,7 +167,7 @@ public class S3Resource implements Resource {
     @Override
     public Optional<BinaryMetadata> getBinaryMetadata() {
         return iri(BINARY_LOCATION).map(location -> BinaryMetadata.builder(location)
-                .mimeType(metadata.get(BINARY_TYPE)).build());
+                .mimeType(metadata.get(BINARY_TYPE)).size(value(BINARY_SIZE).map(Long::valueOf).orElse(null)).build());
     }
 
     @Override

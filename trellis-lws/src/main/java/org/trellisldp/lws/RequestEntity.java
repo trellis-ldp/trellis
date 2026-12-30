@@ -44,6 +44,7 @@ import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.BinaryService;
 import org.trellisldp.api.ConstraintViolation;
 import org.trellisldp.api.TrellisRuntimeException;
+import org.trellisldp.http.impl.BinaryContent;
 import org.trellisldp.vocabulary.LDP;
 
 /**
@@ -147,14 +148,7 @@ final class RequestEntity {
         final BinaryMetadata binary = BinaryMetadata.builder(createIRI(service.generateIdentifier(identifier)))
             .mimeType(mimeType != null ? mimeType : APPLICATION_OCTET_STREAM)
             .hints(context.request().getHeaders()).build();
-        try {
-            // Store the content first, so that there is never a resource without its content
-            service.setContent(binary, entity);
-            action.accept(binary);
-        } catch (final RuntimeException ex) {
-            purge(service, binary, ex);
-            throw ex;
-        }
+        BinaryContent.store(service, binary, entity, action);
     }
 
     /**
@@ -186,14 +180,5 @@ final class RequestEntity {
         // The message of an error may describe the implementation, so it is logged rather than returned
         LOGGER.debug("Error reading the request body: {}", ex.getMessage());
         return new BadRequestException("Unable to read the request body", ex);
-    }
-
-    private static void purge(final BinaryService service, final BinaryMetadata binary, final RuntimeException cause) {
-        try {
-            service.purgeContent(binary.getIdentifier());
-        } catch (final RuntimeException ex) {
-            LOGGER.warn("Unable to remove the content at {}: {}", binary.getIdentifier(), ex.getMessage());
-            cause.addSuppressed(ex);
-        }
     }
 }

@@ -188,8 +188,8 @@ public class DBResourceService implements ResourceService {
     public List<ContainerMember> getMembers(final Node identifier, final Node after, final int limit) {
         // The collation matches the index on this table. Every subject sorts after an empty string.
         final String query
-            = "SELECT subject, interaction_model, modified, binary_location, binary_format FROM resource "
-            + "WHERE is_part_of = ? AND subject COLLATE \"C\" > ? ORDER BY subject COLLATE \"C\" LIMIT ?";
+            = "SELECT subject, interaction_model, modified, binary_location, binary_format, binary_size "
+            + "FROM resource WHERE is_part_of = ? AND subject COLLATE \"C\" > ? ORDER BY subject COLLATE \"C\" LIMIT ?";
         return query(ds, query, DBResourceService::readMember, normalizeIdentifier(identifier).getURI(),
                 after != null ? after.getURI() : "", limit);
     }
@@ -206,7 +206,8 @@ public class DBResourceService implements ResourceService {
         final Node ixnModel = createIRI(rs.getString("interaction_model"));
         return new ContainerMember(createIRI(rs.getString("subject")), ixnModel,
                 Instant.ofEpochMilli(rs.getLong("modified")), Optional.ofNullable(getBinaryMetadata(ixnModel,
-                        rs.getString("binary_location"), rs.getString("binary_format"))));
+                        rs.getString("binary_location"), rs.getString("binary_format"),
+                        rs.getObject("binary_size", Long.class))));
     }
 
     @Override
@@ -259,8 +260,8 @@ public class DBResourceService implements ResourceService {
         final String query
             = "INSERT INTO resource (subject, interaction_model, modified, deleted, is_part_of, acl, "
             + "ldp_member, ldp_membership_resource, ldp_has_member_relation, ldp_is_member_of_relation, "
-            + "ldp_inserted_content_relation, binary_location, binary_format) "
-            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            + "ldp_inserted_content_relation, binary_location, binary_format, binary_size) "
+            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
             + "ON CONFLICT (subject) DO UPDATE SET interaction_model = EXCLUDED.interaction_model, "
             + "modified = EXCLUDED.modified, deleted = EXCLUDED.deleted, is_part_of = EXCLUDED.is_part_of, "
             + "acl = EXCLUDED.acl, ldp_member = EXCLUDED.ldp_member, "
@@ -268,7 +269,8 @@ public class DBResourceService implements ResourceService {
             + "ldp_has_member_relation = EXCLUDED.ldp_has_member_relation, "
             + "ldp_is_member_of_relation = EXCLUDED.ldp_is_member_of_relation, "
             + "ldp_inserted_content_relation = EXCLUDED.ldp_inserted_content_relation, "
-            + "binary_location = EXCLUDED.binary_location, binary_format = EXCLUDED.binary_format "
+            + "binary_location = EXCLUDED.binary_location, binary_format = EXCLUDED.binary_format, "
+            + "binary_size = EXCLUDED.binary_size "
             + "RETURNING id";
         // Set ldp:insertedContentRelation only for LDP-IC and LDP-DC resources
         final String icr = List.of(LDP.DirectContainer, LDP.IndirectContainer).contains(metadata.getInteractionModel())
@@ -288,7 +290,8 @@ public class DBResourceService implements ResourceService {
                 metadata.getMemberOfRelation().map(Node::getURI).orElse(null),
                 icr,
                 metadata.getBinary().map(BinaryMetadata::getIdentifier).map(Node::getURI).orElse(null),
-                metadata.getBinary().flatMap(BinaryMetadata::getMimeType).orElse(null)).get(0);
+                metadata.getBinary().flatMap(BinaryMetadata::getMimeType).orElse(null),
+                metadata.getBinary().flatMap(BinaryMetadata::getSize).orElse(null)).get(0);
         // Replace any data stored by an earlier version of the resource
         update(conn, "DELETE FROM description WHERE resource_id = ?", id);
         update(conn, "DELETE FROM acl WHERE resource_id = ?", id);

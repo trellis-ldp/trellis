@@ -18,6 +18,7 @@ package org.trellisldp.http.impl;
 import static jakarta.ws.rs.core.Response.Status.PARTIAL_CONTENT;
 import static jakarta.ws.rs.core.Response.Status.REQUESTED_RANGE_NOT_SATISFIABLE;
 import static jakarta.ws.rs.core.Response.status;
+import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.http.HttpConstants.CONTENT_RANGE;
 import static org.trellisldp.http.HttpConstants.IF_RANGE;
 import static org.trellisldp.http.impl.HttpUtils.checkIfRange;
@@ -28,19 +29,51 @@ import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.Response.ResponseBuilder;
 import jakarta.ws.rs.core.StreamingOutput;
 
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.time.Instant;
+import java.util.function.Consumer;
 
+import org.slf4j.Logger;
 import org.trellisldp.api.Binary;
+import org.trellisldp.api.BinaryMetadata;
+import org.trellisldp.api.BinaryService;
 import org.trellisldp.http.Range;
 import org.trellisldp.http.TrellisRequest;
 
 /**
- * Adds the content of a binary to a response.
+ * Stores the content of a binary, and adds it to a response.
  */
 public final class BinaryContent {
+
+    private static final Logger LOGGER = getLogger(BinaryContent.class);
+
+    /**
+     * Store the content of a binary, and then store the resource that refers to it.
+     *
+     * <p>
+     * The content is stored first, so that there is never a resource without its content, and because its size is
+     * known only after it has been read. If the resource cannot be stored, this removes the content again.
+     *
+     * @param service the binary service
+     * @param binary the location and media type of the content; the location must not have any content yet
+     * @param content the content
+     * @param action the action that stores the resource, given the metadata of the binary, including its size
+     */
+    public static void store(final BinaryService service, final BinaryMetadata binary, final InputStream content,
+            final Consumer<BinaryMetadata> action) {
+        final CountingInputStream counter = new CountingInputStream(content);
+        try {
+            service.setContent(binary, counter);
+            action.accept(BinaryMetadata.builder(binary.getIdentifier()).mimeType(binary.getMimeType().orElse(null))
+                    .hints(binary.getHints()).size(counter.getCount()).build());
+        } catch (final RuntimeException ex) {
+            purge(service, binary, ex);
+            throw ex;
+        }
+    }
 
     /**
      * Add the binary content, applying any Range header as defined by RFC 9110, Section 14.
@@ -92,7 +125,63 @@ public final class BinaryContent {
         }
     }
 
+    private static void purge(final BinaryService service, final BinaryMetadata binary, final RuntimeException cause) {
+        try {
+            service.purgeContent(binary.getIdentifier());
+        } catch (final RuntimeException ex) {
+            LOGGER.warn("Unable to remove the content at {}: {}", binary.getIdentifier(), ex.getMessage());
+            cause.addSuppressed(ex);
+        }
+    }
+
     private BinaryContent() {
         // prevent instantiation
+    }
+
+    /**
+     * Counts the bytes that are read from a stream.
+     */
+    private static final class CountingInputStream extends FilterInputStream {
+
+        private long count;
+
+        CountingInputStream(final InputStream in) {
+            super(in);
+        }
+
+        long getCount() {
+            return count;
+        }
+
+        @Override
+        public int read() throws IOException {
+            final int value = super.read();
+            if (value >= 0) {
+                count++;
+            }
+            return value;
+        }
+
+        @Override
+        public int read(final byte[] buffer, final int offset, final int length) throws IOException {
+            final int read = super.read(buffer, offset, length);
+            if (read > 0) {
+                count += read;
+            }
+            return read;
+        }
+
+        @Override
+        public long skip(final long length) throws IOException {
+            final long skipped = super.skip(length);
+            count += skipped;
+            return skipped;
+        }
+
+        @Override
+        public boolean markSupported() {
+            // Reading the same bytes again would count them twice
+            return false;
+        }
     }
 }

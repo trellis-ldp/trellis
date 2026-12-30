@@ -37,9 +37,11 @@ class BinaryMetadataTest {
     void testBinaryMetadata() {
         final String mimeType = "text/plain";
         final Map<String, List<String>> hints = singletonMap("key", List.of("val1", "val2"));
-        final BinaryMetadata binary = BinaryMetadata.builder(identifier).mimeType(mimeType).hints(hints).build();
+        final BinaryMetadata binary = BinaryMetadata.builder(identifier).mimeType(mimeType).size(5L).hints(hints)
+            .build();
         assertEquals(identifier, binary.getIdentifier(), "Identifier did not match");
         assertEquals(of(mimeType), binary.getMimeType(), "MimeType did not match");
+        assertEquals(of(5L), binary.getSize(), "Size did not match");
         assertEquals(hints, binary.getHints(), "hints did not match");
     }
 
@@ -48,6 +50,7 @@ class BinaryMetadataTest {
         final BinaryMetadata binary = BinaryMetadata.builder(identifier).build();
         assertEquals(identifier, binary.getIdentifier(), "Identifier did not match");
         assertFalse(binary.getMimeType().isPresent(), "MimeType was not absent");
+        assertFalse(binary.getSize().isPresent(), "Size was not absent");
         assertTrue(binary.getHints().isEmpty(), "Hints are not empty!");
     }
 }

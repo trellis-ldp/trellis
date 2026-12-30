@@ -192,7 +192,7 @@ class FileMementoServiceTest {
                     Quad.create(Trellis.PreferUserManaged, identifier, DC.title, createLiteralString("Title")),
                     Quad.create(Trellis.PreferServerManaged, identifier, DC.isPartOf, root)));
         when(mockResource.getBinaryMetadata())
-            .thenReturn(of(BinaryMetadata.builder(binaryId).mimeType(mimeType).build()));
+            .thenReturn(of(BinaryMetadata.builder(binaryId).mimeType(mimeType).size(5L).build()));
         when(mockResource.getMemberOfRelation()).thenReturn(empty());
         when(mockResource.getMemberRelation()).thenReturn(empty());
         when(mockResource.getMembershipResource()).thenReturn(empty());
@@ -209,6 +209,7 @@ class FileMementoServiceTest {
         res.getBinaryMetadata().ifPresent(b -> {
             assertEquals(binaryId, b.getIdentifier());
             assertEquals(of(mimeType), b.getMimeType());
+            assertEquals(of(5L), b.getSize());
         });
         assertFalse(res.getMemberOfRelation().isPresent());
         assertFalse(res.getMemberRelation().isPresent());
