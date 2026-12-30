@@ -16,6 +16,8 @@
 package org.trellisldp.lws;
 
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
+import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
+import static org.trellisldp.api.TrellisUtils.createIRI;
 import static org.trellisldp.http.HttpConstants.ACL;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_EXTENSION_GRAPHS;
 import static org.trellisldp.http.HttpConstants.DESCRIPTION;
@@ -44,21 +46,26 @@ import org.trellisldp.vocabulary.Trellis;
 /**
  * Builds and reads the URLs of the LWS protocol.
  *
- * <p>Every resource below the root container is at {@code {root}/{uuid}}, whether it is a container or not. Only the
- * root container ends with a slash. The auxiliary resources of a resource use reserved names after its path, such as
+ * <p>The storage description is at the base URL, and the root container is directly under it, at {@code {root}/}. Every
+ * other resource is at {@code {root}/{uuid}}, whether it is a container or not. Of these resources, only the root
+ * container ends with a slash. The auxiliary resources of a resource use reserved names after its path, such as
  * {@code {root}/{uuid}/linkset}, or {@code {root}/linkset} for the root container.
  */
 @ApplicationScoped
 public class LwsAddressing implements ResourceAddressing {
 
-    /** The path of the root container, without a leading slash. */
-    public static final String ROOT = "storage/";
+    /** The configuration key for the name of the root container in URLs, or 'storage' by default. */
+    public static final String CONFIG_LWS_ROOT_NAME = "trellis.lws.root-name";
+
+    static final String DEFAULT_ROOT_NAME = "storage";
 
     static final String LINKSET = "linkset";
     static final String VERSIONS = "versions";
     static final String PAGES = "pages";
 
+    private static final String INVALID_VALUE = "Invalid value in ";
     private static final String SLASH = "/";
+    private static final String WELL_KNOWN = ".well-known";
     private static final Set<String> RESERVED = Set.of(ACL, DESCRIPTION, LINKSET, PAGES, TIMEMAP, VERSIONS);
 
     // Each resource has exactly one URL, so other spellings of the same UUID or number are not recognized
@@ -72,29 +79,33 @@ public class LwsAddressing implements ResourceAddressing {
     private static final Set<Node> INTERNAL_GRAPHS = Set.of(Trellis.PreferAccessControl, Trellis.PreferAudit,
             Trellis.PreferServerManaged, Trellis.PreferUserManaged, LDP.PreferContainment, LDP.PreferMembership);
 
+    private final String rootPath;
     private final Map<String, Node> extensions;
 
     /**
      * Create the addressing from the configuration.
      *
-     * @throws IllegalArgumentException if an extension graph cannot be used
+     * @throws IllegalArgumentException if the name of the root container or an extension graph cannot be used
      */
     public LwsAddressing() {
         this(getConfig());
     }
 
     LwsAddressing(final Config config) {
-        this(config.getOptionalValue(CONFIG_HTTP_EXTENSION_GRAPHS, String.class)
+        this(config.getOptionalValue(CONFIG_LWS_ROOT_NAME, String.class).orElse(DEFAULT_ROOT_NAME),
+                config.getOptionalValue(CONFIG_HTTP_EXTENSION_GRAPHS, String.class)
                 .map(TrellisExtensions::buildExtensionMap).orElseGet(Map::of));
     }
 
-    LwsAddressing(final Map<String, Node> extensions) {
+    LwsAddressing(final String rootName, final Map<String, Node> extensions) {
+        checkRootName(rootName);
+        this.rootPath = rootName + SLASH;
         extensions.forEach(LwsAddressing::checkExtension);
         this.extensions = Map.copyOf(extensions);
     }
 
     /**
-     * Create this bean at startup, so that an invalid extension graph stops the application.
+     * Create this bean at startup, so that an invalid setting stops the application.
      *
      * @param event the startup event
      */
@@ -110,23 +121,35 @@ public class LwsAddressing implements ResourceAddressing {
      */
     public Optional<LwsPath> parse(final String path) {
         final String relative = path.startsWith(SLASH) ? path.substring(1) : path;
-        if (!relative.startsWith(ROOT)) {
+        if (relative.isEmpty()) {
+            return Optional.of(new LwsPath(rootPath, LwsPath.Type.STORAGE, Optional.empty()));
+        }
+        if (!relative.startsWith(rootPath)) {
             return Optional.empty();
         }
-        final String name = relative.substring(ROOT.length());
+        final String name = relative.substring(rootPath.length());
         if (name.isEmpty()) {
-            return Optional.of(new LwsPath(ROOT, LwsPath.Type.RESOURCE, Optional.empty()));
+            return Optional.of(new LwsPath(rootPath, LwsPath.Type.RESOURCE, Optional.empty()));
         }
         final int slash = name.indexOf(SLASH);
         final String first = slash < 0 ? name : name.substring(0, slash);
         if (!isUuid(first)) {
-            return parseAuxiliary(ROOT, name);
+            return parseAuxiliary(rootPath, name);
         }
-        final String resource = ROOT + first;
+        final String resource = rootPath + first;
         if (slash < 0) {
             return Optional.of(new LwsPath(resource, LwsPath.Type.RESOURCE, Optional.empty()));
         }
         return parseAuxiliary(resource, name.substring(slash + 1));
+    }
+
+    /**
+     * Get the path of the root container.
+     *
+     * @return the path, with a trailing slash but without a leading slash
+     */
+    public String getRootPath() {
+        return rootPath;
     }
 
     /**
@@ -136,7 +159,7 @@ public class LwsAddressing implements ResourceAddressing {
      * @return the URL of the root container
      */
     public String getRootUrl(final String baseUrl) {
-        return append(baseUrl, ROOT);
+        return append(baseUrl, rootPath);
     }
 
     /**
@@ -206,6 +229,30 @@ public class LwsAddressing implements ResourceAddressing {
         return Optional.ofNullable(extensions.get(name));
     }
 
+    /**
+     * Correct an identifier from the storage layer.
+     *
+     * <p>The storage layer can add a slash to the identifier of a container, as LDP does. In LWS, only the root
+     * container ends with a slash.
+     *
+     * @param node an identifier
+     * @return the identifier that corresponds to the URL of the resource
+     */
+    Node toLwsIdentifier(final Node node) {
+        if (!node.isURI()) {
+            return node;
+        }
+        final String root = TRELLIS_DATA_PREFIX + rootPath;
+        final String uri = node.getURI();
+        if (root.equals(uri + SLASH)) {
+            return createIRI(root);
+        }
+        if (uri.startsWith(root) && uri.endsWith(SLASH) && !root.equals(uri)) {
+            return createIRI(uri.substring(0, uri.length() - 1));
+        }
+        return node;
+    }
+
     @Override
     public String getTimemapUrl(final String identifier) {
         return append(identifier, TIMEMAP);
@@ -247,18 +294,26 @@ public class LwsAddressing implements ResourceAddressing {
         };
     }
 
+    private static void checkRootName(final String name) {
+        // The server metadata is always under the .well-known path (RFC 8615)
+        if (WELL_KNOWN.equals(name) || !NAME_PATTERN.matcher(name).matches()) {
+            throw new IllegalArgumentException(INVALID_VALUE + CONFIG_LWS_ROOT_NAME + ": the name '" + name
+                    + "' cannot be used in a URL");
+        }
+    }
+
     private static void checkExtension(final String name, final Node graph) {
         if (RESERVED.contains(name)) {
-            throw new IllegalArgumentException("Invalid value in " + CONFIG_HTTP_EXTENSION_GRAPHS + ": the name '"
+            throw new IllegalArgumentException(INVALID_VALUE + CONFIG_HTTP_EXTENSION_GRAPHS + ": the name '"
                     + name + "' is reserved");
         }
         // Under the root container, a UUID is the name of a resource
         if (isUuid(name) || !NAME_PATTERN.matcher(name).matches()) {
-            throw new IllegalArgumentException("Invalid value in " + CONFIG_HTTP_EXTENSION_GRAPHS + ": the name '"
+            throw new IllegalArgumentException(INVALID_VALUE + CONFIG_HTTP_EXTENSION_GRAPHS + ": the name '"
                     + name + "' cannot be used in a URL");
         }
         if (INTERNAL_GRAPHS.contains(graph)) {
-            throw new IllegalArgumentException("Invalid value in " + CONFIG_HTTP_EXTENSION_GRAPHS + ": the graph of '"
+            throw new IllegalArgumentException(INVALID_VALUE + CONFIG_HTTP_EXTENSION_GRAPHS + ": the graph of '"
                     + name + "' is used by the server");
         }
     }

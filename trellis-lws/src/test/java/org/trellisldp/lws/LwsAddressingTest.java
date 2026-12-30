@@ -44,13 +44,50 @@ class LwsAddressingTest {
     private static final String RESOURCE = ROOT + ID;
     private static final Node AUDIT = createURI("https://example.com/audit");
 
-    private final LwsAddressing addressing = new LwsAddressing(Map.of("audit", AUDIT));
+    private final LwsAddressing addressing = new LwsAddressing("storage", Map.of("audit", AUDIT));
 
     @ParameterizedTest
     @ValueSource(strings = {ROOT, RESOURCE})
     void testParseResource(final String resource) {
         assertParsed(resource, resource, LwsPath.Type.RESOURCE, null);
         assertParsed("/" + resource, resource, LwsPath.Type.RESOURCE, null);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "/"})
+    void testParseStorage(final String path) {
+        assertParsed(path, ROOT, LwsPath.Type.STORAGE, null);
+    }
+
+    @Test
+    void testRootName() {
+        final LwsAddressing configured = new LwsAddressing(rootName("data"));
+        assertEquals("data/", configured.getRootPath());
+        assertEquals(BASE + "/data/", configured.getRootUrl(BASE));
+        assertEquals(BASE + "/data/" + ID, configured.getResourceUrl(BASE, UUID.fromString(ID)));
+        assertEquals(Optional.of(new LwsPath("data/", LwsPath.Type.STORAGE, Optional.empty())),
+                configured.parse("/"));
+        assertEquals(Optional.of(new LwsPath("data/", LwsPath.Type.RESOURCE, Optional.empty())),
+                configured.parse("/data/"));
+        assertEquals(Optional.of(new LwsPath("data/" + ID, LwsPath.Type.LINKSET, Optional.empty())),
+                configured.parse("/data/" + ID + "/linkset"));
+        assertEquals(Optional.empty(), configured.parse("/" + ROOT));
+        assertEquals(createURI("trellis:data/data/"), configured.toLwsIdentifier(createURI("trellis:data/data")));
+        assertEquals(createURI("trellis:data/data/" + ID),
+                configured.toLwsIdentifier(createURI("trellis:data/data/" + ID + "/")));
+    }
+
+    @Test
+    void testDefaultRootName() {
+        assertEquals(ROOT, new LwsAddressing().getRootPath());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "a/b", "/data", "data/", "a b", "%61", "é", ".", "..", ".well-known"})
+    void testInvalidRootNames(final String name) {
+        final Config config = rootName(name);
+        final var ex = assertThrows(IllegalArgumentException.class, () -> new LwsAddressing(config));
+        assertTrue(ex.getMessage().contains("trellis.lws.root-name"), ex.getMessage());
     }
 
     @ParameterizedTest
@@ -74,7 +111,7 @@ class LwsAddressingTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "/", "storage", "/storage", "//storage/", "storage//", "storage/acl", "storage/foo",
+    @ValueSource(strings = {"//", "storage", "/storage", "//storage/", "storage//", "storage/acl", "storage/foo",
         "storage/versions", "storage/pages", "storage/0B8F3B1C-7A52-4C1E-9D3E-5F6A7B8C9D0E", "storage/1-1-1-1-1",
         "other/" + ID, ID, "storage/%61udit", "storage/a/" + ID})
     void testParseUnknownPath(final String path) {
@@ -173,6 +210,12 @@ class LwsAddressingTest {
     private static Config config(final String extensions) {
         final Config config = mock(Config.class);
         when(config.getOptionalValue(CONFIG_HTTP_EXTENSION_GRAPHS, String.class)).thenReturn(Optional.of(extensions));
+        return config;
+    }
+
+    private static Config rootName(final String name) {
+        final Config config = mock(Config.class);
+        when(config.getOptionalValue(LwsAddressing.CONFIG_LWS_ROOT_NAME, String.class)).thenReturn(Optional.of(name));
         return config;
     }
 }

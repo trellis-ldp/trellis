@@ -62,6 +62,20 @@ class ApplicationTest {
     }
 
     @Test
+    void storageDescription() {
+        final String root = given().accept("application/cid").when().get("/").then().assertThat()
+            .statusCode(200)
+            .contentType(equalTo("application/cid"))
+            .extract().jsonPath().getString("service.find { it.type == 'StorageRoot' }.serviceEndpoint");
+        assertTrue(root.endsWith("/storage/"));
+        given().when().get(root).then().assertThat().statusCode(200);
+        given().when().head("/").then().assertThat().statusCode(200).contentType(equalTo("application/cid"));
+        // There is no ext parameter in LWS
+        given().when().get("/?ext=acl").then().assertThat().statusCode(200).contentType(equalTo("application/cid"));
+        given().when().delete("/").then().assertThat().statusCode(405);
+    }
+
+    @Test
     void rootContainer() {
         given().when().get("/storage/").then().assertThat()
             .statusCode(200)
@@ -175,8 +189,7 @@ class ApplicationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/", "/storage/acl", "/?ext=acl", "/storage/linkset", "/storage/timemap",
-        "/%73torage/"})
+    @ValueSource(strings = {"/storage/acl", "/storage/linkset", "/storage/timemap", "/%73torage/"})
     void noLdpResources(final String path) {
         given().urlEncodingEnabled(false).when().get(path).then().assertThat()
             .statusCode(404)

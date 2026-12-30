@@ -42,6 +42,8 @@ import static org.trellisldp.http.HttpConstants.PREFERENCE_APPLIED;
 import static org.trellisldp.http.HttpConstants.RANGE;
 
 import jakarta.inject.Singleton;
+import jakarta.json.Json;
+import jakarta.json.JsonReader;
 import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.client.Entity;
 import jakarta.ws.rs.client.Invocation;
@@ -198,7 +200,7 @@ class LwsHttpResourceTest extends JerseyTest {
             @Override
             protected void configure() {
                 bind(bundler).to(ServiceBundler.class);
-                bind(new LwsAddressing(Map.of("ext", EXTENSION_GRAPH))).to(LwsAddressing.class);
+                bind(new LwsAddressing("storage", Map.of("ext", EXTENSION_GRAPH))).to(LwsAddressing.class);
                 bind(resourceService).to(ResourceService.class);
                 bind(binaryService).to(BinaryService.class);
                 bind(auditService).to(AuditService.class);
@@ -557,7 +559,7 @@ class LwsHttpResourceTest extends JerseyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "storage", "other", MISSING, MISSING + "/description", CONTAINER + "/", ROOT + "acl",
+    @ValueSource(strings = {"storage", "other", MISSING, MISSING + "/description", CONTAINER + "/", ROOT + "acl",
         ROOT + "linkset", ROOT + "timemap", ROOT + "versions/1496262729", CONTAINER + "/acl",
         CONTAINER + "/pages/0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c02", CONTAINER + "/unknown"})
     void testNotFound(final String path) {
@@ -572,6 +574,69 @@ class LwsHttpResourceTest extends JerseyTest {
         // An HTTP client could normalize these paths, so send them directly
         assertTrue(getStatusLine(path).contains(" 404 "));
         assertTrue(getStatusLine("/storage/").contains(" 200 "));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "*/* | application/cid",
+        "application/cid | application/cid",
+        "text/html,*/*;q=0.8 | application/cid",
+        "application/ld+json | application/ld+json",
+        "application/cid;q=0.5,application/ld+json | application/ld+json"})
+    void testStorageDescription(final String accept, final String type) {
+        try (final Response res = request("").accept(accept.split(",")).get();
+                final JsonReader reader = Json.createReader(res.readEntity(InputStream.class))) {
+            assertEquals(200, res.getStatus());
+            assertEquals(MediaType.valueOf(type), res.getMediaType());
+            assertEquals("GET,HEAD", res.getHeaderString(ALLOW));
+            assertEquals("Accept,Origin", res.getHeaderString(VARY));
+            assertEquals(Json.createObjectBuilder()
+                    .add("@context", Json.createArrayBuilder().add("https://www.w3.org/ns/cid/v1")
+                        .add("https://www.w3.org/ns/lws/v1"))
+                    .add("id", uri(""))
+                    .add("type", "Storage")
+                    .add("service", Json.createArrayBuilder().add(Json.createObjectBuilder()
+                            .add("type", "StorageRoot")
+                            .add("serviceEndpoint", uri(ROOT))
+                            .add("conformsTo", Json.createArrayBuilder().add("https://www.w3.org/TR/lws10-core/"))))
+                    .build(), reader.readObject());
+        }
+    }
+
+    @Test
+    void testStorageDescriptionHead() {
+        try (final Response res = request("").head()) {
+            assertEquals(200, res.getStatus());
+            assertEquals(MediaType.valueOf("application/cid"), res.getMediaType());
+            assertFalse(res.hasEntity());
+        }
+    }
+
+    @Test
+    void testStorageDescriptionNotAcceptable() {
+        try (final Response res = request("").accept(TURTLE).get()) {
+            assertEquals(406, res.getStatus());
+        }
+    }
+
+    @Test
+    void testMissingStorage() {
+        when(resourceService.get(id("storage"))).thenAnswer(inv -> MISSING_RESOURCE);
+        try (final Response res = request("").get()) {
+            assertEquals(404, res.getStatus());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"POST", "PUT", "PATCH", "DELETE", "OPTIONS"})
+    void testStorageDescriptionIsReadOnly(final String method) {
+        final Entity<String> entity = Set.of("DELETE", "OPTIONS").contains(method) ? null
+            : Entity.entity(NEW_TITLE, TURTLE);
+        try (final Response res = request("").method(method, entity)) {
+            assertEquals(405, res.getStatus());
+            assertEquals(Set.of("GET", "HEAD"), res.getAllowedMethods());
+            verifyNothingWritten();
+        }
     }
 
     @Test
@@ -822,7 +887,7 @@ class LwsHttpResourceTest extends JerseyTest {
     void testReplaceBinary(final String type) {
         final Resource before = resourceService.get(id(BINARY));
         when(before.getMetadataGraphNames()).thenReturn(Set.of(Trellis.PreferAudit));
-        final LwsAddressing addressing = new LwsAddressing(Map.of());
+        final LwsAddressing addressing = new LwsAddressing("storage", Map.of());
         final TrellisRequest request = mock(TrellisRequest.class);
         when(request.getMethod()).thenReturn("PUT");
         when(request.getHeaders()).thenReturn(new MultivaluedHashMap<>());
@@ -977,7 +1042,7 @@ class LwsHttpResourceTest extends JerseyTest {
 
     @Test
     void testPutPreconditionRequired() {
-        final LwsAddressing addressing = new LwsAddressing(Map.of());
+        final LwsAddressing addressing = new LwsAddressing("storage", Map.of());
         final TrellisRequest request = mock(TrellisRequest.class);
         when(request.getMethod()).thenReturn("PUT");
         when(request.getHeaders()).thenReturn(new MultivaluedHashMap<>());
@@ -1021,11 +1086,12 @@ class LwsHttpResourceTest extends JerseyTest {
 
     @Test
     void testDeleteAndPurgeBinary() {
-        final LwsPath path = new LwsAddressing(Map.of()).parse("/" + BINARY).orElseThrow();
+        final LwsAddressing addressing = new LwsAddressing("storage", Map.of());
+        final LwsPath path = addressing.parse("/" + BINARY).orElseThrow();
         final TrellisRequest request = mock(TrellisRequest.class);
         when(request.getMethod()).thenReturn("DELETE");
         when(request.getHeaders()).thenReturn(new MultivaluedHashMap<>());
-        final RequestContext context = new RequestContext(request, bundler, new LwsAddressing(Map.of()), path,
+        final RequestContext context = new RequestContext(request, bundler, addressing, path,
                 getBaseUri().toString(), false);
         final DeleteHandler handler = new DeleteHandler(true);
         handler.resourceService = resourceService;

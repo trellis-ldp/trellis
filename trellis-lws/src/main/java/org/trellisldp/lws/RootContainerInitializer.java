@@ -53,13 +53,16 @@ public class RootContainerInitializer {
     @Inject
     ResourceService resourceService;
 
+    @Inject
+    LwsAddressing addressing;
+
     /**
      * Create the root container, if it does not exist. A storage error stops the application.
      *
      * @param event the startup event
      */
     void onStartup(@Observes final Startup event) {
-        final Node root = buildTrellisIdentifier(LwsAddressing.ROOT);
+        final Node root = buildTrellisIdentifier(addressing.getRootPath());
         if (exists(resourceService.get(root))) {
             return;
         }

@@ -26,6 +26,7 @@ import jakarta.enterprise.event.Startup;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.apache.jena.graph.Node;
@@ -70,6 +71,7 @@ class RootContainerInitializerTest {
     void setUp() {
         initializer = new RootContainerInitializer();
         initializer.resourceService = resourceService;
+        initializer.addressing = new LwsAddressing("storage", Map.of());
     }
 
     @ParameterizedTest
@@ -107,6 +109,15 @@ class RootContainerInitializerTest {
         when(resourceService.get(ROOT)).thenReturn(resource);
         initializer.onStartup(event);
         verify(resourceService, never()).create(any(), any());
+    }
+
+    @Test
+    void testRootName() {
+        initializer.addressing = new LwsAddressing("data", Map.of());
+        when(resourceService.get(any())).thenReturn(MISSING_RESOURCE);
+        initializer.onStartup(event);
+        verify(resourceService).create(metadata.capture(), any());
+        assertEquals(createURI("trellis:data/data"), metadata.getValue().getIdentifier());
     }
 
     @Test

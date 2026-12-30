@@ -16,6 +16,7 @@
 package org.trellisldp.lws;
 
 import static jakarta.ws.rs.HttpMethod.HEAD;
+import static jakarta.ws.rs.HttpMethod.OPTIONS;
 import static jakarta.ws.rs.core.HttpHeaders.ACCEPT;
 import static jakarta.ws.rs.core.HttpHeaders.VARY;
 import static jakarta.ws.rs.core.MediaType.APPLICATION_OCTET_STREAM;
@@ -49,6 +50,7 @@ import jakarta.ws.rs.InternalServerErrorException;
 import jakarta.ws.rs.NotAcceptableException;
 import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.Link;
+import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.ResponseBuilder;
 import jakarta.ws.rs.core.StreamingOutput;
@@ -120,7 +122,9 @@ class GetHandler {
      */
     Response get(final RequestContext context) {
         final Resource resource = context.findResource();
-        if (context.path().type() == LwsPath.Type.TIMEMAP) {
+        if (context.path().type() == LwsPath.Type.STORAGE) {
+            return getStorageDescription(context, resource);
+        } else if (context.path().type() == LwsPath.Type.TIMEMAP) {
             return getTimeMap(context);
         } else if (hasVersions(context) && context.request().getHeaders().containsKey(ACCEPT_DATETIME)) {
             return getTimeGate(context);
@@ -147,9 +151,24 @@ class GetHandler {
      * @return the response
      */
     Response options(final RequestContext context) {
+        final Resource resource = context.findResource();
+        context.checkMethod(resource, OPTIONS);
         final ResponseBuilder builder = noContent();
-        context.addMethods(builder, context.findResource());
+        context.addMethods(builder, resource);
         return builder.build();
+    }
+
+    private static Response getStorageDescription(final RequestContext context, final Resource root) {
+        final TrellisRequest request = context.request();
+        final MediaType type = request.getAcceptableMediaTypes().stream()
+            .flatMap(accepted -> StorageDescription.MEDIA_TYPES.stream().filter(accepted::isCompatible))
+            .findFirst().orElseThrow(NotAcceptableException::new);
+        final ResponseBuilder builder = ok().type(type).header(VARY, getVary(context));
+        context.addMethods(builder, root);
+        if (HEAD.equals(request.getMethod())) {
+            return builder.build();
+        }
+        return builder.entity(StorageDescription.write(context.baseUrl(), context.getResourceUrl())).build();
     }
 
     private Response getTimeMap(final RequestContext context) {
@@ -225,7 +244,7 @@ class GetHandler {
         // Read the triples now, so that a storage error is reported with a proper error response
         final List<Triple> triples;
         try (final Stream<Quad> quads = resource.stream(graphs)) {
-            triples = quads.map(GetHandler::toLwsIdentifiers)
+            triples = quads.map(quad -> toLwsIdentifiers(context.addressing(), quad))
                 .map(unskolemizeTriples(resourceService, context.baseUrl())).toList();
         }
         final Node requestedProfile = getProfile(request.getAcceptableMediaTypes(), syntax);
@@ -319,10 +338,10 @@ class GetHandler {
      * <p>The storage layer adds a slash to the identifier of every container, as LDP does. In LWS, only the root
      * container ends with a slash. The triples of a client are not changed.
      */
-    private static Triple toLwsIdentifiers(final Quad quad) {
+    private static Triple toLwsIdentifiers(final LwsAddressing addressing, final Quad quad) {
         if (Trellis.PreferServerManaged.equals(quad.getGraph()) || LDP.PreferContainment.equals(quad.getGraph())) {
-            return Triple.create(RequestContext.toLwsIdentifier(quad.getSubject()), quad.getPredicate(),
-                    RequestContext.toLwsIdentifier(quad.getObject()));
+            return Triple.create(addressing.toLwsIdentifier(quad.getSubject()), quad.getPredicate(),
+                    addressing.toLwsIdentifier(quad.getObject()));
         }
         return quad.asTriple();
     }
