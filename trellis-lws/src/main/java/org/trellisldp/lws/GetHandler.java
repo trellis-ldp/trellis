@@ -20,8 +20,10 @@ import static jakarta.ws.rs.HttpMethod.OPTIONS;
 import static jakarta.ws.rs.core.HttpHeaders.ACCEPT;
 import static jakarta.ws.rs.core.HttpHeaders.VARY;
 import static jakarta.ws.rs.core.MediaType.APPLICATION_OCTET_STREAM;
+import static jakarta.ws.rs.core.Response.Status.PERMANENT_REDIRECT;
 import static jakarta.ws.rs.core.Response.noContent;
 import static jakarta.ws.rs.core.Response.ok;
+import static jakarta.ws.rs.core.Response.status;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.trellisldp.http.HttpConstants.ACCEPT_DATETIME;
 import static org.trellisldp.http.HttpConstants.ACCEPT_RANGES;
@@ -55,6 +57,7 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.ResponseBuilder;
 import jakarta.ws.rs.core.StreamingOutput;
 
+import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Date;
@@ -124,6 +127,8 @@ class GetHandler {
         final Resource resource = context.findResource();
         if (context.path().type() == LwsPath.Type.STORAGE) {
             return getStorageDescription(context, resource);
+        } else if (context.path().type() == LwsPath.Type.STORAGE_REDIRECT) {
+            return status(PERMANENT_REDIRECT).location(URI.create(context.getStorageUrl())).build();
         } else if (context.path().type() == LwsPath.Type.TIMEMAP) {
             return getTimeMap(context);
         } else if (hasVersions(context) && context.request().getHeaders().containsKey(ACCEPT_DATETIME)) {
@@ -168,7 +173,7 @@ class GetHandler {
         if (HEAD.equals(request.getMethod())) {
             return builder.build();
         }
-        return builder.entity(StorageDescription.write(context.baseUrl(), context.getResourceUrl())).build();
+        return builder.entity(StorageDescription.write(context.getStorageUrl(), context.getResourceUrl())).build();
     }
 
     private Response getTimeMap(final RequestContext context) {

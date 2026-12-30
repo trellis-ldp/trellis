@@ -112,6 +112,11 @@ Clients can read versions with [Memento](https://www.rfc-editor.org/rfc/rfc7089)
 To use another name instead of `storage`, set `trellis.lws.root-name`. Set it before the first start: if the name
 changes later, the server creates a new, empty root container, and the existing resources are not available.
 
+By default, a server has one storage. To have one for each tenant, set `trellis.lws.tenancy` to `multi` before the first
+start. Every URL in the table then starts with the ID of the tenant, which is a UUID: the storage description is at
+`/{tenant}/`, and the root container is at `/{tenant}/storage/`. There is nothing at `/`. The server does not create a
+storage when it starts, and there is no way for an administrator to create one yet.
+
 The auxiliary resources of the root container are directly under it, for example `/storage/linkset`.
 
 The names `acl`, `description`, `linkset`, `pages`, `timemap` and `versions` are reserved. An application does not start
