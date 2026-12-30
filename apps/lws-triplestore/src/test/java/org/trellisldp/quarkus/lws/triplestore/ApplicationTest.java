@@ -120,12 +120,27 @@ class ApplicationTest {
         assertTrue(binaryLinks.contains("<" + container + ">; rel=\"up\""));
 
         given().when().delete(container).then().assertThat().statusCode(409);
+        given().header("Depth", "0").when().delete(container).then().assertThat().statusCode(409);
+        given().header("Depth", "1").when().delete(container).then().assertThat().statusCode(400);
+        given().header("Depth", "infinity").when().delete(container).then().assertThat()
+            .statusCode(501)
+            .contentType("application/problem+json");
         given().when().delete(binary).then().assertThat().statusCode(204);
         given().when().get(binary).then().assertThat().statusCode(410);
         given().when().get(container).then().assertThat().statusCode(200).body(not(containsString(binary)));
         given().when().delete(container).then().assertThat().statusCode(204);
         given().when().post(container).then().assertThat().statusCode(410);
         given().when().delete("/storage/").then().assertThat().statusCode(405).header("Allow", containsString("POST"));
+    }
+
+    @Test
+    void corsDepthHeader() {
+        given().header("Origin", "https://app.example.com")
+            .header("Access-Control-Request-Method", "DELETE")
+            .header("Access-Control-Request-Headers", "Depth")
+            .when().options("/storage/").then().assertThat()
+            .statusCode(200)
+            .header("Access-Control-Allow-Headers", containsString("Depth"));
     }
 
     @Test

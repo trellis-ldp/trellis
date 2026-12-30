@@ -59,6 +59,10 @@ A `DELETE` request removes a resource. A container must be empty, and the root c
 the server keeps the content of a deleted binary resource. To remove it, set `trellis.http.purge-binary-on-delete` to
 `true`.
 
+A `DELETE` request can have a `Depth` header. The value `0` has the same meaning as no header. Recursive deletion is not
+available yet, so the response to `Depth: infinity` is `501 Not Implemented`. The response to any other value is
+`400 Bad Request`.
+
 ## Changing resources
 
 | Resource | `PUT` | `PATCH` |
