@@ -28,8 +28,6 @@ import static jakarta.ws.rs.core.Response.Status.GONE;
 import static java.util.Collections.emptySortedSet;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Stream.concat;
-import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
-import static org.trellisldp.api.TrellisUtils.createIRI;
 import static org.trellisldp.http.HttpConstants.ACCEPT_PATCH;
 import static org.trellisldp.http.HttpConstants.ACCEPT_POST;
 import static org.trellisldp.http.impl.HttpUtils.exists;
@@ -69,21 +67,18 @@ import org.trellisldp.vocabulary.LDP;
 record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddressing addressing, LwsPath path,
         String baseUrl, boolean versioning) {
 
-    private static final String SLASH = "/";
-    private static final String ROOT_IDENTIFIER = TRELLIS_DATA_PREFIX + LwsAddressing.ROOT;
-
     /**
      * Find the resource that the path refers to.
      *
      * @return the resource. For a version, this is the resource as it was at that time. For any other auxiliary
-     *      resource, this is the resource that it belongs to
+     *      resource, this is the resource that it belongs to. For the storage, this is its root container
      * @throws ClientErrorException if there is no such resource
      */
     Resource findResource() {
         // The versions of a deleted resource are not available either
         final Resource resource = getExisting(getIdentifier());
         final boolean found = switch (path.type()) {
-            case RESOURCE -> true;
+            case RESOURCE, STORAGE -> true;
             // An RDF source is its own description
             case DESCRIPTION -> !LDP.RDFSource.equals(resource.getInteractionModel());
             case EXTENSION -> hasTriples(resource, getExtensionGraph());
@@ -171,7 +166,7 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
      * @return the URL
      */
     String getUrl(final Node identifier) {
-        return services.getResourceService().toExternal(toLwsIdentifier(identifier), baseUrl).getURI();
+        return services.getResourceService().toExternal(addressing.toLwsIdentifier(identifier), baseUrl).getURI();
     }
 
     /**
@@ -193,29 +188,6 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
         }
     }
 
-    /**
-     * Correct an identifier from the storage layer.
-     *
-     * <p>The storage layer can add a slash to the identifier of a container, as LDP does. In LWS, only the root
-     * container ends with a slash.
-     *
-     * @param node an identifier
-     * @return the identifier that corresponds to the URL of the resource
-     */
-    static Node toLwsIdentifier(final Node node) {
-        if (!node.isURI()) {
-            return node;
-        }
-        final String uri = node.getURI();
-        if (ROOT_IDENTIFIER.equals(uri + SLASH)) {
-            return createIRI(ROOT_IDENTIFIER);
-        }
-        if (uri.startsWith(ROOT_IDENTIFIER) && uri.endsWith(SLASH) && !ROOT_IDENTIFIER.equals(uri)) {
-            return createIRI(uri.substring(0, uri.length() - 1));
-        }
-        return node;
-    }
-
     private Node getIdentifier() {
         return services.getResourceService().getResourceIdentifier(baseUrl, path.resource());
     }
@@ -233,11 +205,13 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
     }
 
     private List<String> allowedMethods(final Resource resource) {
-        if (path.type() == LwsPath.Type.DESCRIPTION) {
+        if (path.type() == LwsPath.Type.STORAGE) {
+            return List.of(GET, HEAD);
+        } else if (path.type() == LwsPath.Type.DESCRIPTION) {
             return List.of(GET, HEAD, OPTIONS, PUT, PATCH);
         } else if (path.type() != LwsPath.Type.RESOURCE) {
             return List.of(GET, HEAD, OPTIONS);
-        } else if (LwsAddressing.ROOT.equals(path.resource())) {
+        } else if (addressing.getRootPath().equals(path.resource())) {
             return List.of(GET, HEAD, OPTIONS, POST);
         } else if (isContainer(resource.getInteractionModel())) {
             return List.of(GET, HEAD, OPTIONS, POST, DELETE);

@@ -11,6 +11,14 @@ a container listing are not available yet.
 the root container with a fixed ACL that lets everyone read and write every resource. Clients cannot read or change
 this ACL.
 
+## The storage description
+
+A `GET` request to the base URL of the server returns the
+[storage description](https://w3c.github.io/lws-protocol/lws10-core/#storage-description), which tells a client where
+the root container is. It is a JSON document with the media type `application/cid`, and it is also available as
+`application/ld+json`. Clients can read it without authentication. The server generates it, so clients cannot change
+it.
+
 ## Reading resources
 
 | Request | Response |
@@ -92,6 +100,7 @@ Clients can read versions with [Memento](https://www.rfc-editor.org/rfc/rfc7089)
 
 | Resource | URL |
 |---|---|
+| Storage description | `/` |
 | Root container | `/storage/` |
 | Every other resource | `/storage/{uuid}` |
 | Description | `{resource}/description` |
@@ -99,6 +108,9 @@ Clients can read versions with [Memento](https://www.rfc-editor.org/rfc/rfc7089)
 | Versions, if they are turned on | `{resource}/timemap` and `{resource}/versions/{time}` |
 | Page of a container listing | `{resource}/pages/{cursor}` |
 | Configured extension graph | `{resource}/{name}` |
+
+To use another name instead of `storage`, set `trellis.lws.root-name`. Set it before the first start: if the name
+changes later, the server creates a new, empty root container, and the existing resources are not available.
 
 The auxiliary resources of the root container are directly under it, for example `/storage/linkset`.
 

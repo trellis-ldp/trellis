@@ -31,6 +31,8 @@ public record LwsPath(String resource, Type type, Optional<String> value) {
 
     /** The things that a path can refer to. */
     public enum Type {
+        /** The storage. The resource of this path is the root container of the storage. */
+        STORAGE,
         /** The resource itself. */
         RESOURCE,
         /** The description of a resource. */
