@@ -24,6 +24,8 @@ import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.restassured.response.Response;
 
+import jakarta.ws.rs.core.MediaType;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -67,6 +69,18 @@ class PagingTest {
         }
         assertEquals(List.of(2, 2, 1), sizes);
         assertEquals(new HashSet<>(members), new HashSet<>(found));
+
+        // The LWS form has the same pages
+        final Response listing = given().accept("application/ld+json").when().get(container);
+        assertEquals(200, listing.statusCode());
+        assertEquals(MediaType.valueOf("application/ld+json; profile=\"https://www.w3.org/ns/lws/v1\""),
+                MediaType.valueOf(listing.contentType()));
+        assertEquals(5, listing.jsonPath().getInt("totalItems"));
+        assertEquals(found.subList(0, 2), listing.jsonPath().getList("items.id"));
+        assertNotNull(getNext(listing));
+        final Response json = given().accept("application/json").when().get(container);
+        assertEquals("application/json", json.contentType());
+        assertEquals(listing.asString(), json.asString());
 
         // The scan continues after a member that no longer exists
         final String next = getNext(given().when().get(container));

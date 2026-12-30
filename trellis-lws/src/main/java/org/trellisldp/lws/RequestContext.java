@@ -184,7 +184,11 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
     }
 
     static EntityTag getEntityTag(final Resource resource) {
-        return new EntityTag(sha256Hex(resource.getRevision()));
+        return getEntityTag(resource.getRevision());
+    }
+
+    static EntityTag getEntityTag(final String revision) {
+        return new EntityTag(sha256Hex(revision));
     }
 
     /**
@@ -194,7 +198,7 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
      * @return the entity tag, which is different for each page
      */
     EntityTag getPageEntityTag(final Resource container) {
-        return new EntityTag(sha256Hex(container.getRevision() + "/" + path.value().orElseThrow()));
+        return getEntityTag(container.getRevision() + "/" + path.value().orElseThrow());
     }
 
     /**

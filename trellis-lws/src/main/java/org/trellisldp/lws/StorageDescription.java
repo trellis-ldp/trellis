@@ -15,51 +15,56 @@
  */
 package org.trellisldp.lws;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 
-import jakarta.json.Json;
 import jakarta.ws.rs.core.MediaType;
 
 import java.util.List;
 
 /**
- * Writes the description of a storage.
+ * The description of a storage.
  *
  * <p>The description is a W3C Controlled Identifier document. It is not stored: the server generates it for each
  * request.
  *
+ * @param context the JSON-LD contexts
+ * @param id the URL of the storage
+ * @param type the type of the storage
+ * @param service the services of the storage
  * @see <a href="https://w3c.github.io/lws-protocol/lws10-core/#storage-description">Storage Description Resource</a>
  */
-final class StorageDescription {
+@JsonPropertyOrder({"@context", "id", "type", "service"})
+record StorageDescription(@JsonProperty("@context") List<String> context, String id, String type,
+        List<Service> service) {
 
     /** The media types of the description, with the default one first. The content is the same for each of them. */
     static final List<MediaType> MEDIA_TYPES = List.of(new MediaType("application", "cid"),
             new MediaType("application", "ld+json"));
 
     private static final String CID_CONTEXT = "https://www.w3.org/ns/cid/v1";
-    private static final String LWS_CONTEXT = "https://www.w3.org/ns/lws/v1";
     private static final String LWS_SPECIFICATION = "https://www.w3.org/TR/lws10-core/";
 
     /**
-     * Write the description.
+     * A service of the storage.
+     *
+     * @param type the type of the service
+     * @param serviceEndpoint the URL of the service
+     * @param conformsTo the specifications that the service implements
+     */
+    @JsonPropertyOrder({"type", "serviceEndpoint", "conformsTo"})
+    record Service(String type, String serviceEndpoint, List<String> conformsTo) {
+    }
+
+    /**
+     * Create a description.
      *
      * @param storageUrl the URL of the storage
      * @param rootUrl the URL of the root container of the storage
-     * @return the JSON document
+     * @return the description
      */
-    static byte[] write(final String storageUrl, final String rootUrl) {
-        return Json.createObjectBuilder()
-            .add("@context", Json.createArrayBuilder().add(CID_CONTEXT).add(LWS_CONTEXT))
-            .add("id", storageUrl)
-            .add("type", "Storage")
-            .add("service", Json.createArrayBuilder().add(Json.createObjectBuilder()
-                        .add("type", "StorageRoot")
-                        .add("serviceEndpoint", rootUrl)
-                        .add("conformsTo", Json.createArrayBuilder().add(LWS_SPECIFICATION))))
-            .build().toString().getBytes(UTF_8);
-    }
-
-    private StorageDescription() {
-        // Prevent instantiation
+    static StorageDescription from(final String storageUrl, final String rootUrl) {
+        return new StorageDescription(List.of(CID_CONTEXT, Json.LWS_CONTEXT), storageUrl, "Storage",
+                List.of(new Service("StorageRoot", rootUrl, List.of(LWS_SPECIFICATION))));
     }
 }

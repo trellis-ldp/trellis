@@ -25,13 +25,14 @@ module org.trellisldp.lws {
     requires org.apache.jena.core;
     requires org.slf4j;
 
+    requires com.fasterxml.jackson.annotation;
     requires jakarta.annotation;
     requires jakarta.cdi;
     requires jakarta.inject;
-    requires jakarta.json;
     requires jakarta.transaction;
     requires jakarta.ws.rs;
     requires org.eclipse.microprofile.config;
+    requires tools.jackson.databind;
     requires static micrometer.core;
     requires static org.eclipse.microprofile.openapi;
 

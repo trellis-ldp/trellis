@@ -44,6 +44,8 @@ import static org.trellisldp.lws.LwsAddressing.Tenancy.SINGLE;
 
 import jakarta.inject.Singleton;
 import jakarta.json.Json;
+import jakarta.json.JsonObject;
+import jakarta.json.JsonObjectBuilder;
 import jakarta.json.JsonReader;
 import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.client.Entity;
@@ -62,6 +64,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
 import java.time.Instant;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -147,6 +150,9 @@ class LwsHttpResourceTest extends JerseyTest {
     private static final String UUID_PATTERN = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}";
     private static final String PAGE = "/pages/0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c02";
     private static final String TURTLE = "text/turtle";
+    private static final String JSON_LD = "application/ld+json";
+    private static final String LWS_CONTEXT = "https://www.w3.org/ns/lws/v1";
+    private static final String LISTING_TYPE = JSON_LD + "; profile=\"" + LWS_CONTEXT + "\"";
     private static final String SPARQL_UPDATE = "application/sparql-update";
     private static final String NEW_TITLE = "<> <http://purl.org/dc/terms/title> \"New title\" .";
     private static final String UPDATE_TITLE = "DELETE WHERE { <> <http://purl.org/dc/terms/title> ?t } ; "
@@ -280,6 +286,8 @@ class LwsHttpResourceTest extends JerseyTest {
                 .filter(member -> after == null || member.identifier().getURI().compareTo(after.getURI()) > 0)
                 .limit(inv.<Integer>getArgument(2)).toList();
         });
+        when(resourceService.countMembers(any())).thenAnswer(inv ->
+                (long) members.getOrDefault(inv.<Node>getArgument(0), List.of()).size());
 
         stored.clear();
         final Answer<Void> store = inv -> {
@@ -341,6 +349,13 @@ class LwsHttpResourceTest extends JerseyTest {
     private void setMembers(final String container, final String... paths) {
         members.put(id(container), Stream.of(paths).map(path ->
                     new ContainerMember(id(path), LDP.RDFSource, MODIFIED, Optional.empty())).toList());
+    }
+
+    private void setDetailedMembers(final Instant modified, final long size) {
+        final BinaryMetadata metadata = BinaryMetadata.builder(BINARY_ID).mimeType("text/plain").size(size).build();
+        members.put(id("storage"), List.of(
+                    new ContainerMember(id(RDF_SOURCE), LDP.RDFSource, MODIFIED, Optional.empty()),
+                    new ContainerMember(id(BINARY), LDP.NonRDFSource, modified, Optional.of(metadata))));
     }
 
     private Resource add(final String path, final Node model, final List<Quad> quads) {
@@ -413,12 +428,10 @@ class LwsHttpResourceTest extends JerseyTest {
     void testContainer() {
         try (final Response res = request(CONTAINER).get()) {
             assertEquals(200, res.getStatus());
-            // The slash is only removed from the triples that the server generates
+            // The RDF from the client is only in the description
             assertEquals(Set.of(
                         Triple.create(url(CONTAINER), RDF.type.asNode(), LDP.BasicContainer),
-                        Triple.create(url(CONTAINER), LDP.contains, url(BINARY)),
-                        Triple.create(url(CONTAINER), DC.title, TITLE),
-                        Triple.create(url(CONTAINER), DC.relation, url(CONTAINER + "/"))), triples(res, CONTAINER));
+                        Triple.create(url(CONTAINER), LDP.contains, url(BINARY))), triples(res, CONTAINER));
         }
     }
 
@@ -430,6 +443,7 @@ class LwsHttpResourceTest extends JerseyTest {
             assertEquals(Set.of(uri(CONTAINER)), links(res, "describes"));
             assertTrue(links(res, "describedby").isEmpty());
             assertEquals(Set.of(LDP.RDFSource.getURI(), LDP.Resource.getURI()), links(res, "type"));
+            // The slash is only removed from the triples that the server generates
             assertEquals(Set.of(
                         Triple.create(url(CONTAINER), DC.title, TITLE),
                         Triple.create(url(CONTAINER), DC.relation, url(CONTAINER + "/"))), triples(res, CONTAINER));
@@ -466,6 +480,132 @@ class LwsHttpResourceTest extends JerseyTest {
             assertEquals(200, res.getStatus());
             assertEquals("application/ld+json", res.getMediaType().toString());
             assertTrue(res.readEntity(String.class).contains("A title"));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '\'', value = {
+        JSON_LD + " | " + LISTING_TYPE,
+        LISTING_TYPE + " | " + LISTING_TYPE,
+        JSON_LD + "; profile=\"http://www.w3.org/ns/json-ld#compacted\" | " + LISTING_TYPE,
+        JSON_LD + "; profile=\"http://www.w3.org/ns/json-ld#expanded\" | " + LISTING_TYPE,
+        JSON_LD + "; profile=\"https://example.com/unknown\" | " + LISTING_TYPE,
+        TURTLE + ";q=0.5, " + JSON_LD + " | " + LISTING_TYPE,
+        "application/* | " + LISTING_TYPE,
+        "application/json | application/json",
+        JSON_LD + ";q=0.5, application/json | application/json"})
+    void testListing(final String accept, final String type) {
+        setDetailedMembers(MODIFIED, 12L);
+        final String prefer = "return=representation; omit=\"" + LDP.PreferContainment.getURI() + "\"";
+        // The members are a required part of this form, so clients cannot leave them out
+        try (final Response res = request(ROOT).header(ACCEPT, accept).header(PREFER, prefer).get()) {
+            assertEquals(200, res.getStatus());
+            assertEquals(MediaType.valueOf(type), res.getMediaType());
+            assertEquals("Accept,Origin,Prefer", res.getHeaderString(VARY));
+            assertNull(res.getHeaderString(PREFERENCE_APPLIED));
+            assertContainerTypes(res);
+            assertEquals(listing(ROOT, 2)
+                    .add("items", Json.createArrayBuilder()
+                        .add(item(RDF_SOURCE, Json.createObjectBuilder().add("format", TURTLE)))
+                        .add(item(BINARY, Json.createObjectBuilder().add("format", "text/plain").add("size", 12))))
+                    .build(), json(res));
+            assertTrue(links(res, "next").isEmpty());
+        }
+    }
+
+    @Test
+    void testListingWithContainerAndIncompleteBinary() {
+        final BinaryMetadata metadata = BinaryMetadata.builder(BINARY_ID).build();
+        members.put(id(CONTAINER), List.of(
+                    new ContainerMember(id(BINARY), LDP.NonRDFSource, MODIFIED, Optional.of(metadata)),
+                    new ContainerMember(id(EMPTY), LDP.BasicContainer, MODIFIED, Optional.empty())));
+        try (final Response res = listingRequest(CONTAINER).get()) {
+            assertEquals(listing(CONTAINER, 2)
+                    .add("items", Json.createArrayBuilder()
+                        .add(item(BINARY, Json.createObjectBuilder().add("format", "application/octet-stream")))
+                        .add(Json.createObjectBuilder().add("id", uri(EMPTY)).add("type", "Container")
+                            .add("modified", "2017-05-31T20:32:09Z")))
+                    .build(), json(res));
+        }
+    }
+
+    @Test
+    void testEmptyListing() {
+        try (final Response res = listingRequest(EMPTY).get()) {
+            assertEquals(listing(EMPTY, 0).add("items", Json.createArrayBuilder()).build(), json(res));
+            // A client can use this entity tag to delete the container
+            assertEquals(RequestContext.getEntityTag(resourceService.get(id(EMPTY))), res.getEntityTag());
+        }
+    }
+
+    @Test
+    void testListingPages() {
+        setMembers(CONTAINER, RDF_SOURCE, BINARY, MISSING);
+        final EntityTag etag;
+        try (final Response res = listingRequest(CONTAINER).get()) {
+            assertEquals(Set.of(uri(CONTAINER)), links(res, "first"));
+            assertEquals(Set.of(uri(CONTAINER + "/pages/" + uuid(BINARY))), links(res, "next"));
+            etag = res.getEntityTag();
+            final JsonObject json = json(res);
+            assertEquals(3, json.getInt("totalItems"));
+            assertEquals(List.of(uri(RDF_SOURCE), uri(BINARY)), itemIds(json));
+        }
+        try (final Response res = listingRequest(CONTAINER + "/pages/" + uuid(BINARY)).get()) {
+            assertEquals(200, res.getStatus());
+            assertEquals(MediaType.valueOf(LISTING_TYPE), res.getMediaType());
+            assertEquals(Set.of(uri(CONTAINER)), links(res, "first"));
+            assertTrue(links(res, "next").isEmpty());
+            assertNotEquals(etag, res.getEntityTag());
+            final JsonObject json = json(res);
+            assertEquals(uri(CONTAINER), json.getString("id"));
+            assertEquals(3, json.getInt("totalItems"));
+            assertEquals(List.of(uri(MISSING)), itemIds(json));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1, 12", "0, 13"})
+    void testListingChangesWithMembers(final int seconds, final long size) {
+        setDetailedMembers(MODIFIED, 12L);
+        final String etag;
+        try (final Response res = listingRequest(ROOT).get()) {
+            etag = res.getHeaderString("ETag");
+            assertEquals(Date.from(MODIFIED), res.getLastModified());
+        }
+        try (final Response res = listingRequest(ROOT).header(IF_NONE_MATCH, etag).get()) {
+            assertEquals(304, res.getStatus());
+        }
+        final Instant modified = MODIFIED.plusSeconds(seconds);
+        setDetailedMembers(modified, size);
+        try (final Response res = listingRequest(ROOT).header(IF_NONE_MATCH, etag).get()) {
+            assertEquals(200, res.getStatus());
+            assertEquals(Date.from(modified), res.getLastModified());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"*/*", TURTLE, "application/json;q=0.5, text/turtle", "application/n-triples"})
+    void testContainerInOtherSyntaxes(final String accept) {
+        try (final Response res = request(CONTAINER).header(ACCEPT, accept).get()) {
+            assertEquals(200, res.getStatus());
+            assertEquals(accept.contains("triples") ? accept : TURTLE, res.getMediaType().toString());
+            assertEquals(Set.of(url(BINARY)), membersOf(triples(res, CONTAINER), CONTAINER));
+        }
+    }
+
+    @Test
+    void testVersionIsNotAListing() {
+        turnOnVersions();
+        addVersions(CONTAINER, LDP.BasicContainer);
+        try (final Response res = listingRequest(CONTAINER).get()) {
+            assertVersionLinks(res, CONTAINER);
+        }
+        try (final Response res = request(CONTAINER + LAST_PATH).header(ACCEPT, JSON_LD).get()) {
+            assertEquals(200, res.getStatus());
+            assertFalse(res.readEntity(String.class).contains("totalItems"));
+        }
+        try (final Response res = request(CONTAINER + LAST_PATH).get()) {
+            assertTrue(triples(res, CONTAINER).contains(Triple.create(url(CONTAINER), DC.title, TITLE)));
         }
     }
 
@@ -676,6 +816,20 @@ class LwsHttpResourceTest extends JerseyTest {
             assertEquals(get.getEntityTag(), head.getEntityTag());
             assertEquals(get.getLinks(), head.getLinks());
             assertEquals(get.getHeaderString(VARY), head.getHeaderString(VARY));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {ROOT, CONTAINER, CONTAINER + PAGE})
+    void testListingHead(final String path) {
+        setMembers(CONTAINER, RDF_SOURCE, BINARY, MISSING);
+        try (final Response get = listingRequest(path).get(); final Response head = listingRequest(path).head()) {
+            assertEquals(200, head.getStatus());
+            assertFalse(head.hasEntity());
+            assertEquals(get.getMediaType(), head.getMediaType());
+            assertEquals(get.getEntityTag(), head.getEntityTag());
+            assertEquals(get.getLastModified(), head.getLastModified());
+            assertEquals(get.getLinks(), head.getLinks());
         }
     }
 
@@ -1788,6 +1942,32 @@ class LwsHttpResourceTest extends JerseyTest {
             out.flush();
             return new String(in.readAllBytes(), UTF_8).lines().findFirst().orElse("");
         }
+    }
+
+    private Invocation.Builder listingRequest(final String path) {
+        return request(path).header(ACCEPT, JSON_LD);
+    }
+
+    private JsonObjectBuilder listing(final String path, final int total) {
+        return Json.createObjectBuilder().add("@context", LWS_CONTEXT).add("id", uri(path)).add("type", "Container")
+            .add("totalItems", total);
+    }
+
+    private JsonObjectBuilder item(final String path, final JsonObjectBuilder representation) {
+        return Json.createObjectBuilder().add("id", uri(path)).add("type", "DataResource")
+            .add("representations", Json.createArrayBuilder().add(representation))
+            .add("modified", "2017-05-31T20:32:09Z");
+    }
+
+    private static JsonObject json(final Response res) {
+        try (final JsonReader reader = Json.createReader(res.readEntity(InputStream.class))) {
+            return reader.readObject();
+        }
+    }
+
+    private static List<String> itemIds(final JsonObject listing) {
+        return listing.getJsonArray("items").getValuesAs(JsonObject.class).stream()
+            .map(item -> item.getString("id")).toList();
     }
 
     private String uri(final String path) {
