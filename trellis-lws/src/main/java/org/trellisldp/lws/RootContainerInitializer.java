@@ -40,7 +40,8 @@ import org.trellisldp.vocabulary.ACL;
 import org.trellisldp.vocabulary.LDP;
 
 /**
- * Creates the root container when the application starts, if it does not exist.
+ * Creates the root container when the application starts, if it does not exist. If there is a storage for each tenant,
+ * then this does nothing.
  *
  * <p>The root container has a fixed ACL that every resource inherits. Clients cannot read or change it. It lets
  * everyone read and write, so it is only for development: access grants will replace it.
@@ -62,6 +63,9 @@ public class RootContainerInitializer {
      * @param event the startup event
      */
     void onStartup(@Observes final Startup event) {
+        if (addressing.isMultiTenant()) {
+            return;
+        }
         final Node root = buildTrellisIdentifier(addressing.getRootPath());
         if (exists(resourceService.get(root))) {
             return;

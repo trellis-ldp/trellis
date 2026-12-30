@@ -20,6 +20,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
+import static org.trellisldp.lws.LwsAddressing.Tenancy.MULTI;
+import static org.trellisldp.lws.LwsAddressing.Tenancy.SINGLE;
 import static org.trellisldp.vocabulary.Trellis.PreferAccessControl;
 
 import jakarta.enterprise.event.Startup;
@@ -71,7 +73,7 @@ class RootContainerInitializerTest {
     void setUp() {
         initializer = new RootContainerInitializer();
         initializer.resourceService = resourceService;
-        initializer.addressing = new LwsAddressing("storage", Map.of());
+        initializer.addressing = new LwsAddressing(SINGLE, "storage", Map.of());
     }
 
     @ParameterizedTest
@@ -113,11 +115,18 @@ class RootContainerInitializerTest {
 
     @Test
     void testRootName() {
-        initializer.addressing = new LwsAddressing("data", Map.of());
+        initializer.addressing = new LwsAddressing(SINGLE, "data", Map.of());
         when(resourceService.get(any())).thenReturn(MISSING_RESOURCE);
         initializer.onStartup(event);
         verify(resourceService).create(metadata.capture(), any());
         assertEquals(createURI("trellis:data/data"), metadata.getValue().getIdentifier());
+    }
+
+    @Test
+    void testMultiTenant() {
+        initializer.addressing = new LwsAddressing(MULTI, "storage", Map.of());
+        initializer.onStartup(event);
+        verifyNoInteractions(resourceService);
     }
 
     @Test

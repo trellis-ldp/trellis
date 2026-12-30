@@ -40,6 +40,7 @@ import static org.trellisldp.http.HttpConstants.MEMENTO_DATETIME;
 import static org.trellisldp.http.HttpConstants.PREFER;
 import static org.trellisldp.http.HttpConstants.PREFERENCE_APPLIED;
 import static org.trellisldp.http.HttpConstants.RANGE;
+import static org.trellisldp.lws.LwsAddressing.Tenancy.SINGLE;
 
 import jakarta.inject.Singleton;
 import jakarta.json.Json;
@@ -200,7 +201,7 @@ class LwsHttpResourceTest extends JerseyTest {
             @Override
             protected void configure() {
                 bind(bundler).to(ServiceBundler.class);
-                bind(new LwsAddressing("storage", Map.of("ext", EXTENSION_GRAPH))).to(LwsAddressing.class);
+                bind(new LwsAddressing(SINGLE, "storage", Map.of("ext", EXTENSION_GRAPH))).to(LwsAddressing.class);
                 bind(resourceService).to(ResourceService.class);
                 bind(binaryService).to(BinaryService.class);
                 bind(auditService).to(AuditService.class);
@@ -887,7 +888,7 @@ class LwsHttpResourceTest extends JerseyTest {
     void testReplaceBinary(final String type) {
         final Resource before = resourceService.get(id(BINARY));
         when(before.getMetadataGraphNames()).thenReturn(Set.of(Trellis.PreferAudit));
-        final LwsAddressing addressing = new LwsAddressing("storage", Map.of());
+        final LwsAddressing addressing = new LwsAddressing(SINGLE, "storage", Map.of());
         final TrellisRequest request = mock(TrellisRequest.class);
         when(request.getMethod()).thenReturn("PUT");
         when(request.getHeaders()).thenReturn(new MultivaluedHashMap<>());
@@ -1042,7 +1043,7 @@ class LwsHttpResourceTest extends JerseyTest {
 
     @Test
     void testPutPreconditionRequired() {
-        final LwsAddressing addressing = new LwsAddressing("storage", Map.of());
+        final LwsAddressing addressing = new LwsAddressing(SINGLE, "storage", Map.of());
         final TrellisRequest request = mock(TrellisRequest.class);
         when(request.getMethod()).thenReturn("PUT");
         when(request.getHeaders()).thenReturn(new MultivaluedHashMap<>());
@@ -1086,7 +1087,7 @@ class LwsHttpResourceTest extends JerseyTest {
 
     @Test
     void testDeleteAndPurgeBinary() {
-        final LwsAddressing addressing = new LwsAddressing("storage", Map.of());
+        final LwsAddressing addressing = new LwsAddressing(SINGLE, "storage", Map.of());
         final LwsPath path = addressing.parse("/" + BINARY).orElseThrow();
         final TrellisRequest request = mock(TrellisRequest.class);
         when(request.getMethod()).thenReturn("DELETE");

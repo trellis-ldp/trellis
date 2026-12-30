@@ -87,7 +87,7 @@ class PostHandler {
         final String contentType = context.request().getContentType();
         final Lang syntax = entity.getSyntax(ioService.supportedReadSyntaxes());
         final Node model = getInteractionModel(context, syntax);
-        final String url = context.addressing().getResourceUrl(context.baseUrl(), randomUUID());
+        final String url = context.addressing().getResourceUrl(context.getStorageUrl(), randomUUID());
         final Node identifier = resourceService.getResourceIdentifier(context.baseUrl(),
                 url.substring(context.baseUrl().length()));
 

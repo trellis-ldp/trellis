@@ -78,7 +78,7 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
         // The versions of a deleted resource are not available either
         final Resource resource = getExisting(getIdentifier());
         final boolean found = switch (path.type()) {
-            case RESOURCE, STORAGE -> true;
+            case RESOURCE, STORAGE, STORAGE_REDIRECT -> true;
             // An RDF source is its own description
             case DESCRIPTION -> !LDP.RDFSource.equals(resource.getInteractionModel());
             case EXTENSION -> hasTriples(resource, getExtensionGraph());
@@ -155,6 +155,10 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
         return path.value().flatMap(addressing::getExtensionGraph).orElseThrow(NotFoundException::new);
     }
 
+    String getStorageUrl() {
+        return baseUrl + path.storage();
+    }
+
     String getResourceUrl() {
         return baseUrl + path.resource();
     }
@@ -205,13 +209,13 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
     }
 
     private List<String> allowedMethods(final Resource resource) {
-        if (path.type() == LwsPath.Type.STORAGE) {
+        if (path.type() == LwsPath.Type.STORAGE || path.type() == LwsPath.Type.STORAGE_REDIRECT) {
             return List.of(GET, HEAD);
         } else if (path.type() == LwsPath.Type.DESCRIPTION) {
             return List.of(GET, HEAD, OPTIONS, PUT, PATCH);
         } else if (path.type() != LwsPath.Type.RESOURCE) {
             return List.of(GET, HEAD, OPTIONS);
-        } else if (addressing.getRootPath().equals(path.resource())) {
+        } else if (addressing.isRoot(path)) {
             return List.of(GET, HEAD, OPTIONS, POST);
         } else if (isContainer(resource.getInteractionModel())) {
             return List.of(GET, HEAD, OPTIONS, POST, DELETE);

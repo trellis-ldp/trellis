@@ -20,19 +20,22 @@ import static java.util.Objects.requireNonNull;
 import java.util.Optional;
 
 /**
- * The parts of a URL path: a resource, and possibly one of its auxiliary resources.
+ * The parts of a URL path: a storage, a resource in it, and possibly one of the auxiliary resources of that resource.
  *
+ * @param storage the path of the storage, without a leading slash. This is empty for the only storage of a server
  * @param resource the path of the resource, without a leading slash
  * @param type what the path refers to
  * @param value the time of a version in epoch seconds, the cursor of a page or the name of an extension graph;
  *      empty for every other type
  */
-public record LwsPath(String resource, Type type, Optional<String> value) {
+public record LwsPath(String storage, String resource, Type type, Optional<String> value) {
 
     /** The things that a path can refer to. */
     public enum Type {
         /** The storage. The resource of this path is the root container of the storage. */
         STORAGE,
+        /** The path of the storage without its trailing slash. The resource is the same as for the storage. */
+        STORAGE_REDIRECT,
         /** The resource itself. */
         RESOURCE,
         /** The description of a resource. */
@@ -52,11 +55,13 @@ public record LwsPath(String resource, Type type, Optional<String> value) {
     /**
      * Create a path.
      *
+     * @param storage the path of the storage, without a leading slash
      * @param resource the path of the resource, without a leading slash
      * @param type what the path refers to
      * @param value the version, cursor or extension name, if there is one
      */
     public LwsPath {
+        requireNonNull(storage, "The storage may not be null!");
         requireNonNull(resource, "The resource may not be null!");
         requireNonNull(type, "The type may not be null!");
         requireNonNull(value, "The value may not be null!");

@@ -20,6 +20,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_EXTENSION_GRAPHS;
+import static org.trellisldp.lws.LwsAddressing.Tenancy.MULTI;
+import static org.trellisldp.lws.LwsAddressing.Tenancy.SINGLE;
 
 import jakarta.ws.rs.core.UriInfo;
 
@@ -33,6 +35,7 @@ import org.apache.jena.graph.Node;
 import org.eclipse.microprofile.config.Config;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class LwsAddressingTest {
@@ -44,7 +47,7 @@ class LwsAddressingTest {
     private static final String RESOURCE = ROOT + ID;
     private static final Node AUDIT = createURI("https://example.com/audit");
 
-    private final LwsAddressing addressing = new LwsAddressing("storage", Map.of("audit", AUDIT));
+    private final LwsAddressing addressing = new LwsAddressing(SINGLE, "storage", Map.of("audit", AUDIT));
 
     @ParameterizedTest
     @ValueSource(strings = {ROOT, RESOURCE})
@@ -65,11 +68,11 @@ class LwsAddressingTest {
         assertEquals("data/", configured.getRootPath());
         assertEquals(BASE + "/data/", configured.getRootUrl(BASE));
         assertEquals(BASE + "/data/" + ID, configured.getResourceUrl(BASE, UUID.fromString(ID)));
-        assertEquals(Optional.of(new LwsPath("data/", LwsPath.Type.STORAGE, Optional.empty())),
+        assertEquals(Optional.of(new LwsPath("", "data/", LwsPath.Type.STORAGE, Optional.empty())),
                 configured.parse("/"));
-        assertEquals(Optional.of(new LwsPath("data/", LwsPath.Type.RESOURCE, Optional.empty())),
+        assertEquals(Optional.of(new LwsPath("", "data/", LwsPath.Type.RESOURCE, Optional.empty())),
                 configured.parse("/data/"));
-        assertEquals(Optional.of(new LwsPath("data/" + ID, LwsPath.Type.LINKSET, Optional.empty())),
+        assertEquals(Optional.of(new LwsPath("", "data/" + ID, LwsPath.Type.LINKSET, Optional.empty())),
                 configured.parse("/data/" + ID + "/linkset"));
         assertEquals(Optional.empty(), configured.parse("/" + ROOT));
         assertEquals(createURI("trellis:data/data/"), configured.toLwsIdentifier(createURI("trellis:data/data")));
@@ -80,6 +83,7 @@ class LwsAddressingTest {
     @Test
     void testDefaultRootName() {
         assertEquals(ROOT, new LwsAddressing().getRootPath());
+        assertFalse(new LwsAddressing().isMultiTenant());
     }
 
     @ParameterizedTest
@@ -88,6 +92,61 @@ class LwsAddressingTest {
         final Config config = rootName(name);
         final var ex = assertThrows(IllegalArgumentException.class, () -> new LwsAddressing(config));
         assertTrue(ex.getMessage().contains("trellis.lws.root-name"), ex.getMessage());
+    }
+
+    @Test
+    void testMultiTenant() {
+        final LwsAddressing multi = new LwsAddressing(MULTI, "storage", Map.of("audit", AUDIT));
+        final String tenant = CURSOR + "/";
+        assertTrue(multi.isMultiTenant());
+        assertEquals(Optional.of(new LwsPath(tenant, tenant + ROOT, LwsPath.Type.STORAGE, Optional.empty())),
+                multi.parse("/" + tenant));
+        assertEquals(Optional.of(new LwsPath(tenant, tenant + ROOT, LwsPath.Type.STORAGE_REDIRECT, Optional.empty())),
+                multi.parse("/" + CURSOR));
+        assertEquals(Optional.of(new LwsPath(tenant, tenant + ROOT, LwsPath.Type.RESOURCE, Optional.empty())),
+                multi.parse("/" + tenant + ROOT));
+        assertEquals(Optional.of(new LwsPath(tenant, tenant + RESOURCE, LwsPath.Type.RESOURCE, Optional.empty())),
+                multi.parse("/" + tenant + RESOURCE));
+        assertEquals(Optional.of(new LwsPath(tenant, tenant + ROOT, LwsPath.Type.LINKSET, Optional.empty())),
+                multi.parse("/" + tenant + ROOT + "linkset"));
+        assertEquals(Optional.of(new LwsPath(tenant, tenant + RESOURCE, LwsPath.Type.VERSION, Optional.of("1"))),
+                multi.parse("/" + tenant + RESOURCE + "/versions/1"));
+        assertTrue(multi.isRoot(multi.parse(tenant + ROOT).orElseThrow()));
+        assertFalse(multi.isRoot(multi.parse(tenant + RESOURCE).orElseThrow()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "/", "//", ROOT, RESOURCE, "tenant", "tenant/", "tenant/" + ROOT, "/" + CURSOR + "//",
+        CURSOR + "/storage", CURSOR + "/other/", CURSOR + "/" + ID, CURSOR + "/" + ID + "/" + ROOT,
+        "F47AC10B-58CC-4372-A567-0E02B2C3D479/", "%66" + "47ac10b-58cc-4372-a567-0e02b2c3d479/"})
+    void testMultiTenantUnknownPath(final String path) {
+        assertEquals(Optional.empty(), new LwsAddressing(MULTI, "storage", Map.of()).parse(path));
+    }
+
+    @Test
+    void testMultiTenantIdentifiers() {
+        final LwsAddressing multi = new LwsAddressing(MULTI, "storage", Map.of());
+        final String root = "trellis:data/" + CURSOR + "/storage";
+        assertEquals(createURI(root + "/"), multi.toLwsIdentifier(createURI(root)));
+        assertEquals(createURI(root + "/"), multi.toLwsIdentifier(createURI(root + "/")));
+        assertEquals(createURI(root + "/" + ID), multi.toLwsIdentifier(createURI(root + "/" + ID + "/")));
+        for (final String other : Set.of("trellis:data/storage", "trellis:data/", "https://example.com/storage")) {
+            assertEquals(createURI(other), multi.toLwsIdentifier(createURI(other)));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"single, false", "multi, true"})
+    void testTenancy(final String value, final boolean expected) {
+        assertEquals(expected, new LwsAddressing(tenancy(value)).isMultiTenant());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "MULTI", "many"})
+    void testInvalidTenancy(final String value) {
+        final Config config = tenancy(value);
+        final var ex = assertThrows(IllegalArgumentException.class, () -> new LwsAddressing(config));
+        assertTrue(ex.getMessage().contains("trellis.lws.tenancy"), ex.getMessage());
     }
 
     @ParameterizedTest
@@ -204,18 +263,24 @@ class LwsAddressingTest {
     }
 
     private void assertParsed(final String path, final String resource, final LwsPath.Type type, final String value) {
-        assertEquals(Optional.of(new LwsPath(resource, type, Optional.ofNullable(value))), addressing.parse(path));
+        assertEquals(Optional.of(new LwsPath("", resource, type, Optional.ofNullable(value))), addressing.parse(path));
     }
 
     private static Config config(final String extensions) {
-        final Config config = mock(Config.class);
-        when(config.getOptionalValue(CONFIG_HTTP_EXTENSION_GRAPHS, String.class)).thenReturn(Optional.of(extensions));
-        return config;
+        return config(CONFIG_HTTP_EXTENSION_GRAPHS, extensions);
     }
 
     private static Config rootName(final String name) {
+        return config(LwsAddressing.CONFIG_LWS_ROOT_NAME, name);
+    }
+
+    private static Config tenancy(final String value) {
+        return config(LwsAddressing.CONFIG_LWS_TENANCY, value);
+    }
+
+    private static Config config(final String key, final String value) {
         final Config config = mock(Config.class);
-        when(config.getOptionalValue(LwsAddressing.CONFIG_LWS_ROOT_NAME, String.class)).thenReturn(Optional.of(name));
+        when(config.getOptionalValue(key, String.class)).thenReturn(Optional.of(value));
         return config;
     }
 }

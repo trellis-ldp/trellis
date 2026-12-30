@@ -46,8 +46,9 @@ import org.trellisldp.vocabulary.Trellis;
 /**
  * Builds and reads the URLs of the LWS protocol.
  *
- * <p>The storage description is at the base URL, and the root container is directly under it, at {@code {root}/}. Every
- * other resource is at {@code {root}/{uuid}}, whether it is a container or not. Of these resources, only the root
+ * <p>A server has one storage at the base URL, or many storages at {@code {tenant}/}, where the tenant is a UUID. The
+ * storage description is at the URL of the storage, and the root container is directly under it, at {@code {root}/}.
+ * Every other resource is at {@code {root}/{uuid}}, whether it is a container or not. Of these resources, only the root
  * container ends with a slash. The auxiliary resources of a resource use reserved names after its path, such as
  * {@code {root}/{uuid}/linkset}, or {@code {root}/linkset} for the root container.
  */
@@ -56,6 +57,12 @@ public class LwsAddressing implements ResourceAddressing {
 
     /** The configuration key for the name of the root container in URLs, or 'storage' by default. */
     public static final String CONFIG_LWS_ROOT_NAME = "trellis.lws.root-name";
+
+    /** The configuration key for the number of storages: 'single' for one, which is the default, or 'multi'. */
+    public static final String CONFIG_LWS_TENANCY = "trellis.lws.tenancy";
+
+    /** Whether a server has one storage or one for each tenant. */
+    enum Tenancy { SINGLE, MULTI }
 
     static final String DEFAULT_ROOT_NAME = "storage";
 
@@ -79,26 +86,30 @@ public class LwsAddressing implements ResourceAddressing {
     private static final Set<Node> INTERNAL_GRAPHS = Set.of(Trellis.PreferAccessControl, Trellis.PreferAudit,
             Trellis.PreferServerManaged, Trellis.PreferUserManaged, LDP.PreferContainment, LDP.PreferMembership);
 
+    private final Tenancy tenancy;
     private final String rootPath;
     private final Map<String, Node> extensions;
 
     /**
      * Create the addressing from the configuration.
      *
-     * @throws IllegalArgumentException if the name of the root container or an extension graph cannot be used
+     * @throws IllegalArgumentException if a setting has an invalid value
      */
     public LwsAddressing() {
         this(getConfig());
     }
 
     LwsAddressing(final Config config) {
-        this(config.getOptionalValue(CONFIG_LWS_ROOT_NAME, String.class).orElse(DEFAULT_ROOT_NAME),
+        this(config.getOptionalValue(CONFIG_LWS_TENANCY, String.class).map(LwsAddressing::readTenancy)
+                .orElse(Tenancy.SINGLE),
+                config.getOptionalValue(CONFIG_LWS_ROOT_NAME, String.class).orElse(DEFAULT_ROOT_NAME),
                 config.getOptionalValue(CONFIG_HTTP_EXTENSION_GRAPHS, String.class)
                 .map(TrellisExtensions::buildExtensionMap).orElseGet(Map::of));
     }
 
-    LwsAddressing(final String rootName, final Map<String, Node> extensions) {
+    LwsAddressing(final Tenancy tenancy, final String rootName, final Map<String, Node> extensions) {
         checkRootName(rootName);
+        this.tenancy = tenancy;
         this.rootPath = rootName + SLASH;
         extensions.forEach(LwsAddressing::checkExtension);
         this.extensions = Map.copyOf(extensions);
@@ -121,56 +132,85 @@ public class LwsAddressing implements ResourceAddressing {
      */
     public Optional<LwsPath> parse(final String path) {
         final String relative = path.startsWith(SLASH) ? path.substring(1) : path;
+        if (tenancy == Tenancy.MULTI && isUuid(relative)) {
+            final String storage = relative + SLASH;
+            return Optional.of(new LwsPath(storage, storage + rootPath, LwsPath.Type.STORAGE_REDIRECT,
+                        Optional.empty()));
+        }
+        return findStorage(relative).flatMap(storage -> parse(storage, relative.substring(storage.length())));
+    }
+
+    private Optional<LwsPath> parse(final String storage, final String relative) {
+        final String root = storage + rootPath;
         if (relative.isEmpty()) {
-            return Optional.of(new LwsPath(rootPath, LwsPath.Type.STORAGE, Optional.empty()));
+            return Optional.of(new LwsPath(storage, root, LwsPath.Type.STORAGE, Optional.empty()));
         }
         if (!relative.startsWith(rootPath)) {
             return Optional.empty();
         }
         final String name = relative.substring(rootPath.length());
         if (name.isEmpty()) {
-            return Optional.of(new LwsPath(rootPath, LwsPath.Type.RESOURCE, Optional.empty()));
+            return Optional.of(new LwsPath(storage, root, LwsPath.Type.RESOURCE, Optional.empty()));
         }
         final int slash = name.indexOf(SLASH);
         final String first = slash < 0 ? name : name.substring(0, slash);
         if (!isUuid(first)) {
-            return parseAuxiliary(rootPath, name);
+            return parseAuxiliary(storage, root, name);
         }
-        final String resource = rootPath + first;
+        final String resource = root + first;
         if (slash < 0) {
-            return Optional.of(new LwsPath(resource, LwsPath.Type.RESOURCE, Optional.empty()));
+            return Optional.of(new LwsPath(storage, resource, LwsPath.Type.RESOURCE, Optional.empty()));
         }
-        return parseAuxiliary(resource, name.substring(slash + 1));
+        return parseAuxiliary(storage, resource, name.substring(slash + 1));
+    }
+
+    /**
+     * Check whether the server has one storage for each tenant.
+     *
+     * @return true if there can be many storages, or false if the only storage is at the base URL
+     */
+    public boolean isMultiTenant() {
+        return tenancy == Tenancy.MULTI;
     }
 
     /**
      * Get the path of the root container.
      *
-     * @return the path, with a trailing slash but without a leading slash
+     * @return the path in the storage, with a trailing slash but without a leading slash
      */
     public String getRootPath() {
         return rootPath;
     }
 
     /**
+     * Check whether the resource of a path is the root container of its storage.
+     *
+     * @param path the path
+     * @return true if the resource is a root container
+     */
+    boolean isRoot(final LwsPath path) {
+        return path.resource().equals(path.storage() + rootPath);
+    }
+
+    /**
      * Get the URL of the root container.
      *
-     * @param baseUrl the base URL of the server
+     * @param storageUrl the URL of the storage
      * @return the URL of the root container
      */
-    public String getRootUrl(final String baseUrl) {
-        return append(baseUrl, rootPath);
+    public String getRootUrl(final String storageUrl) {
+        return append(storageUrl, rootPath);
     }
 
     /**
      * Get the URL of a resource below the root container.
      *
-     * @param baseUrl the base URL of the server
+     * @param storageUrl the URL of the storage
      * @param id the ID of the resource
      * @return the URL of the resource
      */
-    public String getResourceUrl(final String baseUrl, final UUID id) {
-        return getRootUrl(baseUrl) + id;
+    public String getResourceUrl(final String storageUrl, final UUID id) {
+        return getRootUrl(storageUrl) + id;
     }
 
     /**
@@ -239,11 +279,15 @@ public class LwsAddressing implements ResourceAddressing {
      * @return the identifier that corresponds to the URL of the resource
      */
     Node toLwsIdentifier(final Node node) {
-        if (!node.isURI()) {
+        if (!node.isURI() || !node.getURI().startsWith(TRELLIS_DATA_PREFIX)) {
             return node;
         }
-        final String root = TRELLIS_DATA_PREFIX + rootPath;
         final String uri = node.getURI();
+        final Optional<String> storage = findStorage(uri.substring(TRELLIS_DATA_PREFIX.length()));
+        if (storage.isEmpty()) {
+            return node;
+        }
+        final String root = TRELLIS_DATA_PREFIX + storage.get() + rootPath;
         if (root.equals(uri + SLASH)) {
             return createIRI(root);
         }
@@ -273,24 +317,45 @@ public class LwsAddressing implements ResourceAddressing {
         return Optional.empty();
     }
 
-    private Optional<LwsPath> parseAuxiliary(final String resource, final String name) {
+    /**
+     * Find the path of the storage that a path starts with. The storage may not exist.
+     */
+    private Optional<String> findStorage(final String path) {
+        if (tenancy == Tenancy.SINGLE) {
+            return Optional.of("");
+        }
+        final int slash = path.indexOf(SLASH);
+        return slash >= 0 && isUuid(path.substring(0, slash)) ? Optional.of(path.substring(0, slash + 1))
+            : Optional.empty();
+    }
+
+    private Optional<LwsPath> parseAuxiliary(final String storage, final String resource, final String name) {
         final int slash = name.indexOf(SLASH);
         if (slash >= 0) {
             final String value = name.substring(slash + 1);
             return switch (name.substring(0, slash)) {
                 case VERSIONS -> Optional.of(value).filter(v -> VERSION_PATTERN.matcher(v).matches())
-                    .map(v -> new LwsPath(resource, LwsPath.Type.VERSION, Optional.of(v)));
+                    .map(v -> new LwsPath(storage, resource, LwsPath.Type.VERSION, Optional.of(v)));
                 case PAGES -> Optional.of(value).filter(LwsAddressing::isUuid)
-                    .map(v -> new LwsPath(resource, LwsPath.Type.PAGE, Optional.of(v)));
+                    .map(v -> new LwsPath(storage, resource, LwsPath.Type.PAGE, Optional.of(v)));
                 default -> Optional.empty();
             };
         }
         return switch (name) {
-            case DESCRIPTION -> Optional.of(new LwsPath(resource, LwsPath.Type.DESCRIPTION, Optional.empty()));
-            case LINKSET -> Optional.of(new LwsPath(resource, LwsPath.Type.LINKSET, Optional.empty()));
-            case TIMEMAP -> Optional.of(new LwsPath(resource, LwsPath.Type.TIMEMAP, Optional.empty()));
+            case DESCRIPTION -> Optional.of(new LwsPath(storage, resource, LwsPath.Type.DESCRIPTION, Optional.empty()));
+            case LINKSET -> Optional.of(new LwsPath(storage, resource, LwsPath.Type.LINKSET, Optional.empty()));
+            case TIMEMAP -> Optional.of(new LwsPath(storage, resource, LwsPath.Type.TIMEMAP, Optional.empty()));
             default -> Optional.of(name).filter(extensions::containsKey)
-                .map(ext -> new LwsPath(resource, LwsPath.Type.EXTENSION, Optional.of(ext)));
+                .map(ext -> new LwsPath(storage, resource, LwsPath.Type.EXTENSION, Optional.of(ext)));
+        };
+    }
+
+    private static Tenancy readTenancy(final String value) {
+        return switch (value) {
+            case "single" -> Tenancy.SINGLE;
+            case "multi" -> Tenancy.MULTI;
+            default -> throw new IllegalArgumentException(INVALID_VALUE + CONFIG_LWS_TENANCY + ": '" + value
+                    + "' is not 'single' or 'multi'");
         };
     }
 
