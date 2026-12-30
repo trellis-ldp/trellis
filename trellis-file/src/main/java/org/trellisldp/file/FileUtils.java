@@ -319,6 +319,8 @@ public final class FileUtils {
             quads.add(Quad.create(PreferServerManaged, resource.getIdentifier(), DC.hasPart, b.getIdentifier()));
             b.getMimeType().map(mimeType -> Quad.create(PreferServerManaged, b.getIdentifier(), DC.format,
                 createLiteralString(mimeType))).ifPresent(quads::add);
+            b.getSize().map(size -> Quad.create(PreferServerManaged, b.getIdentifier(), DC.extent,
+                createLiteralDT(size.toString(), XSDDatatype.XSDlong))).ifPresent(quads::add);
         });
 
         resource.getContainer()

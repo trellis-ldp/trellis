@@ -71,8 +71,8 @@ class DBUtilsTest {
 
     @Test
     void testGetBinary() {
-        assertNotNull(DBUtils.getBinaryMetadata(LDP.NonRDFSource, "file:///path/to/resource", "text/plain"));
-        assertNull(DBUtils.getBinaryMetadata(LDP.RDFSource, "file:///path/to/resource", "text/plain"));
-        assertNull(DBUtils.getBinaryMetadata(LDP.NonRDFSource, null, "text/plain"));
+        assertNotNull(DBUtils.getBinaryMetadata(LDP.NonRDFSource, "file:///path/to/resource", "text/plain", null));
+        assertNull(DBUtils.getBinaryMetadata(LDP.RDFSource, "file:///path/to/resource", "text/plain", 5L));
+        assertNull(DBUtils.getBinaryMetadata(LDP.NonRDFSource, null, "text/plain", 5L));
     }
 }

@@ -51,9 +51,10 @@ final class DBUtils {
         return null;
     }
 
-    static BinaryMetadata getBinaryMetadata(final Node ixnModel, final String location, final String format) {
+    static BinaryMetadata getBinaryMetadata(final Node ixnModel, final String location, final String format,
+            final Long size) {
         if (LDP.NonRDFSource.equals(ixnModel) && location != null) {
-            return BinaryMetadata.builder(createIRI(location)).mimeType(format).build();
+            return BinaryMetadata.builder(createIRI(location)).mimeType(format).size(size).build();
         }
         return null;
     }

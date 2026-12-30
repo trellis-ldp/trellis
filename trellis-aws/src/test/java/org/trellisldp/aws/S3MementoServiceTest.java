@@ -105,7 +105,7 @@ class S3MementoServiceTest {
         final Node member = createURI(TRELLIS_DATA_PREFIX + "member");
         final Resource resource = mockResource(time1, LDP.IndirectContainer);
         when(resource.getBinaryMetadata()).thenReturn(Optional.of(BinaryMetadata.builder(binary)
-                    .mimeType("image/png").build()));
+                    .mimeType("image/png").size(5L).build()));
         when(resource.getMembershipResource()).thenReturn(Optional.of(member));
         when(resource.getMemberRelation()).thenReturn(Optional.of(DC.relation));
         when(resource.getMemberOfRelation()).thenReturn(Optional.of(DC.isPartOf));
@@ -116,6 +116,7 @@ class S3MementoServiceTest {
         assertEquals(LDP.IndirectContainer, memento.getInteractionModel());
         assertEquals(Optional.of(binary), memento.getBinaryMetadata().map(BinaryMetadata::getIdentifier));
         assertEquals(Optional.of("image/png"), memento.getBinaryMetadata().flatMap(BinaryMetadata::getMimeType));
+        assertEquals(Optional.of(5L), memento.getBinaryMetadata().flatMap(BinaryMetadata::getSize));
         assertEquals(Optional.of(member), memento.getMembershipResource());
         assertEquals(Optional.of(DC.relation), memento.getMemberRelation());
         assertEquals(Optional.of(DC.isPartOf), memento.getMemberOfRelation());
