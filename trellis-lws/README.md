@@ -23,7 +23,7 @@ it.
 
 | Request | Response |
 |---|---|
-| Container | The RDF from the client, and an `ldp:contains` triple for each member |
+| Container | A list of its members, described below. The RDF from the client is in its description |
 | RDF resource | The RDF from the client |
 | Any other resource | The content of the resource, with support for range requests |
 | Description | The RDF from the client about a container or a binary resource |
@@ -40,6 +40,19 @@ container.
 
 ## Container listings
 
+A container is available in two forms:
+
+| Request | Response |
+|---|---|
+| `Accept: application/ld+json` or `Accept: application/json` | The [LWS form](https://w3c.github.io/lws-protocol/lws10-core/#container-representation): a JSON document with the number of members, and the type, media type, size and modification date of each member |
+| Any other RDF syntax | The triples that the server manages, and an `ldp:contains` triple for each member |
+
+The LWS form is the only JSON form of a container, whichever JSON-LD profile the client asks for. A `Prefer` header does
+not change it, because the members are a required part of it.
+
+The `ETag` of the LWS form also changes when a member on that page changes, because the form describes the members. An
+empty container has the same `ETag` in both forms.
+
 A container with more than 500 members is returned in pages. To use another page size, set `trellis.lws.page-size`. A
 smaller container is returned whole, without the links below.
 
@@ -50,8 +63,8 @@ A `GET` request to the container returns the first page. These links are in the 
 | `rel="first"` | The first page, which is the container itself |
 | `rel="next"` | The next page. The last page does not have this link |
 
-Clients should follow these links and not create the URLs of pages themselves. Each page has the triples of the
-container and an `ldp:contains` triple for each member on that page. The subject is always the container, not the page.
+Clients should follow these links and not create the URLs of pages themselves. Each page describes the
+container and lists only the members on that page. The subject is always the container, not the page.
 
 A member that stays in the container while a client reads all of the pages appears exactly once. A member that is added
 or removed in that time may or may not appear. The order of the members has no meaning.

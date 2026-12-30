@@ -15,12 +15,12 @@
  */
 package org.trellisldp.lws;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
-
-import jakarta.json.Json;
 import jakarta.ws.rs.core.MediaType;
 
+import java.io.ByteArrayOutputStream;
 import java.util.List;
+
+import tools.jackson.core.JsonGenerator;
 
 /**
  * Writes the description of a storage.
@@ -37,7 +37,6 @@ final class StorageDescription {
             new MediaType("application", "ld+json"));
 
     private static final String CID_CONTEXT = "https://www.w3.org/ns/cid/v1";
-    private static final String LWS_CONTEXT = "https://www.w3.org/ns/lws/v1";
     private static final String LWS_SPECIFICATION = "https://www.w3.org/TR/lws10-core/";
 
     /**
@@ -48,15 +47,30 @@ final class StorageDescription {
      * @return the JSON document
      */
     static byte[] write(final String storageUrl, final String rootUrl) {
-        return Json.createObjectBuilder()
-            .add("@context", Json.createArrayBuilder().add(CID_CONTEXT).add(LWS_CONTEXT))
-            .add("id", storageUrl)
-            .add("type", "Storage")
-            .add("service", Json.createArrayBuilder().add(Json.createObjectBuilder()
-                        .add("type", "StorageRoot")
-                        .add("serviceEndpoint", rootUrl)
-                        .add("conformsTo", Json.createArrayBuilder().add(LWS_SPECIFICATION))))
-            .build().toString().getBytes(UTF_8);
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        try (final JsonGenerator json = Json.createGenerator(output)) {
+            json.writeStartObject();
+            writeStrings(json, "@context", CID_CONTEXT, Json.LWS_CONTEXT);
+            json.writeStringProperty("id", storageUrl);
+            json.writeStringProperty("type", "Storage");
+            json.writeArrayPropertyStart("service");
+            json.writeStartObject();
+            json.writeStringProperty("type", "StorageRoot");
+            json.writeStringProperty("serviceEndpoint", rootUrl);
+            writeStrings(json, "conformsTo", LWS_SPECIFICATION);
+            json.writeEndObject();
+            json.writeEndArray();
+            json.writeEndObject();
+        }
+        return output.toByteArray();
+    }
+
+    private static void writeStrings(final JsonGenerator json, final String name, final String... values) {
+        json.writeArrayPropertyStart(name);
+        for (final String value : values) {
+            json.writeString(value);
+        }
+        json.writeEndArray();
     }
 
     private StorageDescription() {

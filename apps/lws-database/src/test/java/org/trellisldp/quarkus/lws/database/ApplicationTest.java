@@ -112,8 +112,11 @@ class ApplicationTest {
         given().when().get("/storage/").then().assertThat().statusCode(200).body(containsString(container));
         final List<String> containerLinks = given().when().get(container).then().assertThat()
             .statusCode(200)
-            .body(containsString("A container"), containsString(binary))
+            .body(not(containsString("A container")), containsString(binary))
             .extract().headers().getValues("Link");
+        given().when().get(container + "/description").then().assertThat()
+            .statusCode(200)
+            .body(containsString("A container"), not(containsString(binary)));
         assertTrue(containerLinks.stream().anyMatch(l -> l.contains("/storage/>") && l.contains("rel=\"up\"")));
         final List<String> binaryLinks = given().when().get(binary).then().assertThat()
             .statusCode(200)
@@ -190,13 +193,15 @@ class ApplicationTest {
             .assertThat().statusCode(204);
         given().when().get(container).then().assertThat()
             .statusCode(200)
-            .body(containsString("Container 2"), not(containsString("Container 1")), containsString(rdf),
-                    containsString(binary));
+            .body(not(containsString("Container 2")), containsString(rdf), containsString(binary));
+        given().when().get(container + "/description").then().assertThat()
+            .statusCode(200)
+            .body(containsString("Container 2"), not(containsString("Container 1")));
         given().contentType(SPARQL_UPDATE).body(bytes("INSERT DATA { " + title + "\"Root\" }")).when()
             .patch("/storage/description").then().assertThat().statusCode(204);
-        given().when().get("/storage/").then().assertThat()
+        given().when().get("/storage/description").then().assertThat()
             .statusCode(200)
-            .body(containsString("Root"), containsString(container));
+            .body(containsString("Root"));
         given().contentType(SPARQL_UPDATE).body(bytes("DELETE DATA { " + title + "\"Root\" }")).when()
             .patch("/storage/description").then().assertThat().statusCode(204);
 

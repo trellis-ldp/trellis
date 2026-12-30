@@ -105,6 +105,9 @@ class GetHandler {
     private static final Set<Node> RESOURCE_GRAPHS = Set.of(Trellis.PreferUserManaged, Trellis.PreferServerManaged,
             LDP.PreferContainment);
 
+    // The RDF from the client about a container is only in its description
+    private static final Set<Node> LISTING_GRAPHS = Set.of(Trellis.PreferServerManaged, LDP.PreferContainment);
+
     @Inject
     ResourceService resourceService;
 
@@ -247,19 +250,26 @@ class GetHandler {
             final EntityTag etag) {
         final TrellisRequest request = context.request();
         final LwsPath path = context.path();
+        if (isListing(path, resource)) {
+            final Optional<MediaType> type = ContainerListing.getMediaType(ioService,
+                    request.getAcceptableMediaTypes());
+            if (type.isPresent()) {
+                return getListing(context, builder.type(type.get()), resource);
+            }
+        }
         final Lang syntax = getSyntax(ioService, request.getAcceptableMediaTypes(), null);
         checkConditions(request, etag, resource.getModified());
 
         builder.type(syntax.getHeaderString());
         final Set<Node> graphs = switch (path.type()) {
-            case RESOURCE, VERSION, PAGE -> getPreferredGraphs(request, builder);
+            case RESOURCE, VERSION, PAGE -> getPreferredGraphs(request, builder, isListing(path, resource)
+                    ? LISTING_GRAPHS : RESOURCE_GRAPHS);
             case EXTENSION -> Set.of(context.getExtensionGraph());
             default -> Set.of(Trellis.PreferUserManaged);
         };
         builder.header(VARY, isPrimary(path) ? getVary(context, PREFER) : getVary(context));
         final Optional<ContainerPages.Page> page = getPage(context, resource, graphs);
-        final boolean paged = page.isPresent() && (path.type() == LwsPath.Type.PAGE
-                || page.get().next().isPresent());
+        final boolean paged = page.isPresent() && isPaged(context, page.get());
         if (paged) {
             addPageLinks(context, builder, page.get());
         }
@@ -285,13 +295,47 @@ class GetHandler {
     }
 
     /**
-     * Read the requested page of a container listing. A version is stored with all of its members, so it has no pages.
+     * Build a listing in the form that LWS defines. It always has the members, so a Prefer header does not change it.
+     */
+    private Response getListing(final RequestContext context, final ResponseBuilder builder, final Resource resource) {
+        final ContainerPages.Page page = pages.read(context.getIdentifier(), context.getPageCursor());
+        final ContainerListing listing = new ContainerListing(context.getResourceUrl(),
+                resourceService.countMembers(context.getIdentifier()), page);
+        final EntityTag etag = context.getListingEntityTag(resource, listing);
+        final Instant modified = listing.getModified(resource.getModified());
+        checkConditions(context.request(), etag, modified);
+
+        builder.tag(etag).lastModified(Date.from(modified)).header(VARY, getVary(context, PREFER));
+        final boolean paged = isPaged(context, page);
+        if (paged) {
+            addPageLinks(context, builder, page);
+        }
+        addVersionLinks(context, builder, resource, paged);
+        if (HEAD.equals(context.request().getMethod())) {
+            return builder.build();
+        }
+        return builder.entity((StreamingOutput) out -> listing.write(out, context::getUrl)).build();
+    }
+
+    /**
+     * Check whether the response is a listing of the current members of a container. A version is stored with all of
+     * its members and its description, so it is not a listing.
+     */
+    private static boolean isListing(final LwsPath path, final Resource resource) {
+        return (path.type() == LwsPath.Type.RESOURCE || path.type() == LwsPath.Type.PAGE)
+            && isContainer(resource.getInteractionModel());
+    }
+
+    private static boolean isPaged(final RequestContext context, final ContainerPages.Page page) {
+        return context.path().type() == LwsPath.Type.PAGE || page.next().isPresent();
+    }
+
+    /**
+     * Read the requested page of a container listing.
      */
     private Optional<ContainerPages.Page> getPage(final RequestContext context, final Resource resource,
             final Set<Node> graphs) {
-        final LwsPath.Type type = context.path().type();
-        if ((type == LwsPath.Type.RESOURCE || type == LwsPath.Type.PAGE)
-                && isContainer(resource.getInteractionModel()) && graphs.contains(LDP.PreferContainment)) {
+        if (isListing(context.path(), resource) && graphs.contains(LDP.PreferContainment)) {
             return Optional.of(pages.read(context.getIdentifier(), context.getPageCursor()));
         }
         return Optional.empty();
@@ -320,14 +364,15 @@ class GetHandler {
         return others;
     }
 
-    private static Set<Node> getPreferredGraphs(final TrellisRequest request, final ResponseBuilder builder) {
+    private static Set<Node> getPreferredGraphs(final TrellisRequest request, final ResponseBuilder builder,
+            final Set<Node> available) {
         final Prefer prefer = request.getPrefer();
         if (prefer == null || prefer.getPreference().filter(PREFER_REPRESENTATION::equals).isEmpty()) {
-            return RESOURCE_GRAPHS;
+            return available;
         }
         builder.header(PREFERENCE_APPLIED, PREFER_RETURN + "=" + PREFER_REPRESENTATION);
         final Set<Node> graphs = triplePreferences(prefer);
-        graphs.retainAll(RESOURCE_GRAPHS);
+        graphs.retainAll(available);
         return graphs;
     }
 

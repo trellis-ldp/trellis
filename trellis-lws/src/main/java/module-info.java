@@ -28,10 +28,10 @@ module org.trellisldp.lws {
     requires jakarta.annotation;
     requires jakarta.cdi;
     requires jakarta.inject;
-    requires jakarta.json;
     requires jakarta.transaction;
     requires jakarta.ws.rs;
     requires org.eclipse.microprofile.config;
+    requires tools.jackson.core;
     requires static micrometer.core;
     requires static org.eclipse.microprofile.openapi;
 
