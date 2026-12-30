@@ -94,6 +94,7 @@ public interface ResourceServiceTests {
                 this::testLdpIC,
                 this::testMembers,
                 this::testMembersEmpty,
+                this::testMemberCount,
                 this::testIdentifierGeneration);
     }
 
@@ -569,6 +570,43 @@ public interface ResourceServiceTests {
         assertEquals(List.of(), getMemberIdentifiers(resource, null, 10), "Check a resource that is not a container");
         assertEquals(0L, getResourceService().countMembers(resource),
                 "Check the count of a resource that is not a container");
+    }
+
+    /**
+     * Test that the number of members follows each kind of change.
+     */
+    default void testMemberCount() {
+        final ResourceService svc = getResourceService();
+        final Node root = createURI(getIdentifierPrefix());
+        final Node container = createURI(getIdentifierPrefix() + svc.generateIdentifier());
+        final Node first = createURI(container.getURI() + "/first");
+        final Node second = createURI(container.getURI() + "/second");
+
+        // A resource can be created before its container
+        createMember(first, container, LDP.RDFSource, null);
+        createMember(container, root, LDP.BasicContainer, null);
+        assertEquals(1L, svc.countMembers(container), "Check the count with a member older than the container");
+        createMember(second, container, LDP.RDFSource, null);
+        assertEquals(2L, svc.countMembers(container), "Check the count after adding a member");
+
+        final long siblings = svc.countMembers(root);
+        svc.replace(Metadata.builder(second).interactionModel(LDP.RDFSource).container(container).build(),
+                buildDataset(second, "Replaced Member", SUBJECT2));
+        svc.replace(Metadata.builder(container).interactionModel(LDP.BasicContainer).container(root).build(),
+                buildDataset(container, "Replaced Container", SUBJECT2));
+        svc.touch(container);
+        assertEquals(2L, svc.countMembers(container), "Check that replacing resources does not change the count");
+        assertEquals(siblings, svc.countMembers(root), "Check that the count of the parent does not change");
+
+        final Metadata deleted = Metadata.builder(second).interactionModel(LDP.RDFSource).container(container).build();
+        svc.delete(deleted);
+        assertEquals(1L, svc.countMembers(container), "Check the count after a deletion");
+        svc.delete(deleted);
+        assertEquals(1L, svc.countMembers(container), "Check that a second deletion does not change the count");
+        createMember(second, container, LDP.RDFSource, null);
+        assertEquals(2L, svc.countMembers(container), "Check the count after creating a deleted member again");
+        assertEquals(getMemberIdentifiers(container, null, 10).size(), svc.countMembers(container),
+                "Check that the count matches the members");
     }
 
     /**
