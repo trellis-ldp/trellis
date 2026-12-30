@@ -4,8 +4,8 @@ This module implements the [Linked Web Storage](https://w3c.github.io/lws-protoc
 Trellis server. It uses the shared HTTP code in `trellis-http`, and it is independent of any particular persistence
 implementation.
 
-**This module is under development.** Clients can create, read, change and delete resources. Linksets and the pages of
-a container listing are not available yet.
+**This module is under development.** Clients can create, read, change and delete resources. Linksets are not
+available yet.
 
 **Do not use this module in production.** Access grants are not implemented yet. When an application starts, it creates
 the root container with a fixed ACL that lets everyone read and write every resource. Clients cannot read or change
@@ -37,6 +37,27 @@ description.
 Every successful response to a `GET` or `HEAD` request also has a link to the storage
 (`rel="https://www.w3.org/ns/lws#storage"`). A resource links to its parent container (`rel="up"`), except for the root
 container.
+
+## Container listings
+
+A container with more than 500 members is returned in pages. To use another page size, set `trellis.lws.page-size`. A
+smaller container is returned whole, without the links below.
+
+A `GET` request to the container returns the first page. These links are in the `Link` headers of each page:
+
+| Link | Target |
+|---|---|
+| `rel="first"` | The first page, which is the container itself |
+| `rel="next"` | The next page. The last page does not have this link |
+
+Clients should follow these links and not create the URLs of pages themselves. Each page has the triples of the
+container and an `ldp:contains` triple for each member on that page. The subject is always the container, not the page.
+
+A member that stays in the container while a client reads all of the pages appears exactly once. A member that is added
+or removed in that time may or may not appear. The order of the members has no meaning.
+
+Pages are read-only, and each one has its own `ETag`. If a `Prefer` header leaves out `ldp:PreferContainment`, the
+response has no members and no links to pages.
 
 ## Creating and deleting resources
 

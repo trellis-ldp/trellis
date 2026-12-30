@@ -24,11 +24,13 @@ import static jakarta.ws.rs.core.Response.Status.PERMANENT_REDIRECT;
 import static jakarta.ws.rs.core.Response.noContent;
 import static jakarta.ws.rs.core.Response.ok;
 import static jakarta.ws.rs.core.Response.status;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.trellisldp.http.HttpConstants.ACCEPT_DATETIME;
 import static org.trellisldp.http.HttpConstants.ACCEPT_RANGES;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_JSONLD_PROFILE;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_MEMENTO_HEADER_DATES;
+import static org.trellisldp.http.HttpConstants.MEMENTO;
 import static org.trellisldp.http.HttpConstants.MEMENTO_DATETIME;
 import static org.trellisldp.http.HttpConstants.ORIGIN;
 import static org.trellisldp.http.HttpConstants.ORIGINAL;
@@ -41,6 +43,7 @@ import static org.trellisldp.http.impl.HttpUtils.checkConditions;
 import static org.trellisldp.http.impl.HttpUtils.getDefaultProfile;
 import static org.trellisldp.http.impl.HttpUtils.getProfile;
 import static org.trellisldp.http.impl.HttpUtils.getSyntax;
+import static org.trellisldp.http.impl.HttpUtils.isContainer;
 import static org.trellisldp.http.impl.HttpUtils.ldpResourceTypes;
 import static org.trellisldp.http.impl.HttpUtils.triplePreferences;
 import static org.trellisldp.http.impl.HttpUtils.unskolemizeTriples;
@@ -61,7 +64,9 @@ import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.stream.Stream;
@@ -91,6 +96,8 @@ class GetHandler {
 
     private static final String DESCRIBED_BY = "describedby";
     private static final String DESCRIBES = "describes";
+    private static final String FIRST = "first";
+    private static final String NEXT = "next";
     private static final String STORAGE = "https://www.w3.org/ns/lws#storage";
     private static final String UP = "up";
 
@@ -106,6 +113,9 @@ class GetHandler {
 
     @Inject
     BinaryService binaryService;
+
+    @Inject
+    ContainerPages pages;
 
     private final String jsonLdProfile;
     private final boolean includeMementoDates;
@@ -137,7 +147,8 @@ class GetHandler {
             return getTimeGate(context);
         }
 
-        final EntityTag etag = RequestContext.getEntityTag(resource);
+        final EntityTag etag = context.path().type() == LwsPath.Type.PAGE ? context.getPageEntityTag(resource)
+            : RequestContext.getEntityTag(resource);
         final ResponseBuilder builder = ok().tag(etag);
         context.addMethods(builder, resource);
         if (resource.getModified() != null) {
@@ -146,6 +157,7 @@ class GetHandler {
         addLinks(context, builder, resource);
 
         if (isPrimary(context.path()) && isBinary(resource)) {
+            addVersionLinks(context, builder, resource, false);
             return getBinary(context, builder, resource, etag);
         }
         return getRdf(context, builder, resource, etag);
@@ -240,26 +252,72 @@ class GetHandler {
 
         builder.type(syntax.getHeaderString());
         final Set<Node> graphs = switch (path.type()) {
-            case RESOURCE, VERSION -> getPreferredGraphs(request, builder);
+            case RESOURCE, VERSION, PAGE -> getPreferredGraphs(request, builder);
             case EXTENSION -> Set.of(context.getExtensionGraph());
             default -> Set.of(Trellis.PreferUserManaged);
         };
         builder.header(VARY, isPrimary(path) ? getVary(context, PREFER) : getVary(context));
+        final Optional<ContainerPages.Page> page = getPage(context, resource, graphs);
+        final boolean paged = page.isPresent() && (path.type() == LwsPath.Type.PAGE
+                || page.get().next().isPresent());
+        if (paged) {
+            addPageLinks(context, builder, page.get());
+        }
+        if (isPrimary(path)) {
+            addVersionLinks(context, builder, resource, paged);
+        }
         if (HEAD.equals(request.getMethod())) {
             return builder.build();
         }
 
         // Read the triples now, so that a storage error is reported with a proper error response
-        final List<Triple> triples;
-        try (final Stream<Quad> quads = resource.stream(graphs)) {
-            triples = quads.map(quad -> toLwsIdentifiers(context.addressing(), quad))
-                .map(unskolemizeTriples(resourceService, context.baseUrl())).toList();
+        final List<Triple> triples = new ArrayList<>();
+        try (final Stream<Quad> quads = resource.stream(page.isPresent() ? withoutContainment(graphs) : graphs)) {
+            quads.map(quad -> toLwsIdentifiers(context.addressing(), quad))
+                .map(unskolemizeTriples(resourceService, context.baseUrl())).forEach(triples::add);
         }
+        page.ifPresent(p -> addMembers(context, triples, p));
         final Node requestedProfile = getProfile(request.getAcceptableMediaTypes(), syntax);
         final Node profile = requestedProfile != null ? requestedProfile : getDefaultProfile(jsonLdProfile);
         final String url = getRepresentationUrl(context);
         return builder.entity((StreamingOutput) out ->
                 ioService.write(triples.stream(), out, syntax, url, profile)).build();
+    }
+
+    /**
+     * Read the requested page of a container listing. A version is stored with all of its members, so it has no pages.
+     */
+    private Optional<ContainerPages.Page> getPage(final RequestContext context, final Resource resource,
+            final Set<Node> graphs) {
+        final LwsPath.Type type = context.path().type();
+        if ((type == LwsPath.Type.RESOURCE || type == LwsPath.Type.PAGE)
+                && isContainer(resource.getInteractionModel()) && graphs.contains(LDP.PreferContainment)) {
+            return Optional.of(pages.read(context.getIdentifier(), context.getPageCursor()));
+        }
+        return Optional.empty();
+    }
+
+    private static void addPageLinks(final RequestContext context, final ResponseBuilder builder,
+            final ContainerPages.Page page) {
+        final String url = context.getResourceUrl();
+        builder.link(url, FIRST);
+        page.next().ifPresent(cursor -> builder.link(context.addressing().getPageUrl(url, cursor), NEXT));
+    }
+
+    private static void addMembers(final RequestContext context, final List<Triple> triples,
+            final ContainerPages.Page page) {
+        final Node container = createURI(context.getResourceUrl());
+        page.members().forEach(member -> triples.add(
+                    Triple.create(container, LDP.contains, createURI(context.getUrl(member.identifier())))));
+    }
+
+    /**
+     * Leave out the members, because reading them from the resource always reads all of them.
+     */
+    private static Set<Node> withoutContainment(final Set<Node> graphs) {
+        final Set<Node> others = new HashSet<>(graphs);
+        others.remove(LDP.PreferContainment);
+        return others;
     }
 
     private static Set<Node> getPreferredGraphs(final TrellisRequest request, final ResponseBuilder builder) {
@@ -290,20 +348,24 @@ class GetHandler {
         } else if (path.type() == LwsPath.Type.DESCRIPTION) {
             builder.link(context.getResourceUrl(), DESCRIBES);
         }
-        if (isPrimary(path)) {
-            addVersionLinks(context, builder, resource);
-        }
     }
 
+    /**
+     * Add the links to the versions of a resource.
+     *
+     * <p>In a paged response, the first link refers to the first page, so the optional links to the first and last
+     * versions are left out. They are also in the TimeMap.
+     */
     private void addVersionLinks(final RequestContext context, final ResponseBuilder builder,
-            final Resource resource) {
+            final Resource resource, final boolean paged) {
         final SortedSet<Instant> versions = context.getVersions();
-        if (!versions.isEmpty()) {
+        if (context.path().type() != LwsPath.Type.PAGE && !versions.isEmpty()) {
             final boolean version = context.path().type() == LwsPath.Type.VERSION;
             final MementoResource mementos = getMementoResource(context);
             builder.link(context.getResourceUrl(), ORIGINAL + " " + TIMEGATE);
             MementoResource.getMementoHeaders(context.addressing(), context.getResourceUrl(), versions,
                     version ? resource.getModified() : null)
+                .filter(link -> !paged || !link.getRels().contains(MEMENTO))
                 .map(mementos::filterLinkParams).forEach(builder::links);
             if (version) {
                 builder.header(MEMENTO_DATETIME, Date.from(resource.getModified()));
@@ -316,10 +378,12 @@ class GetHandler {
     }
 
     /**
-     * Check whether the path refers to a resource or to a version of it, and not to something about the resource.
+     * Check whether the path refers to a resource, to a version of it or to a page of it, and not to something about
+     * the resource.
      */
     private static boolean isPrimary(final LwsPath path) {
-        return path.type() == LwsPath.Type.RESOURCE || path.type() == LwsPath.Type.VERSION;
+        return path.type() == LwsPath.Type.RESOURCE || path.type() == LwsPath.Type.VERSION
+            || path.type() == LwsPath.Type.PAGE;
     }
 
     private static String getVary(final RequestContext context, final String... names) {
