@@ -49,6 +49,7 @@ import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.client.Entity;
 import jakarta.ws.rs.client.Invocation;
 import jakarta.ws.rs.core.Application;
+import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.MultivaluedHashMap;
 import jakarta.ws.rs.core.Response;
@@ -61,6 +62,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -106,6 +108,7 @@ import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.BinaryService;
 import org.trellisldp.api.ConstraintService;
 import org.trellisldp.api.ConstraintViolation;
+import org.trellisldp.api.ContainerMember;
 import org.trellisldp.api.IOService;
 import org.trellisldp.api.MementoService;
 import org.trellisldp.api.Metadata;
@@ -142,6 +145,7 @@ class LwsHttpResourceTest extends JerseyTest {
     private static final String FAILING = ROOT + "0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c06";
     private static final String EMPTY = ROOT + "0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c07";
     private static final String UUID_PATTERN = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}";
+    private static final String PAGE = "/pages/0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c02";
     private static final String TURTLE = "text/turtle";
     private static final String SPARQL_UPDATE = "application/sparql-update";
     private static final String NEW_TITLE = "<> <http://purl.org/dc/terms/title> \"New title\" .";
@@ -158,6 +162,11 @@ class LwsHttpResourceTest extends JerseyTest {
 
     // The content of the last resource that was created or replaced
     private final Set<Quad> stored = new HashSet<>();
+
+    // The members of each container, in order
+    private final Map<Node, List<ContainerMember>> members = new HashMap<>();
+
+    private final ContainerPages pages = new ContainerPages(2);
 
     private final IOService ioService = JenaIOService.newJenaIOService();
 
@@ -211,6 +220,8 @@ class LwsHttpResourceTest extends JerseyTest {
                 bind(notificationService).to(NotificationService.class);
                 bind(mementoService).to(MementoService.class);
                 bind(ioService).to(IOService.class);
+                pages.resourceService = resourceService;
+                bind(pages).to(ContainerPages.class);
                 bindAsContract(ChangeRecorder.class).in(Singleton.class);
                 bindAsContract(GetHandler.class).in(Singleton.class);
                 bindAsContract(PostHandler.class).in(Singleton.class);
@@ -259,6 +270,16 @@ class LwsHttpResourceTest extends JerseyTest {
         when(resourceService.skolemize(any())).thenCallRealMethod();
         when(resourceService.unskolemize(any())).thenCallRealMethod();
         when(resourceService.get(any())).thenAnswer(inv -> MISSING_RESOURCE);
+
+        members.clear();
+        setMembers("storage", CONTAINER, RDF_SOURCE);
+        setMembers(CONTAINER, BINARY);
+        when(resourceService.getMembers(any(), any(), anyInt())).thenAnswer(inv -> {
+            final Node after = inv.getArgument(1);
+            return members.getOrDefault(inv.<Node>getArgument(0), List.of()).stream()
+                .filter(member -> after == null || member.identifier().getURI().compareTo(after.getURI()) > 0)
+                .limit(inv.<Integer>getArgument(2)).toList();
+        });
 
         stored.clear();
         final Answer<Void> store = inv -> {
@@ -315,6 +336,11 @@ class LwsHttpResourceTest extends JerseyTest {
     @AfterEach
     void turnOffVersions() {
         System.clearProperty(CONFIG_HTTP_VERSIONING);
+    }
+
+    private void setMembers(final String container, final String... paths) {
+        members.put(id(container), Stream.of(paths).map(path ->
+                    new ContainerMember(id(path), LDP.RDFSource, MODIFIED, Optional.empty())).toList());
     }
 
     private Resource add(final String path, final Node model, final List<Quad> quads) {
@@ -469,6 +495,127 @@ class LwsHttpResourceTest extends JerseyTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"storage", CONTAINER})
+    void testPages(final String identifier) {
+        final String path = "storage".equals(identifier) ? ROOT : identifier;
+        final String prefix = path.endsWith("/") ? path + "pages/" : path + "/pages/";
+        setMembers(identifier, RDF_SOURCE, BINARY, MISSING, DELETED, FAILING);
+        final String second = prefix + uuid(BINARY);
+        final String third = prefix + uuid(DELETED);
+        final Set<EntityTag> tags = new HashSet<>();
+        final Set<Triple> others;
+        try (final Response res = request(path).get()) {
+            assertEquals(200, res.getStatus());
+            assertEquals(Set.of(uri(path)), links(res, "first"));
+            assertEquals(Set.of(uri(second)), links(res, "next"));
+            assertEquals(RequestContext.getEntityTag(resourceService.get(id(identifier))), res.getEntityTag());
+            tags.add(res.getEntityTag());
+            final Set<Triple> triples = triples(res, path);
+            assertEquals(Set.of(url(RDF_SOURCE), url(BINARY)), membersOf(triples, path));
+            others = withoutMembers(triples);
+            assertFalse(others.isEmpty());
+        }
+        try (final Response res = request(second).get(); final Response head = request(second).head()) {
+            assertEquals(200, res.getStatus());
+            assertContainerTypes(res);
+            assertEquals(Set.of(uri("")), links(res, STORAGE_LINK));
+            assertEquals("Accept,Origin,Prefer", res.getHeaderString(VARY));
+            assertEquals(Set.of(uri(path)), links(res, "first"));
+            assertEquals(Set.of(uri(third)), links(res, "next"));
+            assertEquals(Set.of(uri(third)), links(head, "next"));
+            tags.add(res.getEntityTag());
+            final Set<Triple> triples = triples(res, path);
+            assertEquals(Set.of(url(MISSING), url(DELETED)), membersOf(triples, path));
+            assertEquals(others, withoutMembers(triples));
+        }
+        try (final Response res = request(third).get()) {
+            assertEquals(200, res.getStatus());
+            assertEquals(Set.of(uri(path)), links(res, "first"));
+            assertTrue(links(res, "next").isEmpty());
+            tags.add(res.getEntityTag());
+            assertEquals(Set.of(url(FAILING)), membersOf(triples(res, path), path));
+        }
+        assertEquals(3, tags.size(), "Check that each page has its own entity tag");
+    }
+
+    @Test
+    void testSmallContainerHasNoPages() {
+        // The root container has as many members as fit on one page
+        try (final Response res = request(ROOT).get()) {
+            assertEquals(Set.of(url(CONTAINER), url(RDF_SOURCE)), membersOf(triples(res, ROOT), ROOT));
+            assertTrue(links(res, "first").isEmpty());
+            assertTrue(links(res, "next").isEmpty());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {CONTAINER, CONTAINER + PAGE})
+    void testPagesWithoutContainment(final String path) {
+        setMembers(CONTAINER, RDF_SOURCE, BINARY, MISSING, DELETED, FAILING);
+        final String prefer = "return=representation; omit=\"" + LDP.PreferContainment.getURI() + "\"";
+        try (final Response res = request(path).header(PREFER, prefer).get()) {
+            assertEquals(200, res.getStatus());
+            assertTrue(links(res, "first").isEmpty());
+            assertTrue(links(res, "next").isEmpty());
+            assertTrue(membersOf(triples(res, CONTAINER), CONTAINER).isEmpty());
+        }
+        verify(resourceService, never()).getMembers(any(), any(), anyInt());
+    }
+
+    @Test
+    void testPagesAndVersions() {
+        turnOnVersions();
+        addVersions(CONTAINER, LDP.BasicContainer);
+        try (final Response res = request(CONTAINER).get()) {
+            assertVersionLinks(res, CONTAINER);
+        }
+        setMembers(CONTAINER, RDF_SOURCE, BINARY, MISSING);
+        try (final Response res = request(CONTAINER).get()) {
+            // Memento uses the same link relation for the first version
+            assertEquals(Set.of(uri(CONTAINER)), links(res, "first"));
+            assertTrue(links(res, "last").isEmpty());
+            assertEquals(Set.of(uri(CONTAINER)), links(res, "timegate"));
+            assertEquals(Set.of(uri(CONTAINER + "/timemap")), links(res, "timemap"));
+        }
+        try (final Response res = request(CONTAINER + PAGE).get()) {
+            assertEquals(Set.of(uri(CONTAINER)), links(res, "first"));
+            assertTrue(links(res, "timemap").isEmpty());
+        }
+        // A version contains all of the members that were stored with it
+        try (final Response res = request(CONTAINER + LAST_PATH).get()) {
+            assertEquals(Set.of(url(BINARY)), membersOf(triples(res, CONTAINER), CONTAINER));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PUT", "PATCH", "POST", "DELETE"})
+    void testPagesAreReadOnly(final String method) {
+        final Entity<String> entity = "DELETE".equals(method) ? null : Entity.entity(NEW_TITLE, TURTLE);
+        try (final Response res = request(CONTAINER + PAGE).method(method, entity)) {
+            assertEquals(405, res.getStatus());
+            assertEquals("GET,HEAD,OPTIONS", String.join(",", new TreeSet<>(res.getAllowedMethods())));
+        }
+        verifyNothingWritten();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-1, 0, Integer.MAX_VALUE})
+    void testInvalidPageSize(final int size) {
+        assertThrows(IllegalArgumentException.class, () -> new ContainerPages(size));
+    }
+
+    @Test
+    void testPageSizeSetting() {
+        System.setProperty(ContainerPages.CONFIG_LWS_PAGE_SIZE, "0");
+        try {
+            assertThrows(IllegalArgumentException.class, ContainerPages::new);
+        } finally {
+            System.clearProperty(ContainerPages.CONFIG_LWS_PAGE_SIZE);
+        }
+        assertDoesNotThrow(() -> new ContainerPages());
+    }
+
     @Test
     void testExtensionGraph() {
         try (final Response res = request(RDF_SOURCE + "/ext").get()) {
@@ -519,7 +666,8 @@ class LwsHttpResourceTest extends JerseyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {ROOT, CONTAINER, RDF_SOURCE, RDF_SOURCE + "/ext", BINARY, BINARY + "/description"})
+    @ValueSource(strings = {ROOT, CONTAINER, CONTAINER + PAGE, RDF_SOURCE, RDF_SOURCE + "/ext", BINARY,
+        BINARY + "/description"})
     void testHead(final String path) {
         try (final Response get = request(path).get(); final Response head = request(path).head()) {
             assertEquals(200, head.getStatus());
@@ -540,7 +688,7 @@ class LwsHttpResourceTest extends JerseyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {CONTAINER, BINARY, BINARY + "/description"})
+    @ValueSource(strings = {CONTAINER, CONTAINER + PAGE, BINARY, BINARY + "/description"})
     void testConditionalRequests(final String path) {
         final String etag;
         try (final Response res = request(path).get()) {
@@ -565,6 +713,7 @@ class LwsHttpResourceTest extends JerseyTest {
         BINARY + " | GET,HEAD,OPTIONS,PUT,DELETE",
         ROOT + "description | GET,HEAD,OPTIONS,PUT,PATCH",
         BINARY + "/description | GET,HEAD,OPTIONS,PUT,PATCH",
+        CONTAINER + PAGE + " | GET,HEAD,OPTIONS",
         RDF_SOURCE + "/ext | GET,HEAD,OPTIONS"})
     void testAllowedMethods(final String path, final String methods) {
         try (final Response get = request(path).get(); final Response options = request(path).options()) {
@@ -596,7 +745,9 @@ class LwsHttpResourceTest extends JerseyTest {
     @ParameterizedTest
     @ValueSource(strings = {"storage", "other", MISSING, MISSING + "/description", CONTAINER + "/", ROOT + "acl",
         ROOT + "linkset", ROOT + "timemap", ROOT + "versions/1496262729", CONTAINER + "/acl",
-        CONTAINER + "/pages/0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c02", CONTAINER + "/unknown"})
+        CONTAINER + "/pages", CONTAINER + "/pages/", CONTAINER + "/pages/2", CONTAINER + PAGE + "/3",
+        CONTAINER + "/pages/0B0A5DC8-1F0C-4B4E-8F56-0A4E5A5B6C02", RDF_SOURCE + PAGE, BINARY + PAGE, MISSING + PAGE,
+        CONTAINER + "/unknown"})
     void testNotFound(final String path) {
         try (final Response res = request(path).get()) {
             assertEquals(404, res.getStatus());
@@ -1577,8 +1728,20 @@ class LwsHttpResourceTest extends JerseyTest {
     }
 
     private static String getUuid(final Response res) {
-        final String location = res.getLocation().toString();
-        return location.substring(location.lastIndexOf('/') + 1);
+        return uuid(res.getLocation().toString());
+    }
+
+    private static String uuid(final String path) {
+        return path.substring(path.lastIndexOf('/') + 1);
+    }
+
+    private Set<Node> membersOf(final Set<Triple> triples, final String path) {
+        return triples.stream().filter(t -> t.getPredicate().equals(LDP.contains))
+            .peek(t -> assertEquals(url(path), t.getSubject())).map(Triple::getObject).collect(Collectors.toSet());
+    }
+
+    private static Set<Triple> withoutMembers(final Set<Triple> triples) {
+        return triples.stream().filter(t -> !t.getPredicate().equals(LDP.contains)).collect(Collectors.toSet());
     }
 
     private static void assertContainerTypes(final Response res) {

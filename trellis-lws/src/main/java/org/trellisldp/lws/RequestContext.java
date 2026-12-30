@@ -84,7 +84,8 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
             case EXTENSION -> hasTriples(resource, getExtensionGraph());
             case TIMEMAP -> !getVersions().isEmpty();
             case VERSION -> getVersions().contains(getVersionTime());
-            case LINKSET, PAGE -> false;
+            case PAGE -> isContainer(resource.getInteractionModel());
+            case LINKSET -> false;
         };
         if (!found) {
             throw new NotFoundException();
@@ -186,13 +187,36 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
         return new EntityTag(sha256Hex(resource.getRevision()));
     }
 
+    /**
+     * Get the entity tag of the requested page of a container listing.
+     *
+     * @param container the container
+     * @return the entity tag, which is different for each page
+     */
+    EntityTag getPageEntityTag(final Resource container) {
+        return new EntityTag(sha256Hex(container.getRevision() + "/" + path.value().orElseThrow()));
+    }
+
+    /**
+     * Get the identifier of the last member before the requested page of a container listing.
+     *
+     * @return the identifier, or null if the request is not for a later page
+     */
+    Node getPageCursor() {
+        if (path.type() != LwsPath.Type.PAGE) {
+            return null;
+        }
+        return services.getResourceService().getResourceIdentifier(baseUrl,
+                path.storage() + addressing.getRootPath() + path.value().orElseThrow());
+    }
+
     static boolean hasTriples(final Resource resource, final Node graph) {
         try (final Stream<Quad> quads = resource.stream(graph)) {
             return quads.findAny().isPresent();
         }
     }
 
-    private Node getIdentifier() {
+    Node getIdentifier() {
         return services.getResourceService().getResourceIdentifier(baseUrl, path.resource());
     }
 
