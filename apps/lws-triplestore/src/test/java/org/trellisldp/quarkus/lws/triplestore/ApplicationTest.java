@@ -83,7 +83,8 @@ class ApplicationTest {
             .statusCode(200)
             .extract().headers().getValues("Link");
         assertTrue(links.stream().anyMatch(l -> l.contains("/storage/description>") && l.contains("describedby")));
-        assertTrue(links.stream().noneMatch(l -> l.contains("acl")));
+        assertTrue(links.stream().anyMatch(l -> l.contains("lws#storage")));
+        assertTrue(links.stream().noneMatch(l -> l.contains("acl") || l.contains("rel=\"up\"")));
     }
 
     @Test
@@ -93,7 +94,7 @@ class ApplicationTest {
 
     @Test
     void writeResources() {
-        final String type = "<http://www.w3.org/ns/ldp#BasicContainer>; rel=\"type\"";
+        final String type = "<https://www.w3.org/ns/lws#Container>; rel=\"type\"";
         final String container = given().header("Link", type).contentType("text/turtle")
             .body("<> <http://purl.org/dc/terms/title> \"A container\" .").when().post("/storage/").then().assertThat()
             .statusCode(201)
@@ -106,13 +107,17 @@ class ApplicationTest {
             .extract().header("Location");
 
         given().when().get("/storage/").then().assertThat().statusCode(200).body(containsString(container));
-        given().when().get(container).then().assertThat()
+        final List<String> containerLinks = given().when().get(container).then().assertThat()
             .statusCode(200)
-            .body(containsString("A container"), containsString(binary));
-        given().when().get(binary).then().assertThat()
+            .body(containsString("A container"), containsString(binary))
+            .extract().headers().getValues("Link");
+        assertTrue(containerLinks.stream().anyMatch(l -> l.contains("/storage/>") && l.contains("rel=\"up\"")));
+        final List<String> binaryLinks = given().when().get(binary).then().assertThat()
             .statusCode(200)
             .contentType("text/plain")
-            .body(equalTo("Some text"));
+            .body(equalTo("Some text"))
+            .extract().headers().getValues("Link");
+        assertTrue(binaryLinks.contains("<" + container + ">; rel=\"up\""));
 
         given().when().delete(container).then().assertThat().statusCode(409);
         given().when().delete(binary).then().assertThat().statusCode(204);

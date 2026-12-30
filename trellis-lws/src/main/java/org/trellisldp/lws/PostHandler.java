@@ -22,7 +22,6 @@ import static jakarta.ws.rs.core.Response.created;
 import static jakarta.ws.rs.core.Response.status;
 import static java.util.UUID.randomUUID;
 import static java.util.stream.Collectors.toSet;
-import static org.trellisldp.http.impl.HttpUtils.ldpResourceTypes;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -104,7 +103,7 @@ class PostHandler {
         }
 
         final ResponseBuilder builder = created(URI.create(url));
-        ldpResourceTypes(model).forEach(type -> builder.link(type.getURI(), Link.TYPE));
+        ResourceTypes.getTypes(model).forEach(type -> builder.link(type, Link.TYPE));
         return builder.build();
     }
 
@@ -169,7 +168,7 @@ class PostHandler {
         try {
             return headers.stream().flatMap(LINK_SEPARATOR::splitAsStream).map(Link::valueOf)
                 .filter(link -> link.getRels().contains(Link.TYPE)).map(link -> link.getUri().toString())
-                .filter(uri -> uri.startsWith(LDP.getNamespace())).collect(toSet());
+                .map(ResourceTypes::toLdpType).filter(uri -> uri.startsWith(LDP.getNamespace())).collect(toSet());
         } catch (final IllegalArgumentException ex) {
             throw new BadRequestException("Invalid Link header", ex);
         }

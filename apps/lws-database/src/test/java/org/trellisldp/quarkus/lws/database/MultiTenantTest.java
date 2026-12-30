@@ -29,6 +29,7 @@ import io.restassured.path.json.JsonPath;
 
 import jakarta.inject.Inject;
 
+import java.util.List;
 import java.util.Map;
 
 import org.apache.jena.sparql.core.DatasetGraphFactory;
@@ -80,7 +81,12 @@ class MultiTenantTest {
             .statusCode(200)
             .header("Allow", not(containsString("DELETE")))
             .body(containsString("<" + container + ">"), not(containsString("<" + container + "/>")));
-        given().when().get(container).then().assertThat().statusCode(200).body(containsString("<" + resource + ">"));
+        final List<String> links = given().when().get(container).then().assertThat()
+            .statusCode(200)
+            .body(containsString("<" + resource + ">"))
+            .extract().headers().getValues("Link");
+        assertTrue(links.contains("<" + root + ">; rel=\"up\""));
+        assertTrue(links.contains("<" + description.getString("id") + ">; rel=\"https://www.w3.org/ns/lws#storage\""));
         given().when().get("/" + second + "/storage/").then().assertThat()
             .statusCode(200)
             .body(not(containsString(first)));

@@ -34,6 +34,10 @@ response with a `Prefer: return=representation` header.
 The `describedby` link of a resource refers to its description. An RDF resource describes itself, so it has no separate
 description.
 
+Every successful response to a `GET` or `HEAD` request also has a link to the storage
+(`rel="https://www.w3.org/ns/lws#storage"`). A resource links to its parent container (`rel="up"`), except for the root
+container.
+
 ## Creating and deleting resources
 
 A `POST` request to a container creates a resource in it. The server chooses the URL and returns it in the `Location`
@@ -44,6 +48,10 @@ header. It ignores a `Slug` header.
 | `Link: <http://www.w3.org/ns/ldp#BasicContainer>; rel="type"` | A container. Any RDF in the request becomes its description |
 | An RDF media type, such as `text/turtle` | An RDF resource |
 | Any other media type | A binary resource |
+
+In the `Link` header, `https://www.w3.org/ns/lws#Container` has the same meaning as `ldp:BasicContainer`. Responses
+about a container include both types. Responses about any other resource include `https://www.w3.org/ns/lws#DataResource`
+and the LDP types. LWS may remove its own types, so clients should prefer the LDP types.
 
 Direct and indirect containers are not supported.
 

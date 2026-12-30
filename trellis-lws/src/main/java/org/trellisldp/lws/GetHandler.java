@@ -91,6 +91,8 @@ class GetHandler {
 
     private static final String DESCRIBED_BY = "describedby";
     private static final String DESCRIBES = "describes";
+    private static final String STORAGE = "https://www.w3.org/ns/lws#storage";
+    private static final String UP = "up";
 
     // A client can name any graph in a Prefer header, so only these graphs are ever returned
     private static final Set<Node> RESOURCE_GRAPHS = Set.of(Trellis.PreferUserManaged, Trellis.PreferServerManaged,
@@ -168,7 +170,8 @@ class GetHandler {
         final MediaType type = request.getAcceptableMediaTypes().stream()
             .flatMap(accepted -> StorageDescription.MEDIA_TYPES.stream().filter(accepted::isCompatible))
             .findFirst().orElseThrow(NotAcceptableException::new);
-        final ResponseBuilder builder = ok().type(type).header(VARY, getVary(context));
+        final ResponseBuilder builder = ok().type(type).link(context.getStorageUrl(), STORAGE)
+            .header(VARY, getVary(context));
         context.addMethods(builder, root);
         if (HEAD.equals(request.getMethod())) {
             return builder.build();
@@ -179,7 +182,7 @@ class GetHandler {
     private Response getTimeMap(final RequestContext context) {
         return getMementoResource(context).getTimeMapBuilder(context.getVersions(), context.getResourceUrl(),
                 context.request().getAcceptableMediaTypes(), context.baseUrl())
-            .header(VARY, String.join(",", ACCEPT, ORIGIN)).build();
+            .link(context.getStorageUrl(), STORAGE).header(VARY, String.join(",", ACCEPT, ORIGIN)).build();
     }
 
     /**
@@ -199,7 +202,7 @@ class GetHandler {
         final Instant version = earlier.isEmpty() ? versions.first() : earlier.last();
         return getMementoResource(context)
             .getTimeGateBuilder(versions, context.getResourceUrl(), new AcceptDatetime(version))
-            .header(VARY, getVary(context)).build();
+            .link(context.getStorageUrl(), STORAGE).header(VARY, getVary(context)).build();
     }
 
     private MementoResource getMementoResource(final RequestContext context) {
@@ -273,12 +276,17 @@ class GetHandler {
     private void addLinks(final RequestContext context, final ResponseBuilder builder,
             final Resource resource) {
         final LwsPath path = context.path();
-        ldpResourceTypes(isPrimary(path) ? resource.getInteractionModel() : LDP.RDFSource)
-            .forEach(type -> builder.link(type.getURI(), Link.TYPE));
+        builder.link(context.getStorageUrl(), STORAGE);
+        // A description or an extension graph is not an LWS resource, so it only has LDP types
+        final Stream<String> types = isPrimary(path) ? ResourceTypes.getTypes(resource.getInteractionModel())
+            : ldpResourceTypes(LDP.RDFSource).map(Node::getURI);
+        types.forEach(type -> builder.link(type, Link.TYPE));
         if (path.type() == LwsPath.Type.RESOURCE) {
             final boolean describesItself = LDP.RDFSource.equals(resource.getInteractionModel());
             final String url = context.getResourceUrl();
             builder.link(describesItself ? url : context.addressing().getDescriptionUrl(url), DESCRIBED_BY);
+            // The root container has no parent
+            resource.getContainer().ifPresent(parent -> builder.link(context.getUrl(parent), UP));
         } else if (path.type() == LwsPath.Type.DESCRIPTION) {
             builder.link(context.getResourceUrl(), DESCRIBES);
         }
