@@ -15,6 +15,9 @@
  */
 package org.trellisldp.lws;
 
+import static com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 
@@ -32,11 +35,12 @@ import java.util.List;
  * @param id the URL of the storage
  * @param type the type of the storage
  * @param service the services of the storage
+ * @param capability the capabilities of the storage. If there are none, they are not in the document
  * @see <a href="https://w3c.github.io/lws-protocol/lws10-core/#storage-description">Storage Description Resource</a>
  */
-@JsonPropertyOrder({"@context", "id", "type", "service"})
+@JsonPropertyOrder({"@context", "id", "type", "service", "capability"})
 record StorageDescription(@JsonProperty("@context") List<String> context, String id, String type,
-        List<Service> service) {
+        List<Service> service, @JsonInclude(NON_EMPTY) List<ExposedMetadata> capability) {
 
     /** The media types of the description, with the default one first. The content is the same for each of them. */
     static final List<MediaType> MEDIA_TYPES = List.of(new MediaType("application", "cid"),
@@ -57,14 +61,27 @@ record StorageDescription(@JsonProperty("@context") List<String> context, String
     }
 
     /**
+     * The capability to include some properties of the members in a container listing.
+     *
+     * @param type the type of the capability
+     * @param properties the IRIs of the properties
+     */
+    @JsonPropertyOrder({"type", "properties"})
+    record ExposedMetadata(String type, List<String> properties) {
+    }
+
+    /**
      * Create a description.
      *
      * @param storageUrl the URL of the storage
      * @param rootUrl the URL of the root container of the storage
+     * @param properties the IRIs of the properties of members that are in a container listing
      * @return the description
      */
-    static StorageDescription from(final String storageUrl, final String rootUrl) {
+    static StorageDescription from(final String storageUrl, final String rootUrl,
+            final List<String> properties) {
         return new StorageDescription(List.of(CID_CONTEXT, Json.LWS_CONTEXT), storageUrl, "Storage",
-                List.of(new Service("StorageRoot", rootUrl, List.of(LWS_SPECIFICATION))));
+                List.of(new Service("StorageRoot", rootUrl, List.of(LWS_SPECIFICATION))),
+                properties.isEmpty() ? List.of() : List.of(new ExposedMetadata("ExposedMetadata", properties)));
     }
 }

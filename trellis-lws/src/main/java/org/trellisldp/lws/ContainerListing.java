@@ -18,14 +18,21 @@ package org.trellisldp.lws;
 import static com.fasterxml.jackson.annotation.JsonInclude.Include.NON_ABSENT;
 import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON_TYPE;
 import static jakarta.ws.rs.core.MediaType.APPLICATION_OCTET_STREAM;
+import static java.util.stream.Collectors.collectingAndThen;
+import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.mapping;
+import static java.util.stream.Collectors.toList;
 import static org.apache.jena.datatypes.xsd.XSDDatatype.XSDdateTime;
 import static org.apache.jena.datatypes.xsd.XSDDatatype.XSDinteger;
 import static org.apache.jena.datatypes.xsd.XSDDatatype.XSDnonNegativeInteger;
+import static org.apache.jena.datatypes.xsd.XSDDatatype.XSDstring;
 import static org.apache.jena.graph.NodeFactory.createBlankNode;
 import static org.apache.jena.graph.NodeFactory.createLiteralDT;
 import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.trellisldp.http.impl.HttpUtils.isContainer;
 
+import com.fasterxml.jackson.annotation.JsonAnyGetter;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
@@ -34,6 +41,7 @@ import jakarta.ws.rs.NotAcceptableException;
 import jakarta.ws.rs.core.MediaType;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -89,18 +97,48 @@ record ContainerListing(@JsonProperty("@context") String context, String id, Str
      * @param type the type of the member
      * @param representations the available representations, or empty if the member is a container
      * @param modified the modification date
+     * @param properties the exposed properties
      */
     @JsonInclude(NON_ABSENT)
     @JsonPropertyOrder({"id", "type", "representations", "modified"})
-    record Item(String id, String type, Optional<List<Representation>> representations, String modified) {
+    record Item(String id, String type, Optional<List<Representation>> representations, String modified,
+            @JsonIgnore List<ExposedProperties.Property> properties) {
 
-        static Item from(final ContainerMember member, final String url) {
+        static Item from(final ContainerMember member, final String url,
+                final List<ExposedProperties.Property> properties) {
             final String modified = member.modified().toString();
             if (isContainer(member.interactionModel())) {
-                return new Item(url, CONTAINER, Optional.empty(), modified);
+                return new Item(url, CONTAINER, Optional.empty(), modified, properties);
             }
             return new Item(url, "DataResource",
-                    Optional.of(member.binary().map(Representation::from).map(List::of).orElse(TURTLE)), modified);
+                    Optional.of(member.binary().map(Representation::from).map(List::of).orElse(TURTLE)), modified,
+                    properties);
+        }
+
+        /**
+         * Get the exposed properties as JSON-LD.
+         *
+         * @return the value of each property, or a list if there are several values, by the IRI of the property
+         */
+        @JsonAnyGetter
+        Map<String, Object> jsonProperties() {
+            return properties.stream().collect(groupingBy(property -> property.predicate().getURI(),
+                        LinkedHashMap::new, mapping(property -> toJson(property.value()),
+                            collectingAndThen(toList(), values -> values.size() == 1 ? values.get(0) : values))));
+        }
+
+        private static Object toJson(final Node value) {
+            if (value.isURI()) {
+                return Map.of("@id", value.getURI());
+            } else if (XSDstring.equals(value.getLiteralDatatype())) {
+                return value.getLiteralLexicalForm();
+            }
+            final String language = value.getLiteralLanguage();
+            final Map<String, String> literal = new LinkedHashMap<>();
+            literal.put("@value", value.getLiteralLexicalForm());
+            literal.put(language.isEmpty() ? "@type" : "@language",
+                    language.isEmpty() ? value.getLiteralDatatypeURI() : language);
+            return literal;
         }
     }
 
@@ -127,13 +165,15 @@ record ContainerListing(@JsonProperty("@context") String context, String id, Str
      * @param container the URL of the container
      * @param totalItems the number of members on all of the pages
      * @param members the members on this page
+     * @param properties the exposed properties of the members, by the identifier of the member
      * @param urls gets the URL of a member from its identifier
      * @return the listing
      */
     static ContainerListing from(final String container, final long totalItems, final List<ContainerMember> members,
-            final Function<Node, String> urls) {
+            final Map<Node, List<ExposedProperties.Property>> properties, final Function<Node, String> urls) {
         return new ContainerListing(Json.LWS_CONTEXT, container, CONTAINER, totalItems, members.stream()
-                .map(member -> Item.from(member, urls.apply(member.identifier()))).toList());
+                .map(member -> Item.from(member, urls.apply(member.identifier()),
+                        properties.getOrDefault(member.identifier(), List.of()))).toList());
     }
 
     /**
@@ -185,6 +225,8 @@ record ContainerListing(@JsonProperty("@context") String context, String id, Str
         triples.add(Triple.create(member, RDF.type.asNode(),
                     CONTAINER.equals(item.type()) ? LDP.BasicContainer : LWS_DATA_RESOURCE));
         triples.add(Triple.create(member, DC.modified, createLiteralDT(item.modified(), XSDdateTime)));
+        item.properties().forEach(property ->
+                triples.add(Triple.create(member, property.predicate(), property.value())));
         item.representations().orElseGet(List::of).forEach(representation -> {
             // The label is always the same, so that the same listing has the same content
             final Node node = createBlankNode("r" + triples.size());

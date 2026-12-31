@@ -59,6 +59,27 @@ registry. The RDF terms for the media type and the size are `dcat:mediaType` and
 [LWS issue 326](https://github.com/w3c/lws-protocol/issues/326). The LWS JSON-LD context does not have these terms yet,
 and it does not define the modification date of a container.
 
+A listing also has some of the properties that clients give to the members, by default only `dcterms:title`. In JSON, the
+key is the full IRI of the property:
+
+```json
+{
+  "id": "https://example.com/storage/2ba0e4b1-3c5c-4a4d-8f39-6f5a8f1f3a52",
+  "type": "DataResource",
+  "representations": [{"format": "text/turtle"}],
+  "modified": "2026-12-31T00:00:00Z",
+  "http://purl.org/dc/terms/title": "Shopping list"
+}
+```
+
+To choose other properties, set `trellis.lws.exposed-properties` to a comma-separated list of IRIs. An empty value turns
+this off. The storage description has the same list, in its `ExposedMetadata` capability. **Anyone who can read a
+container can see these properties of all of its members, including members that they cannot read.**
+
+The subject of the property must be the URL of the member. Values that are blank nodes or have more than 1,000
+characters are left out; they are still in the description of the member. The properties of the container itself are in
+the listing of its parent.
+
 The `ETag` is the same in every syntax. It also changes when a member on that page changes, because the listing describes
 the members.
 

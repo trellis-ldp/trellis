@@ -23,6 +23,7 @@ import static jakarta.ws.rs.core.HttpHeaders.LINK;
 import static jakarta.ws.rs.core.HttpHeaders.VARY;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.apache.jena.graph.NodeFactory.createLiteralDT;
+import static org.apache.jena.graph.NodeFactory.createLiteralLang;
 import static org.apache.jena.graph.NodeFactory.createLiteralString;
 import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.junit.jupiter.api.Assertions.*;
@@ -30,6 +31,7 @@ import static org.mockito.Mockito.*;
 import static org.mockito.MockitoAnnotations.openMocks;
 import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
+import static org.trellisldp.api.TrellisUtils.TRELLIS_BNODE_PREFIX;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 import static org.trellisldp.http.HttpConstants.ACCEPT_DATETIME;
 import static org.trellisldp.http.HttpConstants.ACCEPT_PATCH;
@@ -65,6 +67,9 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -178,6 +183,12 @@ class LwsHttpResourceTest extends JerseyTest {
 
     private final ContainerPages pages = new ContainerPages(2);
 
+    private final ExposedProperties exposedProperties = new ExposedProperties(
+            List.of(DC.title.getURI(), DC.relation.getURI()));
+
+    // The properties of the members
+    private final List<Triple> properties = new ArrayList<>();
+
     private final IOService ioService = JenaIOService.newJenaIOService();
 
     @Mock
@@ -232,6 +243,8 @@ class LwsHttpResourceTest extends JerseyTest {
                 bind(ioService).to(IOService.class);
                 pages.resourceService = resourceService;
                 bind(pages).to(ContainerPages.class);
+                exposedProperties.resourceService = resourceService;
+                bind(exposedProperties).to(ExposedProperties.class);
                 bindAsContract(ChangeRecorder.class).in(Singleton.class);
                 bindAsContract(GetHandler.class).in(Singleton.class);
                 bindAsContract(PostHandler.class).in(Singleton.class);
@@ -290,6 +303,10 @@ class LwsHttpResourceTest extends JerseyTest {
                 .filter(member -> after == null || member.identifier().getURI().compareTo(after.getURI()) > 0)
                 .limit(inv.<Integer>getArgument(2)).toList();
         });
+        properties.clear();
+        when(resourceService.getProperties(any(), any())).thenAnswer(inv -> properties.stream()
+                .filter(triple -> inv.<Collection<Node>>getArgument(0).contains(triple.getSubject()))
+                .filter(triple -> inv.<Collection<Node>>getArgument(1).contains(triple.getPredicate())).toList());
         when(resourceService.countMembers(any())).thenAnswer(inv ->
                 (long) members.getOrDefault(inv.<Node>getArgument(0), List.of()).size());
 
@@ -353,6 +370,17 @@ class LwsHttpResourceTest extends JerseyTest {
     private void setMembers(final String container, final String... paths) {
         members.put(id(container), Stream.of(paths).map(path ->
                     new ContainerMember(id(path), LDP.RDFSource, MODIFIED, Optional.empty())).toList());
+    }
+
+    private void addProperties() {
+        properties.addAll(List.of(
+                    Triple.create(id(RDF_SOURCE), DC.title, TITLE),
+                    Triple.create(id(RDF_SOURCE), DC.title, createLiteralLang("Un titre", "fr")),
+                    Triple.create(id(RDF_SOURCE), DC.title, createLiteralDT("007", XSDDatatype.XSDinteger)),
+                    Triple.create(id(RDF_SOURCE), DC.title, createURI(TRELLIS_BNODE_PREFIX + "1")),
+                    Triple.create(id(RDF_SOURCE), DC.relation, id(BINARY)),
+                    Triple.create(id(RDF_SOURCE), DC.subject, TITLE),
+                    Triple.create(id(EMPTY), DC.title, TITLE)));
     }
 
     private void setDetailedMembers(final Instant modified, final long size) {
@@ -604,6 +632,7 @@ class LwsHttpResourceTest extends JerseyTest {
                     new ContainerMember(id(BINARY), LDP.NonRDFSource, MODIFIED, Optional.of(sized)),
                     new ContainerMember(id(MISSING), LDP.NonRDFSource, MODIFIED, Optional.of(incomplete)),
                     new ContainerMember(id(EMPTY), LDP.BasicContainer, MODIFIED, Optional.empty())));
+        addProperties();
         for (final String path : List.of(CONTAINER, CONTAINER + "/pages/" + uuid(BINARY), EMPTY)) {
             final EntityTag etag;
             final Graph expected;
@@ -623,6 +652,88 @@ class LwsHttpResourceTest extends JerseyTest {
                 assertEquals(content, other.readEntity(String.class), "Check that the content is stable");
             }
         }
+    }
+
+    @Test
+    void testListingProperties() {
+        members.put(id(CONTAINER), List.of(
+                    new ContainerMember(id(RDF_SOURCE), LDP.RDFSource, MODIFIED, Optional.empty()),
+                    new ContainerMember(id(EMPTY), LDP.BasicContainer, MODIFIED, Optional.empty())));
+        addProperties();
+        final EntityTag etag;
+        final JsonObject expected = listing(CONTAINER, 2)
+            .add("items", Json.createArrayBuilder()
+                .add(item(RDF_SOURCE, Json.createObjectBuilder().add("format", TURTLE))
+                    .add(DC.relation.getURI(), Json.createObjectBuilder().add("@id", uri(BINARY)))
+                    .add(DC.title.getURI(), Json.createArrayBuilder()
+                        .add("A title")
+                        .add(Json.createObjectBuilder().add("@value", "Un titre").add("@language", "fr"))
+                        .add(Json.createObjectBuilder().add("@value", "007")
+                            .add("@type", "http://www.w3.org/2001/XMLSchema#integer"))))
+                .add(Json.createObjectBuilder().add("id", uri(EMPTY)).add("type", "Container")
+                    .add("modified", "2017-05-31T20:32:09Z").add(DC.title.getURI(), "A title")))
+            .build();
+        try (final Response res = listingRequest(CONTAINER).get()) {
+            assertEquals(expected, json(res));
+            etag = res.getEntityTag();
+        }
+
+        // The storage layer can return the properties in any order
+        Collections.reverse(properties);
+        try (final Response res = listingRequest(CONTAINER).get()) {
+            assertEquals(etag, res.getEntityTag());
+        }
+        properties.removeIf(triple -> triple.getObject().equals(TITLE));
+        try (final Response res = listingRequest(CONTAINER).get()) {
+            assertNotEquals(etag, res.getEntityTag());
+        }
+    }
+
+    @Test
+    void testLongPropertiesAreLeftOut() {
+        final String longest = "a".repeat(ExposedProperties.MAX_LENGTH);
+        final String iri = "http://example.com/";
+        final String longestIri = iri + "a".repeat(ExposedProperties.MAX_LENGTH - iri.length());
+        properties.addAll(List.of(
+                    Triple.create(id(BINARY), DC.title, createLiteralString(longest)),
+                    Triple.create(id(BINARY), DC.title, createLiteralString(longest + "a")),
+                    Triple.create(id(BINARY), DC.relation, createURI(longestIri)),
+                    Triple.create(id(BINARY), DC.relation, createURI(longestIri + "a"))));
+        try (final Response res = listingRequest(CONTAINER).get()) {
+            final JsonObject member = json(res).getJsonArray("items").getJsonObject(0);
+            assertEquals(Json.createValue(longest), member.get(DC.title.getURI()));
+            assertEquals(Json.createObjectBuilder().add("@id", longestIri).build(), member.get(DC.relation.getURI()));
+        }
+    }
+
+    @Test
+    void testExposedPropertiesSetting() {
+        final String key = ExposedProperties.CONFIG_LWS_EXPOSED_PROPERTIES;
+        assertEquals(List.of(DC.title.getURI()), new ExposedProperties().getNames());
+        try {
+            System.setProperty(key, " http://example.com/a, urn:b,http://example.com/a");
+            assertEquals(List.of("http://example.com/a", "urn:b"), new ExposedProperties().getNames());
+            System.setProperty(key, "");
+            assertEquals(List.of(), new ExposedProperties().getNames());
+            System.setProperty(key, "title");
+            assertThrows(IllegalArgumentException.class, ExposedProperties::new);
+            System.setProperty(key, "http://example.com/a b");
+            assertThrows(IllegalArgumentException.class, ExposedProperties::new);
+        } finally {
+            System.clearProperty(key);
+        }
+    }
+
+    @Test
+    void testNoExposedProperties() {
+        final ResourceService service = mock(ResourceService.class);
+        final ExposedProperties none = new ExposedProperties(List.of());
+        none.resourceService = service;
+        assertEquals(Map.of(), none.read(members.get(id(CONTAINER)), uri("")));
+        verifyNoInteractions(service);
+        final String description = new String(org.trellisldp.lws.Json.write(
+                    StorageDescription.from(uri(""), uri(ROOT), none.getNames())), UTF_8);
+        assertFalse(description.contains("capability"));
     }
 
     @Test
@@ -1023,6 +1134,10 @@ class LwsHttpResourceTest extends JerseyTest {
                             .add("type", "StorageRoot")
                             .add("serviceEndpoint", uri(ROOT))
                             .add("conformsTo", Json.createArrayBuilder().add("https://www.w3.org/TR/lws10-core/"))))
+                    .add("capability", Json.createArrayBuilder().add(Json.createObjectBuilder()
+                            .add("type", "ExposedMetadata")
+                            .add("properties", Json.createArrayBuilder().add(DC.title.getURI())
+                                .add(DC.relation.getURI()))))
                     .build(), reader.readObject());
         }
     }
