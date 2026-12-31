@@ -533,13 +533,41 @@ class LwsHttpResourceTest extends JerseyTest {
         }
     }
 
-    @Test
-    void testJsonLdDescription() {
-        try (final Response res = request(DOCUMENT + "/description").header(ACCEPT, JSON_LD).get()) {
-            assertEquals(200, res.getStatus());
-            assertEquals(JSON_LD, res.getMediaType().toString());
-            assertTrue(res.readEntity(String.class).contains("A title"));
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '\'', value = {
+        "*/* | " + TURTLE,
+        TURTLE + " | " + TURTLE,
+        N_TRIPLES + " | " + N_TRIPLES,
+        "application/* | " + N_TRIPLES,
+        JSON_LD + ", " + TURTLE + ";q=0.5 | " + TURTLE})
+    void testDescriptionSyntax(final String accept, final String type) {
+        for (final String path : List.of(DOCUMENT, CONTAINER)) {
+            try (final Response res = request(path + "/description").header(ACCEPT, accept).get()) {
+                assertEquals(200, res.getStatus());
+                assertEquals(type, res.getMediaType().toString());
+                assertTrue(triples(res, path).contains(Triple.create(url(path), DC.title, TITLE)));
+            }
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {JSON_LD, LISTING_TYPE, "application/json", "text/html"})
+    void testDescriptionNotAcceptable(final String accept) {
+        for (final String path : List.of(DOCUMENT, CONTAINER)) {
+            try (final Response res = request(path + "/description").header(ACCEPT, accept).get()) {
+                assertEquals(406, res.getStatus());
+            }
+        }
+    }
+
+    @Test
+    void testReplaceDescriptionWithNTriples() {
+        final String triple = "<" + uri(DOCUMENT) + "> <" + DC.subject.getURI() + "> \"A subject\" .";
+        try (final Response res = request(DOCUMENT + "/description").put(Entity.entity(triple, N_TRIPLES))) {
+            assertEquals(204, res.getStatus());
+        }
+        assertTrue(stored.contains(Quad.create(Trellis.PreferUserManaged, id(DOCUMENT), DC.subject,
+                        createLiteralString("A subject"))));
     }
 
     @ParameterizedTest
@@ -1596,6 +1624,8 @@ class LwsHttpResourceTest extends JerseyTest {
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
         BINARY + "/description | PUT | text/plain | 415",
+        BINARY + "/description | PUT | application/ld+json | 415",
+        CONTAINER + "/description | PUT | application/ld+json | 415",
         BINARY + "/description | PUT | text/turtle | 400",
         BINARY + "/description | PATCH | text/turtle | 415",
         BINARY + "/description | PATCH | application/json-patch+json | 415",

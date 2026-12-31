@@ -109,9 +109,9 @@ class UpdateHandler {
             // The content of a data resource is stored exactly as it is, whatever its media type
             replaceBinary(context, entity, resource);
         } else {
-            final Lang syntax = entity.getSyntax(ioService.supportedReadSyntaxes());
+            final Lang syntax = entity.getSyntax(GetHandler.DESCRIPTION_SYNTAXES);
             if (syntax == null) {
-                throw new NotSupportedException("The description of a resource must be RDF");
+                throw new NotSupportedException("The description of a resource must be Turtle or N-Triples");
             }
             storeRdf(context, entity, resource, entity.readTriples(context.getResourceUrl(), syntax), syntax);
         }

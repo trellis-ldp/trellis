@@ -25,6 +25,8 @@ import static jakarta.ws.rs.core.Response.noContent;
 import static jakarta.ws.rs.core.Response.ok;
 import static jakarta.ws.rs.core.Response.status;
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.apache.jena.riot.Lang.NTRIPLES;
+import static org.apache.jena.riot.Lang.TURTLE;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.trellisldp.http.HttpConstants.ACCEPT_DATETIME;
 import static org.trellisldp.http.HttpConstants.ACCEPT_RANGES;
@@ -116,6 +118,9 @@ class GetHandler {
 
     @Inject
     ExposedProperties exposedProperties;
+
+    /** The syntaxes of a description, for reading and for writing. The first one is the default. */
+    static final List<Lang> DESCRIPTION_SYNTAXES = List.of(TURTLE, NTRIPLES);
 
     private final String jsonLdProfile;
     private final boolean includeMementoDates;
@@ -249,7 +254,9 @@ class GetHandler {
             final EntityTag etag) {
         final TrellisRequest request = context.request();
         final LwsPath path = context.path();
-        final Lang syntax = getSyntax(ioService, request.getAcceptableMediaTypes(), null);
+        final Lang syntax = path.type() == LwsPath.Type.DESCRIPTION
+            ? getDescriptionSyntax(request.getAcceptableMediaTypes())
+            : getSyntax(ioService, request.getAcceptableMediaTypes(), null);
         checkConditions(request, etag, resource.getModified());
 
         builder.type(syntax.getHeaderString());
@@ -277,6 +284,12 @@ class GetHandler {
         final String url = getRepresentationUrl(context);
         return builder.entity((StreamingOutput) out ->
                 ioService.write(triples.stream(), out, syntax, url, profile)).build();
+    }
+
+    private static Lang getDescriptionSyntax(final List<MediaType> acceptableTypes) {
+        return acceptableTypes.stream().flatMap(type -> DESCRIPTION_SYNTAXES.stream()
+                .filter(syntax -> MediaType.valueOf(syntax.getHeaderString()).isCompatible(type)))
+            .findFirst().orElseThrow(NotAcceptableException::new);
     }
 
     /**
