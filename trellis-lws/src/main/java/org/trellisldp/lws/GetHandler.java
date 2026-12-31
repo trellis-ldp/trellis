@@ -115,6 +115,9 @@ class GetHandler {
     @Inject
     ContainerPages pages;
 
+    @Inject
+    ExposedProperties exposedProperties;
+
     private final String jsonLdProfile;
     private final boolean includeMementoDates;
 
@@ -176,7 +179,7 @@ class GetHandler {
         return builder.build();
     }
 
-    private static Response getStorageDescription(final RequestContext context, final Resource root) {
+    private Response getStorageDescription(final RequestContext context, final Resource root) {
         final TrellisRequest request = context.request();
         final MediaType type = request.getAcceptableMediaTypes().stream()
             .flatMap(accepted -> StorageDescription.MEDIA_TYPES.stream().filter(accepted::isCompatible))
@@ -187,8 +190,8 @@ class GetHandler {
         if (HEAD.equals(request.getMethod())) {
             return builder.build();
         }
-        return builder.entity(Json.write(StorageDescription.from(context.getStorageUrl(), context.getResourceUrl())))
-            .build();
+        return builder.entity(Json.write(StorageDescription.from(context.getStorageUrl(), context.getResourceUrl(),
+                        exposedProperties.getNames()))).build();
     }
 
     private Response getTimeMap(final RequestContext context) {
@@ -280,14 +283,16 @@ class GetHandler {
     /**
      * Build a listing in the form that LWS defines. It always has the members, so a Prefer header does not change it.
      *
-     * <p>The RDF from the client about a container is not in the listing, but in the description of the container.
+     * <p>The RDF from the client about a container is not in the listing, but in the description of the container. The
+     * members only have the properties that the server is configured to expose.
      */
     private Response getListing(final RequestContext context, final ResponseBuilder builder, final Resource resource,
             final EntityTag etag) {
         final MediaType type = ContainerListing.getMediaType(ioService, context.request().getAcceptableMediaTypes());
         final ContainerPages.Page page = pages.read(context.getIdentifier(), context.getPageCursor());
         final ContainerListing listing = ContainerListing.from(context.getResourceUrl(),
-                resourceService.countMembers(context.getIdentifier()), page.members(), context::getUrl);
+                resourceService.countMembers(context.getIdentifier()), page.members(),
+                exposedProperties.read(page.members(), context.baseUrl()), context::getUrl);
         final byte[] json = Json.write(listing);
         // The members can change without the container. An empty container keeps its entity tag, for conditional DELETE
         final EntityTag tag = page.members().isEmpty() ? etag

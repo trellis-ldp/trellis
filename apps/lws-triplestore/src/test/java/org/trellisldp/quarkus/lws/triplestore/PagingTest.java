@@ -89,6 +89,26 @@ class PagingTest {
         given().when().delete(next).then().assertThat().statusCode(405);
     }
 
+    @Test
+    void readTitles() {
+        final String container = create("/storage/", "<https://www.w3.org/ns/lws#Container>; rel=\"type\"");
+        final String member = given().contentType("text/turtle")
+            .body("<> <http://purl.org/dc/terms/title> \"A title\"@en ; <http://purl.org/dc/terms/subject> \"Other\" .")
+            .when().post(container).then().assertThat().statusCode(201).extract().header("Location");
+
+        final Response json = given().accept("application/json").when().get(container);
+        assertEquals(200, json.statusCode());
+        assertEquals(List.of(Map.of("@value", "A title", "@language", "en")),
+                json.jsonPath().getList("items.'http://purl.org/dc/terms/title'"));
+        final Response rdf = given().accept("application/n-triples").when().get(container);
+        assertTrue(rdf.asString().contains("<" + member + "> <http://purl.org/dc/terms/title> \"A title\"@en ."));
+        assertFalse(rdf.asString().contains("Other"));
+
+        final Response storage = given().when().get("/");
+        assertEquals(List.of(List.of("http://purl.org/dc/terms/title")),
+                storage.jsonPath().getList("capability.properties"));
+    }
+
     private static String create(final String container, final String type) {
         return given().header("Link", type).contentType("text/turtle").body("").when().post(container).then()
             .assertThat().statusCode(201).extract().header("Location");
