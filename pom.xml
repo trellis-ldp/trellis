@@ -55,7 +55,7 @@
     <surefire.plugin.version>3.7.0</surefire.plugin.version>
 
     <!-- tooling -->
-    <checkstyle.tool.version>14.5.0</checkstyle.tool.version>
+    <checkstyle.tool.version>14.6.0</checkstyle.tool.version>
 
     <!-- set by plugins such as Quarkus; referenced as @{argLine} by surefire and failsafe -->
     <argLine />
