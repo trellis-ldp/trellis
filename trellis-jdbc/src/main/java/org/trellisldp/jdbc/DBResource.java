@@ -48,6 +48,7 @@ import org.apache.jena.riot.RDFParser;
 import org.apache.jena.sparql.core.Quad;
 import org.slf4j.Logger;
 import org.trellisldp.api.BinaryMetadata;
+import org.trellisldp.api.Linkset;
 import org.trellisldp.api.Resource;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.Trellis;
@@ -206,6 +207,11 @@ public class DBResource implements Resource {
     @Override
     public Optional<BinaryMetadata> getBinaryMetadata() {
         return data.getBinaryMetadata();
+    }
+
+    @Override
+    public Optional<Linkset> getLinkset() {
+        return data.getLinkset();
     }
 
     @Override
@@ -392,7 +398,7 @@ public class DBResource implements Resource {
         final String query
             = "SELECT id, interaction_model, modified, is_part_of, deleted, acl, "
             + "ldp_membership_resource, ldp_has_member_relation, ldp_is_member_of_relation, "
-            + "ldp_inserted_content_relation, binary_location, binary_format, binary_size "
+            + "ldp_inserted_content_relation, binary_location, binary_format, binary_size, linkset "
             + "FROM resource WHERE subject = ?";
         return query(ds, query, ResourceData::new, identifier.getURI()).stream().findFirst();
     }

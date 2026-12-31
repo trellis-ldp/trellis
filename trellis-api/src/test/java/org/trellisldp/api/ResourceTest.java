@@ -120,6 +120,7 @@ class ResourceTest {
         assertNull(MISSING_RESOURCE.getModified(), "Missing resource has a last modified date!");
         assertNull(MISSING_RESOURCE.getRevision(), "Missing resource has a non-null revision!");
         assertFalse(MISSING_RESOURCE.getContainer().isPresent(), "Missing resource has a parent resource!");
+        assertFalse(MISSING_RESOURCE.getLinkset().isPresent(), "Missing resource has a linkset!");
         assertEquals(0L, MISSING_RESOURCE.stream().count(), "Missing resource contains triples!");
         assertEquals("A non-existent resource", MISSING_RESOURCE.toString(), "Missing resource has wrong string repr.");
     }

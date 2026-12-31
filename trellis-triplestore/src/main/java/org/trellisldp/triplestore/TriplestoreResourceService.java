@@ -34,6 +34,7 @@ import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 import static org.trellisldp.api.TrellisUtils.createIRI;
 import static org.trellisldp.api.TrellisUtils.normalizeIdentifier;
+import static org.trellisldp.triplestore.TriplestoreUtils.LINKSET;
 import static org.trellisldp.triplestore.TriplestoreUtils.OBJECT;
 import static org.trellisldp.triplestore.TriplestoreUtils.PREDICATE;
 import static org.trellisldp.triplestore.TriplestoreUtils.SUBJECT;
@@ -95,6 +96,7 @@ import org.apache.jena.sparql.syntax.ElementPathBlock;
 import org.apache.jena.sparql.syntax.ElementSubQuery;
 import org.apache.jena.sparql.vocabulary.FOAF;
 import org.apache.jena.update.UpdateRequest;
+import org.apache.jena.vocabulary.RDF;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
 import org.trellisldp.api.BinaryMetadata;
@@ -213,6 +215,9 @@ public class TriplestoreResourceService implements ResourceService {
             binary.getSize().map(size -> createLiteralDT(size.toString(), XSDDatatype.XSDlong)).ifPresent(size ->
                     dataset.add(PreferServerManaged, binary.getIdentifier(), DC.extent, size));
         });
+
+        metadata.getLinkset().map(linkset -> createLiteralDT(linkset.toJson(), RDF.dtRDFJSON)).ifPresent(linkset ->
+                dataset.add(PreferServerManaged, metadata.getIdentifier(), LINKSET, linkset));
 
         storeResource(metadata.getIdentifier(), dataset, eventTime, operation);
     }

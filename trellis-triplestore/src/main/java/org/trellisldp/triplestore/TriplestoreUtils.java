@@ -17,6 +17,7 @@ package org.trellisldp.triplestore;
 
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.apache.jena.graph.Triple.create;
 
 import java.util.Optional;
@@ -26,6 +27,7 @@ import org.apache.jena.graph.Triple;
 import org.apache.jena.query.QuerySolution;
 import org.apache.jena.rdf.model.RDFNode;
 import org.apache.jena.sparql.core.Var;
+import org.trellisldp.vocabulary.Trellis;
 
 /**
  * Utilities for the Triplestore resource service.
@@ -36,6 +38,9 @@ final class TriplestoreUtils {
     public static final Var PREDICATE = Var.alloc("predicate");
     public static final Var OBJECT = Var.alloc("object");
     public static final Var TYPE = Var.alloc("type");
+
+    /** The property for the links that clients manage. It is only used in the server-managed graph. */
+    public static final Node LINKSET = createURI(Trellis.getNamespace() + "linkset");
 
     public static Node getSubject(final QuerySolution qs) {
         return qs.get("subject").asNode();

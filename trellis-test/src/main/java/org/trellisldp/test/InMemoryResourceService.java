@@ -43,6 +43,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.ContainerMember;
+import org.trellisldp.api.Linkset;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
@@ -101,7 +102,8 @@ public class InMemoryResourceService implements ResourceService {
         final Node ixnModel = metadata.getInteractionModel();
         final Node container = metadata.getContainer().map(TrellisUtils::normalizeIdentifier).orElse(null);
         final BinaryMetadata binary = metadata.getBinary().orElse(null);
-        final InMemoryResource newResource = new InMemoryResource(identifier, ixnModel, container, now(), data, binary);
+        final InMemoryResource newResource = new InMemoryResource(identifier, ixnModel, container, now(), data, binary,
+                metadata.getLinkset().orElse(null));
         resources.put(identifier, newResource);
         metadata.getContainer().map(this::getContained).ifPresent(contained -> contained.add(identifier));
     }
@@ -182,14 +184,23 @@ public class InMemoryResourceService implements ResourceService {
 
         private final BinaryMetadata binaryMetadata;
 
+        private final Linkset linkset;
+
         private InMemoryResource(final Node identifier, final Node ixnModel, final Node container,
-                        final Instant modified, final DatasetGraph dataset, final BinaryMetadata binaryMetadata) {
+                        final Instant modified, final DatasetGraph dataset, final BinaryMetadata binaryMetadata,
+                        final Linkset linkset) {
             this.identifier = identifier;
             this.ixnModel = ixnModel;
             this.container = container;
             this.modified = modified;
             this.dataset = dataset;
             this.binaryMetadata = binaryMetadata;
+            this.linkset = linkset;
+        }
+
+        @Override
+        public Optional<Linkset> getLinkset() {
+            return Optional.ofNullable(linkset);
         }
 
         @Override

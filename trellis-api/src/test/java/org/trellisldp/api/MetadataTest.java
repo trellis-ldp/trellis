@@ -23,6 +23,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
+
 import org.apache.jena.graph.Node;
 import org.apache.jena.sparql.vocabulary.FOAF;
 import org.junit.jupiter.api.Test;
@@ -36,6 +38,7 @@ class MetadataTest {
     private static final Node member = createURI("trellis:data/member");
     private static final Node root = createURI("trellis:data/");
     private static final Node agent = createURI("https://example.com/agent#i");
+    private static final Linkset linkset = new Linkset(List.of());
 
     @Test
     void testMetadataIndirectContainer() {
@@ -45,6 +48,7 @@ class MetadataTest {
                 .membershipResource(member)
                 .insertedContentRelation(FOAF.primaryTopic.asNode())
                 .property("key", "value")
+                .linkset(linkset)
                 .revision("blahblahblah").build();
         assertEquals(identifier, metadata.getIdentifier());
         assertEquals(LDP.IndirectContainer, metadata.getInteractionModel());
@@ -58,6 +62,7 @@ class MetadataTest {
         assertFalse(metadata.getAgent().isPresent());
         assertEquals(of("blahblahblah"), metadata.getRevision());
         assertEquals("value", metadata.getProperties().get("key"));
+        assertEquals(of(linkset), metadata.getLinkset());
     }
 
     @Test
@@ -129,6 +134,7 @@ class MetadataTest {
         when(mockResource.getIdentifier()).thenReturn(identifier);
         when(mockResource.getBinaryMetadata()).thenReturn(of(binary));
         when(mockResource.getRevision()).thenReturn(revision);
+        when(mockResource.getLinkset()).thenReturn(of(linkset));
         when(mockResource.getMetadataGraphNames()).thenReturn(singleton(Trellis.PreferAccessControl));
 
         final Metadata metadata = Metadata.builder(mockResource).build();
@@ -142,6 +148,7 @@ class MetadataTest {
         assertFalse(metadata.getInsertedContentRelation().isPresent());
         assertFalse(metadata.getMemberRelation().isPresent());
         assertEquals(of(revision), metadata.getRevision());
+        assertEquals(of(linkset), metadata.getLinkset());
         assertTrue(metadata.getMetadataGraphNames().contains(Trellis.PreferAccessControl));
     }
 }

@@ -70,6 +70,7 @@ import org.slf4j.Logger;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.ContainerMember;
 import org.trellisldp.api.IdentifierService;
+import org.trellisldp.api.Linkset;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
@@ -276,8 +277,8 @@ public class DBResourceService implements ResourceService {
         final String query
             = "INSERT INTO resource (subject, interaction_model, modified, deleted, is_part_of, acl, "
             + "ldp_member, ldp_membership_resource, ldp_has_member_relation, ldp_is_member_of_relation, "
-            + "ldp_inserted_content_relation, binary_location, binary_format, binary_size) "
-            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            + "ldp_inserted_content_relation, binary_location, binary_format, binary_size, linkset) "
+            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb) "
             + "ON CONFLICT (subject) DO UPDATE SET interaction_model = EXCLUDED.interaction_model, "
             + "modified = EXCLUDED.modified, deleted = EXCLUDED.deleted, is_part_of = EXCLUDED.is_part_of, "
             + "acl = EXCLUDED.acl, ldp_member = EXCLUDED.ldp_member, "
@@ -286,7 +287,7 @@ public class DBResourceService implements ResourceService {
             + "ldp_is_member_of_relation = EXCLUDED.ldp_is_member_of_relation, "
             + "ldp_inserted_content_relation = EXCLUDED.ldp_inserted_content_relation, "
             + "binary_location = EXCLUDED.binary_location, binary_format = EXCLUDED.binary_format, "
-            + "binary_size = EXCLUDED.binary_size "
+            + "binary_size = EXCLUDED.binary_size, linkset = EXCLUDED.linkset "
             + "RETURNING id";
         // Set ldp:insertedContentRelation only for LDP-IC and LDP-DC resources
         final String icr = List.of(LDP.DirectContainer, LDP.IndirectContainer).contains(metadata.getInteractionModel())
@@ -307,7 +308,8 @@ public class DBResourceService implements ResourceService {
                 icr,
                 metadata.getBinary().map(BinaryMetadata::getIdentifier).map(Node::getURI).orElse(null),
                 metadata.getBinary().flatMap(BinaryMetadata::getMimeType).orElse(null),
-                metadata.getBinary().flatMap(BinaryMetadata::getSize).orElse(null)).get(0);
+                metadata.getBinary().flatMap(BinaryMetadata::getSize).orElse(null),
+                metadata.getLinkset().map(Linkset::toJson).orElse(null)).get(0);
         // Replace any data stored by an earlier version of the resource
         update(conn, "DELETE FROM description WHERE resource_id = ?", id);
         update(conn, "DELETE FROM acl WHERE resource_id = ?", id);
