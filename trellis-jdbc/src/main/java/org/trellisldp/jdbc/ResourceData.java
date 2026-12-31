@@ -25,6 +25,7 @@ import java.util.Optional;
 
 import org.apache.jena.graph.Node;
 import org.trellisldp.api.BinaryMetadata;
+import org.trellisldp.api.Linkset;
 import org.trellisldp.api.TrellisUtils;
 import org.trellisldp.vocabulary.LDP;
 
@@ -115,8 +116,8 @@ class ResourceData {
         return ofNullable(binary);
     }
 
-    public Optional<String> getLinkset() {
-        return ofNullable(linkset);
+    public Optional<Linkset> getLinkset() {
+        return ofNullable(linkset).map(Linkset::fromJson);
     }
 
 }

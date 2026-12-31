@@ -70,6 +70,7 @@ import org.slf4j.Logger;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.ContainerMember;
 import org.trellisldp.api.IdentifierService;
+import org.trellisldp.api.Linkset;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
@@ -308,7 +309,7 @@ public class DBResourceService implements ResourceService {
                 metadata.getBinary().map(BinaryMetadata::getIdentifier).map(Node::getURI).orElse(null),
                 metadata.getBinary().flatMap(BinaryMetadata::getMimeType).orElse(null),
                 metadata.getBinary().flatMap(BinaryMetadata::getSize).orElse(null),
-                metadata.getLinkset().orElse(null)).get(0);
+                metadata.getLinkset().map(Linkset::toJson).orElse(null)).get(0);
         // Replace any data stored by an earlier version of the resource
         update(conn, "DELETE FROM description WHERE resource_id = ?", id);
         update(conn, "DELETE FROM acl WHERE resource_id = ?", id);

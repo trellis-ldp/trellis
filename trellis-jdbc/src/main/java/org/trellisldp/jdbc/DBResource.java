@@ -48,6 +48,7 @@ import org.apache.jena.riot.RDFParser;
 import org.apache.jena.sparql.core.Quad;
 import org.slf4j.Logger;
 import org.trellisldp.api.BinaryMetadata;
+import org.trellisldp.api.Linkset;
 import org.trellisldp.api.Resource;
 import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.Trellis;
@@ -209,7 +210,7 @@ public class DBResource implements Resource {
     }
 
     @Override
-    public Optional<String> getLinkset() {
+    public Optional<Linkset> getLinkset() {
         return data.getLinkset();
     }
 

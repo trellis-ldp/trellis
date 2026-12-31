@@ -21,4 +21,11 @@ module org.trellisldp.api {
     requires jakarta.inject;
     requires org.apache.jena.arq;
     requires org.apache.jena.core;
+
+    requires com.fasterxml.jackson.annotation;
+    requires tools.jackson.core;
+    requires tools.jackson.databind;
+
+    // Jackson reads and writes the records
+    opens org.trellisldp.api to tools.jackson.databind;
 }

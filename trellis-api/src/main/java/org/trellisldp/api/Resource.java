@@ -266,11 +266,10 @@ public interface Resource {
      *
      * @apiNote The value does not include the links that a server generates from the state of the resource, such as
      *          the link to its container.
-     * @implSpec The value is equivalent to the JSON that was stored with the resource, but whitespace and the order of
-     *           object members may differ. The default implementation returns an empty {@link Optional} value.
-     * @return a linkset, serialized as {@code application/linkset+json}
+     * @implSpec The default implementation returns an empty {@link Optional} value.
+     * @return the links
      */
-    default Optional<String> getLinkset() {
+    default Optional<Linkset> getLinkset() {
         return empty();
     }
 

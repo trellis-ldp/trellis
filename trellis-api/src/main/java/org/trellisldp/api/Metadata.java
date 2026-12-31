@@ -44,7 +44,7 @@ public final class Metadata {
     private final Set<Node> graphNames;
     private final String revision;
     private final Map<String, String> properties;
-    private final String linkset;
+    private final Linkset linkset;
 
     /**
      * A Metadata-bearing data structure for use with resource manipulation.
@@ -64,12 +64,12 @@ public final class Metadata {
      *          method.
      * @param graphNames a collection of metadata graphNames
      * @param properties a collection of additional properties
-     * @param linkset the links that clients manage, as JSON, may be {@code null}
+     * @param linkset the links that clients manage, may be {@code null}
      */
     private Metadata(final Node identifier, final Node ixnModel, final Node container, final Node membershipResource,
             final Node memberRelation, final Node memberOfRelation, final Node insertedContentRelation,
             final Node agent, final BinaryMetadata binary, final String revision, final Set<Node> graphNames,
-            final Map<String, String> properties, final String linkset) {
+            final Map<String, String> properties, final Linkset linkset) {
         this.identifier = requireNonNull(identifier, "Identifier cannot be null!");
         this.ixnModel = requireNonNull(ixnModel, "Interaction model cannot be null!");
         this.container = container;
@@ -228,9 +228,9 @@ public final class Metadata {
      * Retrieve the links that clients manage for this resource, if there are any.
      *
      * @see Resource#getLinkset
-     * @return a linkset, serialized as {@code application/linkset+json}
+     * @return the links
      */
-    public Optional<String> getLinkset() {
+    public Optional<Linkset> getLinkset() {
         return ofNullable(linkset);
     }
 
@@ -250,7 +250,7 @@ public final class Metadata {
         private String revision;
         private Set<Node> graphNames = emptySet();
         private Map<String, String> properties = new HashMap<>();
-        private String linkset;
+        private Linkset linkset;
 
         /**
          * Create a Metadata builder with the provided identifier.
@@ -373,10 +373,10 @@ public final class Metadata {
 
         /**
          * Set the links that clients manage for this resource.
-         * @param linkset a linkset, serialized as {@code application/linkset+json}, may be {@code null}
+         * @param linkset the links, may be {@code null}
          * @return this builder
          */
-        public Builder linkset(final String linkset) {
+        public Builder linkset(final Linkset linkset) {
             this.linkset = linkset;
             return this;
         }

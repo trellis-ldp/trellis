@@ -53,6 +53,7 @@ import org.apache.jena.sparql.syntax.ElementOptional;
 import org.apache.jena.sparql.syntax.ElementPathBlock;
 import org.slf4j.Logger;
 import org.trellisldp.api.BinaryMetadata;
+import org.trellisldp.api.Linkset;
 import org.trellisldp.api.Resource;
 import org.trellisldp.vocabulary.DC;
 import org.trellisldp.vocabulary.LDP;
@@ -245,8 +246,8 @@ public class TriplestoreResource implements Resource {
     }
 
     @Override
-    public Optional<String> getLinkset() {
-        return asLiteral(LINKSET);
+    public Optional<Linkset> getLinkset() {
+        return asLiteral(LINKSET).map(Linkset::fromJson);
     }
 
     @Override

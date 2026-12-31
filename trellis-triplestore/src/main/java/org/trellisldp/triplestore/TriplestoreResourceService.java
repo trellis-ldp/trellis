@@ -216,7 +216,7 @@ public class TriplestoreResourceService implements ResourceService {
                     dataset.add(PreferServerManaged, binary.getIdentifier(), DC.extent, size));
         });
 
-        metadata.getLinkset().map(linkset -> createLiteralDT(linkset, RDF.dtRDFJSON)).ifPresent(linkset ->
+        metadata.getLinkset().map(linkset -> createLiteralDT(linkset.toJson(), RDF.dtRDFJSON)).ifPresent(linkset ->
                 dataset.add(PreferServerManaged, metadata.getIdentifier(), LINKSET, linkset));
 
         storeResource(metadata.getIdentifier(), dataset, eventTime, operation);

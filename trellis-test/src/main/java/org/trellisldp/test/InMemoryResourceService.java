@@ -43,6 +43,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.ContainerMember;
+import org.trellisldp.api.Linkset;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
@@ -183,11 +184,11 @@ public class InMemoryResourceService implements ResourceService {
 
         private final BinaryMetadata binaryMetadata;
 
-        private final String linkset;
+        private final Linkset linkset;
 
         private InMemoryResource(final Node identifier, final Node ixnModel, final Node container,
                         final Instant modified, final DatasetGraph dataset, final BinaryMetadata binaryMetadata,
-                        final String linkset) {
+                        final Linkset linkset) {
             this.identifier = identifier;
             this.ixnModel = ixnModel;
             this.container = container;
@@ -198,7 +199,7 @@ public class InMemoryResourceService implements ResourceService {
         }
 
         @Override
-        public Optional<String> getLinkset() {
+        public Optional<Linkset> getLinkset() {
             return Optional.ofNullable(linkset);
         }
 
