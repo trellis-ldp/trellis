@@ -40,18 +40,27 @@ container.
 
 ## Container listings
 
-A container is available in two forms:
+Every listing of a container has the
+[LWS form](https://w3c.github.io/lws-protocol/lws10-core/#container-representation): the number of members, and the type,
+media type, size and modification date of each member. It is available in these syntaxes, with the same content:
 
-| Request | Response |
+| `Accept` header | `Content-Type` of the response |
 |---|---|
-| `Accept: application/ld+json` or `Accept: application/json` | The [LWS form](https://w3c.github.io/lws-protocol/lws10-core/#container-representation): a JSON document with the number of members, and the type, media type, size and modification date of each member |
-| Any other RDF syntax | The triples that the server manages, and an `ldp:contains` triple for each member |
+| `application/ld+json` | `application/ld+json; profile="https://www.w3.org/ns/lws/v1"` |
+| `application/json` | `application/json`, with the same document as JSON-LD |
+| `text/turtle`, or no preference | `text/turtle; profile="https://www.w3.org/ns/lws/v1"` |
+| `application/n-triples` | `application/n-triples; profile="https://www.w3.org/ns/lws/v1"` |
 
-The LWS form is the only JSON form of a container, whichever JSON-LD profile the client asks for. A `Prefer` header does
-not change it, because the members are a required part of it.
+The response has the LWS profile whichever profile the client asks for. A `Prefer` header does not change a listing,
+because the members are a required part of it. In RDF, each member is the object of an `ldp:contains` triple.
 
-The `ETag` of the LWS form also changes when a member on that page changes, because the form describes the members. An
-empty container has the same `ETag` in both forms.
+The media type of a member does not include parameters such as `charset`, because in RDF it is a URI from the IANA
+registry. The RDF terms for the media type and the size are `dcat:mediaType` and `dcat:byteSize`, as proposed in
+[LWS issue 326](https://github.com/w3c/lws-protocol/issues/326). The LWS JSON-LD context does not have these terms yet,
+and it does not define the modification date of a container.
+
+The `ETag` is the same in every syntax. It also changes when a member on that page changes, because the listing describes
+the members.
 
 A container with more than 500 members is returned in pages. To use another page size, set `trellis.lws.page-size`. A
 smaller container is returned whole, without the links below.
@@ -69,8 +78,7 @@ container and lists only the members on that page. The subject is always the con
 A member that stays in the container while a client reads all of the pages appears exactly once. A member that is added
 or removed in that time may or may not appear. The order of the members has no meaning.
 
-Pages are read-only, and each one has its own `ETag`. If a `Prefer` header leaves out `ldp:PreferContainment`, the
-response has no members and no links to pages.
+Pages are read-only, and each one has its own `ETag`.
 
 ## Creating and deleting resources
 

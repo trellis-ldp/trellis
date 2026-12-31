@@ -18,29 +18,43 @@ package org.trellisldp.lws;
 import static com.fasterxml.jackson.annotation.JsonInclude.Include.NON_ABSENT;
 import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON_TYPE;
 import static jakarta.ws.rs.core.MediaType.APPLICATION_OCTET_STREAM;
+import static org.apache.jena.datatypes.xsd.XSDDatatype.XSDdateTime;
+import static org.apache.jena.datatypes.xsd.XSDDatatype.XSDinteger;
+import static org.apache.jena.datatypes.xsd.XSDDatatype.XSDnonNegativeInteger;
+import static org.apache.jena.graph.NodeFactory.createBlankNode;
+import static org.apache.jena.graph.NodeFactory.createLiteralDT;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.trellisldp.http.impl.HttpUtils.isContainer;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 
+import jakarta.ws.rs.NotAcceptableException;
 import jakarta.ws.rs.core.MediaType;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
+import org.apache.jena.vocabulary.RDF;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.ContainerMember;
 import org.trellisldp.api.IOService;
+import org.trellisldp.vocabulary.DC;
+import org.trellisldp.vocabulary.LDP;
 
 /**
- * One page of a container listing, in the JSON form that LWS defines.
+ * One page of a container listing, in the form that LWS defines.
  *
- * <p>The document is JSON-LD, but its structure is always the same, so it is written directly as JSON.
+ * <p>The JSON document is JSON-LD, but its structure is always the same, so it is written directly as JSON. The other
+ * RDF syntaxes have the triples that the JSON-LD context gives for that document.
  *
  * @param context the JSON-LD context
  * @param id the URL of the container
@@ -53,12 +67,20 @@ import org.trellisldp.api.IOService;
 record ContainerListing(@JsonProperty("@context") String context, String id, String type, long totalItems,
         List<Item> items) {
 
-    private static final MediaType JSON_LD = new MediaType("application", "ld+json",
-            Map.of("profile", Json.LWS_CONTEXT));
+    private static final MediaType JSON_LD = new MediaType("application", "ld+json");
     private static final String CONTAINER = "Container";
+    private static final Node LWS_DATA_RESOURCE = createURI(ResourceTypes.LWS_DATA_RESOURCE);
+    private static final Node LWS_REPRESENTATIONS = createURI("https://www.w3.org/ns/lws#representations");
+    private static final Node LWS_TOTAL_ITEMS = createURI("https://www.w3.org/ns/lws#totalItems");
+    private static final Node DCAT_BYTE_SIZE = createURI("http://www.w3.org/ns/dcat#byteSize");
+    private static final Node DCAT_MEDIA_TYPE = createURI("http://www.w3.org/ns/dcat#mediaType");
+    private static final String MEDIA_TYPES = "https://www.iana.org/assignments/media-types/";
+
+    // The names that can be registered as media types, except for "^", which is not valid in a URI
+    private static final Pattern MEDIA_TYPE_NAME = Pattern.compile("[\\w!#$&.+-]+/[\\w!#$&.+-]+");
 
     // Every RDF resource is available as Turtle
-    private static final List<Representation> RDF = List.of(new Representation("text/turtle", Optional.empty()));
+    private static final List<Representation> TURTLE = List.of(new Representation("text/turtle", Optional.empty()));
 
     /**
      * A member of the container.
@@ -78,14 +100,14 @@ record ContainerListing(@JsonProperty("@context") String context, String id, Str
                 return new Item(url, CONTAINER, Optional.empty(), modified);
             }
             return new Item(url, "DataResource",
-                    Optional.of(member.binary().map(Representation::from).map(List::of).orElse(RDF)), modified);
+                    Optional.of(member.binary().map(Representation::from).map(List::of).orElse(TURTLE)), modified);
         }
     }
 
     /**
      * A representation of a member.
      *
-     * @param format the media type
+     * @param format the media type, without parameters, because in RDF it is a URI from the IANA registry
      * @param size the size in bytes, if it was recorded
      */
     @JsonInclude(NON_ABSENT)
@@ -93,7 +115,9 @@ record ContainerListing(@JsonProperty("@context") String context, String id, Str
     record Representation(String format, Optional<Long> size) {
 
         static Representation from(final BinaryMetadata binary) {
-            return new Representation(binary.getMimeType().orElse(APPLICATION_OCTET_STREAM), binary.getSize());
+            final String format = binary.getMimeType().map(type -> type.split(";", 2)[0].strip())
+                .filter(MEDIA_TYPE_NAME.asMatchPredicate()).orElse(APPLICATION_OCTET_STREAM);
+            return new Representation(format, binary.getSize());
         }
     }
 
@@ -113,18 +137,62 @@ record ContainerListing(@JsonProperty("@context") String context, String id, Str
     }
 
     /**
-     * Get the media type of the listing, if the client prefers JSON to the other RDF syntaxes.
+     * Get the media type of the listing.
      *
      * @param ioService the I/O service
      * @param acceptableTypes the types that the client accepts, in order of preference
-     * @return the media type, or empty if the response should have another syntax. JSON-LD always has the LWS profile
+     * @return the media type. Every type except plain JSON has the LWS profile
+     * @throws NotAcceptableException if the client does not accept any of the available types
      */
-    static Optional<MediaType> getMediaType(final IOService ioService, final List<MediaType> acceptableTypes) {
+    static MediaType getMediaType(final IOService ioService, final List<MediaType> acceptableTypes) {
         final List<MediaType> available = Stream.concat(
-                ioService.supportedReadSyntaxes().stream().map(syntax -> MediaType.valueOf(syntax.getHeaderString())),
+                ioService.supportedReadSyntaxes().stream().map(syntax -> MediaType.valueOf(syntax.getHeaderString()))
+                    .map(type -> new MediaType(type.getType(), type.getSubtype(),
+                            Map.of("profile", Json.LWS_CONTEXT))),
                 Stream.of(APPLICATION_JSON_TYPE)).toList();
         return acceptableTypes.stream().flatMap(type -> available.stream().filter(type::isCompatible)).findFirst()
-            .filter(type -> type.isCompatible(JSON_LD) || type.isCompatible(APPLICATION_JSON_TYPE))
-            .map(type -> type.isCompatible(JSON_LD) ? JSON_LD : type);
+            .orElseThrow(NotAcceptableException::new);
+    }
+
+    /**
+     * Check whether a media type is for the JSON document.
+     *
+     * @param type the media type of the listing
+     * @return true for JSON and JSON-LD; false for the other RDF syntaxes
+     */
+    static boolean isJson(final MediaType type) {
+        return JSON_LD.isCompatible(type) || APPLICATION_JSON_TYPE.isCompatible(type);
+    }
+
+    /**
+     * Get the listing as RDF.
+     *
+     * @return the same triples as in the JSON-LD document
+     */
+    List<Triple> triples() {
+        final List<Triple> triples = new ArrayList<>();
+        final Node container = createURI(id);
+        triples.add(Triple.create(container, RDF.type.asNode(), LDP.BasicContainer));
+        triples.add(Triple.create(container, LWS_TOTAL_ITEMS,
+                    createLiteralDT(Long.toString(totalItems), XSDinteger)));
+        items.forEach(item -> addItem(triples, container, item));
+        return triples;
+    }
+
+    private static void addItem(final List<Triple> triples, final Node container, final Item item) {
+        final Node member = createURI(item.id());
+        triples.add(Triple.create(container, LDP.contains, member));
+        triples.add(Triple.create(member, RDF.type.asNode(),
+                    CONTAINER.equals(item.type()) ? LDP.BasicContainer : LWS_DATA_RESOURCE));
+        triples.add(Triple.create(member, DC.modified, createLiteralDT(item.modified(), XSDdateTime)));
+        item.representations().orElseGet(List::of).forEach(representation -> {
+            // The label is always the same, so that the same listing has the same content
+            final Node node = createBlankNode("r" + triples.size());
+            triples.add(Triple.create(member, LWS_REPRESENTATIONS, node));
+            triples.add(Triple.create(node, DCAT_MEDIA_TYPE, createURI(MEDIA_TYPES + representation.format())));
+            representation.size().ifPresent(size ->
+                    triples.add(Triple.create(node, DCAT_BYTE_SIZE,
+                            createLiteralDT(size.toString(), XSDnonNegativeInteger))));
+        });
     }
 }

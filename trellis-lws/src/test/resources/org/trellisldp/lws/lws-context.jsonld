@@ -1,0 +1,206 @@
+{
+  "@context": {
+    "@protected": true,
+    "id": "@id",
+    "type": "@type",
+    "StorageResource": "http://www.w3.org/ns/ldp#Resource",
+    "Container": {
+      "@id": "http://www.w3.org/ns/ldp#BasicContainer",
+      "@context": {
+        "@protected": true,
+        "id": "@id",
+        "type": "@type",
+        "items": {
+          "@id": "http://www.w3.org/ns/ldp#contains",
+          "@container": "@set"
+        },
+        "totalItems": "https://www.w3.org/ns/lws#totalItems",
+        "modified": {
+          "@id": "http://purl.org/dc/terms/modified",
+          "@type": "http://www.w3.org/2001/XMLSchema#dateTime"
+        }
+      }
+    },
+    "DataResource": {
+      "@id": "https://www.w3.org/ns/lws#DataResource",
+      "@context": {
+        "@protected": true,
+        "id": "@id",
+        "type": "@type",
+        "representations": {
+          "@id": "https://www.w3.org/ns/lws#representations",
+          "@context": {
+            "@protected": true,
+            "@vocab": "https://www.iana.org/assignments/media-types/",
+            "id": "@id",
+            "type": "@type",
+            "format": {
+              "@id": "http://www.w3.org/ns/dcat#mediaType",
+              "@type": "@vocab"
+            },
+            "size": {
+              "@id": "http://www.w3.org/ns/dcat#byteSize",
+              "@type": "http://www.w3.org/2001/XMLSchema#nonNegativeInteger"
+            }
+          }
+        },
+        "modified": {
+          "@id": "http://purl.org/dc/terms/modified",
+          "@type": "http://www.w3.org/2001/XMLSchema#dateTime"
+        }
+      }
+    },
+    "Storage": {
+      "@id": "https://www.w3.org/ns/lws#Storage",
+      "@context": {
+        "@protected": true,
+        "id": "@id",
+        "type": "@type",
+        "capability": "https://www.w3.org/ns/lws#capability"
+      }
+    },
+    "StorageRoot": "https://www.w3.org/ns/lws#StorageRoot",
+    "OpenIdProvider": "https://www.w3.org/ns/lws#OpenIdProvider",
+    "Notification": {
+      "@id": "https://www.w3.org/ns/lws#Notification",
+      "@context": {
+        "@protected": true,
+        "id": "@id",
+        "type": "@type",
+        "activity": {
+          "@id": "https://www.w3.org/ns/lws#activity",
+          "@context": {
+            "@protected": true,
+            "id": "@id",
+            "type": "@type",
+            "object": {
+              "@id": "https://www.w3.org/ns/activitystreams#object",
+              "@type": "@id"
+            },
+            "actor": {
+              "@id": "https://www.w3.org/ns/activitystreams#actor",
+              "@type": "@id"
+            },
+            "target": {
+              "@id": "https://www.w3.org/ns/activitystreams#target",
+              "@type": "@id"
+            },
+            "origin": {
+              "@id": "https://www.w3.org/ns/activitystreams#origin",
+              "@type": "@id"
+            },
+            "published": {
+              "@id": "https://www.w3.org/ns/activitystreams#published",
+              "@type": "http://www.w3.org/2001/XMLSchema#dateTime"
+            }
+          }
+        },
+        "storage": {
+          "@id": "https://www.w3.org/ns/lws#storage",
+          "@type": "@id"
+        }
+      }
+    },
+    "NotificationService": {
+      "@id": "https://www.w3.org/ns/lws#NotificationService",
+      "@context": {
+        "@protected": true,
+        "id": "@id",
+        "type": "@type",
+        "subscriptionType": "https://www.w3.org/ns/lws#subscriptionType"
+      }
+    },
+    "WebhookSubscription": {
+      "@id": "https://www.w3.org/ns/lws#WebhookSubscription",
+      "@context": {
+        "@protected": true,
+        "id": "@id",
+        "type": "@type",
+        "subscription": {
+          "@id": "https://www.w3.org/ns/lws#subscription",
+          "@type": "@id"
+        },
+        "expires": {
+          "@id": "http://schema.org/expires",
+          "@type": "http://www.w3.org/2001/XMLSchema#dateTime"
+        }
+      }
+    },
+    "AccessGrant": {
+      "@id": "https://www.w3.org/ns/lws#AccessGrant",
+      "@context": {
+        "@protected": true,
+        "id": "@id",
+        "type": "@type",
+        "storage": {
+          "@id": "https://www.w3.org/ns/lws#storage",
+          "@type": "@id"
+        },
+        "inbox": {
+          "@id": "http://www.w3.org/ns/ldp#inbox",
+          "@type": "@id"
+        },
+        "access": "https://www.w3.org/ns/lws#access"
+      }
+    },
+    "AccessGrantService": "https://www.w3.org/ns/lws#AccessGrantService",
+    "AccessRequest": {
+      "@id": "https://www.w3.org/ns/lws#AccessRequest",
+      "@context": {
+        "@protected": true,
+        "id": "@id",
+        "type": "@type",
+        "storage": {
+          "@id": "https://www.w3.org/ns/lws#storage",
+          "@type": "@id"
+        },
+        "inbox": {
+          "@id": "http://www.w3.org/ns/ldp#inbox",
+          "@type": "@id"
+        },
+        "access": "https://www.w3.org/ns/lws#access"
+      }
+    },
+    "AccessRequestService": "https://www.w3.org/ns/lws#AccessRequestService",
+    "MoveResource": {
+      "@id": "https://www.w3.org/ns/lws#MoveResource",
+      "@context": {
+        "@protected": true,
+        "id": "@id",
+        "type": "@type",
+        "appliesTo": "https://www.w3.org/ns/lws#appliesTo",
+        "preservesIdentifier": {
+          "@id": "https://www.w3.org/ns/lws#preservesIdentifier",
+          "@type": "http://www.w3.org/2001/XMLSchema#boolean"
+        }
+      }
+    },
+    "ExposedMetadata": {
+      "@id": "https://www.w3.org/ns/lws#ExposedMetadata",
+      "@context": {
+        "@protected": true,
+        "id": "@id",
+        "type": "@type",
+        "properties": {
+          "@id": "https://www.w3.org/ns/lws#properties",
+          "@type": "http://www.w3.org/2001/XMLSchema#boolean"
+        }
+      }
+    },
+    "Create": "https://www.w3.org/ns/activitystreams#Create",
+    "Update": "https://www.w3.org/ns/activitystreams#Update",
+    "Delete": "https://www.w3.org/ns/activitystreams#Delete",
+    "PreferLinkRelations": "https://www.w3.org/ns/lws#PreferLinkRelations",
+    "topic": {
+      "@id": "https://www.w3.org/ns/lws#topic",
+      "@type": "@id"
+    },
+    "Move": "https://www.w3.org/ns/activitystreams#Move",
+    "conformsTo": {
+      "@id": "http://purl.org/dc/terms/conformsTo",
+      "@type": "@id"
+    },
+    "create": "https://www.w3.org/ns/lws#create",
+    "client": "https://www.w3.org/ns/lws#client"
+  }
+}
