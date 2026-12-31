@@ -92,6 +92,7 @@ import org.apache.jena.sparql.syntax.ElementGroup;
 import org.apache.jena.sparql.syntax.ElementNamedGraph;
 import org.apache.jena.sparql.syntax.ElementOptional;
 import org.apache.jena.sparql.syntax.ElementPathBlock;
+import org.apache.jena.sparql.syntax.ElementSubQuery;
 import org.apache.jena.sparql.vocabulary.FOAF;
 import org.apache.jena.update.UpdateRequest;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -404,13 +405,24 @@ public class TriplestoreResourceService implements ResourceService {
     /**
      * {@inheritDoc}
      *
-     * <p>This code is equivalent to the SPARQL query below.
+     * <p>This code is equivalent to the SPARQL query below. The limit is in the subquery, so that the other properties
+     * are only read for the members in the result, and not for every member of the container.
      *
      * <pre><code>
      * SELECT ?subject ?type ?modified ?binary ?format ?size
      * WHERE {
+     *   {
+     *     SELECT ?subject
+     *     WHERE {
+     *       GRAPH trellis:PreferServerManaged {
+     *         ?subject dc:isPartOf IDENTIFIER
+     *         FILTER (STR(?subject) &gt; "AFTER")
+     *       }
+     *     }
+     *     ORDER BY STR(?subject)
+     *     LIMIT limit
+     *   }
      *   GRAPH trellis:PreferServerManaged {
-     *     ?subject dc:isPartOf IDENTIFIER .
      *     ?subject rdf:type ?type .
      *     ?subject dc:modified ?modified .
      *     OPTIONAL {
@@ -418,11 +430,9 @@ public class TriplestoreResourceService implements ResourceService {
      *       OPTIONAL { ?binary dc:format ?format }
      *       OPTIONAL { ?binary dc:extent ?size }
      *     }
-     *     FILTER (STR(?subject) &gt; "AFTER")
      *   }
      * }
      * ORDER BY STR(?subject)
-     * LIMIT limit
      * </code></pre>
      */
     @Override
@@ -433,10 +443,24 @@ public class TriplestoreResourceService implements ResourceService {
         final Var size = Var.alloc(SIZE);
         final Expr member = new E_Str(new ExprVar(SUBJECT));
 
-        final ElementPathBlock members = new ElementPathBlock();
-        members.addTriple(triple(SUBJECT, DC.isPartOf, normalizeIdentifier(identifier)));
-        members.addTriple(triple(SUBJECT, type, TYPE));
-        members.addTriple(triple(SUBJECT, DC.modified, modified));
+        final ElementPathBlock containment = new ElementPathBlock();
+        containment.addTriple(triple(SUBJECT, DC.isPartOf, normalizeIdentifier(identifier)));
+        final ElementGroup members = new ElementGroup();
+        members.addElement(containment);
+        if (after != null) {
+            members.addElement(new ElementFilter(new E_GreaterThan(member, NodeValue.makeString(after.getURI()))));
+        }
+
+        final Query page = new Query();
+        page.setQuerySelectType();
+        page.addResultVar(SUBJECT);
+        page.setQueryPattern(new ElementNamedGraph(PreferServerManaged, members));
+        page.addOrderBy(member, Query.ORDER_ASCENDING);
+        page.setLimit(limit);
+
+        final ElementPathBlock properties = new ElementPathBlock();
+        properties.addTriple(triple(SUBJECT, type, TYPE));
+        properties.addTriple(triple(SUBJECT, DC.modified, modified));
 
         final ElementPathBlock location = new ElementPathBlock();
         location.addTriple(triple(SUBJECT, DC.hasPart, binary));
@@ -449,19 +473,19 @@ public class TriplestoreResourceService implements ResourceService {
         content.addElement(new ElementOptional(mediaType));
         content.addElement(new ElementOptional(extent));
 
+        final ElementGroup details = new ElementGroup();
+        details.addElement(properties);
+        details.addElement(new ElementOptional(content));
+
         final ElementGroup elg = new ElementGroup();
-        elg.addElement(members);
-        elg.addElement(new ElementOptional(content));
-        if (after != null) {
-            elg.addElement(new ElementFilter(new E_GreaterThan(member, NodeValue.makeString(after.getURI()))));
-        }
+        elg.addElement(new ElementSubQuery(page));
+        elg.addElement(new ElementNamedGraph(PreferServerManaged, details));
 
         final Query q = new Query();
         q.setQuerySelectType();
         List.of(SUBJECT, TYPE, modified, binary, format, size).forEach(q::addResultVar);
-        q.setQueryPattern(new ElementNamedGraph(PreferServerManaged, elg));
+        q.setQueryPattern(elg);
         q.addOrderBy(member, Query.ORDER_ASCENDING);
-        q.setLimit(limit);
 
         final List<ContainerMember> results = new ArrayList<>();
         rdfConnection.querySelect(q, qs -> results.add(readMember(qs)));
