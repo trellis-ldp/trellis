@@ -131,6 +131,8 @@ public class LwsHttpResource {
                      schema = @Schema(implementation = LinkedWebStorageResource.class)),
             @Content(mediaType = "application/ld+json",
                      schema = @Schema(implementation = LinkedWebStorageResource.class)),
+            @Content(mediaType = "application/linkset+json",
+                     schema = @Schema(implementation = LinkedWebStorageResource.class)),
             @Content(mediaType = "application/n-triples",
                      schema = @Schema(implementation = LinkedWebStorageResource.class))})
     public Response getResource() {

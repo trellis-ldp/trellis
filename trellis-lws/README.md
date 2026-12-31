@@ -4,8 +4,8 @@ This module implements the [Linked Web Storage](https://w3c.github.io/lws-protoc
 Trellis server. It uses the shared HTTP code in `trellis-http`, and it is independent of any particular persistence
 implementation.
 
-**This module is under development.** Clients can create, read, change and delete resources. Linksets are not
-available yet.
+**This module is under development.** Clients can create, read, change and delete resources. Clients cannot
+change the links of a resource yet.
 
 **Do not use this module in production.** Access grants are not implemented yet. When an application starts, it creates
 the root container with a fixed ACL that lets everyone read and write every resource. Clients cannot read or change
@@ -26,6 +26,7 @@ it.
 | Container | A list of its members, described below. The RDF from the client is in its description |
 | Data resource, which is any other resource that a client creates | The content of the resource, with support for range requests |
 | Description | The RDF from the client about a container or a data resource |
+| Linkset | The links of a container or a data resource, described below |
 
 A data resource is always returned exactly as the client stored it, with the same media type. This is also true for RDF
 documents: the server does not read them or convert them to another syntax. If the `Accept` header does not allow the
@@ -38,6 +39,23 @@ is available as Turtle, which is the default, and as N-Triples. For any other ty
 Every successful response to a `GET` or `HEAD` request also has a link to the storage
 (`rel="https://www.w3.org/ns/lws#storage"`). A resource links to its parent container (`rel="up"`), except for the root
 container.
+
+## Linksets
+
+Every container and data resource has a linkset ([RFC 9264](https://www.rfc-editor.org/rfc/rfc9264)). The `linkset` link
+of the resource refers to it. The linkset has the same links as the `Link` headers of the resource, except for the links
+to its versions and to the pages of a listing:
+
+| Relation type | Target |
+|---|---|
+| `linkset` | The linkset |
+| `describedby` | The description |
+| `https://www.w3.org/ns/lws#storage` | The storage |
+| `type` | The types of the resource |
+| `up` | The parent container. The root container does not have this link |
+
+The media type is always `application/linkset+json`. If the `Accept` header does not allow it, the response is
+`406 Not Acceptable`. The server manages all of these links, so a linkset is read-only.
 
 ## Container listings
 
@@ -137,6 +155,7 @@ available yet, so the response to `Depth: infinity` is `501 Not Implemented`. Th
 | Data resource | Replaces the content, but not the description | Not allowed |
 | Description of a container or a data resource | Replaces the RDF from the client | Changes the RDF from the client |
 | Container | Not allowed. Use its description | Not allowed. Use its description |
+| Linkset | Not available yet | Not available yet |
 | Configured extension graph | Not allowed | Not allowed |
 
 A `PUT` request to a description must have Turtle or N-Triples. For any other type, such as JSON-LD, the response is

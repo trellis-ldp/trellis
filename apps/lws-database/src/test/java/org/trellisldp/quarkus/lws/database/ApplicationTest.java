@@ -96,6 +96,15 @@ class ApplicationTest {
     }
 
     @Test
+    void rootLinkset() {
+        given().when().get("/storage/linkset").then().assertThat()
+            .statusCode(200)
+            .contentType(equalTo("application/linkset+json"))
+            .body("linkset[0].anchor", endsWith("/storage/"))
+            .body("linkset[0].describedby[0].href", endsWith("/storage/description"));
+    }
+
+    @Test
     void writeResources() {
         final String type = "<https://www.w3.org/ns/lws#Container>; rel=\"type\"";
         final String title = "<> <http://purl.org/dc/terms/title> \"A container\" .";
@@ -233,7 +242,7 @@ class ApplicationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/storage/acl", "/storage/linkset", "/storage/timemap", "/%73torage/"})
+    @ValueSource(strings = {"/storage/acl", "/storage/timemap", "/%73torage/"})
     void noLdpResources(final String path) {
         given().urlEncodingEnabled(false).when().get(path).then().assertThat()
             .statusCode(404)
