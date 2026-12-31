@@ -46,6 +46,7 @@ class ResourceData {
     private String insertedContentRelation;
 
     private BinaryMetadata binary;
+    private String linkset;
 
     public ResourceData(final ResultSet rs) throws SQLException {
         final String ixnModel = rs.getString("interaction_model");
@@ -64,6 +65,7 @@ class ResourceData {
 
         this.binary = DBUtils.getBinaryMetadata(this.interactionModel, rs.getString("binary_location"),
                 rs.getString("binary_format"), rs.getObject("binary_size", Long.class));
+        this.linkset = rs.getString("linkset");
     }
 
     public long getId() {
@@ -111,6 +113,10 @@ class ResourceData {
 
     public Optional<BinaryMetadata> getBinaryMetadata() {
         return ofNullable(binary);
+    }
+
+    public Optional<String> getLinkset() {
+        return ofNullable(linkset);
     }
 
 }

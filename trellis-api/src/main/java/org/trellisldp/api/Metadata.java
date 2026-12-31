@@ -44,6 +44,7 @@ public final class Metadata {
     private final Set<Node> graphNames;
     private final String revision;
     private final Map<String, String> properties;
+    private final String linkset;
 
     /**
      * A Metadata-bearing data structure for use with resource manipulation.
@@ -63,11 +64,12 @@ public final class Metadata {
      *          method.
      * @param graphNames a collection of metadata graphNames
      * @param properties a collection of additional properties
+     * @param linkset the links that clients manage, as JSON, may be {@code null}
      */
     private Metadata(final Node identifier, final Node ixnModel, final Node container, final Node membershipResource,
             final Node memberRelation, final Node memberOfRelation, final Node insertedContentRelation,
             final Node agent, final BinaryMetadata binary, final String revision, final Set<Node> graphNames,
-            final Map<String, String> properties) {
+            final Map<String, String> properties, final String linkset) {
         this.identifier = requireNonNull(identifier, "Identifier cannot be null!");
         this.ixnModel = requireNonNull(ixnModel, "Interaction model cannot be null!");
         this.container = container;
@@ -80,6 +82,7 @@ public final class Metadata {
         this.revision = revision;
         this.graphNames = graphNames;
         this.properties = properties;
+        this.linkset = linkset;
     }
 
     /**
@@ -106,7 +109,8 @@ public final class Metadata {
                         .memberRelation(r.getMemberRelation().orElse(null))
                         .membershipResource(r.getMembershipResource().orElse(null))
                         .memberOfRelation(r.getMemberOfRelation().orElse(null))
-                        .insertedContentRelation(r.getInsertedContentRelation().orElse(null));
+                        .insertedContentRelation(r.getInsertedContentRelation().orElse(null))
+                        .linkset(r.getLinkset().orElse(null));
     }
 
     /**
@@ -221,6 +225,16 @@ public final class Metadata {
     }
 
     /**
+     * Retrieve the links that clients manage for this resource, if there are any.
+     *
+     * @see Resource#getLinkset
+     * @return a linkset, serialized as {@code application/linkset+json}
+     */
+    public Optional<String> getLinkset() {
+        return ofNullable(linkset);
+    }
+
+    /**
      * A mutable builder for a {@link Metadata} object.
      */
     public static final class Builder {
@@ -236,6 +250,7 @@ public final class Metadata {
         private String revision;
         private Set<Node> graphNames = emptySet();
         private Map<String, String> properties = new HashMap<>();
+        private String linkset;
 
         /**
          * Create a Metadata builder with the provided identifier.
@@ -357,12 +372,23 @@ public final class Metadata {
         }
 
         /**
+         * Set the links that clients manage for this resource.
+         * @param linkset a linkset, serialized as {@code application/linkset+json}, may be {@code null}
+         * @return this builder
+         */
+        public Builder linkset(final String linkset) {
+            this.linkset = linkset;
+            return this;
+        }
+
+        /**
          * Build the Metadata object, transitioning this builder to the built state.
          * @return the built Metadata
          */
         public Metadata build() {
             return new Metadata(identifier, ixnModel, container, membershipResource, memberRelation, memberOfRelation,
-                            insertedContentRelation, agent, binary, revision, graphNames, unmodifiableMap(properties));
+                            insertedContentRelation, agent, binary, revision, graphNames, unmodifiableMap(properties),
+                            linkset);
         }
     }
 }

@@ -101,7 +101,8 @@ public class InMemoryResourceService implements ResourceService {
         final Node ixnModel = metadata.getInteractionModel();
         final Node container = metadata.getContainer().map(TrellisUtils::normalizeIdentifier).orElse(null);
         final BinaryMetadata binary = metadata.getBinary().orElse(null);
-        final InMemoryResource newResource = new InMemoryResource(identifier, ixnModel, container, now(), data, binary);
+        final InMemoryResource newResource = new InMemoryResource(identifier, ixnModel, container, now(), data, binary,
+                metadata.getLinkset().orElse(null));
         resources.put(identifier, newResource);
         metadata.getContainer().map(this::getContained).ifPresent(contained -> contained.add(identifier));
     }
@@ -182,14 +183,23 @@ public class InMemoryResourceService implements ResourceService {
 
         private final BinaryMetadata binaryMetadata;
 
+        private final String linkset;
+
         private InMemoryResource(final Node identifier, final Node ixnModel, final Node container,
-                        final Instant modified, final DatasetGraph dataset, final BinaryMetadata binaryMetadata) {
+                        final Instant modified, final DatasetGraph dataset, final BinaryMetadata binaryMetadata,
+                        final String linkset) {
             this.identifier = identifier;
             this.ixnModel = ixnModel;
             this.container = container;
             this.modified = modified;
             this.dataset = dataset;
             this.binaryMetadata = binaryMetadata;
+            this.linkset = linkset;
+        }
+
+        @Override
+        public Optional<String> getLinkset() {
+            return Optional.ofNullable(linkset);
         }
 
         @Override

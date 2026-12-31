@@ -262,6 +262,19 @@ public interface Resource {
     }
 
     /**
+     * Retrieve the links that clients manage for this resource, if there are any.
+     *
+     * @apiNote The value does not include the links that a server generates from the state of the resource, such as
+     *          the link to its container.
+     * @implSpec The value is equivalent to the JSON that was stored with the resource, but whitespace and the order of
+     *           object members may differ. The default implementation returns an empty {@link Optional} value.
+     * @return a linkset, serialized as {@code application/linkset+json}
+     */
+    default Optional<String> getLinkset() {
+        return empty();
+    }
+
+    /**
      * Test whether this resource has an attached metadata resource.
      *
      * @param graphName the name of the metadata graph

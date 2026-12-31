@@ -209,6 +209,11 @@ public class DBResource implements Resource {
     }
 
     @Override
+    public Optional<String> getLinkset() {
+        return data.getLinkset();
+    }
+
+    @Override
     public Instant getModified() {
         return data.getModified();
     }
@@ -392,7 +397,7 @@ public class DBResource implements Resource {
         final String query
             = "SELECT id, interaction_model, modified, is_part_of, deleted, acl, "
             + "ldp_membership_resource, ldp_has_member_relation, ldp_is_member_of_relation, "
-            + "ldp_inserted_content_relation, binary_location, binary_format, binary_size "
+            + "ldp_inserted_content_relation, binary_location, binary_format, binary_size, linkset "
             + "FROM resource WHERE subject = ?";
         return query(ds, query, ResourceData::new, identifier.getURI()).stream().findFirst();
     }

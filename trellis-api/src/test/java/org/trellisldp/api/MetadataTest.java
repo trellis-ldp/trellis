@@ -45,6 +45,7 @@ class MetadataTest {
                 .membershipResource(member)
                 .insertedContentRelation(FOAF.primaryTopic.asNode())
                 .property("key", "value")
+                .linkset("{}")
                 .revision("blahblahblah").build();
         assertEquals(identifier, metadata.getIdentifier());
         assertEquals(LDP.IndirectContainer, metadata.getInteractionModel());
@@ -58,6 +59,7 @@ class MetadataTest {
         assertFalse(metadata.getAgent().isPresent());
         assertEquals(of("blahblahblah"), metadata.getRevision());
         assertEquals("value", metadata.getProperties().get("key"));
+        assertEquals(of("{}"), metadata.getLinkset());
     }
 
     @Test
@@ -129,6 +131,7 @@ class MetadataTest {
         when(mockResource.getIdentifier()).thenReturn(identifier);
         when(mockResource.getBinaryMetadata()).thenReturn(of(binary));
         when(mockResource.getRevision()).thenReturn(revision);
+        when(mockResource.getLinkset()).thenReturn(of("{}"));
         when(mockResource.getMetadataGraphNames()).thenReturn(singleton(Trellis.PreferAccessControl));
 
         final Metadata metadata = Metadata.builder(mockResource).build();
@@ -142,6 +145,7 @@ class MetadataTest {
         assertFalse(metadata.getInsertedContentRelation().isPresent());
         assertFalse(metadata.getMemberRelation().isPresent());
         assertEquals(of(revision), metadata.getRevision());
+        assertEquals(of("{}"), metadata.getLinkset());
         assertTrue(metadata.getMetadataGraphNames().contains(Trellis.PreferAccessControl));
     }
 }

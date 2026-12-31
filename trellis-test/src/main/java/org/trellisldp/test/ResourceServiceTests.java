@@ -36,9 +36,11 @@ import static org.trellisldp.api.TrellisUtils.normalizeIdentifier;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import org.apache.jena.atlas.json.JSON;
 import org.apache.jena.datatypes.xsd.XSDDatatype;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
@@ -99,6 +101,7 @@ public interface ResourceServiceTests {
                 this::testMembersEmpty,
                 this::testMemberCount,
                 this::testProperties,
+                this::testLinkset,
                 this::testIdentifierGeneration);
     }
 
@@ -659,6 +662,79 @@ public interface ResourceServiceTests {
                 "Check the properties of several resources");
         assertEquals(List.of(), svc.getProperties(List.of(), predicates), "Check without resources");
         assertEquals(List.of(), svc.getProperties(List.of(resource), List.of()), "Check without predicates");
+    }
+
+    /**
+     * Test storing the links that clients manage.
+     */
+    default void testLinkset() {
+        final ResourceService svc = getResourceService();
+        final Node root = createURI(getIdentifierPrefix());
+        final Node identifier = createURI(getIdentifierPrefix() + svc.generateIdentifier());
+        final String linkset = """
+            {"linkset": [{"anchor": "https://example.com/a?b=c#d",
+              "license": [{"href": "https://example.com/license", "hreflang": ["en", "fr"],
+                "title": "A \\"quoted\\" \\\\ title\\nwith 'lines'",
+                "title*": [{"value": "Größe 📄", "language": "de"}]}],
+              "https://example.com/rel": [{"href": "https://example.com/1"}, {"href": "https://example.com/2"}]}]}
+            """;
+        final String other = """
+            {"linkset": [{"anchor": "https://example.com/other", "next": [{"href": "https://example.com/3"}]}]}
+            """;
+
+        createMember(identifier, root, LDP.RDFSource, null);
+        assertEquals(Optional.empty(), svc.get(identifier).getLinkset(), "Check a resource without links");
+
+        storeLinkset(identifier, linkset);
+        assertLinkset(linkset, identifier, "Check the stored links");
+        final Resource res = svc.get(identifier);
+        assertEquals(3L, res.stream(Trellis.PreferUserManaged).filter(q -> !q.getPredicate().equals(type)).count(),
+                "Check that the links are not in the user-managed graph");
+        assertTrue(res.stream(Trellis.PreferServerManaged).allMatch(q -> q.getPredicate().equals(type)),
+                "Check that the links are not in the server-managed graph");
+
+        svc.touch(identifier);
+        assertLinkset(linkset, identifier, "Check that a new modification date keeps the links");
+        svc.replace(Metadata.builder(svc.get(identifier)).build(), buildDataset(identifier, "Linkset", SUBJECT2));
+        assertLinkset(linkset, identifier, "Check that metadata from the resource keeps the links");
+
+        storeLinkset(identifier, other);
+        assertLinkset(other, identifier, "Check the replaced links");
+        storeLinkset(identifier, null);
+        assertEquals(Optional.empty(), svc.get(identifier).getLinkset(), "Check the removed links");
+
+        storeLinkset(identifier, linkset);
+        svc.delete(Metadata.builder(svc.get(identifier)).build());
+        createMember(identifier, root, LDP.RDFSource, null);
+        assertEquals(Optional.empty(), svc.get(identifier).getLinkset(),
+                "Check that a new resource does not have the links of a deleted one");
+
+        final Node created = createURI(getIdentifierPrefix() + svc.generateIdentifier());
+        svc.create(Metadata.builder(created).interactionModel(LDP.RDFSource).container(root).linkset(linkset).build(),
+                buildDataset(created, "Linkset", SUBJECT1));
+        assertLinkset(linkset, created, "Check the links of a new resource");
+    }
+
+    /**
+     * Replace a resource, setting its links.
+     * @param identifier the identifier of the resource
+     * @param linkset the linkset, or null to remove the links
+     */
+    private void storeLinkset(final Node identifier, final String linkset) {
+        getResourceService().replace(Metadata.builder(identifier).interactionModel(LDP.RDFSource)
+                .container(createURI(getIdentifierPrefix())).linkset(linkset).build(),
+                buildDataset(identifier, "Linkset", SUBJECT1));
+    }
+
+    /**
+     * Check the links of a resource, without comparing how the JSON is formatted.
+     * @param expected the expected linkset
+     * @param identifier the identifier of the resource
+     * @param message the message
+     */
+    private void assertLinkset(final String expected, final Node identifier, final String message) {
+        assertEquals(Optional.of(JSON.parse(expected)),
+                getResourceService().get(identifier).getLinkset().map(JSON::parse), message);
     }
 
     /**

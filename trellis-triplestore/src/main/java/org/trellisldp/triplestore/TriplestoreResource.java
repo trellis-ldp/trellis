@@ -245,6 +245,11 @@ public class TriplestoreResource implements Resource {
     }
 
     @Override
+    public Optional<String> getLinkset() {
+        return asLiteral(LINKSET);
+    }
+
+    @Override
     public Instant getModified() {
         return asLiteral(DC.modified).map(Instant::parse).orElse(null);
     }
