@@ -44,6 +44,7 @@ import java.util.stream.Stream;
 
 import org.apache.jena.datatypes.xsd.XSDDatatype;
 import org.apache.jena.graph.Node;
+import org.apache.jena.query.Query;
 import org.apache.jena.rdfconnection.RDFConnection;
 import org.apache.jena.rdflink.RDFConnectionAdapter;
 import org.apache.jena.rdflink.RDFLinkDataset;
@@ -51,12 +52,15 @@ import org.apache.jena.rdflink.RDFLinkHTTP;
 import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.apache.jena.sparql.core.Quad;
+import org.apache.jena.sparql.syntax.ElementGroup;
+import org.apache.jena.sparql.syntax.ElementSubQuery;
 import org.apache.jena.update.UpdateRequest;
 import org.apache.jena.vocabulary.RDFS;
 import org.apache.jena.vocabulary.SKOS;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.function.Executable;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.trellisldp.api.BinaryMetadata;
@@ -197,6 +201,21 @@ class TriplestoreResourceServiceTest {
                 "No (delete) exception with dropped backend connection!");
         assertThrows(TrellisRuntimeException.class, () -> svc.touch(resource),
                 "No (touch) exception with dropped backend connection!");
+    }
+
+    @Test
+    void testMemberDetailsAreOnlyReadForOnePage() {
+        final TriplestoreResourceService svc = new TriplestoreResourceService();
+        svc.rdfConnection = mockRdfConnection;
+        svc.getMembers(root, resource, 10);
+
+        final ArgumentCaptor<Query> captor = ArgumentCaptor.forClass(Query.class);
+        verify(mockRdfConnection).querySelect(captor.capture(), any());
+        final ElementGroup pattern = assertInstanceOf(ElementGroup.class, captor.getValue().getQueryPattern());
+        final Query page = assertInstanceOf(ElementSubQuery.class, pattern.get(0)).getQuery();
+        assertEquals(10L, page.getLimit(), "Check that the limit is in the subquery");
+        assertTrue(page.toString().contains(DC.isPartOf.getURI()), "Check that the subquery finds the members");
+        assertFalse(page.toString().contains(DC.modified.getURI()), "Check that the subquery reads no details");
     }
 
     @Test
