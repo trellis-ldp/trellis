@@ -39,6 +39,7 @@ import static org.trellisldp.triplestore.TriplestoreUtils.PREDICATE;
 import static org.trellisldp.triplestore.TriplestoreUtils.SUBJECT;
 import static org.trellisldp.triplestore.TriplestoreUtils.TYPE;
 import static org.trellisldp.triplestore.TriplestoreUtils.getObject;
+import static org.trellisldp.triplestore.TriplestoreUtils.getPredicate;
 import static org.trellisldp.triplestore.TriplestoreUtils.getSubject;
 import static org.trellisldp.triplestore.TriplestoreUtils.getType;
 import static org.trellisldp.vocabulary.Trellis.DeletedResource;
@@ -53,6 +54,7 @@ import jakarta.inject.Inject;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -64,6 +66,7 @@ import java.util.stream.Stream;
 import org.apache.jena.datatypes.xsd.XSDDatatype;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
+import org.apache.jena.graph.Triple;
 import org.apache.jena.query.Query;
 import org.apache.jena.query.QuerySolution;
 import org.apache.jena.rdfconnection.RDFConnection;
@@ -71,6 +74,7 @@ import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.apache.jena.sparql.core.Quad;
 import org.apache.jena.sparql.core.Var;
+import org.apache.jena.sparql.engine.binding.BindingFactory;
 import org.apache.jena.sparql.expr.E_GreaterThan;
 import org.apache.jena.sparql.expr.E_Str;
 import org.apache.jena.sparql.expr.Expr;
@@ -82,6 +86,7 @@ import org.apache.jena.sparql.modify.request.QuadDataAcc;
 import org.apache.jena.sparql.modify.request.UpdateDataInsert;
 import org.apache.jena.sparql.modify.request.UpdateDeleteInsert;
 import org.apache.jena.sparql.modify.request.UpdateDeleteWhere;
+import org.apache.jena.sparql.syntax.ElementData;
 import org.apache.jena.sparql.syntax.ElementFilter;
 import org.apache.jena.sparql.syntax.ElementGroup;
 import org.apache.jena.sparql.syntax.ElementNamedGraph;
@@ -486,6 +491,48 @@ public class TriplestoreResourceService implements ResourceService {
         final AtomicLong count = new AtomicLong();
         rdfConnection.querySelect(q, qs -> count.set(qs.getLiteral(COUNT).getLong()));
         return count.get();
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>This code is equivalent to the SPARQL query below.
+     *
+     * <pre><code>
+     * SELECT ?subject ?predicate ?object
+     * WHERE {
+     *   VALUES ?subject { IDENTIFIERS }
+     *   VALUES ?predicate { PREDICATES }
+     *   GRAPH ?subject { ?subject ?predicate ?object }
+     * }
+     * </code></pre>
+     */
+    @Override
+    public List<Triple> getProperties(final Collection<Node> identifiers, final Collection<Node> predicates) {
+        final ElementPathBlock epb = new ElementPathBlock();
+        epb.addTriple(triple(SUBJECT, PREDICATE, OBJECT));
+
+        final ElementGroup elg = new ElementGroup();
+        elg.addElement(values(SUBJECT, identifiers));
+        elg.addElement(values(PREDICATE, predicates));
+        elg.addElement(new ElementNamedGraph(SUBJECT, epb));
+
+        final Query q = new Query();
+        q.setQuerySelectType();
+        List.of(SUBJECT, PREDICATE, OBJECT).forEach(q::addResultVar);
+        q.setQueryPattern(elg);
+
+        final List<Triple> results = new ArrayList<>();
+        rdfConnection.querySelect(q, qs ->
+                results.add(Triple.create(getSubject(qs), getPredicate(qs), getObject(qs))));
+        return results;
+    }
+
+    private static ElementData values(final Var name, final Collection<Node> nodes) {
+        final ElementData data = new ElementData();
+        data.add(name);
+        nodes.forEach(node -> data.add(BindingFactory.binding(name, node)));
+        return data;
     }
 
     private static ContainerMember readMember(final QuerySolution qs) {

@@ -47,6 +47,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -200,6 +201,21 @@ public class DBResourceService implements ResourceService {
         final String query = "SELECT member_count FROM resource WHERE subject = ?";
         return query(ds, query, rs -> rs.getLong(1), normalizeIdentifier(identifier).getURI()).stream()
             .findFirst().orElse(0L);
+    }
+
+    @Override
+    public List<Triple> getProperties(final Collection<Node> identifiers, final Collection<Node> predicates) {
+        final String query
+            = "SELECT d.subject, d.predicate, d.object, d.lang, d.datatype "
+            + "FROM resource AS r INNER JOIN description AS d ON r.id = d.resource_id "
+            + "WHERE r.subject = ANY (?) AND d.subject = r.subject AND d.predicate = ANY (?)";
+        return query(ds, query, rs -> Triple.create(createIRI(rs.getString(1)), createIRI(rs.getString(2)),
+                    DBResource.getObject(rs.getString(3), rs.getString(4), rs.getString(5))),
+                toArray(identifiers), toArray(predicates));
+    }
+
+    private static String[] toArray(final Collection<Node> nodes) {
+        return nodes.stream().map(Node::getURI).toArray(String[]::new);
     }
 
     private static ContainerMember readMember(final ResultSet rs) throws SQLException {
