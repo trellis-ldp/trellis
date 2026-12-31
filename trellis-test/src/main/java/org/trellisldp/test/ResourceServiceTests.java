@@ -23,6 +23,7 @@ import static java.util.function.Predicate.isEqual;
 import static java.util.stream.Collectors.toSet;
 import static java.util.stream.Stream.generate;
 import static org.apache.jena.graph.NodeFactory.createLiteralDT;
+import static org.apache.jena.graph.NodeFactory.createLiteralLang;
 import static org.apache.jena.graph.NodeFactory.createLiteralString;
 import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.apache.jena.vocabulary.RDF.Nodes.type;
@@ -97,6 +98,7 @@ public interface ResourceServiceTests {
                 this::testMembers,
                 this::testMembersEmpty,
                 this::testMemberCount,
+                this::testProperties,
                 this::testIdentifierGeneration);
     }
 
@@ -615,6 +617,48 @@ public interface ResourceServiceTests {
         assertEquals(2L, svc.countMembers(container), "Check the count after creating a deleted member again");
         assertEquals(getMemberIdentifiers(container, null, 10).size(), svc.countMembers(container),
                 "Check that the count matches the members");
+    }
+
+    /**
+     * Test reading some of the properties of several resources.
+     */
+    default void testProperties() {
+        final ResourceService svc = getResourceService();
+        final Node container = createURI(getIdentifierPrefix() + svc.generateIdentifier());
+        final Node resource = createURI(container.getURI() + "/resource");
+        final Node other = createURI(container.getURI() + "/other");
+        final Node deleted = createURI(container.getURI() + "/deleted");
+        final Node missing = createURI(container.getURI() + "/missing");
+        final Set<Triple> expected = Set.of(
+                Triple.create(resource, DC.title, createLiteralString("A title")),
+                Triple.create(resource, DC.title, createLiteralLang("Un titre", "fr")),
+                Triple.create(resource, DC.date, createLiteralDT("2026-12-31", XSDDatatype.XSDdate)),
+                Triple.create(resource, DC.date, createURI(SUBJECT1)));
+
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        expected.forEach(triple -> dataset.add(Quad.create(Trellis.PreferUserManaged, triple)));
+        dataset.add(Trellis.PreferUserManaged, resource, DC.subject, createURI(SUBJECT1));
+        dataset.add(Trellis.PreferUserManaged, createURI(resource.getURI() + "#part"), DC.title,
+                createLiteralString("A part"));
+        dataset.add(Trellis.PreferUserManaged, other, DC.title, createLiteralString("From another resource"));
+        dataset.add(Trellis.PreferAudit, resource, DC.title, createLiteralString("Audit"));
+        svc.create(Metadata.builder(resource).interactionModel(LDP.RDFSource).container(container).build(), dataset);
+        createMember(container, createURI(getIdentifierPrefix()), LDP.BasicContainer, null);
+        createMember(other, container, LDP.RDFSource, null);
+        createMember(deleted, container, LDP.RDFSource, null);
+        svc.delete(Metadata.builder(deleted).interactionModel(LDP.RDFSource).container(container).build());
+
+        final List<Node> predicates = List.of(DC.title, DC.date);
+        final List<Triple> properties = svc.getProperties(List.of(resource, deleted, missing), predicates);
+        assertEquals(expected, Set.copyOf(properties), "Check the properties of one resource");
+        assertEquals(expected.size(), properties.size(), "Check for duplicates");
+
+        final Node title = createLiteralString("Member Test");
+        assertEquals(Set.of(Triple.create(container, DC.title, title), Triple.create(other, DC.title, title)),
+                Set.copyOf(svc.getProperties(List.of(container, other), predicates)),
+                "Check the properties of several resources");
+        assertEquals(List.of(), svc.getProperties(List.of(), predicates), "Check without resources");
+        assertEquals(List.of(), svc.getProperties(List.of(resource), List.of()), "Check without predicates");
     }
 
     /**

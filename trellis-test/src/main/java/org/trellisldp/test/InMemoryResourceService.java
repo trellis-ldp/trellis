@@ -22,8 +22,10 @@ import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.vocabulary.LDP.PreferContainment;
 import static org.trellisldp.vocabulary.LDP.contains;
+import static org.trellisldp.vocabulary.Trellis.PreferUserManaged;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -33,6 +35,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 
 import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
 import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.apache.jena.sparql.core.Quad;
@@ -145,6 +148,14 @@ public class InMemoryResourceService implements ResourceService {
     @Override
     public long countMembers(final Node identifier) {
         return containment.getOrDefault(TrellisUtils.normalizeIdentifier(identifier), emptySet()).size();
+    }
+
+    @Override
+    public List<Triple> getProperties(final Collection<Node> identifiers, final Collection<Node> predicates) {
+        return identifiers.stream().filter(resources::containsKey)
+            .flatMap(id -> resources.get(id).dataset().getGraph(PreferUserManaged).stream()
+                    .filter(triple -> id.equals(triple.getSubject())))
+            .filter(triple -> predicates.contains(triple.getPredicate())).toList();
     }
 
     @Override

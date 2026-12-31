@@ -20,10 +20,12 @@ import static org.trellisldp.api.TrellisUtils.TRELLIS_BNODE_PREFIX;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 import static org.trellisldp.api.TrellisUtils.createIRI;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
 import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
 import org.apache.jena.sparql.core.DatasetGraph;
 
 /**
@@ -178,6 +180,18 @@ public interface ResourceService extends RetrievalService<Resource> {
      * @return the number of members, or zero if the resource is not a container
      */
     long countMembers(Node identifier);
+
+    /**
+     * Get some of the user-managed properties of several resources.
+     *
+     * <p>Only triples about the resources themselves are included: the subject is exactly one of the identifiers, and
+     * the triple comes from the resource with that identifier.
+     *
+     * @param identifiers the identifiers of the resources
+     * @param predicates the properties to read
+     * @return the triples, in any order. A resource that does not exist or has none of the properties is left out
+     */
+    List<Triple> getProperties(Collection<Node> identifiers, Collection<Node> predicates);
 
     /**
      * Return a collection of interaction models supported by this Resource Service.

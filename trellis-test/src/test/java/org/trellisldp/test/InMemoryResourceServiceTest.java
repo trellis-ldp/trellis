@@ -32,6 +32,6 @@ class InMemoryResourceServiceTest implements ResourceServiceTests {
     @Test
     void testContainerMembers() {
         assertAll("Test reading container members", this::testMembers, this::testMembersEmpty,
-                this::testMemberCount);
+                this::testMemberCount, this::testProperties);
     }
 }
