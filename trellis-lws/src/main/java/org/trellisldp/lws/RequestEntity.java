@@ -24,6 +24,7 @@ import static org.trellisldp.http.impl.HttpUtils.isLdpType;
 import static org.trellisldp.http.impl.HttpUtils.skolemizeTriples;
 
 import jakarta.ws.rs.BadRequestException;
+import jakarta.ws.rs.NotSupportedException;
 import jakarta.ws.rs.core.MediaType;
 
 import java.io.ByteArrayInputStream;
@@ -43,6 +44,7 @@ import org.slf4j.Logger;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.BinaryService;
 import org.trellisldp.api.ConstraintViolation;
+import org.trellisldp.api.Linkset;
 import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.http.impl.BinaryContent;
 import org.trellisldp.vocabulary.LDP;
@@ -106,14 +108,28 @@ final class RequestEntity {
      * @throws BadRequestException if the Content-Type header is not valid
      */
     Lang getSyntax(final Collection<Lang> supported) {
-        final String contentType = context.request().getContentType();
-        if (contentType == null) {
-            return null;
-        }
-        final MediaType mediaType = parse(contentType);
-        final String name = mediaType.getType() + "/" + mediaType.getSubtype();
+        final String name = getMediaType();
         return supported.stream().filter(lang -> lang.getHeaderString().equalsIgnoreCase(name)).findFirst()
             .orElse(null);
+    }
+
+    /**
+     * Read the request body as a linkset.
+     *
+     * @param url the URL of the linkset
+     * @return the linkset, with absolute URLs
+     * @throws NotSupportedException if the request body has another media type
+     * @throws BadRequestException if the request body is not valid
+     */
+    Linkset readLinkset(final String url) {
+        if (!ResourceLinks.MEDIA_TYPE.toString().equalsIgnoreCase(getMediaType())) {
+            throw new NotSupportedException("The links of a resource must be " + ResourceLinks.MEDIA_TYPE);
+        }
+        try {
+            return new LinksetReader(url).read(new String(entity.readAllBytes(), UTF_8));
+        } catch (final IOException ex) {
+            throw unreadable(ex);
+        }
     }
 
     /**
@@ -193,6 +209,18 @@ final class RequestEntity {
         if (!violations.isEmpty()) {
             throw constraintViolation(violations, context.services().getIOService(), syntax, url);
         }
+    }
+
+    /**
+     * Get the media type of the request body without its parameters, or null if there is no Content-Type header.
+     */
+    private String getMediaType() {
+        final String contentType = context.request().getContentType();
+        if (contentType == null) {
+            return null;
+        }
+        final MediaType mediaType = parse(contentType);
+        return mediaType.getType() + "/" + mediaType.getSubtype();
     }
 
     private List<Triple> toStoredTriples(final Stream<Triple> triples) {

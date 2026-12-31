@@ -27,6 +27,7 @@ import static jakarta.ws.rs.core.MediaType.WILDCARD;
 import static jakarta.ws.rs.core.Response.Status.GONE;
 import static java.util.Collections.emptySortedSet;
 import static java.util.stream.Collectors.joining;
+import static org.trellisldp.api.TrellisUtils.createIRI;
 import static org.trellisldp.http.HttpConstants.ACCEPT_PATCH;
 import static org.trellisldp.http.HttpConstants.ACCEPT_POST;
 import static org.trellisldp.http.impl.HttpUtils.exists;
@@ -170,6 +171,26 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
     }
 
     /**
+     * Get the URL that clients see for a stored URL.
+     *
+     * @param url the URL
+     * @return the URL, which is different only for a resource on this server
+     */
+    String toExternal(final String url) {
+        return services.getResourceService().toExternal(createIRI(url), baseUrl).getURI();
+    }
+
+    /**
+     * Get the URL to store for a URL from a client.
+     *
+     * @param url the URL
+     * @return the URL, which is different only for a resource on this server
+     */
+    String toInternal(final String url) {
+        return services.getResourceService().toInternal(createIRI(url), baseUrl).getURI();
+    }
+
+    /**
      * Get the agent that made the request.
      *
      * @return the identifier of the agent
@@ -236,6 +257,8 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
             return List.of(GET, HEAD);
         } else if (path.type() == LwsPath.Type.DESCRIPTION) {
             return List.of(GET, HEAD, OPTIONS, PUT, PATCH);
+        } else if (path.type() == LwsPath.Type.LINKSET) {
+            return List.of(GET, HEAD, OPTIONS, PUT);
         } else if (path.type() != LwsPath.Type.RESOURCE) {
             return List.of(GET, HEAD, OPTIONS);
         } else if (addressing.isRoot(path)) {

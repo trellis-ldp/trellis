@@ -71,6 +71,16 @@ final class ResourceTypes {
         return ldpResourceTypes(model).filter(Predicate.not(INTERNAL_TYPES::contains));
     }
 
+    /**
+     * Check whether only the server can give this type to a resource.
+     *
+     * @param type the type
+     * @return true if this is an LWS or an LDP type
+     */
+    static boolean isReserved(final String type) {
+        return type.startsWith(LWS_NAMESPACE) || type.startsWith(LDP.getNamespace());
+    }
+
     private ResourceTypes() {
         // prevent instantiation
     }

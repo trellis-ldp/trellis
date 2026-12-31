@@ -20,6 +20,7 @@ import static jakarta.ws.rs.HttpMethod.PUT;
 import static jakarta.ws.rs.core.HttpHeaders.IF_MATCH;
 import static jakarta.ws.rs.core.HttpHeaders.IF_UNMODIFIED_SINCE;
 import static jakarta.ws.rs.core.Response.Status.CONFLICT;
+import static jakarta.ws.rs.core.Response.Status.REQUEST_ENTITY_TOO_LARGE;
 import static jakarta.ws.rs.core.Response.noContent;
 import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.toSet;
@@ -51,16 +52,25 @@ import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.apache.jena.sparql.core.Quad;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.IOService;
+import org.trellisldp.api.Linkset;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
 import org.trellisldp.vocabulary.Trellis;
 
 /**
- * Changes the content or the description of a resource.
+ * Changes the content, the description or the links of a resource.
  */
 @ApplicationScoped
 class UpdateHandler {
+
+    /**
+     * The configuration key for the maximum length of the Link headers for the links that clients add to a resource,
+     * 4000 characters by default.
+     */
+    static final String CONFIG_LWS_LINKSET_MAX_LENGTH = "trellis.lws.linkset.max-length";
+
+    static final int DEFAULT_LINKSET_MAX_LENGTH = 4000;
 
     @Inject
     ResourceService resourceService;
@@ -72,25 +82,30 @@ class UpdateHandler {
     ChangeRecorder recorder;
 
     private final boolean preconditionRequired;
+    private final int linksetMaxLength;
 
     /**
      * Create the handler from the configuration.
      */
     UpdateHandler() {
-        this(getConfig().getOptionalValue(CONFIG_HTTP_PRECONDITION_REQUIRED, Boolean.class).orElse(Boolean.FALSE));
+        this(getConfig().getOptionalValue(CONFIG_HTTP_PRECONDITION_REQUIRED, Boolean.class).orElse(Boolean.FALSE),
+                getConfig().getOptionalValue(CONFIG_LWS_LINKSET_MAX_LENGTH, Integer.class)
+                .orElse(DEFAULT_LINKSET_MAX_LENGTH));
     }
 
     /**
      * Create the handler.
      *
      * @param preconditionRequired whether a PUT request must have an If-Match or an If-Unmodified-Since header
+     * @param linksetMaxLength the maximum length of the Link headers for the links that clients add to a resource
      */
-    UpdateHandler(final boolean preconditionRequired) {
+    UpdateHandler(final boolean preconditionRequired, final int linksetMaxLength) {
         this.preconditionRequired = preconditionRequired;
+        this.linksetMaxLength = linksetMaxLength;
     }
 
     /**
-     * Replace the content or the description of the resource.
+     * Replace the content, the description or the links of the resource.
      *
      * @param context the request
      * @param body the request body
@@ -102,10 +117,15 @@ class UpdateHandler {
         final MultivaluedMap<String, String> headers = context.request().getHeaders();
         checkRequiredPreconditions(preconditionRequired, headers.getFirst(IF_MATCH),
                 headers.getFirst(IF_UNMODIFIED_SINCE));
-        checkConditions(context.request(), RequestContext.getEntityTag(resource), resource.getModified());
+        final boolean links = context.path().type() == LwsPath.Type.LINKSET;
+        checkConditions(context.request(), links
+                ? RequestContext.getEntityTag(ResourceLinks.get(context, resource).toJson())
+                : RequestContext.getEntityTag(resource), resource.getModified());
 
         final RequestEntity entity = new RequestEntity(context, body);
-        if (context.path().type() == LwsPath.Type.RESOURCE) {
+        if (links) {
+            replaceLinks(context, entity, resource);
+        } else if (context.path().type() == LwsPath.Type.RESOURCE) {
             // The content of a data resource is stored exactly as it is, whatever its media type
             replaceBinary(context, entity, resource);
         } else {
@@ -140,6 +160,25 @@ class UpdateHandler {
             .forEach(graph::add);
         storeRdf(context, entity, resource, entity.update(graph, context.getResourceUrl(), syntax), Lang.TURTLE);
         return noContent().build();
+    }
+
+    private void replaceLinks(final RequestContext context, final RequestEntity entity, final Resource resource) {
+        final String url = context.getResourceUrl();
+        final Linkset links = ResourceLinks.getClientLinks(context, resource,
+                entity.readLinkset(context.addressing().getLinksetUrl(url)));
+        // Every response with the resource has these headers, and many clients and proxies limit their size
+        if (LinkHeaders.from(links, url).mapToInt(String::length).sum() > linksetMaxLength) {
+            throw new ClientErrorException("The linkset is too large", REQUEST_ENTITY_TOO_LARGE);
+        }
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        try {
+            final Resource current = lock(context, resource);
+            copyGraphs(current, Set.of(Trellis.PreferUserManaged), dataset);
+            store(context, current, Metadata.builder(current).linkset(links.linkset().isEmpty() ? null
+                        : ResourceLinks.mapUrls(links, context::toInternal)), dataset);
+        } finally {
+            dataset.close();
+        }
     }
 
     private void replaceBinary(final RequestContext context, final RequestEntity entity, final Resource resource) {
@@ -184,6 +223,7 @@ class UpdateHandler {
         resourceService.touch(resource.getIdentifier());
         final Resource current = context.getExisting(resource.getIdentifier());
         if (!getBinaryIdentifier(resource).equals(getBinaryIdentifier(current))
+                || !resource.getLinkset().equals(current.getLinkset())
                 || !Set.copyOf(getTriples(resource)).equals(Set.copyOf(getTriples(current)))) {
             throw new ClientErrorException("The resource conflicts with another request", CONFLICT);
         }

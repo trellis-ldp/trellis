@@ -121,6 +121,7 @@ import org.trellisldp.api.ConstraintService;
 import org.trellisldp.api.ConstraintViolation;
 import org.trellisldp.api.ContainerMember;
 import org.trellisldp.api.IOService;
+import org.trellisldp.api.Linkset;
 import org.trellisldp.api.MementoService;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.Notification;
@@ -550,7 +551,7 @@ class LwsHttpResourceTest extends JerseyTest {
         try (final Response res = request(url + "linkset").get()) {
             assertEquals(200, res.getStatus());
             assertEquals(LINKSET_JSON, res.getMediaType().toString());
-            assertEquals("GET,HEAD,OPTIONS", res.getHeaderString(ALLOW));
+            assertEquals("GET,HEAD,OPTIONS,PUT", res.getHeaderString(ALLOW));
             assertEquals("Accept,Origin", res.getHeaderString(VARY));
             assertEquals(Set.of(uri("")), links(res, STORAGE_LINK));
             assertEquals(Set.of(LDP.Resource.getURI()), links(res, "type"));
@@ -607,11 +608,231 @@ class LwsHttpResourceTest extends JerseyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"POST", "PUT", "PATCH", "DELETE"})
-    void testLinksetIsReadOnly(final String method) {
+    @ValueSource(strings = {"POST", "PATCH", "DELETE"})
+    void testLinksetMethodNotAllowed(final String method) {
         final Entity<String> entity = "DELETE".equals(method) ? null : Entity.entity("{}", LINKSET_JSON);
         try (final Response res = request(DOCUMENT + "/linkset").method(method, entity)) {
             assertEquals(405, res.getStatus());
+        }
+        verifyNothingWritten();
+    }
+
+    @Test
+    void testPutLinkset() {
+        final String other = "https://example.com/other";
+        final String links = """
+            "License": [{"href": "https://example.com/license", "title": "A \\"free\\" license", "hreflang": ["en"],
+                "x": ["1", "2"]}],
+            "https://example.com/rel": [{"href": "../%s", "title": "\u00c9t\u00e9",
+                "y*": [{"value": "a*b c", "language": "en"}]}],
+            "author": []""".formatted(uuid(BINARY));
+        final String contexts = """
+            {"anchor": "/%s", "type": [{"href": "https://example.com/Type"}]},
+            {"anchor": "%s", "next": [{"href": ""}]}, {"anchor": "https://example.com/empty"}"""
+            .formatted(DOCUMENT, other);
+        try (final Response res = putLinks(DOCUMENT, addLinks(getLinks(DOCUMENT), links, contexts))) {
+            assertEquals(204, res.getStatus());
+        }
+
+        // Only the links from the client are stored, and the links to this server do not depend on its URL
+        final Linkset linkset = verifyReplaced(DOCUMENT).getLinkset().orElseThrow();
+        assertEquals(List.of(TRELLIS_DATA_PREFIX + DOCUMENT, other),
+                linkset.linkset().stream().map(Linkset.LinkContext::anchor).toList());
+        final Map<String, List<Linkset.Target>> relations = linkset.linkset().get(0).relations();
+        assertEquals(Set.of("license", "https://example.com/rel", "type"), relations.keySet());
+        assertEquals(TRELLIS_DATA_PREFIX + BINARY, relations.get("https://example.com/rel").get(0).href());
+        assertEquals(List.of(Linkset.Target.of("https://example.com/Type")), relations.get("type"));
+        assertEquals(Map.of("next", List.of(Linkset.Target.of(TRELLIS_DATA_PREFIX + DOCUMENT + "/linkset"))),
+                linkset.linkset().get(1).relations());
+        // The description and the other graphs do not change
+        assertTrue(stored.contains(Quad.create(Trellis.PreferUserManaged, id(DOCUMENT), DC.title, TITLE)));
+        assertTrue(stored.contains(Quad.create(EXTENSION_GRAPH, id(DOCUMENT), DC.subject, TITLE)));
+        verifyUpdateNotification(uri(DOCUMENT));
+
+        final Resource resource = resourceService.get(id(DOCUMENT));
+        when(resource.getLinkset()).thenReturn(Optional.of(linkset));
+        try (final Response res = request(DOCUMENT).get()) {
+            assertEquals(Set.of(LWS_DATA_RESOURCE, LDP.Resource.getURI(), "https://example.com/Type"),
+                    links(res, "type"));
+            final List<String> headers = res.getStringHeaders().get(LINK);
+            assertTrue(headers.contains("<https://example.com/license>; rel=\"license\"; "
+                        + "title=\"A \\\"free\\\" license\"; hreflang=\"en\"; x=\"1\"; x=\"2\""));
+            assertTrue(headers.contains("<" + uri(BINARY) + ">; rel=\"https://example.com/rel\"; "
+                        + "title*=UTF-8''%C3%89t%C3%A9; y*=UTF-8'en'a%2Ab%20c"));
+            assertTrue(headers.contains("<" + uri(DOCUMENT + "/linkset") + ">; rel=\"next\"; anchor=\"" + other
+                        + "\""));
+        }
+
+        // The same linkset does not change anything
+        clearInvocations(resourceService);
+        final String current = getLinks(DOCUMENT);
+        try (final Response res = putLinks(DOCUMENT, current)) {
+            assertEquals(204, res.getStatus());
+        }
+        assertEquals(Optional.of(linkset), verifyReplaced(DOCUMENT).getLinkset());
+
+        // A change of the content keeps the links
+        clearInvocations(resourceService);
+        try (final Response res = update(DOCUMENT, "PUT")) {
+            assertEquals(204, res.getStatus());
+        }
+        assertEquals(Optional.of(linkset), verifyReplaced(DOCUMENT).getLinkset());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {ROOT, CONTAINER, DOCUMENT})
+    void testPutLinksetWithoutClientLinks(final String path) {
+        final String links = getLinks(path);
+        final String identifier = ROOT.equals(path) ? "storage" : path;
+        final Resource resource = resourceService.get(id(identifier));
+        when(resource.getLinkset()).thenReturn(Optional.of(new Linkset(List.of(new Linkset.LinkContext(
+                                "https://example.com/other", Map.of("next", List.of(Linkset.Target.of("urn:a"))))))));
+        assertNotEquals(links, getLinks(path));
+        try (final Response res = putLinks(path, links)) {
+            assertEquals(204, res.getStatus());
+        }
+        assertEquals(Optional.empty(), verifyReplaced(identifier).getLinkset());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
+        // A changed or a missing link
+        "/description\" | /other\" | InvalidProperty",
+        "\"describedby\" | \"other\" | InvalidProperty",
+        "\"linkset\":[{\"href\" | \"other\":[{\"href\" | InvalidProperty",
+        "ns/lws#storage\" | ns/lws#other\" | InvalidProperty",
+        "\"up\" | \"other\" | InvalidProperty",
+        "\"type\":[ | \"other\":[ | InvalidType",
+        "lws#DataResource | lws#Container | InvalidType",
+        // An added link
+        "\"up\":[ | \"up\":[{\"href\":\"https://example.com/\"}, | InvalidProperty",
+        "\"up\":[ | \"UP\":[{\"href\":\"https://example.com/\"}],\"up\":[ | InvalidProperty",
+        "\"up\":[ | \"timemap\":[{\"href\":\"https://example.com/\"}],\"up\":[ | InvalidProperty",
+        "\"type\":[ | \"type\":[{\"href\":\"https://www.w3.org/ns/lws#Container\"}, | InvalidType",
+        "\"type\":[ | \"type\":[{\"href\":\"http://www.w3.org/ns/ldp#RDFSource\"}, | InvalidType",
+        // Another context
+        "\"linkset\":[{\"anchor\" | "
+            + "\"linkset\":[{\"anchor\":\"urn:a\",\"up\":[{\"href\":\"\"}]},{\"anchor\" | InvalidProperty"})
+    void testPutLinksetServerManaged(final String current, final String changed, final String constraint) {
+        final String links = getLinks(DOCUMENT);
+        assertTrue(links.contains(current));
+        try (final Response res = putLinks(DOCUMENT, links.replace(current, changed))) {
+            assertEquals(409, res.getStatus());
+            assertEquals(Set.of(Trellis.getNamespace() + constraint), links(res, LDP.constrainedBy.getURI()));
+        }
+        verifyNothingWritten();
+    }
+
+    @ParameterizedTest
+    @CsvSource({ROOT + ",up,409", CONTAINER + ",next,409", CONTAINER + ",first,409", DOCUMENT + ",next,204"})
+    void testPutLinksetReservedRelations(final String path, final String relation, final int status) {
+        final String links = addLinks(getLinks(path), "\"" + relation + "\":[{\"href\":\"https://example.com/\"}]", "");
+        try (final Response res = putLinks(path, links)) {
+            assertEquals(status, res.getStatus());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "\"a b\":[{\"href\":\"urn:a\"}]",
+        "\"/a\":[{\"href\":\"urn:a\"}]",
+        "\"\":[{\"href\":\"urn:a\"}]",
+        "\"a\":[{}]",
+        "\"a\":[\"urn:a\"]",
+        "\"a\":[{\"href\":\"urn:a>; rel=up\"}]",
+        "\"a\":[{\"href\":\"http://[\"}]",
+        "\"a\":[{\"href\":\"urn:a\\r\\nX: 1\"}]",
+        "\"a\":[{\"href\":\"urn:a\",\"title\":\"a\\r\\nX: 1\"}]",
+        "\"a\":[{\"href\":\"urn:a\",\"title\":\"a\\u0000\"}]",
+        "\"a\":[{\"href\":\"urn:a\",\"title\":\"a\\ud800\"}]",
+        "\"a\":[{\"href\":\"urn:a\",\"type\":\"a\\n\"}]",
+        "\"a\":[{\"href\":\"urn:a\",\"hreflang\":[\"a\\n\"]}]",
+        "\"a\":[{\"href\":\"urn:a\",\"title*\":[{\"value\":\"a\",\"language\":\"a'b\"}]}]",
+        "\"a\":[{\"href\":\"urn:a\",\"Rel\":[\"up\"]}]",
+        "\"a\":[{\"href\":\"urn:a\",\"anchor\":[\"urn:b\"]}]",
+        "\"a\":[{\"href\":\"urn:a\",\"b c\":[\"d\"]}]",
+        "\"a\":[{\"href\":\"urn:a\",\"b\":[\"a\\n\"]}]",
+        "\"a\":[{\"href\":\"urn:a\",\"b*\":[\"c\"]}]",
+        "\"a\":[{\"href\":\"urn:a\",\"b\":[{\"value\":\"c\"}]}]"})
+    void testPutLinksetInvalid(final String link) {
+        try (final Response res = putLinks(DOCUMENT, addLinks(getLinks(DOCUMENT), link, ""))) {
+            assertEquals(400, res.getStatus());
+            assertFalse(res.readEntity(String.class).contains("jackson"));
+        }
+        verifyNothingWritten();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "{\"linkset\":[{\"up\":[{\"href\":\"urn:a\"}]}]} | application/linkset+json | 400",
+        "{} | application/linkset+json | 400", "[ | application/linkset+json | 400",
+        "{} | application/json | 415", "{} | application/linkset | 415", "{} | text/turtle | 415",
+        "{} | */* | 415"})
+    void testPutLinksetInvalidDocument(final String body, final String type, final int status) {
+        try (final Response res = request(DOCUMENT + "/linkset").put(Entity.entity(body, type))) {
+            assertEquals(status, res.getStatus());
+        }
+        verifyNothingWritten();
+    }
+
+    @Test
+    void testPutLinksetTooLarge() {
+        final String link = "\"a\":[{\"href\":\"urn:a\",\"title\":\"%s\"}]";
+        final int length = "<urn:a>; rel=\"a\"; title=\"\"".length();
+        final int max = UpdateHandler.DEFAULT_LINKSET_MAX_LENGTH;
+        try (final Response res = putLinks(DOCUMENT, addLinks(getLinks(DOCUMENT),
+                        link.formatted("a".repeat(max - length + 1)), ""))) {
+            assertEquals(413, res.getStatus());
+        }
+        verifyNothingWritten();
+        try (final Response res = putLinks(DOCUMENT, addLinks(getLinks(DOCUMENT),
+                        link.formatted("a".repeat(max - length)), ""))) {
+            assertEquals(204, res.getStatus());
+        }
+    }
+
+    @Test
+    void testPutLinksetConditions() {
+        final String path = DOCUMENT + "/linkset";
+        final String links = getLinks(DOCUMENT);
+        final String resourceTag;
+        try (final Response res = request(DOCUMENT).head()) {
+            resourceTag = res.getHeaderString("ETag");
+        }
+        try (final Response res = request(path).header(IF_MATCH, resourceTag).put(Entity.entity(links, LINKSET_JSON))) {
+            assertEquals(412, res.getStatus());
+        }
+        verifyNothingWritten();
+        final String etag;
+        try (final Response res = request(path).head()) {
+            etag = res.getHeaderString("ETag");
+        }
+        try (final Response res = request(path).header(IF_MATCH, etag).put(Entity.entity(links, LINKSET_JSON))) {
+            assertEquals(204, res.getStatus());
+        }
+    }
+
+    @Test
+    void testPutLinksetConcurrentChange() {
+        final String links = getLinks(DOCUMENT);
+        doAnswer(inv -> {
+            final Resource before = resourceService.get(id(DOCUMENT));
+            final Resource changed = add(DOCUMENT, LDP.NonRDFSource, before.stream(Trellis.PreferUserManaged).toList());
+            when(changed.getBinaryMetadata()).thenReturn(Optional.of(DOCUMENT_METADATA));
+            when(changed.getLinkset()).thenReturn(Optional.of(new Linkset(List.of())));
+            return null;
+        }).when(resourceService).touch(id(DOCUMENT));
+        try (final Response res = putLinks(DOCUMENT, links)) {
+            assertEquals(409, res.getStatus());
+        }
+        verify(resourceService, never()).replace(any(), any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({MISSING + ",404", DELETED + ",410"})
+    void testPutLinksetMissing(final String path, final int status) {
+        try (final Response res = putLinks(path, "{}")) {
+            assertEquals(status, res.getStatus());
         }
         verifyNothingWritten();
     }
@@ -2194,7 +2415,7 @@ class LwsHttpResourceTest extends JerseyTest {
     }
 
     private UpdateHandler updateHandler(final boolean preconditionRequired) {
-        final UpdateHandler handler = new UpdateHandler(preconditionRequired);
+        final UpdateHandler handler = new UpdateHandler(preconditionRequired, UpdateHandler.DEFAULT_LINKSET_MAX_LENGTH);
         handler.resourceService = resourceService;
         handler.ioService = ioService;
         handler.recorder = changeRecorder();
@@ -2306,6 +2527,31 @@ class LwsHttpResourceTest extends JerseyTest {
 
     private Invocation.Builder request(final String path) {
         return client().target(getBaseUri()).path(path).request();
+    }
+
+    private String getLinks(final String path) {
+        try (final Response res = request(linksetPath(path)).get()) {
+            assertEquals(200, res.getStatus());
+            return res.readEntity(String.class);
+        }
+    }
+
+    private Response putLinks(final String path, final String links) {
+        return request(linksetPath(path)).put(Entity.entity(links, LINKSET_JSON));
+    }
+
+    private static String linksetPath(final String path) {
+        return path.endsWith("/") ? path + "linkset" : path + "/linkset";
+    }
+
+    /**
+     * Add links to a linkset with one context.
+     */
+    private static String addLinks(final String linkset, final String links, final String contexts) {
+        final String end = "}]}";
+        assertTrue(linkset.endsWith(end));
+        return linkset.substring(0, linkset.length() - end.length()) + "," + links + "}"
+            + (contexts.isEmpty() ? "" : "," + contexts) + "]}";
     }
 
     private Response update(final String path, final String method) {

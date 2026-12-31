@@ -4,8 +4,8 @@ This module implements the [Linked Web Storage](https://w3c.github.io/lws-protoc
 Trellis server. It uses the shared HTTP code in `trellis-http`, and it is independent of any particular persistence
 implementation.
 
-**This module is under development.** Clients can create, read, change and delete resources. Clients cannot
-change the links of a resource yet.
+**This module is under development.** Clients can create, read, change and delete resources. Clients can
+replace the links of a resource, but they cannot change individual links with `PATCH` yet.
 
 **Do not use this module in production.** Access grants are not implemented yet. When an application starts, it creates
 the root container with a fixed ACL that lets everyone read and write every resource. Clients cannot read or change
@@ -53,9 +53,48 @@ to its versions and to the pages of a listing:
 | `https://www.w3.org/ns/lws#storage` | The storage |
 | `type` | The types of the resource |
 | `up` | The parent container. The root container does not have this link |
+| Any other relation type | Any URL, from a client |
 
 The media type is always `application/linkset+json`. If the `Accept` header does not allow it, the response is
-`406 Not Acceptable`. The server manages all of these links, so a linkset is read-only.
+`406 Not Acceptable`.
+
+A `PUT` request replaces all of the links. Read the linkset, change it, and send the whole document with an `If-Match`
+header that has the `ETag` of the linkset:
+
+```json
+{
+  "linkset": [
+    {
+      "anchor": "https://example.com/storage/2ba0e4b1-3c5c-4a4d-8f39-6f5a8f1f3a52",
+      "linkset": [{
+        "href": "https://example.com/storage/2ba0e4b1-3c5c-4a4d-8f39-6f5a8f1f3a52/linkset",
+        "type": "application/linkset+json"
+      }],
+      "describedby": [{"href": "https://example.com/storage/2ba0e4b1-3c5c-4a4d-8f39-6f5a8f1f3a52/description"}],
+      "https://www.w3.org/ns/lws#storage": [{"href": "https://example.com/"}],
+      "type": [{"href": "https://www.w3.org/ns/lws#DataResource"}, {"href": "http://www.w3.org/ns/ldp#Resource"}],
+      "up": [{"href": "https://example.com/storage/"}],
+      "license": [{"href": "https://creativecommons.org/licenses/by/4.0/"}]
+    }
+  ]
+}
+```
+
+- The server manages the links in the table above. The document must have all of them, without any changes. Otherwise,
+  the response is `409 Conflict`, with a link to the constraint (`rel="http://www.w3.org/ns/ldp#constrainedBy"`).
+- Clients can add other types to a resource, but not LWS or LDP types.
+- Clients cannot use the relation types of the links to versions: `original`, `timegate`, `timemap` and `memento`. In the
+  linkset of a container, they also cannot use `first` and `next`, which are for the pages of its listing.
+- Every link context must have an `anchor`. It can also be another resource. In a `Link` header, such a link has an
+  `anchor` parameter. Only `type` and the relation types from clients can have another anchor.
+- Relative URLs are resolved against the URL of the linkset, and the server returns absolute URLs.
+- An invalid document is rejected with `400 Bad Request`, and any other media type with `415 Unsupported Media Type`.
+- The `Link` headers for the links from clients can have at most 4000 characters in total, because many clients and
+  proxies limit the size of headers. For a larger linkset, the response is `413`. To use another limit, set
+  `trellis.lws.linkset.max-length`.
+
+Everyone who can read a resource can see all of its links. Changing the links also changes the modification date of the
+resource.
 
 ## Container listings
 
@@ -155,7 +194,7 @@ available yet, so the response to `Depth: infinity` is `501 Not Implemented`. Th
 | Data resource | Replaces the content, but not the description | Not allowed |
 | Description of a container or a data resource | Replaces the RDF from the client | Changes the RDF from the client |
 | Container | Not allowed. Use its description | Not allowed. Use its description |
-| Linkset | Not available yet | Not available yet |
+| Linkset | Replaces the links | Not available yet |
 | Configured extension graph | Not allowed | Not allowed |
 
 A `PUT` request to a description must have Turtle or N-Triples. For any other type, such as JSON-LD, the response is
@@ -174,8 +213,8 @@ keeps versions.
 ## Versions
 
 Versions are not part of LWS, so they are off by default. To turn them on, set `trellis.http.versioning` to `true`. The
-server then stores a version each time that a client creates a resource or changes its content or its description. The
-storage layer must also support versions: `trellis.file.memento` must not be `false`.
+server then stores a version each time that a client creates a resource or changes its content, its description or its
+links. The storage layer must also support versions: `trellis.file.memento` must not be `false`.
 
 Clients can read versions with [Memento](https://www.rfc-editor.org/rfc/rfc7089):
 
@@ -186,6 +225,7 @@ Clients can read versions with [Memento](https://www.rfc-editor.org/rfc/rfc7089)
 | `{resource}` with an `Accept-Datetime` header | A redirect to the version from that time |
 
 - Versions are read-only.
+- A version does not include the links from clients.
 - There is at most one version for each second. If a resource changes more than once in a second, only one of those
   changes has a version.
 - A resource has no versions from the time when they were turned off.

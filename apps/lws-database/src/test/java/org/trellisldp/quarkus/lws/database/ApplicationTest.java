@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.condition.OS.WINDOWS;
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
+import io.restassured.response.Response;
 
 import jakarta.inject.Inject;
 
@@ -239,6 +240,56 @@ class ApplicationTest {
         given().when().get(document).then().assertThat().statusCode(410);
         given().when().delete(binary).then().assertThat().statusCode(204);
         given().when().delete(container).then().assertThat().statusCode(204);
+    }
+
+    @Test
+    void changeLinks() {
+        final String type = "application/linkset+json";
+        final String document = given().contentType("text/plain").body("Some text").when().post("/storage/").then()
+            .assertThat().statusCode(201).extract().header("Location");
+        final Response before = given().when().get(document + "/linkset").then().assertThat()
+            .statusCode(200).extract().response();
+        final String etag = before.header("ETag");
+        final String links = before.asString();
+        final String license = "https://example.com/license";
+        final String changed = links.replace("\"up\":", "\"license\":[{\"href\":\"" + license
+                + "\",\"title\":\"Une licence \u00e9crite\",\"x\":[\"1\"]}],\"up\":");
+        given().header("If-Match", etag).contentType(type).body(bytes(changed)).when().put(document + "/linkset")
+            .then().assertThat().statusCode(204);
+        given().header("If-Match", etag).contentType(type).body(bytes(changed)).when().put(document + "/linkset")
+            .then().assertThat().statusCode(412);
+
+        final String newTag = given().when().get(document + "/linkset").then().assertThat()
+            .statusCode(200)
+            .header("ETag", not(equalTo(etag)))
+            .body("linkset[0].anchor", equalTo(document))
+            .body("linkset[0].license[0].href", equalTo(license))
+            .body("linkset[0].license[0].title", equalTo("Une licence \u00e9crite"))
+            .body("linkset[0].license[0].x[0]", equalTo("1"))
+            .extract().header("ETag");
+        final String header = "<" + license + ">; rel=\"license\"; title*=UTF-8''Une%20licence%20%C3%A9crite; x=\"1\"";
+        assertTrue(given().when().get(document).then().assertThat().statusCode(200).body(equalTo("Some text"))
+                .extract().headers().getValues("Link").contains(header));
+
+        // The server manages the other links
+        given().contentType(type).body(bytes(changed.replace("\"up\":", "\"other\":"))).when()
+            .put(document + "/linkset").then().assertThat()
+            .statusCode(409)
+            .header("Link", containsString("constrainedBy"));
+
+        // The links do not change with the description
+        given().contentType("text/turtle").body("<> <http://purl.org/dc/terms/title> \"Text\" .").when()
+            .put(document + "/description").then().assertThat().statusCode(204);
+        given().header("If-None-Match", newTag).when().get(document + "/linkset").then().assertThat().statusCode(304);
+
+        given().header("If-Match", newTag).contentType(type).body(bytes(links)).when().put(document + "/linkset")
+            .then().assertThat().statusCode(204);
+        given().when().get(document + "/linkset").then().assertThat()
+            .statusCode(200)
+            .header("ETag", equalTo(etag))
+            .body(equalTo(links));
+        given().when().get(document + "/description").then().assertThat().statusCode(200).body(containsString("Text"));
+        given().when().delete(document).then().assertThat().statusCode(204);
     }
 
     @ParameterizedTest

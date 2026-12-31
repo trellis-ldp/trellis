@@ -18,6 +18,7 @@ package org.trellisldp.lws;
 import static jakarta.ws.rs.HttpMethod.HEAD;
 import static jakarta.ws.rs.HttpMethod.OPTIONS;
 import static jakarta.ws.rs.core.HttpHeaders.ACCEPT;
+import static jakarta.ws.rs.core.HttpHeaders.LINK;
 import static jakarta.ws.rs.core.HttpHeaders.VARY;
 import static jakarta.ws.rs.core.MediaType.APPLICATION_OCTET_STREAM;
 import static jakarta.ws.rs.core.Response.Status.PERMANENT_REDIRECT;
@@ -48,7 +49,9 @@ import static org.trellisldp.http.impl.HttpUtils.getSyntax;
 import static org.trellisldp.http.impl.HttpUtils.isContainer;
 import static org.trellisldp.http.impl.HttpUtils.triplePreferences;
 import static org.trellisldp.http.impl.HttpUtils.unskolemizeTriples;
-import static org.trellisldp.lws.Linkset.STORAGE;
+import static org.trellisldp.lws.ResourceLinks.FIRST;
+import static org.trellisldp.lws.ResourceLinks.NEXT;
+import static org.trellisldp.lws.ResourceLinks.STORAGE;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -95,8 +98,6 @@ import org.trellisldp.vocabulary.Trellis;
 class GetHandler {
 
     private static final String DESCRIBES = "describes";
-    private static final String FIRST = "first";
-    private static final String NEXT = "next";
 
     // A client can name any graph in a Prefer header, so only these graphs are ever returned
     private static final Set<Node> RESOURCE_GRAPHS = Set.of(Trellis.PreferUserManaged, Trellis.PreferServerManaged,
@@ -200,19 +201,19 @@ class GetHandler {
 
     private Response getLinkset(final RequestContext context, final Resource resource) {
         final TrellisRequest request = context.request();
-        if (request.getAcceptableMediaTypes().stream().noneMatch(Linkset.MEDIA_TYPE::isCompatible)) {
+        if (request.getAcceptableMediaTypes().stream().noneMatch(ResourceLinks.MEDIA_TYPE::isCompatible)) {
             throw new NotAcceptableException();
         }
-        final byte[] json = Json.write(Linkset.from(context, resource));
-        final EntityTag etag = RequestContext.getEntityTag(new String(json, UTF_8));
+        final String json = ResourceLinks.get(context, resource).toJson();
+        final EntityTag etag = RequestContext.getEntityTag(json);
         // The links only change when the resource does
         checkConditions(request, etag, resource.getModified());
 
-        final ResponseBuilder builder = ok().type(Linkset.MEDIA_TYPE).tag(etag)
+        final ResponseBuilder builder = ok().type(ResourceLinks.MEDIA_TYPE).tag(etag)
             .lastModified(Date.from(resource.getModified())).header(VARY, getVary(context));
         context.addMethods(builder, resource);
         addLinks(context, builder, resource);
-        return HEAD.equals(request.getMethod()) ? builder.build() : builder.entity(json).build();
+        return HEAD.equals(request.getMethod()) ? builder.build() : builder.entity(json.getBytes(UTF_8)).build();
     }
 
     private Response getTimeMap(final RequestContext context) {
@@ -380,7 +381,8 @@ class GetHandler {
             final Resource resource) {
         final LwsPath path = context.path();
         if (path.type() == LwsPath.Type.RESOURCE) {
-            Linkset.from(context, resource).links().forEach(builder::links);
+            LinkHeaders.from(ResourceLinks.get(context, resource), context.getResourceUrl())
+                .forEach(link -> builder.header(LINK, link));
             return;
         }
         builder.link(context.getStorageUrl(), STORAGE);
