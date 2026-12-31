@@ -18,6 +18,7 @@ package org.trellisldp.lws;
 import static com.fasterxml.jackson.annotation.JsonInclude.Include.NON_ABSENT;
 import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON_TYPE;
 import static jakarta.ws.rs.core.MediaType.APPLICATION_OCTET_STREAM;
+import static java.util.Comparator.comparing;
 import static java.util.stream.Collectors.collectingAndThen;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.mapping;
@@ -29,6 +30,7 @@ import static org.apache.jena.datatypes.xsd.XSDDatatype.XSDstring;
 import static org.apache.jena.graph.NodeFactory.createBlankNode;
 import static org.apache.jena.graph.NodeFactory.createLiteralDT;
 import static org.apache.jena.graph.NodeFactory.createURI;
+import static org.apache.jena.riot.Lang.JSONLD;
 import static org.trellisldp.http.impl.HttpUtils.isContainer;
 
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
@@ -175,6 +177,8 @@ record ContainerListing(@JsonProperty("@context") String context, String id, Str
     /**
      * Get the media type of the listing.
      *
+     * <p>JSON-LD is the default, for a client that accepts any type.
+     *
      * @param ioService the I/O service
      * @param acceptableTypes the types that the client accepts, in order of preference
      * @return the media type. Every type except plain JSON has the LWS profile
@@ -182,7 +186,8 @@ record ContainerListing(@JsonProperty("@context") String context, String id, Str
      */
     static MediaType getMediaType(final IOService ioService, final List<MediaType> acceptableTypes) {
         final List<MediaType> available = Stream.concat(
-                ioService.supportedReadSyntaxes().stream().map(syntax -> MediaType.valueOf(syntax.getHeaderString()))
+                ioService.supportedReadSyntaxes().stream().sorted(comparing(syntax -> !JSONLD.equals(syntax)))
+                    .map(syntax -> MediaType.valueOf(syntax.getHeaderString()))
                     .map(type -> new MediaType(type.getType(), type.getSubtype(),
                             Map.of("profile", Json.LWS_CONTEXT))),
                 Stream.of(APPLICATION_JSON_TYPE)).toList();

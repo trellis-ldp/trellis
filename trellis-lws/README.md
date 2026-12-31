@@ -45,9 +45,9 @@ media type, size and modification date of each member. It is available in these 
 
 | `Accept` header | `Content-Type` of the response |
 |---|---|
-| `application/ld+json` | `application/ld+json; profile="https://www.w3.org/ns/lws/v1"` |
+| `application/ld+json`, or no preference | `application/ld+json; profile="https://www.w3.org/ns/lws/v1"` |
 | `application/json` | `application/json`, with the same document as JSON-LD |
-| `text/turtle`, or no preference | `text/turtle; profile="https://www.w3.org/ns/lws/v1"` |
+| `text/turtle` | `text/turtle; profile="https://www.w3.org/ns/lws/v1"` |
 | `application/n-triples` | `application/n-triples; profile="https://www.w3.org/ns/lws/v1"` |
 
 The response has the LWS profile whichever profile the client asks for. A `Prefer` header does not change a listing,

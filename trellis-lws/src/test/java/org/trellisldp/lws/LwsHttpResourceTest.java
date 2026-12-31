@@ -431,7 +431,7 @@ class LwsHttpResourceTest extends JerseyTest {
     void testRootContainer() {
         try (final Response res = request(ROOT).get()) {
             assertEquals(200, res.getStatus());
-            assertTrue(res.getMediaType().isCompatible(MediaType.valueOf(TURTLE)));
+            assertEquals(MediaType.valueOf(LISTING_TYPE), res.getMediaType());
             assertEquals("GET,HEAD,OPTIONS,POST", res.getHeaderString(ALLOW));
             assertAcceptPost(res);
             assertEquals(MODIFIED, res.getLastModified().toInstant());
@@ -551,6 +551,8 @@ class LwsHttpResourceTest extends JerseyTest {
         JSON_LD + "; profile=\"https://example.com/unknown\" | " + LISTING_TYPE,
         TURTLE + ";q=0.5, " + JSON_LD + " | " + LISTING_TYPE,
         "application/* | " + LISTING_TYPE,
+        "*/* | " + LISTING_TYPE,
+        "text/html, */*;q=0.8 | " + LISTING_TYPE,
         "application/json | application/json",
         JSON_LD + ";q=0.5, application/json | application/json"})
     void testListing(final String accept, final String type) {
@@ -644,7 +646,7 @@ class LwsHttpResourceTest extends JerseyTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', quoteCharacter = '\'', value = {
-        "*/* | " + TURTLE,
+        "text/* | " + TURTLE,
         TURTLE + " | " + TURTLE,
         TURTLE + LWS_PROFILE + " | " + TURTLE,
         TURTLE + "; profile=\"https://example.com/unknown\" | " + TURTLE,
@@ -2243,7 +2245,9 @@ class LwsHttpResourceTest extends JerseyTest {
     }
 
     private Set<Triple> triples(final Response res, final String path) {
-        try (final Stream<Triple> triples = readTurtle(res.readEntity(String.class), path).stream()) {
+        final Graph graph = res.getMediaType().isCompatible(MediaType.valueOf(JSON_LD)) ? readJsonLd(json(res))
+            : readTurtle(res.readEntity(String.class), path);
+        try (final Stream<Triple> triples = graph.stream()) {
             return triples.collect(Collectors.toSet());
         }
     }

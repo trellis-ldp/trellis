@@ -77,10 +77,10 @@ class MultiTenantTest {
         given().when().get(root).then().assertThat()
             .statusCode(200)
             .header("Allow", not(containsString("DELETE")))
-            .body(containsString("<" + container + ">"), not(containsString("<" + container + "/>")));
+            .body(containsString("\"" + container + "\""), not(containsString("\"" + container + "/\"")));
         final List<String> links = given().when().get(container).then().assertThat()
             .statusCode(200)
-            .body(containsString("<" + resource + ">"))
+            .body(containsString("\"" + resource + "\""))
             .extract().headers().getValues("Link");
         assertTrue(links.contains("<" + root + ">; rel=\"up\""));
         assertTrue(links.contains("<" + description.getString("id") + ">; rel=\"https://www.w3.org/ns/lws#storage\""));
