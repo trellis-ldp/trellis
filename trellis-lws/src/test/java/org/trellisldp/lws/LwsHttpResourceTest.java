@@ -2260,6 +2260,24 @@ class LwsHttpResourceTest extends JerseyTest {
     }
 
     @Test
+    void testWriteStorageConflict() {
+        doThrow(new StorageConflictException("Expected")).when(resourceService).create(any(), any());
+        doThrow(new StorageConflictException("Expected")).when(resourceService).replace(any(), any());
+        try (final Response res = request(ROOT).post(Entity.entity(CONTENT, "text/plain"))) {
+            assertEquals(409, res.getStatus());
+        }
+        try (final Response res = request(DOCUMENT).put(Entity.entity(CONTENT, "text/plain"))) {
+            assertEquals(409, res.getStatus());
+        }
+        final Entity<String> patch = Entity.entity("INSERT DATA { <> <http://purl.org/dc/terms/title> \"title\" }",
+                "application/sparql-update");
+        try (final Response res = request(DOCUMENT + "/description").method("PATCH", patch)) {
+            assertEquals(409, res.getStatus());
+        }
+        verifyNoInteractions(notificationService);
+    }
+
+    @Test
     void testDeleteConditions() {
         try (final Response res = request(EMPTY).header(IF_MATCH, "\"other\"").delete()) {
             assertEquals(412, res.getStatus());
