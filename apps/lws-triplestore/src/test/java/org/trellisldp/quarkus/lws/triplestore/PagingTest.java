@@ -92,9 +92,13 @@ class PagingTest {
     @Test
     void readTitles() {
         final String container = create("/storage/", "<https://www.w3.org/ns/lws#Container>; rel=\"type\"");
+        // The title is in the description. The server does not read the content.
         final String member = given().contentType("text/turtle")
-            .body("<> <http://purl.org/dc/terms/title> \"A title\"@en ; <http://purl.org/dc/terms/subject> \"Other\" .")
+            .body("<> <http://purl.org/dc/terms/title> \"Content\" .")
             .when().post(container).then().assertThat().statusCode(201).extract().header("Location");
+        given().contentType("text/turtle")
+            .body("<> <http://purl.org/dc/terms/title> \"A title\"@en ; <http://purl.org/dc/terms/subject> \"Other\" .")
+            .when().put(member + "/description").then().assertThat().statusCode(204);
 
         final Response json = given().accept("application/json").when().get(container);
         assertEquals(200, json.statusCode());

@@ -172,7 +172,7 @@ public class LwsHttpResource {
     /**
      * Create a resource in a container.
      *
-     * @param body the content of the new resource
+     * @param body the content of the new data resource, or an empty body for a container
      * @return the response
      */
     @POST
@@ -184,7 +184,7 @@ public class LwsHttpResource {
         description = "The resource was created",
         content = {})
     public Response createResource(
-            @RequestBody(description = "The content of the new resource",
+            @RequestBody(description = "The content of the new data resource. A container has no content",
                          content = @Content(mediaType = "*/*",
                                             schema = @Schema(implementation = LinkedWebStorageResource.class)))
             final InputStream body) {
@@ -214,7 +214,7 @@ public class LwsHttpResource {
     }
 
     /**
-     * Update the RDF of a resource.
+     * Update the description of a resource.
      *
      * @param body the update command
      * @return the response
@@ -222,7 +222,7 @@ public class LwsHttpResource {
     @PATCH
     @Transactional
     @Timed
-    @Operation(summary = "Update the RDF of a resource")
+    @Operation(summary = "Update the description of a resource")
     @APIResponse(
         responseCode = "204",
         description = "The resource was changed",

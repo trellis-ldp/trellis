@@ -24,15 +24,14 @@ it.
 | Request | Response |
 |---|---|
 | Container | A list of its members, described below. The RDF from the client is in its description |
-| RDF resource | The RDF from the client |
-| Any other resource | The content of the resource, with support for range requests |
-| Description | The RDF from the client about a container or a binary resource |
+| Data resource, which is any other resource that a client creates | The content of the resource, with support for range requests |
+| Description | The RDF from the client about a container or a data resource |
 
-Containers and RDF resources also include the triples that the server manages. A client can leave out parts of the
-response with a `Prefer: return=representation` header.
+A data resource is always returned exactly as the client stored it, with the same media type. This is also true for RDF
+documents: the server does not read them or convert them to another syntax. If the `Accept` header does not allow the
+media type of the resource, the response is `406 Not Acceptable`.
 
-The `describedby` link of a resource refers to its description. An RDF resource describes itself, so it has no separate
-description.
+Every container and data resource has a description. The `describedby` link of the resource refers to it.
 
 Every successful response to a `GET` or `HEAD` request also has a link to the storage
 (`rel="https://www.w3.org/ns/lws#storage"`). A resource links to its parent container (`rel="up"`), except for the root
@@ -66,7 +65,7 @@ key is the full IRI of the property:
 {
   "id": "https://example.com/storage/2ba0e4b1-3c5c-4a4d-8f39-6f5a8f1f3a52",
   "type": "DataResource",
-  "representations": [{"format": "text/turtle"}],
+  "representations": [{"format": "text/turtle", "size": 1520}],
   "modified": "2026-12-31T00:00:00Z",
   "http://purl.org/dc/terms/title": "Shopping list"
 }
@@ -108,18 +107,21 @@ header. It ignores a `Slug` header.
 
 | Request | New resource |
 |---|---|
-| `Link: <http://www.w3.org/ns/ldp#BasicContainer>; rel="type"` | A container. Any RDF in the request becomes its description |
-| An RDF media type, such as `text/turtle` | An RDF resource |
-| Any other media type | A binary resource |
+| `Link: <http://www.w3.org/ns/ldp#BasicContainer>; rel="type"` | An empty container |
+| Any other request | A data resource with the content of the request, whatever its media type |
+
+The server manages containers, so a client cannot send any content for one: a request with a body is rejected with
+`400 Bad Request`. To give a container a title or other metadata, change its description after creating it.
 
 In the `Link` header, `https://www.w3.org/ns/lws#Container` has the same meaning as `ldp:BasicContainer`. Responses
-about a container include both types. Responses about any other resource include `https://www.w3.org/ns/lws#DataResource`
-and the LDP types. LWS may remove its own types, so clients should prefer the LDP types.
+about a container include both types. Responses about a data resource include `https://www.w3.org/ns/lws#DataResource`
+and `ldp:Resource`. LWS may remove its own types, so clients should prefer the LDP types.
 
-Direct and indirect containers are not supported.
+LWS does not distinguish between RDF and other content, so there is no `ldp:RDFSource` or `ldp:NonRDFSource`. A request
+for one of these types, or for a direct or indirect container, is rejected with `400 Bad Request`.
 
 A `DELETE` request removes a resource. A container must be empty, and the root container cannot be deleted. By default,
-the server keeps the content of a deleted binary resource. To remove it, set `trellis.http.purge-binary-on-delete` to
+the server keeps the content of a deleted data resource. To remove it, set `trellis.http.purge-binary-on-delete` to
 `true`.
 
 A `DELETE` request can have a `Depth` header. The value `0` has the same meaning as no header. Recursive deletion is not
@@ -130,22 +132,21 @@ available yet, so the response to `Depth: infinity` is `501 Not Implemented`. Th
 
 | Resource | `PUT` | `PATCH` |
 |---|---|---|
-| RDF resource | Replaces the RDF from the client | Changes the RDF from the client |
-| Binary resource | Replaces the content, but not the description | Not allowed |
-| Description of a container or a binary resource | Replaces the RDF from the client | Changes the RDF from the client |
+| Data resource | Replaces the content, but not the description | Not allowed |
+| Description of a container or a data resource | Replaces the RDF from the client | Changes the RDF from the client |
 | Container | Not allowed. Use its description | Not allowed. Use its description |
 | Configured extension graph | Not allowed | Not allowed |
 
 A `PATCH` request uses SPARQL Update (`application/sparql-update`).
 
 These requests never create a resource. If the resource does not exist, the response is `404 Not Found`, or `410 Gone`
-if it was deleted. A resource also keeps its type: an RDF resource cannot become a binary resource, or the reverse.
+if it was deleted. A `PUT` request can change the media type of a data resource.
 
 To avoid overwriting the changes of another client, send an `If-Match` header with the `ETag` of the resource. To
 require this for `PUT` requests, set `trellis.http.precondition-required` to `true`. If the server detects that another
 request changed the resource at the same time, the response is `409 Conflict`.
 
-The server keeps the earlier content of a binary resource after a `PUT` request. Clients can read it only if the server
+The server keeps the earlier content of a data resource after a `PUT` request. Clients can read it only if the server
 keeps versions.
 
 ## Versions
@@ -166,8 +167,9 @@ Clients can read versions with [Memento](https://www.rfc-editor.org/rfc/rfc7089)
 - There is at most one version for each second. If a resource changes more than once in a second, only one of those
   changes has a version.
 - A resource has no versions from the time when they were turned off.
-- A version of a container includes the members that it had at that time. Adding or removing a member does not store a
-  new version.
+- A version of a container includes its description and the members that it had at that time. Adding or removing a
+  member does not store a new version. A client can leave out parts of the version with a
+  `Prefer: return=representation` header.
 - The versions of a deleted resource are not available.
 - If the server cannot store a version, it logs a warning, and the request still succeeds.
 

@@ -17,6 +17,8 @@ package org.trellisldp.lws;
 
 import static org.trellisldp.http.impl.HttpUtils.ldpResourceTypes;
 
+import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import org.apache.jena.graph.Node;
@@ -27,11 +29,16 @@ import org.trellisldp.vocabulary.LDP;
  *
  * <p>LWS has its own types for containers and for other resources, which may be removed from the specification. They
  * are only used in Link headers and in container listings: everywhere else, a resource has an LDP type.
+ *
+ * <p>LWS does not distinguish between RDF and other content, so the LDP types for that are only used in the storage
+ * layer, where every data resource is an {@code ldp:NonRDFSource}. Clients never see these types.
  */
 final class ResourceTypes {
 
-    private static final String LWS_CONTAINER = "https://www.w3.org/ns/lws#Container";
-    static final String LWS_DATA_RESOURCE = "https://www.w3.org/ns/lws#DataResource";
+    static final String LWS_NAMESPACE = "https://www.w3.org/ns/lws#";
+    static final String LWS_DATA_RESOURCE = LWS_NAMESPACE + "DataResource";
+    private static final String LWS_CONTAINER = LWS_NAMESPACE + "Container";
+    private static final Set<Node> INTERNAL_TYPES = Set.of(LDP.RDFSource, LDP.NonRDFSource);
 
     /**
      * Replace the LWS name for a container with the LDP name.
@@ -51,7 +58,17 @@ final class ResourceTypes {
      */
     static Stream<String> getTypes(final Node model) {
         final String lwsType = LDP.BasicContainer.equals(model) ? LWS_CONTAINER : LWS_DATA_RESOURCE;
-        return Stream.concat(Stream.of(lwsType), ldpResourceTypes(model).map(Node::getURI));
+        return Stream.concat(Stream.of(lwsType), getLdpTypes(model).map(Node::getURI));
+    }
+
+    /**
+     * Get the LDP types of a resource that clients can see.
+     *
+     * @param model the LDP type of the resource in the storage layer
+     * @return the types
+     */
+    static Stream<Node> getLdpTypes(final Node model) {
+        return ldpResourceTypes(model).filter(Predicate.not(INTERNAL_TYPES::contains));
     }
 
     private ResourceTypes() {

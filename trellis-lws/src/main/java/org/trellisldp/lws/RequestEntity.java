@@ -69,6 +69,36 @@ final class RequestEntity {
     }
 
     /**
+     * Check that there is no request body.
+     *
+     * @param message the message of the error if there is one
+     * @throws BadRequestException if the request body is not empty
+     */
+    void checkEmpty(final String message) {
+        try {
+            if (entity.read() != -1) {
+                throw new BadRequestException(message);
+            }
+        } catch (final IOException ex) {
+            throw unreadable(ex);
+        }
+    }
+
+    /**
+     * Get the Content-Type header.
+     *
+     * @return the header exactly as the client sent it, or null if there is none
+     * @throws BadRequestException if the header is not valid
+     */
+    String getContentType() {
+        final String contentType = context.request().getContentType();
+        if (contentType != null) {
+            parse(contentType);
+        }
+        return contentType;
+    }
+
+    /**
      * Find the syntax of the request body.
      *
      * @param supported the supported syntaxes
@@ -80,12 +110,7 @@ final class RequestEntity {
         if (contentType == null) {
             return null;
         }
-        final MediaType mediaType;
-        try {
-            mediaType = MediaType.valueOf(contentType);
-        } catch (final IllegalArgumentException ex) {
-            throw new BadRequestException("Invalid Content-Type header", ex);
-        }
+        final MediaType mediaType = parse(contentType);
         final String name = mediaType.getType() + "/" + mediaType.getSubtype();
         return supported.stream().filter(lang -> lang.getHeaderString().equalsIgnoreCase(name)).findFirst()
             .orElse(null);
@@ -174,6 +199,14 @@ final class RequestEntity {
         // The server manages the triples that this removes
         return triples.filter(triple -> !isLdpType(triple) && !LDP.contains.equals(triple.getPredicate()))
             .map(skolemizeTriples(context.services().getResourceService(), context.baseUrl())).toList();
+    }
+
+    private static MediaType parse(final String contentType) {
+        try {
+            return MediaType.valueOf(contentType);
+        } catch (final IllegalArgumentException ex) {
+            throw new BadRequestException("Invalid Content-Type header", ex);
+        }
     }
 
     private static BadRequestException unreadable(final IOException ex) {

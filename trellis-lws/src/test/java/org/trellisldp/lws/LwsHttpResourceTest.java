@@ -148,7 +148,7 @@ class LwsHttpResourceTest extends JerseyTest {
     private static final String LWS_DATA_RESOURCE = "https://www.w3.org/ns/lws#DataResource";
     private static final String ROOT = "storage/";
     private static final String CONTAINER = ROOT + "0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c01";
-    private static final String RDF_SOURCE = ROOT + "0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c02";
+    private static final String DOCUMENT = ROOT + "0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c02";
     private static final String BINARY = ROOT + "0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c03";
     private static final String MISSING = ROOT + "0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c04";
     private static final String DELETED = ROOT + "0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c05";
@@ -173,11 +173,20 @@ class LwsHttpResourceTest extends JerseyTest {
     private static final String LAST_PATH = "/versions/1496262729";
     private static final Node EXTENSION_GRAPH = createURI("http://example.com/Extension");
     private static final Node BINARY_ID = createURI("file:///binary");
+    // The spaces and the prefix show that the server does not parse this and write it again
+    private static final String DOCUMENT_CONTENT = "@prefix dc:  <http://purl.org/dc/terms/> .\n"
+        + "<>  dc:title  \"Inside\" .";
+    private static final Node DOCUMENT_ID = createURI("file:///document");
+    private static final BinaryMetadata DOCUMENT_METADATA = BinaryMetadata.builder(DOCUMENT_ID).mimeType(TURTLE)
+        .build();
     private static final Node TITLE = createLiteralString("A title");
     private static final int MAX_LENGTH = 100;
 
     // The content of the last resource that was created or replaced
     private final Set<Quad> stored = new HashSet<>();
+
+    // The last content that was given to the binary service
+    private String storedContent;
 
     // The members of each container, in order
     private final Map<Node, List<ContainerMember>> members = new HashMap<>();
@@ -296,7 +305,7 @@ class LwsHttpResourceTest extends JerseyTest {
         when(resourceService.get(any())).thenAnswer(inv -> MISSING_RESOURCE);
 
         members.clear();
-        setMembers("storage", CONTAINER, RDF_SOURCE);
+        setMembers("storage", CONTAINER, DOCUMENT);
         setMembers(CONTAINER, BINARY);
         when(resourceService.getMembers(any(), any(), anyInt())).thenAnswer(inv -> {
             final Node after = inv.getArgument(1);
@@ -312,6 +321,7 @@ class LwsHttpResourceTest extends JerseyTest {
                 (long) members.getOrDefault(inv.<Node>getArgument(0), List.of()).size());
 
         stored.clear();
+        storedContent = null;
         final Answer<Void> store = inv -> {
             inv.<DatasetGraph>getArgument(1).find().forEachRemaining(stored::add);
             return null;
@@ -324,7 +334,7 @@ class LwsHttpResourceTest extends JerseyTest {
         add("storage", LDP.BasicContainer, List.of(
                 Quad.create(Trellis.PreferServerManaged, id(ROOT), RDF.type.asNode(), LDP.BasicContainer),
                 Quad.create(LDP.PreferContainment, id(ROOT), LDP.contains, id(CONTAINER + "/")),
-                Quad.create(LDP.PreferContainment, root, LDP.contains, id(RDF_SOURCE)),
+                Quad.create(LDP.PreferContainment, root, LDP.contains, id(DOCUMENT)),
                 Quad.create(Trellis.PreferAccessControl, root, ACL.mode, ACL.Read)));
         final Resource container = add(CONTAINER, LDP.BasicContainer, List.of(
                 Quad.create(Trellis.PreferServerManaged, id(CONTAINER + "/"), RDF.type.asNode(), LDP.BasicContainer),
@@ -332,15 +342,16 @@ class LwsHttpResourceTest extends JerseyTest {
                 Quad.create(Trellis.PreferUserManaged, id(CONTAINER), DC.title, TITLE),
                 Quad.create(Trellis.PreferUserManaged, id(CONTAINER), DC.relation, id(CONTAINER + "/"))));
         when(container.getContainer()).thenReturn(Optional.of(id("storage")));
-        final Resource rdfSource = add(RDF_SOURCE, LDP.RDFSource, List.of(
-                Quad.create(Trellis.PreferServerManaged, id(RDF_SOURCE), RDF.type.asNode(), LDP.RDFSource),
-                Quad.create(Trellis.PreferUserManaged, id(RDF_SOURCE), DC.title, TITLE),
-                Quad.create(Trellis.PreferAudit, id(RDF_SOURCE), DC.creator, id("agent")),
-                Quad.create(Trellis.PreferAccessControl, id(RDF_SOURCE), ACL.mode, ACL.Read),
-                Quad.create(EXTENSION_GRAPH, id(RDF_SOURCE), DC.subject, TITLE)));
-        when(rdfSource.getMetadataGraphNames())
+        final Resource document = add(DOCUMENT, LDP.NonRDFSource, List.of(
+                Quad.create(Trellis.PreferServerManaged, id(DOCUMENT), RDF.type.asNode(), LDP.NonRDFSource),
+                Quad.create(Trellis.PreferUserManaged, id(DOCUMENT), DC.title, TITLE),
+                Quad.create(Trellis.PreferAudit, id(DOCUMENT), DC.creator, id("agent")),
+                Quad.create(Trellis.PreferAccessControl, id(DOCUMENT), ACL.mode, ACL.Read),
+                Quad.create(EXTENSION_GRAPH, id(DOCUMENT), DC.subject, TITLE)));
+        when(document.getBinaryMetadata()).thenReturn(Optional.of(DOCUMENT_METADATA));
+        when(document.getMetadataGraphNames())
             .thenReturn(Set.of(Trellis.PreferAudit, Trellis.PreferAccessControl, EXTENSION_GRAPH));
-        when(rdfSource.getContainer()).thenReturn(Optional.of(id("storage")));
+        when(document.getContainer()).thenReturn(Optional.of(id("storage")));
         final Resource data = add(BINARY, LDP.NonRDFSource, List.of(
                 Quad.create(Trellis.PreferUserManaged, id(BINARY), DC.title, TITLE)));
         when(data.getBinaryMetadata())
@@ -354,9 +365,13 @@ class LwsHttpResourceTest extends JerseyTest {
 
         when(binaryService.generateIdentifier(any())).thenReturn("file:///new");
         doAnswer(inv -> {
-            inv.<InputStream>getArgument(1).readAllBytes();
+            storedContent = new String(inv.<InputStream>getArgument(1).readAllBytes(), UTF_8);
             return null;
         }).when(binaryService).setContent(any(), any());
+        final Binary documentContent = mock(Binary.class);
+        when(binaryService.get(DOCUMENT_ID)).thenReturn(documentContent);
+        when(documentContent.getContent()).thenAnswer(inv ->
+                new ByteArrayInputStream(DOCUMENT_CONTENT.getBytes(UTF_8)));
         when(binaryService.get(BINARY_ID)).thenReturn(binary);
         when(binary.size()).thenReturn((long) CONTENT.length());
         when(binary.getContent()).thenAnswer(inv -> new ByteArrayInputStream(CONTENT.getBytes(UTF_8)));
@@ -370,24 +385,25 @@ class LwsHttpResourceTest extends JerseyTest {
 
     private void setMembers(final String container, final String... paths) {
         members.put(id(container), Stream.of(paths).map(path ->
-                    new ContainerMember(id(path), LDP.RDFSource, MODIFIED, Optional.empty())).toList());
+                    new ContainerMember(id(path), LDP.NonRDFSource, MODIFIED, Optional.of(DOCUMENT_METADATA)))
+                .toList());
     }
 
     private void addProperties() {
         properties.addAll(List.of(
-                    Triple.create(id(RDF_SOURCE), DC.title, TITLE),
-                    Triple.create(id(RDF_SOURCE), DC.title, createLiteralLang("Un titre", "fr")),
-                    Triple.create(id(RDF_SOURCE), DC.title, createLiteralDT("007", XSDDatatype.XSDinteger)),
-                    Triple.create(id(RDF_SOURCE), DC.title, createURI(TRELLIS_BNODE_PREFIX + "1")),
-                    Triple.create(id(RDF_SOURCE), DC.relation, id(BINARY)),
-                    Triple.create(id(RDF_SOURCE), DC.subject, TITLE),
+                    Triple.create(id(DOCUMENT), DC.title, TITLE),
+                    Triple.create(id(DOCUMENT), DC.title, createLiteralLang("Un titre", "fr")),
+                    Triple.create(id(DOCUMENT), DC.title, createLiteralDT("007", XSDDatatype.XSDinteger)),
+                    Triple.create(id(DOCUMENT), DC.title, createURI(TRELLIS_BNODE_PREFIX + "1")),
+                    Triple.create(id(DOCUMENT), DC.relation, id(BINARY)),
+                    Triple.create(id(DOCUMENT), DC.subject, TITLE),
                     Triple.create(id(EMPTY), DC.title, TITLE)));
     }
 
     private void setDetailedMembers(final Instant modified, final long size) {
         final BinaryMetadata metadata = BinaryMetadata.builder(BINARY_ID).mimeType("text/plain").size(size).build();
         members.put(id("storage"), List.of(
-                    new ContainerMember(id(RDF_SOURCE), LDP.RDFSource, MODIFIED, Optional.empty()),
+                    new ContainerMember(id(DOCUMENT), LDP.NonRDFSource, MODIFIED, Optional.of(DOCUMENT_METADATA)),
                     new ContainerMember(id(BINARY), LDP.NonRDFSource, modified, Optional.of(metadata))));
     }
 
@@ -429,12 +445,12 @@ class LwsHttpResourceTest extends JerseyTest {
                     res.getLinks().stream().map(l -> l.getRel()).collect(Collectors.toSet()));
             final Set<Triple> triples = triples(res, ROOT);
             assertTrue(triples.contains(Triple.create(url(ROOT), RDF.type.asNode(), LDP.BasicContainer)));
-            assertEquals(Set.of(url(CONTAINER), url(RDF_SOURCE)), membersOf(triples, ROOT));
+            assertEquals(Set.of(url(CONTAINER), url(DOCUMENT)), membersOf(triples, ROOT));
         }
     }
 
     @ParameterizedTest
-    @CsvSource({CONTAINER + "," + ROOT, RDF_SOURCE + "," + ROOT, BINARY + "," + CONTAINER})
+    @CsvSource({CONTAINER + "," + ROOT, DOCUMENT + "," + ROOT, BINARY + "," + CONTAINER})
     void testParentLink(final String path, final String parent) {
         try (final Response res = request(path).get()) {
             assertEquals(200, res.getStatus());
@@ -443,11 +459,11 @@ class LwsHttpResourceTest extends JerseyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", CONTAINER, RDF_SOURCE, BINARY, CONTAINER + "/description", RDF_SOURCE + "/ext",
-        RDF_SOURCE + "/timemap", RDF_SOURCE + FIRST_PATH})
+    @ValueSource(strings = {"", CONTAINER, DOCUMENT, BINARY, CONTAINER + "/description", DOCUMENT + "/ext",
+        DOCUMENT + "/timemap", DOCUMENT + FIRST_PATH})
     void testStorageLink(final String path) {
         turnOnVersions();
-        addVersions(RDF_SOURCE, LDP.RDFSource);
+        addVersions(DOCUMENT, LDP.NonRDFSource);
         try (final Response get = request(path).get(); final Response head = request(path).head()) {
             assertEquals(200, get.getStatus());
             assertEquals(200, head.getStatus());
@@ -475,7 +491,7 @@ class LwsHttpResourceTest extends JerseyTest {
             assertEquals("Accept,Origin", res.getHeaderString(VARY));
             assertEquals(Set.of(uri(CONTAINER)), links(res, "describes"));
             assertTrue(links(res, "describedby").isEmpty());
-            assertEquals(Set.of(LDP.RDFSource.getURI(), LDP.Resource.getURI()), links(res, "type"));
+            assertEquals(Set.of(LDP.Resource.getURI()), links(res, "type"));
             // The slash is only removed from the triples that the server generates
             assertEquals(Set.of(
                         Triple.create(url(CONTAINER), DC.title, TITLE),
@@ -491,27 +507,37 @@ class LwsHttpResourceTest extends JerseyTest {
         }
     }
 
-    @Test
-    void testRdfSource() {
-        try (final Response res = request(RDF_SOURCE).get()) {
+    @ParameterizedTest
+    @ValueSource(strings = {"*/*", TURTLE, "text/*, application/ld+json"})
+    void testDocument(final String accept) {
+        try (final Response res = request(DOCUMENT).header(ACCEPT, accept).get()) {
             assertEquals(200, res.getStatus());
-            assertEquals(Set.of(uri(RDF_SOURCE)), links(res, "describedby"));
-            assertEquals(Set.of(LWS_DATA_RESOURCE, LDP.RDFSource.getURI(), LDP.Resource.getURI()),
-                    links(res, "type"));
-            assertEquals(Set.of(
-                        Triple.create(url(RDF_SOURCE), RDF.type.asNode(), LDP.RDFSource),
-                        Triple.create(url(RDF_SOURCE), DC.title, TITLE)), triples(res, RDF_SOURCE));
+            assertEquals(TURTLE, res.getMediaType().toString());
+            assertEquals("Accept,Origin", res.getHeaderString(VARY));
+            assertEquals(Set.of(uri(DOCUMENT + "/description")), links(res, "describedby"));
+            assertEquals(Set.of(LWS_DATA_RESOURCE, LDP.Resource.getURI()), links(res, "type"));
+            assertEquals(DOCUMENT_CONTENT, res.readEntity(String.class));
         }
-        try (final Response res = request(RDF_SOURCE + "/description").get()) {
-            assertEquals(404, res.getStatus());
+        try (final Response res = request(DOCUMENT + "/description").get()) {
+            assertEquals(200, res.getStatus());
+            assertEquals(Set.of(uri(DOCUMENT)), links(res, "describes"));
+            assertEquals(Set.of(Triple.create(url(DOCUMENT), DC.title, TITLE)), triples(res, DOCUMENT));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {JSON_LD, N_TRIPLES, "text/html"})
+    void testDocumentIsNotNegotiated(final String accept) {
+        try (final Response res = request(DOCUMENT).header(ACCEPT, accept).get()) {
+            assertEquals(406, res.getStatus());
         }
     }
 
     @Test
-    void testJsonLd() {
-        try (final Response res = request(RDF_SOURCE).header(ACCEPT, "application/ld+json").get()) {
+    void testJsonLdDescription() {
+        try (final Response res = request(DOCUMENT + "/description").header(ACCEPT, JSON_LD).get()) {
             assertEquals(200, res.getStatus());
-            assertEquals("application/ld+json", res.getMediaType().toString());
+            assertEquals(JSON_LD, res.getMediaType().toString());
             assertTrue(res.readEntity(String.class).contains("A title"));
         }
     }
@@ -539,7 +565,7 @@ class LwsHttpResourceTest extends JerseyTest {
             assertContainerTypes(res);
             assertEquals(listing(ROOT, 2)
                     .add("items", Json.createArrayBuilder()
-                        .add(item(RDF_SOURCE, Json.createObjectBuilder().add("format", TURTLE)))
+                        .add(item(DOCUMENT, Json.createObjectBuilder().add("format", TURTLE)))
                         .add(item(BINARY, Json.createObjectBuilder().add("format", "text/plain").add("size", 12))))
                     .build(), json(res));
             assertTrue(links(res, "next").isEmpty());
@@ -573,7 +599,7 @@ class LwsHttpResourceTest extends JerseyTest {
 
     @Test
     void testListingPages() {
-        setMembers(CONTAINER, RDF_SOURCE, BINARY, MISSING);
+        setMembers(CONTAINER, DOCUMENT, BINARY, MISSING);
         final EntityTag etag;
         try (final Response res = listingRequest(CONTAINER).get()) {
             assertEquals(Set.of(uri(CONTAINER)), links(res, "first"));
@@ -581,7 +607,7 @@ class LwsHttpResourceTest extends JerseyTest {
             etag = res.getEntityTag();
             final JsonObject json = json(res);
             assertEquals(3, json.getInt("totalItems"));
-            assertEquals(List.of(uri(RDF_SOURCE), uri(BINARY)), itemIds(json));
+            assertEquals(List.of(uri(DOCUMENT), uri(BINARY)), itemIds(json));
         }
         try (final Response res = listingRequest(CONTAINER + "/pages/" + uuid(BINARY)).get()) {
             assertEquals(200, res.getStatus());
@@ -629,7 +655,7 @@ class LwsHttpResourceTest extends JerseyTest {
         final BinaryMetadata sized = BinaryMetadata.builder(BINARY_ID).mimeType("text/plain").size(12L).build();
         final BinaryMetadata incomplete = BinaryMetadata.builder(BINARY_ID).build();
         members.put(id(CONTAINER), List.of(
-                    new ContainerMember(id(RDF_SOURCE), LDP.RDFSource, MODIFIED, Optional.empty()),
+                    new ContainerMember(id(DOCUMENT), LDP.NonRDFSource, MODIFIED, Optional.of(DOCUMENT_METADATA)),
                     new ContainerMember(id(BINARY), LDP.NonRDFSource, MODIFIED, Optional.of(sized)),
                     new ContainerMember(id(MISSING), LDP.NonRDFSource, MODIFIED, Optional.of(incomplete)),
                     new ContainerMember(id(EMPTY), LDP.BasicContainer, MODIFIED, Optional.empty())));
@@ -658,13 +684,13 @@ class LwsHttpResourceTest extends JerseyTest {
     @Test
     void testListingProperties() {
         members.put(id(CONTAINER), List.of(
-                    new ContainerMember(id(RDF_SOURCE), LDP.RDFSource, MODIFIED, Optional.empty()),
+                    new ContainerMember(id(DOCUMENT), LDP.NonRDFSource, MODIFIED, Optional.of(DOCUMENT_METADATA)),
                     new ContainerMember(id(EMPTY), LDP.BasicContainer, MODIFIED, Optional.empty())));
         addProperties();
         final EntityTag etag;
         final JsonObject expected = listing(CONTAINER, 2)
             .add("items", Json.createArrayBuilder()
-                .add(item(RDF_SOURCE, Json.createObjectBuilder().add("format", TURTLE))
+                .add(item(DOCUMENT, Json.createObjectBuilder().add("format", TURTLE))
                     .add(DC.relation.getURI(), Json.createObjectBuilder().add("@id", uri(BINARY)))
                     .add(DC.title.getURI(), Json.createArrayBuilder()
                         .add("A title")
@@ -824,36 +850,27 @@ class LwsHttpResourceTest extends JerseyTest {
     }
 
     @Test
-    void testPreferCannotReadInternalGraphs() {
-        final String prefer = "return=representation; include=\"" + Trellis.PreferAccessControl.getURI() + " "
-            + Trellis.PreferAudit.getURI() + " " + EXTENSION_GRAPH.getURI() + "\"";
-        try (final Response res = request(RDF_SOURCE).header(PREFER, prefer).get()) {
-            assertEquals(200, res.getStatus());
-            assertEquals(Set.of(
-                        Triple.create(url(RDF_SOURCE), RDF.type.asNode(), LDP.RDFSource),
-                        Triple.create(url(RDF_SOURCE), DC.title, TITLE)), triples(res, RDF_SOURCE));
-        }
-    }
-
-    @Test
     void testPreferOmitUserManaged() {
+        turnOnVersions();
+        addVersions(CONTAINER, LDP.BasicContainer);
         final String omit = "; omit=\"" + Trellis.PreferUserManaged.getURI() + "\"";
-        try (final Response res = request(RDF_SOURCE).header(PREFER, "return=representation" + omit).get()) {
+        final String path = CONTAINER + LAST_PATH;
+        try (final Response res = request(path).header(PREFER, "return=representation" + omit).get()) {
             assertEquals("return=representation", res.getHeaderString(PREFERENCE_APPLIED));
             assertEquals("Accept,Origin,Prefer", res.getHeaderString(VARY));
-            assertTrue(triples(res, RDF_SOURCE).stream().noneMatch(t -> t.getPredicate().equals(DC.title)));
+            assertTrue(triples(res, CONTAINER).stream().noneMatch(t -> t.getPredicate().equals(DC.title)));
         }
-        try (final Response res = request(RDF_SOURCE).header(PREFER, "return=minimal" + omit).get()) {
+        try (final Response res = request(path).header(PREFER, "return=minimal" + omit).get()) {
             assertEquals(200, res.getStatus());
             assertNull(res.getHeaderString(PREFERENCE_APPLIED));
-            assertTrue(triples(res, RDF_SOURCE).stream().anyMatch(t -> t.getPredicate().equals(DC.title)));
+            assertTrue(triples(res, CONTAINER).stream().anyMatch(t -> t.getPredicate().equals(DC.title)));
         }
     }
 
     @ParameterizedTest
     @ValueSource(strings = {CONTAINER, CONTAINER + PAGE})
     void testPreferDoesNotChangeListing(final String path) {
-        setMembers(CONTAINER, RDF_SOURCE, BINARY, MISSING, DELETED, FAILING);
+        setMembers(CONTAINER, DOCUMENT, BINARY, MISSING, DELETED, FAILING);
         final String prefer = "return=representation; omit=\"" + LDP.PreferContainment.getURI() + "\"";
         try (final Response res = request(path).header(PREFER, prefer).get();
                 final Response other = request(path).get()) {
@@ -870,7 +887,7 @@ class LwsHttpResourceTest extends JerseyTest {
     void testPages(final String identifier) {
         final String path = "storage".equals(identifier) ? ROOT : identifier;
         final String prefix = path.endsWith("/") ? path + "pages/" : path + "/pages/";
-        setMembers(identifier, RDF_SOURCE, BINARY, MISSING, DELETED, FAILING);
+        setMembers(identifier, DOCUMENT, BINARY, MISSING, DELETED, FAILING);
         final String second = prefix + uuid(BINARY);
         final String third = prefix + uuid(DELETED);
         final Set<EntityTag> tags = new HashSet<>();
@@ -881,7 +898,7 @@ class LwsHttpResourceTest extends JerseyTest {
             assertEquals(Set.of(uri(second)), links(res, "next"));
             tags.add(res.getEntityTag());
             final Set<Triple> triples = triples(res, path);
-            assertEquals(Set.of(url(RDF_SOURCE), url(BINARY)), membersOf(triples, path));
+            assertEquals(Set.of(url(DOCUMENT), url(BINARY)), membersOf(triples, path));
             others = aboutContainer(triples, path);
             assertEquals(2, others.size());
         }
@@ -912,7 +929,7 @@ class LwsHttpResourceTest extends JerseyTest {
     void testSmallContainerHasNoPages() {
         // The root container has as many members as fit on one page
         try (final Response res = request(ROOT).get()) {
-            assertEquals(Set.of(url(CONTAINER), url(RDF_SOURCE)), membersOf(triples(res, ROOT), ROOT));
+            assertEquals(Set.of(url(CONTAINER), url(DOCUMENT)), membersOf(triples(res, ROOT), ROOT));
             assertTrue(links(res, "first").isEmpty());
             assertTrue(links(res, "next").isEmpty());
         }
@@ -925,7 +942,7 @@ class LwsHttpResourceTest extends JerseyTest {
         try (final Response res = request(CONTAINER).get()) {
             assertVersionLinks(res, CONTAINER);
         }
-        setMembers(CONTAINER, RDF_SOURCE, BINARY, MISSING);
+        setMembers(CONTAINER, DOCUMENT, BINARY, MISSING);
         try (final Response res = request(CONTAINER).get()) {
             // Memento uses the same link relation for the first version
             assertEquals(Set.of(uri(CONTAINER)), links(res, "first"));
@@ -973,10 +990,10 @@ class LwsHttpResourceTest extends JerseyTest {
 
     @Test
     void testExtensionGraph() {
-        try (final Response res = request(RDF_SOURCE + "/ext").get()) {
+        try (final Response res = request(DOCUMENT + "/ext").get()) {
             assertEquals(200, res.getStatus());
-            assertEquals(Set.of(LDP.RDFSource.getURI(), LDP.Resource.getURI()), links(res, "type"));
-            assertEquals(Set.of(Triple.create(url(RDF_SOURCE), DC.subject, TITLE)), triples(res, RDF_SOURCE));
+            assertEquals(Set.of(LDP.Resource.getURI()), links(res, "type"));
+            assertEquals(Set.of(Triple.create(url(DOCUMENT), DC.subject, TITLE)), triples(res, DOCUMENT));
         }
         try (final Response res = request(CONTAINER + "/ext").get()) {
             assertEquals(404, res.getStatus());
@@ -991,8 +1008,7 @@ class LwsHttpResourceTest extends JerseyTest {
             assertEquals("bytes", res.getHeaderString(ACCEPT_RANGES));
             assertEquals("Accept,Origin", res.getHeaderString(VARY));
             assertEquals(Set.of(uri(BINARY + "/description")), links(res, "describedby"));
-            assertEquals(Set.of(LWS_DATA_RESOURCE, LDP.NonRDFSource.getURI(), LDP.Resource.getURI()),
-                    links(res, "type"));
+            assertEquals(Set.of(LWS_DATA_RESOURCE, LDP.Resource.getURI()), links(res, "type"));
             assertEquals(CONTENT, res.readEntity(String.class));
         }
         try (final Response res = request(BINARY + "/description").get()) {
@@ -1021,7 +1037,7 @@ class LwsHttpResourceTest extends JerseyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {ROOT, CONTAINER, CONTAINER + PAGE, RDF_SOURCE, RDF_SOURCE + "/ext", BINARY,
+    @ValueSource(strings = {ROOT, CONTAINER, CONTAINER + PAGE, DOCUMENT, DOCUMENT + "/ext", BINARY,
         BINARY + "/description"})
     void testHead(final String path) {
         try (final Response get = request(path).get(); final Response head = request(path).head()) {
@@ -1037,7 +1053,7 @@ class LwsHttpResourceTest extends JerseyTest {
     @ParameterizedTest
     @ValueSource(strings = {ROOT, CONTAINER, CONTAINER + PAGE})
     void testListingHead(final String path) {
-        setMembers(CONTAINER, RDF_SOURCE, BINARY, MISSING);
+        setMembers(CONTAINER, DOCUMENT, BINARY, MISSING);
         try (final Response get = listingRequest(path).get(); final Response head = listingRequest(path).head()) {
             assertEquals(200, head.getStatus());
             assertFalse(head.hasEntity());
@@ -1078,12 +1094,13 @@ class LwsHttpResourceTest extends JerseyTest {
     @CsvSource(delimiter = '|', value = {
         ROOT + " | GET,HEAD,OPTIONS,POST",
         CONTAINER + " | GET,HEAD,OPTIONS,POST,DELETE",
-        RDF_SOURCE + " | GET,HEAD,OPTIONS,PUT,PATCH,DELETE",
+        DOCUMENT + " | GET,HEAD,OPTIONS,PUT,DELETE",
         BINARY + " | GET,HEAD,OPTIONS,PUT,DELETE",
         ROOT + "description | GET,HEAD,OPTIONS,PUT,PATCH",
         BINARY + "/description | GET,HEAD,OPTIONS,PUT,PATCH",
+        DOCUMENT + "/description | GET,HEAD,OPTIONS,PUT,PATCH",
         CONTAINER + PAGE + " | GET,HEAD,OPTIONS",
-        RDF_SOURCE + "/ext | GET,HEAD,OPTIONS"})
+        DOCUMENT + "/ext | GET,HEAD,OPTIONS"})
     void testAllowedMethods(final String path, final String methods) {
         try (final Response get = request(path).get(); final Response options = request(path).options()) {
             assertEquals(204, options.getStatus());
@@ -1115,7 +1132,7 @@ class LwsHttpResourceTest extends JerseyTest {
     @ValueSource(strings = {"storage", "other", MISSING, MISSING + "/description", CONTAINER + "/", ROOT + "acl",
         ROOT + "linkset", ROOT + "timemap", ROOT + "versions/1496262729", CONTAINER + "/acl",
         CONTAINER + "/pages", CONTAINER + "/pages/", CONTAINER + "/pages/2", CONTAINER + PAGE + "/3",
-        CONTAINER + "/pages/0B0A5DC8-1F0C-4B4E-8F56-0A4E5A5B6C02", RDF_SOURCE + PAGE, BINARY + PAGE, MISSING + PAGE,
+        CONTAINER + "/pages/0B0A5DC8-1F0C-4B4E-8F56-0A4E5A5B6C02", DOCUMENT + PAGE, BINARY + PAGE, MISSING + PAGE,
         CONTAINER + "/unknown"})
     void testNotFound(final String path) {
         try (final Response res = request(path).get()) {
@@ -1212,29 +1229,34 @@ class LwsHttpResourceTest extends JerseyTest {
         }
     }
 
-    @Test
-    void testCreateRdfSource() {
-        final String body = "<> <" + DC.title.getURI() + "> \"A title\" ; a <http://example.com/Type>, <"
-            + LDP.BasicContainer.getURI() + "> ; <" + LDP.contains.getURI() + "> <http://example.com/member> .";
-        try (final Response res = request(ROOT).header("Slug", "name").post(Entity.entity(body, TURTLE))) {
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        TURTLE + " | <>  a  <http://example.com/Type> .",
+        TURTLE + " | Not RDF",
+        JSON_LD + " | {\"@context\": \"https://example.com/context\", \"title\": \"A title\"}",
+        "application/n-quads | <a> <b> <c> <d> ."})
+    void testCreateDocument(final String type, final String body) {
+        try (final Response res = request(ROOT).post(Entity.entity(body, type))) {
             assertEquals(201, res.getStatus());
-            assertEquals(Set.of(LWS_DATA_RESOURCE, LDP.RDFSource.getURI(), LDP.Resource.getURI()),
-                    links(res, "type"));
-
-            final Node id = createdId(res, ROOT);
-            final Metadata metadata = verifyCreated("storage");
-            assertEquals(id, metadata.getIdentifier());
-            assertEquals(LDP.RDFSource, metadata.getInteractionModel());
-            assertEquals(Optional.of(Trellis.AnonymousAgent), metadata.getAgent());
-            assertTrue(metadata.getBinary().isEmpty());
-            // The server manages the LDP types and the containment triples
-            assertEquals(Set.of(
-                        Quad.create(Trellis.PreferUserManaged, id, DC.title, TITLE),
-                        Quad.create(Trellis.PreferUserManaged, id, RDF.type.asNode(),
-                            createURI("http://example.com/Type"))), stored);
-            verifyNotifications(uri(ROOT + getUuid(res)), AS.Create, uri(ROOT));
+            assertEquals(Set.of(LWS_DATA_RESOURCE, LDP.Resource.getURI()), links(res, "type"));
         }
-        verify(binaryService, never()).setContent(any(), any());
+        final Metadata metadata = verifyCreated("storage");
+        assertEquals(LDP.NonRDFSource, metadata.getInteractionModel());
+        assertEquals(Optional.of(type), metadata.getBinary().flatMap(BinaryMetadata::getMimeType));
+        assertEquals(body, storedContent);
+        // The server does not read the content, so it is not in the description
+        assertTrue(stored.isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"http://www.w3.org/ns/ldp#Resource", LWS_DATA_RESOURCE, "http://example.com/Type"})
+    void testCreateDataResourceWithType(final String type) {
+        try (final Response res = request(ROOT).header(LINK, "<" + type + ">; rel=\"type\"")
+                .post(Entity.entity(DOCUMENT_CONTENT, TURTLE))) {
+            assertEquals(201, res.getStatus());
+        }
+        assertEquals(LDP.NonRDFSource, verifyCreated("storage").getInteractionModel());
+        assertEquals(DOCUMENT_CONTENT, storedContent);
     }
 
     @ParameterizedTest
@@ -1242,31 +1264,46 @@ class LwsHttpResourceTest extends JerseyTest {
         LWS_CONTAINER})
     void testCreateContainer(final String type) {
         try (final Response res = request(CONTAINER).header(LINK, type("Resource") + ", <" + type + ">; rel=\"type\"")
-                .post(Entity.entity("<> <" + DC.title.getURI() + "> \"A title\" .", TURTLE))) {
+                .header("Slug", "name").post(null)) {
             assertEquals(201, res.getStatus());
             assertContainerTypes(res);
             // The parent is only in the metadata, and never in the URL
             final Node id = createdId(res, ROOT);
-            assertEquals(LDP.BasicContainer, verifyCreated(CONTAINER).getInteractionModel());
-            assertEquals(Set.of(Quad.create(Trellis.PreferUserManaged, id, DC.title, TITLE)), stored);
+            final Metadata metadata = verifyCreated(CONTAINER);
+            assertEquals(id, metadata.getIdentifier());
+            assertEquals(LDP.BasicContainer, metadata.getInteractionModel());
+            assertEquals(Optional.of(Trellis.AnonymousAgent), metadata.getAgent());
+            assertTrue(metadata.getBinary().isEmpty());
+            assertTrue(stored.isEmpty());
+            verifyNotifications(uri(ROOT + getUuid(res)), AS.Create, uri(CONTAINER));
         }
+        verify(binaryService, never()).setContent(any(), any());
     }
 
     @Test
-    void testCreateContainerWithoutContent() {
-        try (final Response res = request(ROOT).header(LINK, type("BasicContainer")).post(null)) {
+    void testCreateContainerWithEmptyContent() {
+        try (final Response res = request(ROOT).header(LINK, type("BasicContainer")).post(Entity.entity("", TURTLE))) {
             assertEquals(201, res.getStatus());
             assertEquals(LDP.BasicContainer, verifyCreated("storage").getInteractionModel());
             assertTrue(stored.isEmpty());
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {TURTLE, "application/ld+json", "text/plain"})
+    void testCreateContainerWithContent(final String type) {
+        try (final Response res = request(ROOT).header(LINK, type("BasicContainer"))
+                .post(Entity.entity(DOCUMENT_CONTENT, type))) {
+            assertEquals(400, res.getStatus());
+        }
+        verifyNothingWritten();
+    }
+
     @Test
     void testCreateBinary() {
         try (final Response res = request(CONTAINER).post(Entity.entity(CONTENT, "text/plain"))) {
             assertEquals(201, res.getStatus());
-            assertEquals(Set.of(LWS_DATA_RESOURCE, LDP.NonRDFSource.getURI(), LDP.Resource.getURI()),
-                    links(res, "type"));
+            assertEquals(Set.of(LWS_DATA_RESOURCE, LDP.Resource.getURI()), links(res, "type"));
 
             final Metadata metadata = verifyCreated(CONTAINER);
             assertEquals(LDP.NonRDFSource, metadata.getInteractionModel());
@@ -1317,9 +1354,12 @@ class LwsHttpResourceTest extends JerseyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"DirectContainer", "IndirectContainer", "Unknown"})
+    @ValueSource(strings = {"http://www.w3.org/ns/ldp#DirectContainer", "http://www.w3.org/ns/ldp#IndirectContainer",
+        "http://www.w3.org/ns/ldp#RDFSource", "http://www.w3.org/ns/ldp#NonRDFSource",
+        "http://www.w3.org/ns/ldp#Unknown", "https://www.w3.org/ns/lws#Unknown"})
     void testCreateUnsupportedType(final String type) {
-        try (final Response res = request(ROOT).header(LINK, type(type)).post(Entity.entity("", TURTLE))) {
+        try (final Response res = request(ROOT).header(LINK, "<" + type + ">; rel=\"type\"")
+                .post(Entity.entity("", TURTLE))) {
             assertEquals(400, res.getStatus());
             assertEquals(Set.of(Trellis.UnsupportedInteractionModel.getURI()),
                     links(res, LDP.constrainedBy.getURI()));
@@ -1327,24 +1367,18 @@ class LwsHttpResourceTest extends JerseyTest {
         verifyNothingWritten();
     }
 
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-        "<http://www.w3.org/ns/ldp#BasicContainer>; rel=\"type\" | application/json | 415",
-        "<http://www.w3.org/ns/ldp#RDFSource>; rel=\"type\" | text/plain | 415",
-        "<http://www.w3.org/ns/ldp#NonRDFSource>; rel=\"type\" | text/turtle | 415",
-        "<http://www.w3.org/ns/ldp#Resource>; rel=\"type\" | text/turtle | 400",
-        "invalid | text/turtle | 400"})
-    void testCreateInvalid(final String link, final String type, final int status) {
-        try (final Response res = request(ROOT).header(LINK, link).post(Entity.entity("Not RDF", type))) {
-            assertEquals(status, res.getStatus());
+    @Test
+    void testCreateInvalidLink() {
+        try (final Response res = request(ROOT).header(LINK, "invalid").post(Entity.entity(CONTENT, TURTLE))) {
+            assertEquals(400, res.getStatus());
         }
         verifyNothingWritten();
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"http://www.w3.org/ns/ldp#RDFSource", LWS_CONTAINER})
+    @ValueSource(strings = {"http://www.w3.org/ns/ldp#BasicContainer", LWS_CONTAINER})
     void testCreateConflictingTypes(final String type) {
-        try (final Response res = request(ROOT).header(LINK, type("NonRDFSource"))
+        try (final Response res = request(ROOT).header(LINK, "<" + LWS_DATA_RESOURCE + ">; rel=\"type\"")
                 .header(LINK, "<" + type + ">; rel=\"type\"")
                 .post(Entity.entity("", TURTLE))) {
             assertEquals(400, res.getStatus());
@@ -1352,20 +1386,8 @@ class LwsHttpResourceTest extends JerseyTest {
         verifyNothingWritten();
     }
 
-    @Test
-    void testCreateConstraintViolation() {
-        when(constraintService.constrainedBy(any(), any(), any())).thenAnswer(inv ->
-                Stream.of(new ConstraintViolation(Trellis.InvalidProperty,
-                        Triple.create(inv.getArgument(0), DC.title, TITLE))));
-        try (final Response res = request(ROOT).post(Entity.entity("", TURTLE))) {
-            assertEquals(409, res.getStatus());
-            assertEquals(Set.of(Trellis.InvalidProperty.getURI()), links(res, LDP.constrainedBy.getURI()));
-        }
-        verifyNothingWritten();
-    }
-
     @ParameterizedTest
-    @CsvSource({RDF_SOURCE + ",405", BINARY + ",405", CONTAINER + "/description,405", MISSING + ",404",
+    @CsvSource({DOCUMENT + ",405", BINARY + ",405", CONTAINER + "/description,405", MISSING + ",404",
         DELETED + ",410", ROOT + "acl,404"})
     void testCreateNotAllowed(final String path, final int status) {
         try (final Response res = request(path).post(Entity.entity("", TURTLE))) {
@@ -1377,7 +1399,7 @@ class LwsHttpResourceTest extends JerseyTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-        RDF_SOURCE + " | " + RDF_SOURCE + " | " + RDF_SOURCE,
+        DOCUMENT + "/description | " + DOCUMENT + " | " + DOCUMENT,
         CONTAINER + "/description | " + CONTAINER + " | " + CONTAINER,
         ROOT + "description | storage | " + ROOT,
         BINARY + "/description | " + BINARY + " | " + BINARY})
@@ -1408,13 +1430,26 @@ class LwsHttpResourceTest extends JerseyTest {
     @ParameterizedTest
     @ValueSource(strings = {"PUT", "PATCH"})
     void testUpdateKeepsOtherGraphs(final String method) {
-        try (final Response res = update(RDF_SOURCE, method)) {
+        try (final Response res = update(DOCUMENT + "/description", method)) {
             assertEquals(204, res.getStatus());
         }
         // The audit log is stored separately, and the server generates its own triples
-        final Node id = id(RDF_SOURCE);
+        final Node id = id(DOCUMENT);
         assertEquals(Set.of(
                     Quad.create(Trellis.PreferUserManaged, id, DC.title, createLiteralString("New title")),
+                    Quad.create(Trellis.PreferAccessControl, id, ACL.mode, ACL.Read),
+                    Quad.create(EXTENSION_GRAPH, id, DC.subject, TITLE)), stored);
+    }
+
+    @Test
+    void testReplaceContentKeepsGraphs() {
+        try (final Response res = update(DOCUMENT, "PUT")) {
+            assertEquals(204, res.getStatus());
+        }
+        assertEquals(NEW_TITLE, storedContent);
+        final Node id = id(DOCUMENT);
+        assertEquals(Set.of(
+                    Quad.create(Trellis.PreferUserManaged, id, DC.title, TITLE),
                     Quad.create(Trellis.PreferAccessControl, id, ACL.mode, ACL.Read),
                     Quad.create(EXTENSION_GRAPH, id, DC.subject, TITLE)), stored);
     }
@@ -1436,10 +1471,10 @@ class LwsHttpResourceTest extends JerseyTest {
     void testUpdateIgnoresServerManagedTriples() {
         final String triples = "<> a <" + LDP.BasicContainer.getURI() + "> ; <" + LDP.contains.getURI()
             + "> <http://example.com/member> .";
-        try (final Response res = request(RDF_SOURCE).put(Entity.entity(triples, TURTLE))) {
+        try (final Response res = request(DOCUMENT + "/description").put(Entity.entity(triples, TURTLE))) {
             assertEquals(204, res.getStatus());
         }
-        try (final Response res = request(RDF_SOURCE)
+        try (final Response res = request(DOCUMENT + "/description")
                 .method("PATCH", Entity.entity("INSERT DATA { " + triples + " }", SPARQL_UPDATE))) {
             assertEquals(204, res.getStatus());
         }
@@ -1482,13 +1517,15 @@ class LwsHttpResourceTest extends JerseyTest {
         verify(binaryService, never()).purgeContent(any());
     }
 
-    @Test
-    void testReplaceBinaryRequest() {
-        try (final Response res = request(BINARY).put(Entity.entity("{}", "application/json"))) {
+    @ParameterizedTest
+    @ValueSource(strings = {"application/json", TURTLE, JSON_LD})
+    void testReplaceBinaryRequest(final String type) {
+        // The content can have any media type, and it does not have to be valid
+        try (final Response res = request(BINARY).put(Entity.entity("Not  valid", type))) {
             assertEquals(204, res.getStatus());
         }
-        assertEquals(Optional.of("application/json"),
-                verifyReplaced(BINARY).getBinary().flatMap(BinaryMetadata::getMimeType));
+        assertEquals(Optional.of(type), verifyReplaced(BINARY).getBinary().flatMap(BinaryMetadata::getMimeType));
+        assertEquals("Not  valid", storedContent);
     }
 
     @Test
@@ -1503,12 +1540,13 @@ class LwsHttpResourceTest extends JerseyTest {
     }
 
     @ParameterizedTest
-    @CsvSource({RDF_SOURCE + ",PUT", RDF_SOURCE + ",PATCH", BINARY + ",PUT"})
+    @CsvSource({DOCUMENT + "/description,PUT", DOCUMENT + "/description,PATCH", BINARY + ",PUT"})
     void testUpdateConcurrentDelete(final String path, final String method) {
+        final Node identifier = id(path.replace("/description", ""));
         doAnswer(inv -> {
-            when(resourceService.get(id(path))).thenAnswer(get -> DELETED_RESOURCE);
+            when(resourceService.get(identifier)).thenAnswer(get -> DELETED_RESOURCE);
             return null;
-        }).when(resourceService).touch(id(path));
+        }).when(resourceService).touch(identifier);
         try (final Response res = update(path, method)) {
             assertEquals(410, res.getStatus());
         }
@@ -1517,13 +1555,15 @@ class LwsHttpResourceTest extends JerseyTest {
     }
 
     @ParameterizedTest
-    @CsvSource({RDF_SOURCE + ",PUT", RDF_SOURCE + ",PATCH", BINARY + ",PUT", BINARY + "/description,PATCH"})
+    @CsvSource({DOCUMENT + "/description,PUT", DOCUMENT + "/description,PATCH", BINARY + ",PUT"})
     void testUpdateConcurrentChange(final String path, final String method) {
         final String identifier = path.replace("/description", "");
         doAnswer(inv -> {
-            final Node model = resourceService.get(id(identifier)).getInteractionModel();
-            add(identifier, model, List.of(
+            final Resource before = resourceService.get(id(identifier));
+            final Resource changed = add(identifier, before.getInteractionModel(), List.of(
                         Quad.create(Trellis.PreferUserManaged, id(identifier), DC.subject, TITLE)));
+            final Optional<BinaryMetadata> metadata = before.getBinaryMetadata();
+            when(changed.getBinaryMetadata()).thenReturn(metadata);
             return null;
         }).when(resourceService).touch(id(identifier));
         try (final Response res = update(path, method)) {
@@ -1553,13 +1593,10 @@ class LwsHttpResourceTest extends JerseyTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-        RDF_SOURCE + " | PUT | text/plain | 415",
-        RDF_SOURCE + " | PUT | text/turtle | 400",
-        RDF_SOURCE + " | PATCH | text/turtle | 415",
-        RDF_SOURCE + " | PATCH | application/json-patch+json | 415",
-        RDF_SOURCE + " | PATCH | application/sparql-update | 400",
-        BINARY + " | PUT | text/turtle | 415",
         BINARY + "/description | PUT | text/plain | 415",
+        BINARY + "/description | PUT | text/turtle | 400",
+        BINARY + "/description | PATCH | text/turtle | 415",
+        BINARY + "/description | PATCH | application/json-patch+json | 415",
         BINARY + "/description | PATCH | application/sparql-update | 400"})
     void testUpdateInvalid(final String path, final String method, final String type, final int status) {
         try (final Response res = request(path).method(method, Entity.entity("Not valid", type))) {
@@ -1571,7 +1608,8 @@ class LwsHttpResourceTest extends JerseyTest {
     @ParameterizedTest
     @ValueSource(strings = {"LOAD <http://localhost/data>", "LOAD SILENT <file:///data.ttl>"})
     void testPatchCannotLoad(final String command) {
-        try (final Response res = request(RDF_SOURCE).method("PATCH", Entity.entity(command, SPARQL_UPDATE))) {
+        try (final Response res = request(DOCUMENT + "/description")
+                .method("PATCH", Entity.entity(command, SPARQL_UPDATE))) {
             assertEquals(400, res.getStatus());
         }
         verifyNothingWritten();
@@ -1583,7 +1621,7 @@ class LwsHttpResourceTest extends JerseyTest {
         when(constraintService.constrainedBy(any(), any(), any())).thenAnswer(inv ->
                 Stream.of(new ConstraintViolation(Trellis.InvalidProperty,
                         Triple.create(inv.getArgument(0), DC.title, TITLE))));
-        try (final Response res = update(RDF_SOURCE, method)) {
+        try (final Response res = update(DOCUMENT + "/description", method)) {
             assertEquals(409, res.getStatus());
             assertEquals(Set.of(Trellis.InvalidProperty.getURI()), links(res, LDP.constrainedBy.getURI()));
         }
@@ -1591,7 +1629,8 @@ class LwsHttpResourceTest extends JerseyTest {
     }
 
     @ParameterizedTest
-    @CsvSource({RDF_SOURCE + ",PUT", RDF_SOURCE + ",PATCH", BINARY + ",PUT", CONTAINER + "/description,PATCH"})
+    @CsvSource({DOCUMENT + "/description,PUT", DOCUMENT + "/description,PATCH", BINARY + ",PUT",
+        CONTAINER + "/description,PATCH"})
     void testUpdateConditions(final String path, final String method) {
         try (final Response res = updateIfMatch(path, method, "\"other\"")) {
             assertEquals(412, res.getStatus());
@@ -1613,7 +1652,7 @@ class LwsHttpResourceTest extends JerseyTest {
         when(request.getMethod()).thenReturn("PUT");
         when(request.getHeaders()).thenReturn(new MultivaluedHashMap<>());
         final RequestContext context = new RequestContext(request, bundler, addressing,
-                addressing.parse("/" + RDF_SOURCE).orElseThrow(), getBaseUri().toString(), false);
+                addressing.parse("/" + DOCUMENT).orElseThrow(), getBaseUri().toString(), false);
         final UpdateHandler handler = updateHandler(true);
         final InputStream body = InputStream.nullInputStream();
         final ClientErrorException ex = assertThrows(ClientErrorException.class, () -> handler.replace(context, body));
@@ -1623,8 +1662,8 @@ class LwsHttpResourceTest extends JerseyTest {
 
     @ParameterizedTest
     @CsvSource({ROOT + ",PUT,405", ROOT + ",PATCH,405", CONTAINER + ",PUT,405", CONTAINER + ",PATCH,405",
-        BINARY + ",PATCH,405", RDF_SOURCE + "/ext,PUT,405", RDF_SOURCE + "/ext,PATCH,405",
-        RDF_SOURCE + "/description,PUT,404", MISSING + ",PUT,404", MISSING + ",PATCH,404",
+        BINARY + ",PATCH,405", DOCUMENT + "/ext,PUT,405", DOCUMENT + "/ext,PATCH,405",
+        DOCUMENT + ",PATCH,405", MISSING + ",PUT,404", MISSING + ",PATCH,404",
         DELETED + ",PUT,410", DELETED + ",PATCH,410", ROOT + "acl,PUT,404", CONTAINER + "/acl,PATCH,404"})
     void testUpdateNotAllowed(final String path, final String method, final int status) {
         try (final Response res = update(path, method)) {
@@ -1749,7 +1788,7 @@ class LwsHttpResourceTest extends JerseyTest {
     }
 
     @ParameterizedTest
-    @CsvSource({ROOT + ",405", CONTAINER + "/description,405", RDF_SOURCE + "/ext,405", MISSING + ",404",
+    @CsvSource({ROOT + ",405", CONTAINER + "/description,405", DOCUMENT + "/ext,405", MISSING + ",404",
         DELETED + ",410", ROOT + "acl,404"})
     void testDeleteNotAllowed(final String path, final int status) {
         try (final Response res = request(path).delete()) {
@@ -1761,22 +1800,22 @@ class LwsHttpResourceTest extends JerseyTest {
 
     @Test
     void testVersionsAreOffByDefault() {
-        addVersions(RDF_SOURCE, LDP.RDFSource);
+        addVersions(DOCUMENT, LDP.NonRDFSource);
         for (final String path : List.of("/timemap", FIRST_PATH)) {
-            try (final Response get = request(RDF_SOURCE + path).get();
-                    final Response options = request(RDF_SOURCE + path).options()) {
+            try (final Response get = request(DOCUMENT + path).get();
+                    final Response options = request(DOCUMENT + path).options()) {
                 assertEquals(404, get.getStatus());
                 assertEquals(404, options.getStatus());
             }
         }
-        try (final Response res = requestAt(RDF_SOURCE, "Wed, 31 May 2017 20:25:00 GMT")) {
+        try (final Response res = requestAt(DOCUMENT, "Wed, 31 May 2017 20:25:00 GMT")) {
             assertEquals(200, res.getStatus());
-            assertEquals("Accept,Origin,Prefer", res.getHeaderString(VARY));
+            assertEquals("Accept,Origin", res.getHeaderString(VARY));
             assertNull(res.getHeaderString(MEMENTO_DATETIME));
             assertEquals(Set.of("describedby", STORAGE_LINK, "type", "up"),
                     res.getLinks().stream().map(l -> l.getRel()).collect(Collectors.toSet()));
         }
-        try (final Response res = update(RDF_SOURCE, "PUT")) {
+        try (final Response res = update(DOCUMENT, "PUT")) {
             assertEquals(204, res.getStatus());
         }
         try (final Response res = request(ROOT).post(Entity.entity(NEW_TITLE, TURTLE))) {
@@ -1786,7 +1825,7 @@ class LwsHttpResourceTest extends JerseyTest {
     }
 
     @ParameterizedTest
-    @CsvSource({RDF_SOURCE + ",PUT", RDF_SOURCE + ",PATCH", BINARY + ",PUT", BINARY + "/description,PUT",
+    @CsvSource({DOCUMENT + ",PUT", DOCUMENT + "/description,PATCH", BINARY + ",PUT", BINARY + "/description,PUT",
         CONTAINER + "/description,PATCH"})
     void testUpdateStoresVersion(final String path, final String method) {
         turnOnVersions();
@@ -1816,16 +1855,16 @@ class LwsHttpResourceTest extends JerseyTest {
     void testStoreVersionFailure() {
         turnOnVersions();
         doThrow(new TrellisRuntimeException("Expected")).when(mementoService).put(any(), any());
-        try (final Response res = update(RDF_SOURCE, "PUT")) {
+        try (final Response res = update(DOCUMENT, "PUT")) {
             assertEquals(204, res.getStatus());
         }
-        verifyUpdateNotification(uri(RDF_SOURCE));
+        verifyUpdateNotification(uri(DOCUMENT));
     }
 
     @Test
     void testFailedUpdateStoresNoVersion() {
         turnOnVersions();
-        try (final Response res = updateIfMatch(RDF_SOURCE, "PUT", "\"other\"")) {
+        try (final Response res = updateIfMatch(DOCUMENT, "PUT", "\"other\"")) {
             assertEquals(412, res.getStatus());
         }
         verify(mementoService, never()).put(any(), any());
@@ -1834,15 +1873,15 @@ class LwsHttpResourceTest extends JerseyTest {
     @Test
     void testVersionLinks() {
         turnOnVersions();
-        addVersions(RDF_SOURCE, LDP.RDFSource);
-        try (final Response res = request(RDF_SOURCE).get()) {
+        addVersions(DOCUMENT, LDP.NonRDFSource);
+        try (final Response res = request(DOCUMENT).get()) {
             assertEquals(200, res.getStatus());
-            assertEquals("Accept,Origin,Prefer,Accept-Datetime", res.getHeaderString(VARY));
+            assertEquals("Accept,Origin,Accept-Datetime", res.getHeaderString(VARY));
             assertNull(res.getHeaderString(MEMENTO_DATETIME));
-            assertVersionLinks(res, RDF_SOURCE);
-            assertEquals(Set.of(uri(RDF_SOURCE)), links(res, "describedby"));
+            assertVersionLinks(res, DOCUMENT);
+            assertEquals(Set.of(uri(DOCUMENT + "/description")), links(res, "describedby"));
         }
-        try (final Response res = request(RDF_SOURCE + "/ext").get()) {
+        try (final Response res = request(DOCUMENT + "/ext").get()) {
             assertEquals(200, res.getStatus());
             assertEquals("Accept,Origin", res.getHeaderString(VARY));
             assertTrue(links(res, "timemap").isEmpty());
@@ -1853,15 +1892,15 @@ class LwsHttpResourceTest extends JerseyTest {
     void testResourceWithoutVersions() {
         turnOnVersions();
         when(mementoService.mementos(any())).thenReturn(new TreeSet<>());
-        try (final Response res = request(RDF_SOURCE).get()) {
+        try (final Response res = request(DOCUMENT).get()) {
             assertEquals(200, res.getStatus());
             assertTrue(links(res, "timemap").isEmpty());
             assertTrue(links(res, "timegate").isEmpty());
         }
-        try (final Response res = request(RDF_SOURCE + "/timemap").get()) {
+        try (final Response res = request(DOCUMENT + "/timemap").get()) {
             assertEquals(404, res.getStatus());
         }
-        try (final Response res = requestAt(RDF_SOURCE, "Wed, 31 May 2017 20:25:00 GMT")) {
+        try (final Response res = requestAt(DOCUMENT, "Wed, 31 May 2017 20:25:00 GMT")) {
             assertEquals(406, res.getStatus());
         }
     }
@@ -1869,44 +1908,43 @@ class LwsHttpResourceTest extends JerseyTest {
     @Test
     void testTimeMap() {
         turnOnVersions();
-        addVersions(RDF_SOURCE, LDP.RDFSource);
-        try (final Response res = request(RDF_SOURCE + "/timemap").get()) {
+        addVersions(DOCUMENT, LDP.NonRDFSource);
+        try (final Response res = request(DOCUMENT + "/timemap").get()) {
             assertEquals(200, res.getStatus());
             assertEquals("application/link-format", res.getMediaType().toString());
             assertEquals("GET,HEAD,OPTIONS", res.getHeaderString(ALLOW));
             assertEquals("Accept,Origin", res.getHeaderString(VARY));
-            assertVersionLinks(res, RDF_SOURCE);
+            assertVersionLinks(res, DOCUMENT);
             final String body = res.readEntity(String.class);
-            assertTrue(body.contains("<" + uri(RDF_SOURCE + FIRST_PATH) + ">"));
-            assertTrue(body.contains("<" + uri(RDF_SOURCE + LAST_PATH) + ">"));
+            assertTrue(body.contains("<" + uri(DOCUMENT + FIRST_PATH) + ">"));
+            assertTrue(body.contains("<" + uri(DOCUMENT + LAST_PATH) + ">"));
         }
-        try (final Response res = request(RDF_SOURCE + "/timemap").header(ACCEPT, TURTLE).get()) {
+        try (final Response res = request(DOCUMENT + "/timemap").header(ACCEPT, TURTLE).get()) {
             assertEquals(200, res.getStatus());
             assertTrue(res.getMediaType().isCompatible(MediaType.valueOf(TURTLE)));
-            assertFalse(triples(res, RDF_SOURCE).isEmpty());
+            assertFalse(triples(res, DOCUMENT).isEmpty());
         }
     }
 
     @Test
-    void testRdfVersion() {
+    void testContainerVersion() {
         turnOnVersions();
-        addVersions(RDF_SOURCE, LDP.RDFSource);
+        addVersions(CONTAINER, LDP.BasicContainer);
         final String prefer = "return=representation; include=\"" + Trellis.PreferAccessControl.getURI() + " "
             + Trellis.PreferAudit.getURI() + " " + EXTENSION_GRAPH.getURI() + "\"";
         for (final String value : List.of("return=minimal", prefer)) {
-            try (final Response res = request(RDF_SOURCE + FIRST_PATH).header(PREFER, value).get()) {
+            try (final Response res = request(CONTAINER + FIRST_PATH).header(PREFER, value).get()) {
                 assertEquals(200, res.getStatus());
                 assertEquals("GET,HEAD,OPTIONS", res.getHeaderString(ALLOW));
                 assertEquals("Accept,Origin,Prefer", res.getHeaderString(VARY));
                 assertEquals("Wed, 31 May 2017 20:20:00 GMT", res.getHeaderString(MEMENTO_DATETIME));
                 assertEquals(FIRST_VERSION, res.getLastModified().toInstant());
-                assertVersionLinks(res, RDF_SOURCE);
-                assertEquals(Set.of(uri(RDF_SOURCE + LAST_PATH)), links(res, "next"));
-                assertEquals(Set.of(LWS_DATA_RESOURCE, LDP.RDFSource.getURI(), LDP.Resource.getURI()),
-                        links(res, "type"));
+                assertVersionLinks(res, CONTAINER);
+                assertEquals(Set.of(uri(CONTAINER + LAST_PATH)), links(res, "next"));
+                assertContainerTypes(res);
                 // Versions are stored with every graph, but only the graphs of the resource itself are returned
-                assertEquals(Set.of(Triple.create(url(RDF_SOURCE), DC.title, createLiteralString("Old title"))),
-                        triples(res, RDF_SOURCE));
+                assertEquals(Set.of(Triple.create(url(CONTAINER), DC.title, createLiteralString("Old title"))),
+                        triples(res, CONTAINER));
             }
         }
     }
@@ -1943,32 +1981,32 @@ class LwsHttpResourceTest extends JerseyTest {
         "Wed, 01 Jan 2020 00:00:00 GMT | " + LAST_PATH})
     void testTimeGate(final String datetime, final String expected) {
         turnOnVersions();
-        addVersions(RDF_SOURCE, LDP.RDFSource);
-        try (final Response res = requestAt(RDF_SOURCE, datetime)) {
+        addVersions(DOCUMENT, LDP.NonRDFSource);
+        try (final Response res = requestAt(DOCUMENT, datetime)) {
             assertEquals(302, res.getStatus());
-            assertEquals(uri(RDF_SOURCE + expected), res.getLocation().toString());
+            assertEquals(uri(DOCUMENT + expected), res.getLocation().toString());
             assertTrue(res.getHeaderString(VARY).contains(ACCEPT_DATETIME));
             assertEquals(Set.of(uri("")), links(res, STORAGE_LINK));
-            assertVersionLinks(res, RDF_SOURCE);
+            assertVersionLinks(res, DOCUMENT);
         }
     }
 
     @Test
     void testInvalidAcceptDatetime() {
         turnOnVersions();
-        addVersions(RDF_SOURCE, LDP.RDFSource);
-        try (final Response res = requestAt(RDF_SOURCE, "yesterday")) {
+        addVersions(DOCUMENT, LDP.NonRDFSource);
+        try (final Response res = requestAt(DOCUMENT, "yesterday")) {
             assertEquals(400, res.getStatus());
         }
     }
 
     @ParameterizedTest
-    @CsvSource({RDF_SOURCE + "/versions/1496262001,404", MISSING + FIRST_PATH + ",404", MISSING + "/timemap,404",
-        DELETED + FIRST_PATH + ",410", DELETED + "/timemap,410", RDF_SOURCE + "/linkset,404"})
+    @CsvSource({DOCUMENT + "/versions/1496262001,404", MISSING + FIRST_PATH + ",404", MISSING + "/timemap,404",
+        DELETED + FIRST_PATH + ",410", DELETED + "/timemap,410", DOCUMENT + "/linkset,404"})
     void testVersionNotFound(final String path, final int status) {
         turnOnVersions();
         // The storage layer returns the nearest version, but each version has only one URL
-        final Resource version = addVersions(RDF_SOURCE, LDP.RDFSource);
+        final Resource version = addVersions(DOCUMENT, LDP.NonRDFSource);
         when(mementoService.get(any(), any())).thenReturn(version);
         try (final Response res = request(path).get()) {
             assertEquals(status, res.getStatus());
@@ -1979,15 +2017,15 @@ class LwsHttpResourceTest extends JerseyTest {
     @ValueSource(strings = {"/timemap", FIRST_PATH})
     void testVersionsAreReadOnly(final String path) {
         turnOnVersions();
-        addVersions(RDF_SOURCE, LDP.RDFSource);
+        addVersions(DOCUMENT, LDP.NonRDFSource);
         for (final String method : List.of("PUT", "PATCH")) {
-            try (final Response res = update(RDF_SOURCE + path, method)) {
+            try (final Response res = update(DOCUMENT + path, method)) {
                 assertEquals(405, res.getStatus());
             }
         }
-        try (final Response post = request(RDF_SOURCE + path).post(Entity.entity(NEW_TITLE, TURTLE));
-                final Response delete = request(RDF_SOURCE + path).delete();
-                final Response options = request(RDF_SOURCE + path).options()) {
+        try (final Response post = request(DOCUMENT + path).post(Entity.entity(NEW_TITLE, TURTLE));
+                final Response delete = request(DOCUMENT + path).delete();
+                final Response options = request(DOCUMENT + path).options()) {
             assertEquals(405, post.getStatus());
             assertEquals(405, delete.getStatus());
             assertEquals(204, options.getStatus());
@@ -2010,6 +2048,8 @@ class LwsHttpResourceTest extends JerseyTest {
                 Quad.create(Trellis.PreferAudit, id(path), DC.creator, id("agent")),
                 Quad.create(Trellis.PreferAccessControl, id(path), ACL.mode, ACL.Read),
                 Quad.create(EXTENSION_GRAPH, id(path), DC.subject, TITLE)));
+        final Optional<BinaryMetadata> metadata = current.getBinaryMetadata();
+        when(version.getBinaryMetadata()).thenReturn(metadata);
         when(mementoService.mementos(id(path))).thenReturn(new TreeSet<>(Set.of(FIRST_VERSION, MODIFIED)));
         when(mementoService.get(id(path), FIRST_VERSION)).thenReturn(version);
         when(mementoService.get(id(path), MODIFIED)).thenReturn(current);
@@ -2062,6 +2102,8 @@ class LwsHttpResourceTest extends JerseyTest {
         final Notification first = notifications.getAllValues().get(0);
         assertEquals(Optional.of(createURI(url)), first.getObject());
         assertTrue(first.getTypes().contains(activity));
+        assertTrue(first.getObjectTypes().contains(LDP.Resource));
+        assertTrue(Collections.disjoint(first.getObjectTypes(), Set.of(LDP.RDFSource, LDP.NonRDFSource)));
         final Notification second = notifications.getAllValues().get(1);
         assertEquals(Optional.of(createURI(parent)), second.getObject());
         assertTrue(second.getTypes().contains(AS.Update));
@@ -2123,12 +2165,11 @@ class LwsHttpResourceTest extends JerseyTest {
 
     private static void assertContainerTypes(final Response res) {
         assertEquals(Set.of(LWS_CONTAINER, LDP.BasicContainer.getURI(), LDP.Container.getURI(),
-                    LDP.RDFSource.getURI(), LDP.Resource.getURI()), links(res, "type"));
+                    LDP.Resource.getURI()), links(res, "type"));
     }
 
     private static void assertAcceptPost(final Response res) {
-        final List<String> types = List.of(res.getHeaderString(ACCEPT_POST).split(","));
-        assertTrue(types.containsAll(List.of(TURTLE, "application/ld+json", "*/*")));
+        assertEquals("*/*", res.getHeaderString(ACCEPT_POST));
     }
 
     private static String type(final String name) {
