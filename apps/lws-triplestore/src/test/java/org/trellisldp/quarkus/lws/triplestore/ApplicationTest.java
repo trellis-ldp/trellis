@@ -76,9 +76,9 @@ class ApplicationTest {
     void rootContainer() {
         given().when().get("/storage/").then().assertThat()
             .statusCode(200)
-            .contentType("text/turtle")
+            .contentType("application/ld+json")
             .header("Link", notNullValue())
-            .body(containsString("BasicContainer"));
+            .body("type", equalTo("Container"));
         final List<String> links = given().when().head("/storage/").then().assertThat()
             .statusCode(200)
             .extract().headers().getValues("Link");
