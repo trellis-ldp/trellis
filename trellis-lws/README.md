@@ -31,7 +31,9 @@ A data resource is always returned exactly as the client stored it, with the sam
 documents: the server does not read them or convert them to another syntax. If the `Accept` header does not allow the
 media type of the resource, the response is `406 Not Acceptable`.
 
-Every container and data resource has a description. The `describedby` link of the resource refers to it.
+Every container and data resource has a description. The `describedby` link of the resource refers to it. A description
+is available as Turtle, which is the default, and as N-Triples. For any other type, such as JSON-LD, the response is
+`406 Not Acceptable`.
 
 Every successful response to a `GET` or `HEAD` request also has a link to the storage
 (`rel="https://www.w3.org/ns/lws#storage"`). A resource links to its parent container (`rel="up"`), except for the root
@@ -137,7 +139,8 @@ available yet, so the response to `Depth: infinity` is `501 Not Implemented`. Th
 | Container | Not allowed. Use its description | Not allowed. Use its description |
 | Configured extension graph | Not allowed | Not allowed |
 
-A `PATCH` request uses SPARQL Update (`application/sparql-update`).
+A `PUT` request to a description must have Turtle or N-Triples. For any other type, such as JSON-LD, the response is
+`415 Unsupported Media Type`. A `PATCH` request uses SPARQL Update (`application/sparql-update`).
 
 These requests never create a resource. If the resource does not exist, the response is `404 Not Found`, or `410 Gone`
 if it was deleted. A `PUT` request can change the media type of a data resource.
