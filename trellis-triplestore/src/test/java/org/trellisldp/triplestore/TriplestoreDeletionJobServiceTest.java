@@ -22,6 +22,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 
+import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -35,7 +36,6 @@ import org.apache.jena.update.UpdateFactory;
 import org.apache.jena.update.UpdateRequest;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.trellisldp.api.DeletionJobService;
 import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.test.DeletionJobServiceTests;
@@ -57,8 +57,11 @@ class TriplestoreDeletionJobServiceTest {
     class TDB2 implements DeletionJobServiceTests {
         private final DeletionJobService svc;
 
-        TDB2(@TempDir final Path directory) {
-            svc = buildService(TriplestoreResourceService.buildRDFConnection(directory.toString()));
+        TDB2() throws URISyntaxException {
+            // This is in the build directory, because Windows can't delete the files while TDB2 has them open
+            final Path resource = Path.of(getClass().getResource("/simplelogger.properties").toURI());
+            svc = buildService(TriplestoreResourceService.buildRDFConnection(
+                        resource.resolveSibling("deletion-jobs").toString()));
         }
 
         @Override
