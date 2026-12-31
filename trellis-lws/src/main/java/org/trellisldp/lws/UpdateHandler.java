@@ -54,7 +54,6 @@ import org.trellisldp.api.IOService;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
-import org.trellisldp.vocabulary.LDP;
 import org.trellisldp.vocabulary.Trellis;
 
 /**
@@ -106,15 +105,13 @@ class UpdateHandler {
         checkConditions(context.request(), RequestContext.getEntityTag(resource), resource.getModified());
 
         final RequestEntity entity = new RequestEntity(context, body);
-        final Lang syntax = entity.getSyntax(ioService.supportedReadSyntaxes());
-        if (context.path().type() == LwsPath.Type.RESOURCE && LDP.NonRDFSource.equals(resource.getInteractionModel())) {
-            if (syntax != null) {
-                throw new NotSupportedException("An RDF document cannot be stored as an ldp:NonRDFSource");
-            }
+        if (context.path().type() == LwsPath.Type.RESOURCE) {
+            // The content of a data resource is stored exactly as it is, whatever its media type
             replaceBinary(context, entity, resource);
         } else {
+            final Lang syntax = entity.getSyntax(ioService.supportedReadSyntaxes());
             if (syntax == null) {
-                throw new NotSupportedException("The content of this type of resource must be RDF");
+                throw new NotSupportedException("The description of a resource must be RDF");
             }
             storeRdf(context, entity, resource, entity.readTriples(context.getResourceUrl(), syntax), syntax);
         }
@@ -122,7 +119,7 @@ class UpdateHandler {
     }
 
     /**
-     * Apply an update command to the RDF of the resource.
+     * Apply an update command to the description of the resource.
      *
      * @param context the request
      * @param body the request body
@@ -146,7 +143,7 @@ class UpdateHandler {
     }
 
     private void replaceBinary(final RequestContext context, final RequestEntity entity, final Resource resource) {
-        final String contentType = context.request().getContentType();
+        final String contentType = entity.getContentType();
         final String mimeType = contentType != null ? contentType
             : resource.getBinaryMetadata().flatMap(BinaryMetadata::getMimeType).orElse(null);
         final DatasetGraph dataset = DatasetGraphFactory.create();
@@ -166,7 +163,7 @@ class UpdateHandler {
         final DatasetGraph dataset = DatasetGraphFactory.create();
         try {
             triples.forEach(triple -> dataset.add(Quad.create(Trellis.PreferUserManaged, triple)));
-            // The rules for a container or a binary also apply to its description
+            // The rules for a resource also apply to its description
             entity.checkConstraints(resource.getIdentifier(), context.getResourceUrl(), resource.getInteractionModel(),
                     dataset.getGraph(Trellis.PreferUserManaged), syntax);
             final Resource current = lock(context, resource);

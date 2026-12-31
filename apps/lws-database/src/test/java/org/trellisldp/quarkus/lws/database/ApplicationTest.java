@@ -98,11 +98,15 @@ class ApplicationTest {
     @Test
     void writeResources() {
         final String type = "<https://www.w3.org/ns/lws#Container>; rel=\"type\"";
-        final String container = given().header("Link", type).contentType("text/turtle")
-            .body("<> <http://purl.org/dc/terms/title> \"A container\" .").when().post("/storage/").then().assertThat()
+        final String title = "<> <http://purl.org/dc/terms/title> \"A container\" .";
+        given().header("Link", type).contentType("text/turtle").body(title).when().post("/storage/").then()
+            .assertThat().statusCode(400);
+        final String container = given().header("Link", type).when().post("/storage/").then().assertThat()
             .statusCode(201)
             .header("Location", matchesPattern(".*/storage/[0-9a-f-]{36}"))
             .extract().header("Location");
+        given().contentType("text/turtle").body(title).when().put(container + "/description").then().assertThat()
+            .statusCode(204);
         final String binary = given().contentType("text/plain").body("Some text").when().post(container).then()
             .assertThat()
             .statusCode(201)
@@ -154,29 +158,43 @@ class ApplicationTest {
         final String turtle = "text/turtle";
         final String title = "<> <http://purl.org/dc/terms/title> ";
         final String type = "<http://www.w3.org/ns/ldp#BasicContainer>; rel=\"type\"";
-        final String container = given().header("Link", type).contentType(turtle).body(title + "\"Container 1\" .")
-            .when().post("/storage/").then().assertThat().statusCode(201).extract().header("Location");
-        final String rdf = given().contentType(turtle).body(title + "\"RDF 1\" .").when().post(container).then()
+        final String container = given().header("Link", type).when().post("/storage/").then().assertThat()
+            .statusCode(201).extract().header("Location");
+        given().contentType(turtle).body(title + "\"Container 1\" .").when().put(container + "/description").then()
+            .assertThat().statusCode(204);
+        final String utf8 = "text/turtle;charset=utf-8";
+        final String document = given().contentType(utf8).body(title + "\"Text 1\" .").when().post(container).then()
             .assertThat().statusCode(201).extract().header("Location");
         final String binary = given().contentType("text/plain").body("Text 1").when().post(container).then()
             .assertThat().statusCode(201).extract().header("Location");
 
-        // RDF resources
-        final String etag = given().when().get(rdf).then().assertThat()
+        // The server returns an RDF document exactly as the client wrote it
+        final String etag = given().when().get(document).then().assertThat()
+            .statusCode(200)
+            .header("Content-Type", equalTo(utf8))
+            .body(equalTo(title + "\"Text 1\" ."))
+            .extract().header("ETag");
+        given().accept("application/ld+json").when().get(document).then().assertThat().statusCode(406);
+        given().header("If-Match", etag).contentType(turtle).body(title + "\"Text 2\" .").when().put(document).then()
+            .assertThat().statusCode(204);
+        given().header("If-Match", etag).contentType(turtle).body(title + "\"Text 3\" .").when().put(document).then()
+            .assertThat().statusCode(412);
+        final byte[] update = bytes("INSERT DATA { " + title + "\"Added\" }");
+        given().contentType(SPARQL_UPDATE).body(update).when().patch(document).then().assertThat().statusCode(405);
+
+        // The description of a document is separate from its content
+        given().when().get(document + "/description").then().assertThat()
             .statusCode(200)
             .header("Accept-Patch", equalTo(SPARQL_UPDATE))
-            .extract().header("ETag");
-        given().header("If-Match", etag).contentType(turtle).body(title + "\"RDF 2\" .").when().put(rdf).then()
-            .assertThat().statusCode(204);
-        given().header("If-Match", etag).contentType(turtle).body(title + "\"RDF 3\" .").when().put(rdf).then()
-            .assertThat().statusCode(412);
-        given().contentType(SPARQL_UPDATE).body(bytes("INSERT DATA { " + title + "\"Added\" }")).when().patch(rdf)
-            .then().assertThat().statusCode(204);
-        given().when().get(rdf).then().assertThat()
+            .body(not(containsString("Text")));
+        given().contentType(SPARQL_UPDATE).body(update).when().patch(document + "/description").then().assertThat()
+            .statusCode(204);
+        given().when().get(document + "/description").then().assertThat()
             .statusCode(200)
-            .body(containsString("RDF 2"), containsString("Added"), not(containsString("RDF 1")));
+            .body(containsString("Added"));
+        given().when().get(document).then().assertThat().statusCode(200).body(equalTo(title + "\"Text 2\" ."));
 
-        // Binary resources and their descriptions
+        // Other content and its description
         given().contentType(turtle).body(title + "\"Binary\" .").when().put(binary + "/description").then()
             .assertThat().statusCode(204);
         given().contentType("application/json").body("{}").when().put(binary).then().assertThat().statusCode(204);
@@ -193,7 +211,7 @@ class ApplicationTest {
             .assertThat().statusCode(204);
         given().when().get(container).then().assertThat()
             .statusCode(200)
-            .body(not(containsString("Container 2")), containsString(rdf), containsString(binary));
+            .body(not(containsString("Container 2")), containsString(document), containsString(binary));
         given().when().get(container + "/description").then().assertThat()
             .statusCode(200)
             .body(containsString("Container 2"), not(containsString("Container 1")));
@@ -206,9 +224,10 @@ class ApplicationTest {
             .patch("/storage/description").then().assertThat().statusCode(204);
 
         // An update never creates or restores a resource
-        given().when().delete(rdf).then().assertThat().statusCode(204);
-        given().contentType(turtle).body(title + "\"RDF 4\" .").when().put(rdf).then().assertThat().statusCode(410);
-        given().when().get(rdf).then().assertThat().statusCode(410);
+        given().when().delete(document).then().assertThat().statusCode(204);
+        given().contentType(turtle).body(title + "\"Text 4\" .").when().put(document).then().assertThat()
+            .statusCode(410);
+        given().when().get(document).then().assertThat().statusCode(410);
         given().when().delete(binary).then().assertThat().statusCode(204);
         given().when().delete(container).then().assertThat().statusCode(204);
     }

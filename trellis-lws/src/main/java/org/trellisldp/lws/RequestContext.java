@@ -27,7 +27,6 @@ import static jakarta.ws.rs.core.MediaType.WILDCARD;
 import static jakarta.ws.rs.core.Response.Status.GONE;
 import static java.util.Collections.emptySortedSet;
 import static java.util.stream.Collectors.joining;
-import static java.util.stream.Stream.concat;
 import static org.trellisldp.http.HttpConstants.ACCEPT_PATCH;
 import static org.trellisldp.http.HttpConstants.ACCEPT_POST;
 import static org.trellisldp.http.impl.HttpUtils.exists;
@@ -52,7 +51,6 @@ import org.trellisldp.api.Resource;
 import org.trellisldp.http.HttpSession;
 import org.trellisldp.http.ServiceBundler;
 import org.trellisldp.http.TrellisRequest;
-import org.trellisldp.vocabulary.LDP;
 
 /**
  * The things that every handler needs to know about one request.
@@ -78,9 +76,7 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
         // The versions of a deleted resource are not available either
         final Resource resource = getExisting(getIdentifier());
         final boolean found = switch (path.type()) {
-            case RESOURCE, STORAGE, STORAGE_REDIRECT -> true;
-            // An RDF source is its own description
-            case DESCRIPTION -> !LDP.RDFSource.equals(resource.getInteractionModel());
+            case RESOURCE, DESCRIPTION, STORAGE, STORAGE_REDIRECT -> true;
             case EXTENSION -> hasTriples(resource, getExtensionGraph());
             case TIMEMAP -> !getVersions().isEmpty();
             case VERSION -> getVersions().contains(getVersionTime());
@@ -143,8 +139,8 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
         final List<String> allowed = allowedMethods(resource);
         builder.header(ALLOW, String.join(",", allowed));
         if (allowed.contains(POST)) {
-            builder.header(ACCEPT_POST, concat(services.getIOService().supportedReadSyntaxes().stream()
-                        .map(Lang::getHeaderString), Stream.of(WILDCARD)).collect(joining(",")));
+            // The content of a data resource can have any media type
+            builder.header(ACCEPT_POST, WILDCARD);
         }
         if (allowed.contains(PATCH)) {
             builder.header(ACCEPT_PATCH, services.getIOService().supportedUpdateSyntaxes().stream()
@@ -247,9 +243,7 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
             return List.of(GET, HEAD, OPTIONS, POST);
         } else if (isContainer(resource.getInteractionModel())) {
             return List.of(GET, HEAD, OPTIONS, POST, DELETE);
-        } else if (LDP.NonRDFSource.equals(resource.getInteractionModel())) {
-            return List.of(GET, HEAD, OPTIONS, PUT, DELETE);
         }
-        return List.of(GET, HEAD, OPTIONS, PUT, PATCH, DELETE);
+        return List.of(GET, HEAD, OPTIONS, PUT, DELETE);
     }
 }

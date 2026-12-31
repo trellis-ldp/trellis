@@ -44,7 +44,6 @@ import static org.trellisldp.http.impl.HttpUtils.getDefaultProfile;
 import static org.trellisldp.http.impl.HttpUtils.getProfile;
 import static org.trellisldp.http.impl.HttpUtils.getSyntax;
 import static org.trellisldp.http.impl.HttpUtils.isContainer;
-import static org.trellisldp.http.impl.HttpUtils.ldpResourceTypes;
 import static org.trellisldp.http.impl.HttpUtils.triplePreferences;
 import static org.trellisldp.http.impl.HttpUtils.unskolemizeTriples;
 
@@ -157,11 +156,11 @@ class GetHandler {
         }
         addLinks(context, builder, resource);
 
-        if (isPrimary(context.path()) && isBinary(resource)) {
+        if (isPrimary(context.path()) && !isContainer(resource.getInteractionModel())) {
             addVersionLinks(context, builder, resource, false);
             return getBinary(context, builder, resource, etag);
         }
-        return isListing(context.path(), resource) ? getListing(context, builder, resource, etag)
+        return isListing(context.path()) ? getListing(context, builder, resource, etag)
             : getRdf(context, builder, resource, etag);
     }
 
@@ -231,7 +230,7 @@ class GetHandler {
             .orElseThrow(() -> new InternalServerErrorException("Missing binary metadata"));
         final String mimeType = metadata.getMimeType().orElse(APPLICATION_OCTET_STREAM);
 
-        // The RDF about a binary is in its description, so there is no other representation to negotiate here
+        // The content is only available in the form that the client stored, also if it is RDF
         if (getSyntax(ioService, request.getAcceptableMediaTypes(), mimeType) != null) {
             throw new NotAcceptableException();
         }
@@ -255,7 +254,7 @@ class GetHandler {
 
         builder.type(syntax.getHeaderString());
         final Set<Node> graphs = switch (path.type()) {
-            case RESOURCE, VERSION -> getPreferredGraphs(request, builder);
+            case VERSION -> getPreferredGraphs(request, builder);
             case EXTENSION -> Set.of(context.getExtensionGraph());
             default -> Set.of(Trellis.PreferUserManaged);
         };
@@ -318,12 +317,11 @@ class GetHandler {
     }
 
     /**
-     * Check whether the response is a listing of the current members of a container. A version is stored with all of
+     * Check whether the response for a container is a listing of its current members. A version is stored with all of
      * its members and its description, so it is not a listing.
      */
-    private static boolean isListing(final LwsPath path, final Resource resource) {
-        return (path.type() == LwsPath.Type.RESOURCE || path.type() == LwsPath.Type.PAGE)
-            && isContainer(resource.getInteractionModel());
+    private static boolean isListing(final LwsPath path) {
+        return path.type() == LwsPath.Type.RESOURCE || path.type() == LwsPath.Type.PAGE;
     }
 
     private static boolean isPaged(final RequestContext context, final ContainerPages.Page page) {
@@ -352,14 +350,12 @@ class GetHandler {
             final Resource resource) {
         final LwsPath path = context.path();
         builder.link(context.getStorageUrl(), STORAGE);
-        // A description or an extension graph is not an LWS resource, so it only has LDP types
+        // A description or an extension graph is neither a container nor a data resource
         final Stream<String> types = isPrimary(path) ? ResourceTypes.getTypes(resource.getInteractionModel())
-            : ldpResourceTypes(LDP.RDFSource).map(Node::getURI);
+            : Stream.of(LDP.Resource.getURI());
         types.forEach(type -> builder.link(type, Link.TYPE));
         if (path.type() == LwsPath.Type.RESOURCE) {
-            final boolean describesItself = LDP.RDFSource.equals(resource.getInteractionModel());
-            final String url = context.getResourceUrl();
-            builder.link(describesItself ? url : context.addressing().getDescriptionUrl(url), DESCRIBED_BY);
+            builder.link(context.addressing().getDescriptionUrl(context.getResourceUrl()), DESCRIBED_BY);
             // The root container has no parent
             resource.getContainer().ifPresent(parent -> builder.link(context.getUrl(parent), UP));
         } else if (path.type() == LwsPath.Type.DESCRIPTION) {
@@ -420,10 +416,6 @@ class GetHandler {
             case EXTENSION -> context.addressing().getExtensionUrl(url, path.value().orElseThrow());
             default -> url;
         };
-    }
-
-    private static boolean isBinary(final Resource resource) {
-        return LDP.NonRDFSource.equals(resource.getInteractionModel());
     }
 
     /**

@@ -87,9 +87,6 @@ record ContainerListing(@JsonProperty("@context") String context, String id, Str
     // The names that can be registered as media types, except for "^", which is not valid in a URI
     private static final Pattern MEDIA_TYPE_NAME = Pattern.compile("[\\w!#$&.+-]+/[\\w!#$&.+-]+");
 
-    // Every RDF resource is available as Turtle
-    private static final List<Representation> TURTLE = List.of(new Representation("text/turtle", Optional.empty()));
-
     /**
      * A member of the container.
      *
@@ -111,8 +108,7 @@ record ContainerListing(@JsonProperty("@context") String context, String id, Str
                 return new Item(url, CONTAINER, Optional.empty(), modified, properties);
             }
             return new Item(url, "DataResource",
-                    Optional.of(member.binary().map(Representation::from).map(List::of).orElse(TURTLE)), modified,
-                    properties);
+                    Optional.of(member.binary().map(Representation::from).stream().toList()), modified, properties);
         }
 
         /**

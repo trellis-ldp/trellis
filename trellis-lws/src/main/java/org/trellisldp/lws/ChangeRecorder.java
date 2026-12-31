@@ -17,7 +17,6 @@ package org.trellisldp.lws;
 
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.http.impl.HttpUtils.exists;
-import static org.trellisldp.http.impl.HttpUtils.ldpResourceTypes;
 import static org.trellisldp.http.impl.HttpUtils.skolemizeQuads;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -141,7 +140,8 @@ class ChangeRecorder {
     private void notify(final RequestContext context, final Node identifier, final Node activity, final Node model,
             final String state) {
         notificationService.emit(new SimpleNotification(context.getUrl(identifier),
-                    context.getAgent(), List.of(PROV.Activity, activity), ldpResourceTypes(model).toList(), state));
+                    context.getAgent(), List.of(PROV.Activity, activity),
+                    ResourceTypes.getLdpTypes(model).toList(), state));
     }
 
     private static Session getSession(final RequestContext context) {
