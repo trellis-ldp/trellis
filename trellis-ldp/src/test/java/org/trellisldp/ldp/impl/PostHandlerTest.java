@@ -37,6 +37,7 @@ import static org.trellisldp.http.RdfMediaType.TEXT_TURTLE;
 import static org.trellisldp.vocabulary.Trellis.UnsupportedInteractionModel;
 
 import jakarta.ws.rs.BadRequestException;
+import jakarta.ws.rs.core.Link;
 import jakarta.ws.rs.core.Response;
 
 import java.io.IOException;
@@ -208,6 +209,9 @@ class PostHandlerTest extends BaseTestHandler {
             assertEquals(CREATED, res.getStatusInfo(), ERR_RESPONSE_CODE);
             assertEquals(create(BASE_URL + NEW_RESOURCE), res.getLocation(), ERR_LOCATION);
             assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.NonRDFSource));
+            final Link description = res.getLink("describedby");
+            assertEquals(BASE_URL + NEW_RESOURCE + "?ext=description", description.getUri().toString());
+            assertEquals(BASE_URL + NEW_RESOURCE, description.getParams().get("anchor"));
             assertAll("Check Binary response", checkBinaryEntityResponse(TEXT_PLAIN));
         }
     }

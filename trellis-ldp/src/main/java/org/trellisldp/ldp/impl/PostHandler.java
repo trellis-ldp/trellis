@@ -191,7 +191,9 @@ public class PostHandler extends MutatingLdpHandler {
                             .hints(getRequest().getHeaders()).build();
 
             metadata = metadataBuilder(internalId, ldpType, mutable).container(parentIdentifier).binary(binary).build();
-            builder.link(getIdentifier() + "?ext=description", "describedby");
+            // The link describes the new resource, not the container in the request URL (LDP, section 5.2.3.12)
+            builder.links(Link.fromUri(getIdentifier() + "?ext=description").rel("describedby")
+                    .param("anchor", getIdentifier()).build());
         } else {
             final Lang s = rdfSyntax != null ? rdfSyntax : TURTLE;
             readEntityIntoDataset(PreferUserManaged, s, mutable);
