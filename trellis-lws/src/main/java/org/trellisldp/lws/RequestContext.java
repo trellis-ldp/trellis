@@ -143,7 +143,8 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
             builder.header(ACCEPT_POST, WILDCARD);
         }
         if (allowed.contains(PATCH)) {
-            builder.header(ACCEPT_PATCH, services.getIOService().supportedUpdateSyntaxes().stream()
+            builder.header(ACCEPT_PATCH, path.type() == LwsPath.Type.LINKSET ? LinksetPatch.MEDIA_TYPE.toString()
+                    : services.getIOService().supportedUpdateSyntaxes().stream()
                     .map(Lang::getHeaderString).collect(joining(",")));
         }
     }
@@ -255,10 +256,8 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
     private List<String> allowedMethods(final Resource resource) {
         if (path.type() == LwsPath.Type.STORAGE || path.type() == LwsPath.Type.STORAGE_REDIRECT) {
             return List.of(GET, HEAD);
-        } else if (path.type() == LwsPath.Type.DESCRIPTION) {
+        } else if (path.type() == LwsPath.Type.DESCRIPTION || path.type() == LwsPath.Type.LINKSET) {
             return List.of(GET, HEAD, OPTIONS, PUT, PATCH);
-        } else if (path.type() == LwsPath.Type.LINKSET) {
-            return List.of(GET, HEAD, OPTIONS, PUT);
         } else if (path.type() != LwsPath.Type.RESOURCE) {
             return List.of(GET, HEAD, OPTIONS);
         } else if (addressing.isRoot(path)) {

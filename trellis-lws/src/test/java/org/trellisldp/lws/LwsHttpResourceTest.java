@@ -160,6 +160,7 @@ class LwsHttpResourceTest extends JerseyTest {
     private static final String PAGE = "/pages/0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c02";
     private static final String TURTLE = "text/turtle";
     private static final String LINKSET_JSON = "application/linkset+json";
+    private static final String JSON_PATCH = "application/json-patch+json";
     private static final String JSON_LD = "application/ld+json";
     private static final String LWS_CONTEXT = "https://www.w3.org/ns/lws/v1";
     private static final String LISTING_TYPE = JSON_LD + "; profile=\"" + LWS_CONTEXT + "\"";
@@ -551,7 +552,7 @@ class LwsHttpResourceTest extends JerseyTest {
         try (final Response res = request(url + "linkset").get()) {
             assertEquals(200, res.getStatus());
             assertEquals(LINKSET_JSON, res.getMediaType().toString());
-            assertEquals("GET,HEAD,OPTIONS,PUT", res.getHeaderString(ALLOW));
+            assertEquals("GET,HEAD,OPTIONS,PUT,PATCH", res.getHeaderString(ALLOW));
             assertEquals("Accept,Origin", res.getHeaderString(VARY));
             assertEquals(Set.of(uri("")), links(res, STORAGE_LINK));
             assertEquals(Set.of(LDP.Resource.getURI()), links(res, "type"));
@@ -608,7 +609,7 @@ class LwsHttpResourceTest extends JerseyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"POST", "PATCH", "DELETE"})
+    @ValueSource(strings = {"POST", "DELETE"})
     void testLinksetMethodNotAllowed(final String method) {
         final Entity<String> entity = "DELETE".equals(method) ? null : Entity.entity("{}", LINKSET_JSON);
         try (final Response res = request(DOCUMENT + "/linkset").method(method, entity)) {
@@ -835,6 +836,147 @@ class LwsHttpResourceTest extends JerseyTest {
             assertEquals(status, res.getStatus());
         }
         verifyNothingWritten();
+    }
+
+    @Test
+    void testPatchLinkset() {
+        final String patch = """
+            [{"op": "test", "path": "/linkset/0/up/0/href", "value": "%s"},
+             {"op": "add", "path": "/linkset/0/license", "value": [{"href": "https://example.com/a"}]},
+             {"op": "add", "path": "/linkset/0/license/-", "value": {"href": "https://example.com/b"}},
+             {"op": "replace", "path": "/linkset/0/license/0/href", "value": "https://example.com/c"},
+             {"op": "copy", "from": "/linkset/0/license", "path": "/linkset/0/https:~1~1example.com~1rel"},
+             {"op": "remove", "path": "/linkset/0/license/1"},
+             {"op": "add", "path": "/linkset/0/type/-", "value": {"href": "https://example.com/Type"}}]"""
+            .formatted(uri(ROOT));
+        try (final Response res = patchLinks(DOCUMENT, patch)) {
+            assertEquals(204, res.getStatus());
+        }
+        final Linkset linkset = verifyReplaced(DOCUMENT).getLinkset().orElseThrow();
+        final Linkset.Target target = Linkset.Target.of("https://example.com/c");
+        assertEquals(new Linkset(List.of(new Linkset.LinkContext(TRELLIS_DATA_PREFIX + DOCUMENT, Map.of(
+                                "license", List.of(target),
+                                "https://example.com/rel", List.of(target, Linkset.Target.of("https://example.com/b")),
+                                "type", List.of(Linkset.Target.of("https://example.com/Type")))))), linkset);
+        assertTrue(stored.contains(Quad.create(Trellis.PreferUserManaged, id(DOCUMENT), DC.title, TITLE)));
+        verifyUpdateNotification(uri(DOCUMENT));
+
+        // The patch applies to the stored links, too
+        clearInvocations(resourceService);
+        final Resource resource = resourceService.get(id(DOCUMENT));
+        when(resource.getLinkset()).thenReturn(Optional.of(linkset));
+        try (final Response res = patchLinks(DOCUMENT, """
+                    [{"op": "remove", "path": "/linkset/0/license"},
+                     {"op": "remove", "path": "/linkset/0/https:~1~1example.com~1rel"},
+                     {"op": "remove", "path": "/linkset/0/type/2"}]""")) {
+            assertEquals(204, res.getStatus());
+        }
+        assertEquals(Optional.empty(), verifyReplaced(DOCUMENT).getLinkset());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
+        "\"replace\",\"path\":\"/linkset/0/up/0/href\",\"value\":\"https://example.com/\" | InvalidProperty",
+        "\"remove\",\"path\":\"/linkset/0/describedby\" | InvalidProperty",
+        "\"remove\",\"path\":\"/linkset/0\" | InvalidProperty",
+        "\"remove\",\"path\":\"/linkset/0/type/0\" | InvalidType"})
+    void testPatchLinksetServerManaged(final String operation, final String constraint) {
+        try (final Response res = patchLinks(DOCUMENT, "[{\"op\":" + operation + "}]")) {
+            assertEquals(409, res.getStatus());
+            assertEquals(Set.of(Trellis.getNamespace() + constraint), links(res, LDP.constrainedBy.getURI()));
+        }
+        verifyNothingWritten();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
+        // The patch is not valid
+        "[ | 400", "{} | 400", "1 | 400", "[1] | 400", "[{}] | 400",
+        "[{\"path\":\"/linkset\"}] | 400",
+        "[{\"op\":\"other\",\"path\":\"/linkset\"}] | 400",
+        "[{\"op\":1,\"path\":\"/linkset\"}] | 400",
+        "[{\"op\":\"remove\"}] | 400",
+        "[{\"op\":\"remove\",\"path\":null}] | 400",
+        "[{\"op\":\"remove\",\"path\":\"linkset\"}] | 400",
+        "[{\"op\":\"add\",\"path\":\"/linkset/0/a\"}] | 400",
+        "[{\"op\":\"move\",\"path\":\"/linkset/0/a\"}] | 400",
+        "[{\"op\":\"copy\",\"from\":1,\"path\":\"/linkset/0/a\"}] | 400",
+        // An error in a later operation
+        "[{\"op\":\"remove\",\"path\":\"/other\"},{\"op\":\"remove\"}] | 400",
+        // The patch does not apply
+        "[{\"op\":\"test\",\"path\":\"/linkset/0/anchor\",\"value\":\"urn:a\"}] | 409",
+        "[{\"op\":\"remove\",\"path\":\"/linkset/0/other\"}] | 409",
+        "[{\"op\":\"remove\",\"path\":\"/linkset/9\"}] | 409",
+        "[{\"op\":\"remove\",\"path\":\"/linkset/99999999999\"}] | 409",
+        "[{\"op\":\"remove\",\"path\":\"/linkset/0/anchor/a\"}] | 409",
+        "[{\"op\":\"remove\",\"path\":\"\"}] | 409",
+        "[{\"op\":\"move\",\"from\":\"/linkset\",\"path\":\"/linkset/0\"}] | 409",
+        // The result is not a valid linkset
+        "[{\"op\":\"replace\",\"path\":\"\",\"value\":[]}] | 422",
+        "[{\"op\":\"remove\",\"path\":\"/linkset\"}] | 422",
+        "[{\"op\":\"remove\",\"path\":\"/linkset/0/anchor\"}] | 422",
+        "[{\"op\":\"add\",\"path\":\"/linkset/0/a\",\"value\":1}] | 422",
+        "[{\"op\":\"add\",\"path\":\"/linkset/0/a\",\"value\":[{\"href\":\"http://[\"}]}] | 422"})
+    void testPatchLinksetInvalid(final String patch, final int status) {
+        try (final Response res = patchLinks(DOCUMENT, patch)) {
+            assertEquals(status, res.getStatus());
+        }
+        verifyNothingWritten();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {LINKSET_JSON, "application/json", "application/merge-patch+json", SPARQL_UPDATE})
+    void testPatchLinksetMediaType(final String type) {
+        try (final Response res = request(DOCUMENT + "/linkset").method("PATCH", Entity.entity("[]", type))) {
+            assertEquals(415, res.getStatus());
+        }
+        verifyNothingWritten();
+    }
+
+    @Test
+    void testPatchLinksetTooLarge() {
+        // Each operation doubles the size of the document
+        final String copy = ",{\"op\":\"copy\",\"from\":\"/a\",\"path\":\"/a/-\"}";
+        final String add = "{\"op\":\"add\",\"path\":\"/a\",\"value\":[1]}";
+        // Each operation doubles the depth of the document
+        final StringBuilder deep = new StringBuilder("[{\"op\":\"add\",\"path\":\"/a\",\"value\":[[]]}");
+        for (int depth = 1; depth < 5000; depth *= 2) {
+            deep.append(",{\"op\":\"copy\",\"from\":\"/a\",\"path\":\"/a").append("/0".repeat(depth)).append("\"}");
+        }
+        final String test = "{\"op\":\"test\",\"path\":\"/linkset/0/anchor\",\"value\":\"" + uri(DOCUMENT) + "\"}";
+        final int max = LinksetPatch.MAX_OPERATIONS;
+        final Map<String, Integer> patches = Map.of("[" + add + copy.repeat(60) + "]", 413, deep + "]", 409,
+                "[".repeat(5000) + "]".repeat(5000), 400,
+                "[" + test + ("," + test).repeat(max) + "]", 413,
+                "[{\"op\":\"add\",\"path\":\"/linkset/0/a\",\"value\":[{\"href\":\"urn:a\",\"title\":\""
+                    + "a".repeat(UpdateHandler.DEFAULT_LINKSET_MAX_LENGTH) + "\"}]}]", 413);
+        patches.forEach((patch, status) -> {
+            try (final Response res = patchLinks(DOCUMENT, patch)) {
+                assertEquals(status, res.getStatus());
+            }
+        });
+        verifyNothingWritten();
+        try (final Response res = patchLinks(DOCUMENT, "[" + test + ("," + test).repeat(max - 1) + "]")) {
+            assertEquals(204, res.getStatus());
+        }
+    }
+
+    @Test
+    void testPatchLinksetConditions() {
+        final String path = DOCUMENT + "/linkset";
+        final Entity<String> patch = Entity.entity("[]", JSON_PATCH);
+        final String etag;
+        try (final Response res = request(path).head()) {
+            assertEquals(JSON_PATCH, res.getHeaderString(ACCEPT_PATCH));
+            etag = res.getHeaderString("ETag");
+        }
+        try (final Response res = request(path).header(IF_MATCH, "\"other\"").method("PATCH", patch)) {
+            assertEquals(412, res.getStatus());
+        }
+        verifyNothingWritten();
+        try (final Response res = request(path).header(IF_MATCH, etag).method("PATCH", patch)) {
+            assertEquals(204, res.getStatus());
+        }
     }
 
     @ParameterizedTest
@@ -2538,6 +2680,10 @@ class LwsHttpResourceTest extends JerseyTest {
 
     private Response putLinks(final String path, final String links) {
         return request(linksetPath(path)).put(Entity.entity(links, LINKSET_JSON));
+    }
+
+    private Response patchLinks(final String path, final String patch) {
+        return request(linksetPath(path)).method("PATCH", Entity.entity(patch, JSON_PATCH));
     }
 
     private static String linksetPath(final String path) {

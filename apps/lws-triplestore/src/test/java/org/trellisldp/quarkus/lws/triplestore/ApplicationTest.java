@@ -274,6 +274,19 @@ class ApplicationTest {
             .statusCode(409)
             .header("Link", containsString("constrainedBy"));
 
+        // A patch changes individual links
+        final String patch = "application/json-patch+json";
+        given().header("If-Match", newTag).contentType(patch).body("[{\"op\":\"add\",\"path\":\"/linkset/0/author\","
+                + "\"value\":[{\"href\":\"https://example.com/author\"}]}]").when().patch(document + "/linkset")
+            .then().assertThat().statusCode(204);
+        given().when().get(document + "/linkset").then().assertThat()
+            .statusCode(200)
+            .header("Accept-Patch", equalTo(patch))
+            .body("linkset[0].license[0].href", equalTo(license))
+            .body("linkset[0].author[0].href", equalTo("https://example.com/author"));
+        given().contentType(patch).body("[{\"op\":\"remove\",\"path\":\"/linkset/0/author\"}]").when()
+            .patch(document + "/linkset").then().assertThat().statusCode(204);
+
         // The links do not change with the description
         given().contentType("text/turtle").body("<> <http://purl.org/dc/terms/title> \"Text\" .").when()
             .put(document + "/description").then().assertThat().statusCode(204);

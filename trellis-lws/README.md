@@ -4,8 +4,8 @@ This module implements the [Linked Web Storage](https://w3c.github.io/lws-protoc
 Trellis server. It uses the shared HTTP code in `trellis-http`, and it is independent of any particular persistence
 implementation.
 
-**This module is under development.** Clients can create, read, change and delete resources. Clients can
-replace the links of a resource, but they cannot change individual links with `PATCH` yet.
+**This module is under development.** Clients can create, read, change and delete resources, and they can
+change the links of a resource.
 
 **Do not use this module in production.** Access grants are not implemented yet. When an application starts, it creates
 the root container with a fixed ACL that lets everyone read and write every resource. Clients cannot read or change
@@ -92,6 +92,27 @@ header that has the `ETag` of the linkset:
 - The `Link` headers for the links from clients can have at most 4000 characters in total, because many clients and
   proxies limit the size of headers. For a larger linkset, the response is `413`. To use another limit, set
   `trellis.lws.linkset.max-length`.
+
+A `PATCH` request changes individual links, with JSON Patch ([RFC 6902](https://www.rfc-editor.org/rfc/rfc6902)). In a
+path, `/` is written as `~1`. The paths depend on the positions in the document, so use an `If-Match` header here, too:
+
+```json
+[
+  {"op": "add", "path": "/linkset/0/license", "value": [{"href": "https://creativecommons.org/licenses/by/4.0/"}]},
+  {"op": "remove", "path": "/linkset/0/https:~1~1example.com~1relation"}
+]
+```
+
+The patch applies to the document in the response to a `GET` request, and the rules above also apply to the result.
+Either all of the operations have an effect, or none of them:
+
+| Error | Response |
+|---|---|
+| The patch is not a valid JSON Patch document | `400 Bad Request` |
+| An operation does not apply, such as a failed `test`, or it changes a link that the server manages | `409 Conflict` |
+| There are more than 1000 operations, or the linkset becomes too large | `413` |
+| The request has another media type | `415 Unsupported Media Type` |
+| The result is not a valid linkset | `422` |
 
 Everyone who can read a resource can see all of its links. Changing the links also changes the modification date of the
 resource.
@@ -194,11 +215,12 @@ available yet, so the response to `Depth: infinity` is `501 Not Implemented`. Th
 | Data resource | Replaces the content, but not the description | Not allowed |
 | Description of a container or a data resource | Replaces the RDF from the client | Changes the RDF from the client |
 | Container | Not allowed. Use its description | Not allowed. Use its description |
-| Linkset | Replaces the links | Not available yet |
+| Linkset | Replaces the links | Changes the links |
 | Configured extension graph | Not allowed | Not allowed |
 
 A `PUT` request to a description must have Turtle or N-Triples. For any other type, such as JSON-LD, the response is
-`415 Unsupported Media Type`. A `PATCH` request uses SPARQL Update (`application/sparql-update`).
+`415 Unsupported Media Type`. A `PATCH` request to a description uses SPARQL Update
+(`application/sparql-update`), and a `PATCH` request to a linkset uses JSON Patch (`application/json-patch+json`).
 
 These requests never create a resource. If the resource does not exist, the response is `404 Not Found`, or `410 Gone`
 if it was deleted. A `PUT` request can change the media type of a data resource.
