@@ -216,7 +216,7 @@ public class LwsHttpResource {
     }
 
     /**
-     * Update the description of a resource.
+     * Update the description or the links of a resource.
      *
      * @param body the update command
      * @return the response
@@ -224,15 +224,18 @@ public class LwsHttpResource {
     @PATCH
     @Transactional
     @Timed
-    @Operation(summary = "Update the description of a resource")
+    @Operation(summary = "Update the description or the links of a resource")
     @APIResponse(
         responseCode = "204",
         description = "The resource was changed",
         content = {})
     public Response updateResource(
-            @RequestBody(description = "The update command",
-                         content = @Content(mediaType = "application/sparql-update",
-                                            schema = @Schema(implementation = LinkedWebStorageResource.class)))
+            @RequestBody(description = "The update command for a description, or the JSON Patch for a linkset",
+                         content = {
+                             @Content(mediaType = "application/sparql-update",
+                                      schema = @Schema(implementation = LinkedWebStorageResource.class)),
+                             @Content(mediaType = "application/json-patch+json",
+                                      schema = @Schema(implementation = LinkedWebStorageResource.class))})
             final InputStream body) {
         return updateHandler.patch(getContext(), body);
     }

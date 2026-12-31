@@ -72,6 +72,10 @@ class UpdateHandler {
 
     static final int DEFAULT_LINKSET_MAX_LENGTH = 4000;
 
+    // While a patch is applied, the JSON document can be larger than the Link headers, but not without a limit
+    private static final long MAX_SERVER_LINKS_LENGTH = 10_000L;
+    private static final long MAX_JSON_RATIO = 10L;
+
     @Inject
     ResourceService resourceService;
 
@@ -117,15 +121,15 @@ class UpdateHandler {
         final MultivaluedMap<String, String> headers = context.request().getHeaders();
         checkRequiredPreconditions(preconditionRequired, headers.getFirst(IF_MATCH),
                 headers.getFirst(IF_UNMODIFIED_SINCE));
-        final boolean links = context.path().type() == LwsPath.Type.LINKSET;
-        checkConditions(context.request(), links
-                ? RequestContext.getEntityTag(ResourceLinks.get(context, resource).toJson())
-                : RequestContext.getEntityTag(resource), resource.getModified());
-
         final RequestEntity entity = new RequestEntity(context, body);
-        if (links) {
-            replaceLinks(context, entity, resource);
-        } else if (context.path().type() == LwsPath.Type.RESOURCE) {
+        if (context.path().type() == LwsPath.Type.LINKSET) {
+            checkLinksetConditions(context, resource, ResourceLinks.get(context, resource).toJson());
+            replaceLinks(context, resource, entity.readLinkset(getLinksetUrl(context)));
+            return noContent().build();
+        }
+
+        checkConditions(context.request(), RequestContext.getEntityTag(resource), resource.getModified());
+        if (context.path().type() == LwsPath.Type.RESOURCE) {
             // The content of a data resource is stored exactly as it is, whatever its media type
             replaceBinary(context, entity, resource);
         } else {
@@ -139,7 +143,7 @@ class UpdateHandler {
     }
 
     /**
-     * Apply an update command to the description of the resource.
+     * Apply an update command to the description of the resource, or a patch to its links.
      *
      * @param context the request
      * @param body the request body
@@ -148,8 +152,16 @@ class UpdateHandler {
     Response patch(final RequestContext context, final InputStream body) {
         final Resource resource = context.findResource();
         context.checkMethod(resource, PATCH);
-        checkConditions(context.request(), RequestContext.getEntityTag(resource), resource.getModified());
         final RequestEntity entity = new RequestEntity(context, body);
+        if (context.path().type() == LwsPath.Type.LINKSET) {
+            final String current = ResourceLinks.get(context, resource).toJson();
+            checkLinksetConditions(context, resource, current);
+            replaceLinks(context, resource, entity.patchLinkset(current, getLinksetUrl(context),
+                        MAX_SERVER_LINKS_LENGTH + MAX_JSON_RATIO * linksetMaxLength));
+            return noContent().build();
+        }
+
+        checkConditions(context.request(), RequestContext.getEntityTag(resource), resource.getModified());
         final Lang syntax = entity.getSyntax(ioService.supportedUpdateSyntaxes());
         if (syntax == null) {
             throw new NotSupportedException("The media type of the update is not supported");
@@ -162,12 +174,19 @@ class UpdateHandler {
         return noContent().build();
     }
 
-    private void replaceLinks(final RequestContext context, final RequestEntity entity, final Resource resource) {
-        final String url = context.getResourceUrl();
-        final Linkset links = ResourceLinks.getClientLinks(context, resource,
-                entity.readLinkset(context.addressing().getLinksetUrl(url)));
+    private static String getLinksetUrl(final RequestContext context) {
+        return context.addressing().getLinksetUrl(context.getResourceUrl());
+    }
+
+    private static void checkLinksetConditions(final RequestContext context, final Resource resource,
+            final String linkset) {
+        checkConditions(context.request(), RequestContext.getEntityTag(linkset), resource.getModified());
+    }
+
+    private void replaceLinks(final RequestContext context, final Resource resource, final Linkset linkset) {
+        final Linkset links = ResourceLinks.getClientLinks(context, resource, linkset);
         // Every response with the resource has these headers, and many clients and proxies limit their size
-        if (LinkHeaders.from(links, url).mapToInt(String::length).sum() > linksetMaxLength) {
+        if (LinkHeaders.from(links, context.getResourceUrl()).mapToInt(String::length).sum() > linksetMaxLength) {
             throw new ClientErrorException("The linkset is too large", REQUEST_ENTITY_TOO_LARGE);
         }
         final DatasetGraph dataset = DatasetGraphFactory.create();

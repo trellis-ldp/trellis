@@ -24,6 +24,7 @@ import static org.trellisldp.http.impl.HttpUtils.isLdpType;
 import static org.trellisldp.http.impl.HttpUtils.skolemizeTriples;
 
 import jakarta.ws.rs.BadRequestException;
+import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.NotSupportedException;
 import jakarta.ws.rs.core.MediaType;
 
@@ -55,6 +56,7 @@ import org.trellisldp.vocabulary.LDP;
 final class RequestEntity {
 
     private static final Logger LOGGER = getLogger(RequestEntity.class);
+    private static final int UNPROCESSABLE_CONTENT = 422;
 
     private final RequestContext context;
     private final InputStream entity;
@@ -122,13 +124,27 @@ final class RequestEntity {
      * @throws BadRequestException if the request body is not valid
      */
     Linkset readLinkset(final String url) {
-        if (!ResourceLinks.MEDIA_TYPE.toString().equalsIgnoreCase(getMediaType())) {
-            throw new NotSupportedException("The links of a resource must be " + ResourceLinks.MEDIA_TYPE);
-        }
+        return new LinksetReader(url).read(readText(ResourceLinks.MEDIA_TYPE));
+    }
+
+    /**
+     * Apply the request body to a linkset, as a patch.
+     *
+     * @param linkset the current linkset, as JSON
+     * @param url the URL of the linkset
+     * @param maxLength the maximum length of the JSON document
+     * @return the changed linkset, with absolute URLs
+     * @throws NotSupportedException if the request body has another media type
+     * @throws BadRequestException if the request body is not valid
+     * @throws ClientErrorException if the patch does not apply to the linkset, or if the result is not valid
+     */
+    Linkset patchLinkset(final String linkset, final String url, final long maxLength) {
+        final String changed = LinksetPatch.read(readText(LinksetPatch.MEDIA_TYPE)).apply(linkset, maxLength);
         try {
-            return new LinksetReader(url).read(new String(entity.readAllBytes(), UTF_8));
-        } catch (final IOException ex) {
-            throw unreadable(ex);
+            return new LinksetReader(url).read(changed);
+        } catch (final BadRequestException ex) {
+            // The patch itself is valid (RFC 5789, Section 2.2)
+            throw new ClientErrorException("The patch does not result in a valid linkset", UNPROCESSABLE_CONTENT, ex);
         }
     }
 
@@ -208,6 +224,17 @@ final class RequestEntity {
                 service.constrainedBy(identifier, model, graph).forEach(violations::add));
         if (!violations.isEmpty()) {
             throw constraintViolation(violations, context.services().getIOService(), syntax, url);
+        }
+    }
+
+    private String readText(final MediaType mediaType) {
+        if (!mediaType.toString().equalsIgnoreCase(getMediaType())) {
+            throw new NotSupportedException("The media type of the request body must be " + mediaType);
+        }
+        try {
+            return new String(entity.readAllBytes(), UTF_8);
+        } catch (final IOException ex) {
+            throw unreadable(ex);
         }
     }
 
