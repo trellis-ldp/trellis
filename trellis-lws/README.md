@@ -76,9 +76,9 @@ To choose other properties, set `trellis.lws.exposed-properties` to a comma-sepa
 this off. The storage description has the same list, in its `ExposedMetadata` capability. **Anyone who can read a
 container can see these properties of all of its members, including members that they cannot read.**
 
-The subject of the property must be the URL of the member. Values that are blank nodes or have more than 1,000
-characters are left out; they are still in the description of the member. The properties of the container itself are in
-the listing of its parent.
+The subject of the property must be the URL of the member. Values that are blank nodes or have more than 1000
+characters are left out; they are still in the description of the member. To use another limit, set
+`trellis.lws.exposed-properties.max-length`. The properties of the container itself are in the listing of its parent.
 
 The `ETag` is the same in every syntax. It also changes when a member on that page changes, because the listing describes
 the members.

@@ -54,8 +54,10 @@ public class ExposedProperties {
      */
     public static final String CONFIG_LWS_EXPOSED_PROPERTIES = "trellis.lws.exposed-properties";
 
-    /** The maximum number of characters in a value. */
-    static final int MAX_LENGTH = 1000;
+    /** The configuration key for the maximum number of characters in a value, 1000 by default. */
+    public static final String CONFIG_LWS_EXPOSED_PROPERTIES_MAX_LENGTH = "trellis.lws.exposed-properties.max-length";
+
+    static final int DEFAULT_MAX_LENGTH = 1000;
 
     private static final Comparator<Triple> ORDER = Comparator
         .comparing(Triple::getPredicate, NodeCmp::compareRDFTerms)
@@ -74,21 +76,28 @@ public class ExposedProperties {
     ResourceService resourceService;
 
     private final List<Node> predicates;
+    private final int maxLength;
 
     /**
-     * Read the list of properties from the configuration.
+     * Read the list of properties and the maximum length from the configuration.
      *
-     * @throws IllegalArgumentException if a property is not an absolute IRI
+     * @throws IllegalArgumentException if a property is not an absolute IRI or the maximum length is invalid
      */
     public ExposedProperties() {
         this(getConfig());
     }
 
     ExposedProperties(final Config config) {
-        this(getNames(config));
+        this(getNames(config), config.getOptionalValue(CONFIG_LWS_EXPOSED_PROPERTIES_MAX_LENGTH, Integer.class)
+                .orElse(DEFAULT_MAX_LENGTH));
     }
 
-    ExposedProperties(final List<String> names) {
+    ExposedProperties(final List<String> names, final int maxLength) {
+        if (maxLength < 1) {
+            throw new IllegalArgumentException("Invalid value in " + CONFIG_LWS_EXPOSED_PROPERTIES_MAX_LENGTH + ": "
+                    + maxLength);
+        }
+        this.maxLength = maxLength;
         this.predicates = names.stream().map(ExposedProperties::toPredicate).distinct().toList();
     }
 
@@ -132,9 +141,9 @@ public class ExposedProperties {
                             resourceService.toExternal(triple.getObject(), baseUrl)), toList())));
     }
 
-    private static boolean isExposed(final Node value) {
-        return value.isLiteral() ? value.getLiteralLexicalForm().length() <= MAX_LENGTH
-            : value.isURI() && value.getURI().length() <= MAX_LENGTH;
+    private boolean isExposed(final Node value) {
+        return value.isLiteral() ? value.getLiteralLexicalForm().length() <= maxLength
+            : value.isURI() && value.getURI().length() <= maxLength;
     }
 
     private static List<String> getNames(final Config config) {

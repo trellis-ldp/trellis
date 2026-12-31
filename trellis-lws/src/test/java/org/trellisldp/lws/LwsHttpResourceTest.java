@@ -174,6 +174,7 @@ class LwsHttpResourceTest extends JerseyTest {
     private static final Node EXTENSION_GRAPH = createURI("http://example.com/Extension");
     private static final Node BINARY_ID = createURI("file:///binary");
     private static final Node TITLE = createLiteralString("A title");
+    private static final int MAX_LENGTH = 100;
 
     // The content of the last resource that was created or replaced
     private final Set<Quad> stored = new HashSet<>();
@@ -184,7 +185,7 @@ class LwsHttpResourceTest extends JerseyTest {
     private final ContainerPages pages = new ContainerPages(2);
 
     private final ExposedProperties exposedProperties = new ExposedProperties(
-            List.of(DC.title.getURI(), DC.relation.getURI()));
+            List.of(DC.title.getURI(), DC.relation.getURI()), MAX_LENGTH);
 
     // The properties of the members
     private final List<Triple> properties = new ArrayList<>();
@@ -691,9 +692,9 @@ class LwsHttpResourceTest extends JerseyTest {
 
     @Test
     void testLongPropertiesAreLeftOut() {
-        final String longest = "a".repeat(ExposedProperties.MAX_LENGTH);
+        final String longest = "a".repeat(MAX_LENGTH);
         final String iri = "http://example.com/";
-        final String longestIri = iri + "a".repeat(ExposedProperties.MAX_LENGTH - iri.length());
+        final String longestIri = iri + "a".repeat(MAX_LENGTH - iri.length());
         properties.addAll(List.of(
                     Triple.create(id(BINARY), DC.title, createLiteralString(longest)),
                     Triple.create(id(BINARY), DC.title, createLiteralString(longest + "a")),
@@ -724,10 +725,29 @@ class LwsHttpResourceTest extends JerseyTest {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource({"3, 1", "4, 2"})
+    void testMaxLengthSetting(final String maxLength, final int count) {
+        final String key = ExposedProperties.CONFIG_LWS_EXPOSED_PROPERTIES_MAX_LENGTH;
+        properties.addAll(List.of(
+                    Triple.create(id(BINARY), DC.title, createLiteralString("abc")),
+                    Triple.create(id(BINARY), DC.title, createLiteralString("abcd"))));
+        try {
+            System.setProperty(key, maxLength);
+            final ExposedProperties configured = new ExposedProperties();
+            configured.resourceService = resourceService;
+            assertEquals(count, configured.read(members.get(id(CONTAINER)), uri("")).get(id(BINARY)).size());
+            System.setProperty(key, "0");
+            assertThrows(IllegalArgumentException.class, ExposedProperties::new);
+        } finally {
+            System.clearProperty(key);
+        }
+    }
+
     @Test
     void testNoExposedProperties() {
         final ResourceService service = mock(ResourceService.class);
-        final ExposedProperties none = new ExposedProperties(List.of());
+        final ExposedProperties none = new ExposedProperties(List.of(), MAX_LENGTH);
         none.resourceService = service;
         assertEquals(Map.of(), none.read(members.get(id(CONTAINER)), uri("")));
         verifyNoInteractions(service);
