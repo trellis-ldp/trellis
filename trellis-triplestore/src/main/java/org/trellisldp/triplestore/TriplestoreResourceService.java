@@ -16,10 +16,7 @@
 package org.trellisldp.triplestore;
 
 import static java.time.Instant.now;
-import static java.util.Arrays.asList;
 import static java.util.Arrays.stream;
-import static java.util.Collections.singletonList;
-import static java.util.Collections.synchronizedList;
 import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Stream.builder;
 import static org.apache.jena.graph.NodeFactory.createLiteralDT;
@@ -77,6 +74,7 @@ import org.apache.jena.sparql.core.Quad;
 import org.apache.jena.sparql.core.Var;
 import org.apache.jena.sparql.engine.binding.BindingFactory;
 import org.apache.jena.sparql.expr.E_GreaterThan;
+import org.apache.jena.sparql.expr.E_NotExists;
 import org.apache.jena.sparql.expr.E_Str;
 import org.apache.jena.sparql.expr.Expr;
 import org.apache.jena.sparql.expr.ExprVar;
@@ -86,7 +84,7 @@ import org.apache.jena.sparql.modify.request.QuadAcc;
 import org.apache.jena.sparql.modify.request.QuadDataAcc;
 import org.apache.jena.sparql.modify.request.UpdateDataInsert;
 import org.apache.jena.sparql.modify.request.UpdateDeleteInsert;
-import org.apache.jena.sparql.modify.request.UpdateDeleteWhere;
+import org.apache.jena.sparql.syntax.Element;
 import org.apache.jena.sparql.syntax.ElementData;
 import org.apache.jena.sparql.syntax.ElementFilter;
 import org.apache.jena.sparql.syntax.ElementGroup;
@@ -105,6 +103,7 @@ import org.trellisldp.api.IdentifierService;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
+import org.trellisldp.api.StorageConflictException;
 import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.vocabulary.ACL;
 import org.trellisldp.vocabulary.DC;
@@ -131,6 +130,7 @@ public class TriplestoreResourceService implements ResourceService {
 
     private static final Logger LOGGER = getLogger(TriplestoreResourceService.class);
     private static final String ACL_EXT = "acl";
+    private static final Var MEMBER = Var.alloc("member");
 
     private final Set<Node> supportedIxnModels = Set.of(LDP.Resource, LDP.RDFSource, LDP.NonRDFSource, LDP.Container,
             LDP.BasicContainer, LDP.DirectContainer, LDP.IndirectContainer);
@@ -161,7 +161,11 @@ public class TriplestoreResourceService implements ResourceService {
             final Instant eventTime = now();
             dataset.add(PreferServerManaged, metadata.getIdentifier(), DC.type, DeletedResource);
             dataset.add(PreferServerManaged, metadata.getIdentifier(), type, LDP.Resource);
-            storeResource(metadata.getIdentifier(), dataset, eventTime, OperationType.DELETE);
+            // A container that has members can't be deleted
+            storeResource(metadata.getIdentifier(), dataset, eventTime, OperationType.DELETE,
+                    memberPattern(MEMBER, metadata.getIdentifier()));
+        } catch (final StorageConflictException ex) {
+            throw ex;
         } catch (final Exception ex) {
             throw new TrellisRuntimeException("Error deleting resource: " + metadata.getIdentifier(), ex);
         } finally {
@@ -219,17 +223,87 @@ public class TriplestoreResourceService implements ResourceService {
         metadata.getLinkset().map(linkset -> createLiteralDT(linkset.toJson(), RDF.dtRDFJSON)).ifPresent(linkset ->
                 dataset.add(PreferServerManaged, metadata.getIdentifier(), LINKSET, linkset));
 
-        storeResource(metadata.getIdentifier(), dataset, eventTime, operation);
+        // A resource can't be stored in a container that has been deleted
+        storeResource(metadata.getIdentifier(), dataset, eventTime, operation,
+                metadata.getContainer().map(TriplestoreResourceService::deletedPattern).orElse(null));
     }
 
     private void storeResource(final Node identifier, final DatasetGraph dataset,
-            final Instant eventTime, final OperationType type) {
+            final Instant eventTime, final OperationType type, final Element conflict) {
         final Node time = createLiteralDT(eventTime.toString(), XSDDatatype.XSDdateTime);
+        final boolean stored;
         try {
-            rdfConnection.update(buildUpdateRequest(identifier, time, dataset, type));
+            rdfConnection.update(buildUpdateRequest(identifier, time, dataset, type, conflict));
+            // An update does not report whether it changed anything
+            stored = conflict == null || rdfConnection.queryAsk(buildStoredQuery(identifier, type, conflict));
         } catch (final Exception ex) {
             throw new TrellisRuntimeException("Could not update data for " + identifier, ex);
         }
+        if (!stored) {
+            throw new StorageConflictException(type == OperationType.DELETE ? "Cannot delete non-empty containers"
+                    : "Cannot store a resource in a deleted container");
+        }
+    }
+
+    /**
+     * Find out whether an update was made. This is equivalent to the SPARQL below, where the first pattern is
+     * different for a deleted resource.
+     *
+     * <pre><code>
+     * ASK {
+     *   GRAPH trellis:PreferServerManaged { IDENTIFIER dc:isPartOf ?object }
+     *   FILTER NOT EXISTS { CONFLICT }
+     * }
+     * </code></pre>
+     */
+    private static Query buildStoredQuery(final Node identifier, final OperationType operation,
+            final Element conflict) {
+        final Query query = new Query();
+        query.setQueryAskType();
+        query.setQueryPattern(unless(conflict, operation == OperationType.DELETE ? deletedPattern(identifier)
+                    : memberPattern(identifier, OBJECT)));
+        return query;
+    }
+
+    private static Element memberPattern(final Node member, final Node container) {
+        return serverManaged(triple(member, DC.isPartOf, container));
+    }
+
+    private static Element deletedPattern(final Node identifier) {
+        return serverManaged(triple(identifier, DC.type, DeletedResource));
+    }
+
+    private static Element serverManaged(final Triple triple) {
+        final ElementPathBlock block = new ElementPathBlock();
+        block.addTriple(triple);
+        return new ElementNamedGraph(PreferServerManaged, block);
+    }
+
+    private static ElementGroup unless(final Element conflict, final Element... patterns) {
+        final ElementGroup group = new ElementGroup();
+        for (final Element pattern : patterns) {
+            group.addElement(pattern);
+        }
+        if (conflict != null) {
+            // The syntax requires a group here, and a remote triplestore receives the request as text
+            final ElementGroup condition = new ElementGroup();
+            condition.addElement(conflict);
+            group.addElement(new ElementFilter(new E_NotExists(condition)));
+        }
+        return group;
+    }
+
+    private static UpdateDeleteInsert deleteUnless(final Element conflict, final Quad... quads) {
+        final UpdateDeleteInsert update = new UpdateDeleteInsert();
+        final Element[] patterns = new Element[quads.length];
+        for (int i = 0; i < quads.length; i++) {
+            update.getDeleteAcc().addQuad(quads[i]);
+            final ElementPathBlock block = new ElementPathBlock();
+            block.addTriple(quads[i].asTriple());
+            patterns[i] = new ElementNamedGraph(quads[i].getGraph(), block);
+        }
+        update.setElement(unless(conflict, patterns));
+        return update;
     }
 
     private Node getExtIRI(final Node identifier, final String ext) {
@@ -241,47 +315,51 @@ public class TriplestoreResourceService implements ResourceService {
     }
 
     /**
-     * This is equivalent to the SPARQL below.
+     * This is equivalent to the SPARQL below. A triplestore runs the whole request in one transaction. Every part of it
+     * has the same condition, so nothing is changed if there is a conflict.
      *
      * <pre><code>
-     * DELETE WHERE { GRAPH IDENTIFIER { ?s ?p ?o } };
-     * DELETE WHERE { GRAPH IDENTIFIER?ext=acl { ?s ?p ?o } };
-     * DELETE WHERE { GRAPH trellis:PreferServerManaged {
-     *   IDENTIFIER a ldp:NonRDFSource .
-     *   IDENTIFIER dc:hasPart ?s .
-     *   ?s ?p ?o .
-     * };
-     * DELETE WHERE { GRAPH trellis:PreferServerManaged { IDENTIFIER ?p ?o } };
-     * INSERT DATA {
+     * DELETE { GRAPH IDENTIFIER { ?s ?p ?o } }
+     *   WHERE { GRAPH IDENTIFIER { ?s ?p ?o } FILTER NOT EXISTS { CONFLICT } };
+     * DELETE { GRAPH IDENTIFIER?ext=acl { ?s ?p ?o } }
+     *   WHERE { GRAPH IDENTIFIER?ext=acl { ?s ?p ?o } FILTER NOT EXISTS { CONFLICT } };
+     * DELETE { GRAPH trellis:PreferServerManaged {
+     *     IDENTIFIER a ldp:NonRDFSource .
+     *     IDENTIFIER dc:hasPart ?s .
+     *     ?s ?p ?o } }
+     *   WHERE { GRAPH trellis:PreferServerManaged {
+     *     IDENTIFIER a ldp:NonRDFSource .
+     *     IDENTIFIER dc:hasPart ?s .
+     *     ?s ?p ?o } FILTER NOT EXISTS { CONFLICT } };
+     * DELETE { GRAPH trellis:PreferServerManaged { IDENTIFIER ?p ?o } }
+     *   WHERE { GRAPH trellis:PreferServerManaged { IDENTIFIER ?p ?o } FILTER NOT EXISTS { CONFLICT } };
+     * INSERT {
      *   GRAPH IDENTIFIER { ... }
      *   GRAPH IDENTIFIER?ext=acl { ... }
      *   GRAPH trellis:PreferServerManaged { ... }
      *   GRAPH IDENTIFIER?ext=audit { ... }
-     * }
+     * } WHERE { FILTER NOT EXISTS { CONFLICT } }
      * </code></pre>
      */
     private UpdateRequest buildUpdateRequest(final Node identifier, final Node time, final DatasetGraph dataset,
-            final OperationType operation) {
+            final OperationType operation, final Element conflict) {
 
         // Set the time
         dataset.add(PreferServerManaged, identifier, DC.modified, time);
 
         final UpdateRequest req = new UpdateRequest();
-        req.add(new UpdateDeleteWhere(new QuadAcc(singletonList(Quad.create(identifier, SUBJECT, PREDICATE,
-                                OBJECT)))));
+        req.add(deleteUnless(conflict, Quad.create(identifier, SUBJECT, PREDICATE, OBJECT)));
         extensions.forEach((ext, graph) ->
-            req.add(new UpdateDeleteWhere(new QuadAcc(singletonList(Quad.create(
-                                getExtIRI(identifier, ext), SUBJECT, PREDICATE, OBJECT))))));
+            req.add(deleteUnless(conflict, Quad.create(getExtIRI(identifier, ext), SUBJECT, PREDICATE, OBJECT))));
 
-        req.add(new UpdateDeleteWhere(new QuadAcc(asList(
-                            Quad.create(PreferServerManaged, identifier, type,
-                                LDP.NonRDFSource),
-                            Quad.create(PreferServerManaged, identifier, DC.hasPart, SUBJECT),
-                            Quad.create(PreferServerManaged, SUBJECT, PREDICATE, OBJECT)))));
-        req.add(new UpdateDeleteWhere(new QuadAcc(singletonList(Quad.create(PreferServerManaged,
-                                identifier, PREDICATE, OBJECT)))));
+        req.add(deleteUnless(conflict,
+                    Quad.create(PreferServerManaged, identifier, type, LDP.NonRDFSource),
+                    Quad.create(PreferServerManaged, identifier, DC.hasPart, SUBJECT),
+                    Quad.create(PreferServerManaged, SUBJECT, PREDICATE, OBJECT)));
+        req.add(deleteUnless(conflict, Quad.create(PreferServerManaged, identifier, PREDICATE, OBJECT)));
 
-        final QuadDataAcc sink = new QuadDataAcc(synchronizedList(new ArrayList<>()));
+        final UpdateDeleteInsert insert = new UpdateDeleteInsert();
+        final QuadAcc sink = insert.getInsertAcc();
         dataset.stream().filter(q -> PreferServerManaged.equals(q.getGraph())).forEach(sink::addQuad);
         if (operation != OperationType.DELETE) {
             dataset.getGraph(PreferUserManaged).stream()
@@ -292,8 +370,8 @@ public class TriplestoreResourceService implements ResourceService {
                     dataset.getGraph(graph).stream()
                         .map(t -> Quad.create(getExtIRI(identifier, ext), t)).forEach(sink::addQuad));
         }
-
-        req.add(new UpdateDataInsert(sink));
+        insert.setElement(unless(conflict));
+        req.add(insert);
 
         return req;
     }

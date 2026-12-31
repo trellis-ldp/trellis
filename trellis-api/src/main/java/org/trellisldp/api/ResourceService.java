@@ -62,6 +62,7 @@ public interface ResourceService extends RetrievalService<Resource> {
      * Delete a resource from the server.
      *
      * @param metadata metadata for the resource
+     * @throws StorageConflictException if the resource is a container that has members
      * @throws TrellisRuntimeException if the resource could not be deleted
      */
     void delete(Metadata metadata);

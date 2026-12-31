@@ -44,6 +44,7 @@ import jakarta.ws.rs.core.SecurityContext;
 import jakarta.ws.rs.core.UriInfo;
 
 import java.io.InputStream;
+import java.util.function.Supplier;
 
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
@@ -190,7 +191,7 @@ public class LwsHttpResource {
                          content = @Content(mediaType = "*/*",
                                             schema = @Schema(implementation = LinkedWebStorageResource.class)))
             final InputStream body) {
-        return postHandler.create(getContext(), body);
+        return write(() -> postHandler.create(getContext(), body));
     }
 
     /**
@@ -212,7 +213,7 @@ public class LwsHttpResource {
                          content = @Content(mediaType = "*/*",
                                             schema = @Schema(implementation = LinkedWebStorageResource.class)))
             final InputStream body) {
-        return updateHandler.replace(getContext(), body);
+        return write(() -> updateHandler.replace(getContext(), body));
     }
 
     /**
@@ -237,7 +238,7 @@ public class LwsHttpResource {
                              @Content(mediaType = "application/json-patch+json",
                                       schema = @Schema(implementation = LinkedWebStorageResource.class))})
             final InputStream body) {
-        return updateHandler.patch(getContext(), body);
+        return write(() -> updateHandler.patch(getContext(), body));
     }
 
     /**
@@ -254,8 +255,12 @@ public class LwsHttpResource {
         description = "The resource was deleted",
         content = {})
     public Response deleteResource() {
+        return write(() -> deleteHandler.delete(getContext()));
+    }
+
+    private static Response write(final Supplier<Response> action) {
         try {
-            return deleteHandler.delete(getContext());
+            return action.get();
         } catch (final StorageConflictException ex) {
             throw new ClientErrorException("The resource conflicts with another request", CONFLICT, ex);
         }

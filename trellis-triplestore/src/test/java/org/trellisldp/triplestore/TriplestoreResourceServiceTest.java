@@ -39,12 +39,17 @@ import java.io.File;
 import java.net.URISyntaxException;
 import java.time.Instant;
 import java.util.Map;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import org.apache.jena.datatypes.xsd.XSDDatatype;
 import org.apache.jena.graph.Node;
 import org.apache.jena.query.Query;
+import org.apache.jena.query.QueryFactory;
 import org.apache.jena.rdfconnection.RDFConnection;
 import org.apache.jena.rdflink.RDFConnectionAdapter;
 import org.apache.jena.rdflink.RDFLinkDataset;
@@ -54,6 +59,7 @@ import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.apache.jena.sparql.core.Quad;
 import org.apache.jena.sparql.syntax.ElementGroup;
 import org.apache.jena.sparql.syntax.ElementSubQuery;
+import org.apache.jena.update.UpdateFactory;
 import org.apache.jena.update.UpdateRequest;
 import org.apache.jena.vocabulary.RDFS;
 import org.apache.jena.vocabulary.SKOS;
@@ -68,6 +74,7 @@ import org.trellisldp.api.DefaultIdentifierService;
 import org.trellisldp.api.IdentifierService;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.Resource;
+import org.trellisldp.api.StorageConflictException;
 import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.vocabulary.AS;
 import org.trellisldp.vocabulary.DC;
@@ -459,6 +466,125 @@ class TriplestoreResourceServiceTest {
         checkResource(preDelete, LDP.Container, 2L, 1L, 0L).accept(svc.get(resource));
         checkRoot(later, 1L).accept(svc.get(root));
         checkPredates(preDelete).accept(svc.get(root));
+    }
+
+    @Test
+    void testDeleteNonEmptyContainer() {
+        final TriplestoreResourceService svc = buildService(memRdfConnection);
+        createResource(svc, resource, LDP.Container, root);
+        createResource(svc, child, LDP.RDFSource, resource);
+
+        final Metadata metadata = builder(resource).interactionModel(LDP.Container).container(root).build();
+        assertThrows(StorageConflictException.class, () -> svc.delete(metadata), "Deleted a container with a member!");
+        final Resource res = svc.get(resource);
+        assertEquals(LDP.Container, res.getInteractionModel(), "Check that the container was not changed");
+        assertEquals(of(root), res.getContainer(), "Check that the container still has a parent");
+        assertEquals(1L, res.stream(Trellis.PreferUserManaged).count(), "Check that the description was not changed");
+
+        svc.delete(builder(child).interactionModel(LDP.RDFSource).container(resource).build());
+        svc.delete(metadata);
+        assertEquals(DELETED_RESOURCE, svc.get(resource), "Check that an empty container can be deleted");
+        svc.delete(metadata);
+        assertEquals(DELETED_RESOURCE, svc.get(resource), "Check that a second deletion has no effect");
+    }
+
+    @Test
+    void testCreateInDeletedContainer() {
+        final TriplestoreResourceService svc = buildService(memRdfConnection);
+        createResource(svc, resource, LDP.Container, root);
+        svc.delete(builder(resource).interactionModel(LDP.Container).container(root).build());
+
+        assertThrows(StorageConflictException.class, () -> createResource(svc, child, LDP.RDFSource, resource),
+                "Created a resource in a deleted container!");
+        assertEquals(MISSING_RESOURCE, svc.get(child), "Check that nothing was stored");
+        assertEquals(DELETED_RESOURCE, svc.get(resource), "Check that the container is still deleted");
+    }
+
+    @Test
+    void testReplaceInDeletedContainer() {
+        final TriplestoreResourceService svc = buildService(memRdfConnection);
+        createResource(svc, resource, LDP.Container, root);
+        createResource(svc, child, LDP.RDFSource, resource);
+        final Metadata metadata = builder(svc.get(child)).build();
+        svc.delete(metadata);
+        svc.delete(builder(svc.get(resource)).build());
+
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        assertThrows(StorageConflictException.class, () -> svc.replace(metadata, dataset),
+                "Replaced a resource in a deleted container!");
+        assertEquals(DELETED_RESOURCE, svc.get(child), "Check that the resource is still deleted");
+    }
+
+    @Test
+    void testDeleteContainerDuringCreation() throws Exception {
+        final TriplestoreResourceService svc = buildService(memRdfConnection);
+        try (final ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            for (int i = 0; i < 50; i++) {
+                final Node container = createURI(TRELLIS_DATA_PREFIX + "container" + i);
+                final Node member = createURI(container.getURI() + "/member");
+                createResource(svc, container, LDP.Container, root);
+
+                final CyclicBarrier barrier = new CyclicBarrier(2);
+                final Future<Boolean> deleted = executor.submit(() -> succeeds(barrier, () ->
+                            svc.delete(builder(container).interactionModel(LDP.Container).container(root).build())));
+                final Future<Boolean> created = executor.submit(() -> succeeds(barrier, () ->
+                            createResource(svc, member, LDP.RDFSource, container)));
+
+                assertNotEquals(deleted.get(), created.get(), "Check that exactly one of the requests succeeds");
+                assertEquals(deleted.get(), DELETED_RESOURCE.equals(svc.get(container)), "Check the container");
+                assertEquals(deleted.get(), MISSING_RESOURCE.equals(svc.get(member)), "Check the member");
+            }
+        }
+    }
+
+    @Test
+    void testRemoteUpdates() {
+        // A remote triplestore receives each request as text
+        doAnswer(inv -> {
+            memRdfConnection.update(UpdateFactory.create(inv.getArgument(0, UpdateRequest.class).toString()));
+            return null;
+        }).when(mockRdfConnection).update(any(UpdateRequest.class));
+        doAnswer(inv -> memRdfConnection.queryAsk(QueryFactory.create(inv.getArgument(0, Query.class).toString())))
+            .when(mockRdfConnection).queryAsk(any(Query.class));
+        final TriplestoreResourceService local = buildService(memRdfConnection);
+        final TriplestoreResourceService svc = buildService(mockRdfConnection);
+
+        createResource(svc, resource, LDP.Container, root);
+        createResource(svc, child, LDP.RDFSource, resource);
+        final Metadata metadata = builder(resource).interactionModel(LDP.Container).container(root).build();
+        assertThrows(StorageConflictException.class, () -> svc.delete(metadata), "Deleted a container with a member!");
+        assertEquals(1L, local.get(child).stream(Trellis.PreferUserManaged).count(), "Check the description");
+
+        svc.delete(builder(child).interactionModel(LDP.RDFSource).container(resource).build());
+        svc.delete(metadata);
+        assertThrows(StorageConflictException.class, () -> createResource(svc, child, LDP.RDFSource, resource),
+                "Created a resource in a deleted container!");
+        assertEquals(DELETED_RESOURCE, local.get(resource), "Check that the container was deleted");
+    }
+
+    private TriplestoreResourceService buildService(final RDFConnection connection) {
+        final TriplestoreResourceService svc = new TriplestoreResourceService();
+        svc.rdfConnection = connection;
+        svc.idService = idService;
+        svc.initialize();
+        return svc;
+    }
+
+    private static void createResource(final TriplestoreResourceService svc, final Node identifier, final Node model,
+            final Node container) {
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        dataset.add(Trellis.PreferUserManaged, identifier, DC.title, createLiteralString("title"));
+        svc.create(builder(identifier).interactionModel(model).container(container).build(), dataset);
+    }
+
+    private static boolean succeeds(final CyclicBarrier barrier, final Runnable action) throws Exception {
+        barrier.await();
+        try {
+            action.run();
+            return true;
+        } catch (final StorageConflictException ex) {
+            return false;
+        }
     }
 
     @Test
