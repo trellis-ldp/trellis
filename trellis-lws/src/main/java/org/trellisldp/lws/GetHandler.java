@@ -48,6 +48,7 @@ import static org.trellisldp.http.impl.HttpUtils.getSyntax;
 import static org.trellisldp.http.impl.HttpUtils.isContainer;
 import static org.trellisldp.http.impl.HttpUtils.triplePreferences;
 import static org.trellisldp.http.impl.HttpUtils.unskolemizeTriples;
+import static org.trellisldp.lws.Linkset.STORAGE;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -93,12 +94,9 @@ import org.trellisldp.vocabulary.Trellis;
 @ApplicationScoped
 class GetHandler {
 
-    private static final String DESCRIBED_BY = "describedby";
     private static final String DESCRIBES = "describes";
     private static final String FIRST = "first";
     private static final String NEXT = "next";
-    private static final String STORAGE = "https://www.w3.org/ns/lws#storage";
-    private static final String UP = "up";
 
     // A client can name any graph in a Prefer header, so only these graphs are ever returned
     private static final Set<Node> RESOURCE_GRAPHS = Set.of(Trellis.PreferUserManaged, Trellis.PreferServerManaged,
@@ -148,6 +146,8 @@ class GetHandler {
             return status(PERMANENT_REDIRECT).location(URI.create(context.getStorageUrl())).build();
         } else if (context.path().type() == LwsPath.Type.TIMEMAP) {
             return getTimeMap(context);
+        } else if (context.path().type() == LwsPath.Type.LINKSET) {
+            return getLinkset(context, resource);
         } else if (hasVersions(context) && context.request().getHeaders().containsKey(ACCEPT_DATETIME)) {
             return getTimeGate(context);
         }
@@ -196,6 +196,23 @@ class GetHandler {
         }
         return builder.entity(Json.write(StorageDescription.from(context.getStorageUrl(), context.getResourceUrl(),
                         exposedProperties.getNames()))).build();
+    }
+
+    private Response getLinkset(final RequestContext context, final Resource resource) {
+        final TrellisRequest request = context.request();
+        if (request.getAcceptableMediaTypes().stream().noneMatch(Linkset.MEDIA_TYPE::isCompatible)) {
+            throw new NotAcceptableException();
+        }
+        final byte[] json = Json.write(Linkset.from(context, resource));
+        final EntityTag etag = RequestContext.getEntityTag(new String(json, UTF_8));
+        // The links only change when the resource does
+        checkConditions(request, etag, resource.getModified());
+
+        final ResponseBuilder builder = ok().type(Linkset.MEDIA_TYPE).tag(etag)
+            .lastModified(Date.from(resource.getModified())).header(VARY, getVary(context));
+        context.addMethods(builder, resource);
+        addLinks(context, builder, resource);
+        return HEAD.equals(request.getMethod()) ? builder.build() : builder.entity(json).build();
     }
 
     private Response getTimeMap(final RequestContext context) {
@@ -362,16 +379,16 @@ class GetHandler {
     private void addLinks(final RequestContext context, final ResponseBuilder builder,
             final Resource resource) {
         final LwsPath path = context.path();
+        if (path.type() == LwsPath.Type.RESOURCE) {
+            Linkset.from(context, resource).links().forEach(builder::links);
+            return;
+        }
         builder.link(context.getStorageUrl(), STORAGE);
-        // A description or an extension graph is neither a container nor a data resource
+        // An auxiliary resource, such as a description, is neither a container nor a data resource
         final Stream<String> types = isPrimary(path) ? ResourceTypes.getTypes(resource.getInteractionModel())
             : Stream.of(LDP.Resource.getURI());
         types.forEach(type -> builder.link(type, Link.TYPE));
-        if (path.type() == LwsPath.Type.RESOURCE) {
-            builder.link(context.addressing().getDescriptionUrl(context.getResourceUrl()), DESCRIBED_BY);
-            // The root container has no parent
-            resource.getContainer().ifPresent(parent -> builder.link(context.getUrl(parent), UP));
-        } else if (path.type() == LwsPath.Type.DESCRIPTION) {
+        if (path.type() == LwsPath.Type.DESCRIPTION) {
             builder.link(context.getResourceUrl(), DESCRIBES);
         }
     }

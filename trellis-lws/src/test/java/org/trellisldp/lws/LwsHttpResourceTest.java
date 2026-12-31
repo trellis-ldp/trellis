@@ -47,6 +47,7 @@ import static org.trellisldp.lws.LwsAddressing.Tenancy.SINGLE;
 
 import jakarta.inject.Singleton;
 import jakarta.json.Json;
+import jakarta.json.JsonArrayBuilder;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
 import jakarta.json.JsonReader;
@@ -157,6 +158,7 @@ class LwsHttpResourceTest extends JerseyTest {
     private static final String UUID_PATTERN = "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}";
     private static final String PAGE = "/pages/0b0a5dc8-1f0c-4b4e-8f56-0a4e5a5b6c02";
     private static final String TURTLE = "text/turtle";
+    private static final String LINKSET_JSON = "application/linkset+json";
     private static final String JSON_LD = "application/ld+json";
     private static final String LWS_CONTEXT = "https://www.w3.org/ns/lws/v1";
     private static final String LISTING_TYPE = JSON_LD + "; profile=\"" + LWS_CONTEXT + "\"";
@@ -441,7 +443,8 @@ class LwsHttpResourceTest extends JerseyTest {
             assertEquals(Set.of(uri(ROOT + "description")), links(res, "describedby"));
             assertContainerTypes(res);
             assertEquals(Set.of(uri("")), links(res, STORAGE_LINK));
-            assertEquals(Set.of("describedby", STORAGE_LINK, "type"),
+            assertEquals(Set.of(uri(ROOT + "linkset")), links(res, "linkset"));
+            assertEquals(Set.of("describedby", "linkset", STORAGE_LINK, "type"),
                     res.getLinks().stream().map(l -> l.getRel()).collect(Collectors.toSet()));
             final Set<Triple> triples = triples(res, ROOT);
             assertTrue(triples.contains(Triple.create(url(ROOT), RDF.type.asNode(), LDP.BasicContainer)));
@@ -523,6 +526,94 @@ class LwsHttpResourceTest extends JerseyTest {
             assertEquals(Set.of(uri(DOCUMENT)), links(res, "describes"));
             assertEquals(Set.of(Triple.create(url(DOCUMENT), DC.title, TITLE)), triples(res, DOCUMENT));
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({CONTAINER + ",Container", DOCUMENT + ",DataResource", BINARY + ",DataResource", ROOT + ",Container"})
+    void testLinkset(final String path, final String type) {
+        final boolean root = ROOT.equals(path);
+        final String url = root ? path : path + "/";
+        final JsonArrayBuilder types = Json.createArrayBuilder().add(href("https://www.w3.org/ns/lws#" + type))
+            .add(href(LDP.Resource.getURI()));
+        if ("Container".equals(type)) {
+            types.add(href(LDP.Container.getURI())).add(href(LDP.BasicContainer.getURI()));
+        }
+        final JsonObjectBuilder expected = Json.createObjectBuilder().add("anchor", uri(path))
+            .add("linkset", Json.createArrayBuilder().add(href(uri(url + "linkset")).add("type", LINKSET_JSON)))
+            .add("describedby", Json.createArrayBuilder().add(href(uri(url + "description"))))
+            .add(STORAGE_LINK, Json.createArrayBuilder().add(href(uri(""))));
+        if (!root) {
+            final String parent = BINARY.equals(path) ? CONTAINER : ROOT;
+            expected.add("up", Json.createArrayBuilder().add(href(uri(parent))));
+        }
+        final JsonObject links;
+        try (final Response res = request(url + "linkset").get()) {
+            assertEquals(200, res.getStatus());
+            assertEquals(LINKSET_JSON, res.getMediaType().toString());
+            assertEquals("GET,HEAD,OPTIONS", res.getHeaderString(ALLOW));
+            assertEquals("Accept,Origin", res.getHeaderString(VARY));
+            assertEquals(Set.of(uri("")), links(res, STORAGE_LINK));
+            assertEquals(Set.of(LDP.Resource.getURI()), links(res, "type"));
+            final JsonObject json = json(res);
+            assertEquals(Set.of("linkset"), json.keySet());
+            assertEquals(1, json.getJsonArray("linkset").size());
+            links = json.getJsonArray("linkset").getJsonObject(0);
+        }
+        // The order of the types has no meaning
+        assertEquals(Set.copyOf(types.build()), Set.copyOf(links.getJsonArray("type")));
+        assertEquals(expected.build(), Json.createObjectBuilder(links).remove("type").build());
+
+        // The Link headers of the resource have the same links
+        try (final Response res = request(path).head()) {
+            assertEquals(200, res.getStatus());
+            links.keySet().stream().filter(rel -> !"anchor".equals(rel)).forEach(rel ->
+                    assertEquals(links.getJsonArray(rel).getValuesAs(JsonObject.class).stream()
+                            .map(target -> target.getString("href")).collect(Collectors.toSet()), links(res, rel)));
+            assertEquals(links.keySet().size() - 1,
+                    res.getLinks().stream().map(l -> l.getRel()).distinct().count());
+            assertEquals(LINKSET_JSON, res.getLink("linkset").getType());
+        }
+    }
+
+    @Test
+    void testLinksetConditions() {
+        final String path = DOCUMENT + "/linkset";
+        final String etag;
+        try (final Response res = request(path).head()) {
+            assertEquals(200, res.getStatus());
+            assertEquals(LINKSET_JSON, res.getMediaType().toString());
+            assertFalse(res.hasEntity());
+            etag = res.getHeaderString("ETag");
+        }
+        try (final Response res = request(DOCUMENT).head()) {
+            assertNotEquals(etag, res.getHeaderString("ETag"));
+        }
+        try (final Response res = request(path).header(IF_NONE_MATCH, etag).get()) {
+            assertEquals(304, res.getStatus());
+        }
+        try (final Response res = request(DELETED + "/linkset").get()) {
+            assertEquals(410, res.getStatus());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {"*/* | 200", "application/* | 200", "application/linkset+json | 200",
+        "text/html, application/linkset+json;q=0.5 | 200", "application/json | 406", JSON_LD + " | 406",
+        TURTLE + " | 406", "application/linkset | 406"})
+    void testLinksetSyntax(final String accept, final int status) {
+        try (final Response res = request(DOCUMENT + "/linkset").header(ACCEPT, accept).get()) {
+            assertEquals(status, res.getStatus());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"POST", "PUT", "PATCH", "DELETE"})
+    void testLinksetIsReadOnly(final String method) {
+        final Entity<String> entity = "DELETE".equals(method) ? null : Entity.entity("{}", LINKSET_JSON);
+        try (final Response res = request(DOCUMENT + "/linkset").method(method, entity)) {
+            assertEquals(405, res.getStatus());
+        }
+        verifyNothingWritten();
     }
 
     @ParameterizedTest
@@ -1160,7 +1251,8 @@ class LwsHttpResourceTest extends JerseyTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"storage", "other", MISSING, MISSING + "/description", CONTAINER + "/", ROOT + "acl",
-        ROOT + "linkset", ROOT + "timemap", ROOT + "versions/1496262729", CONTAINER + "/acl",
+        ROOT + "timemap", MISSING + "/linkset", CONTAINER + PAGE + "/linkset",
+        ROOT + "versions/1496262729", CONTAINER + "/acl",
         CONTAINER + "/pages", CONTAINER + "/pages/", CONTAINER + "/pages/2", CONTAINER + PAGE + "/3",
         CONTAINER + "/pages/0B0A5DC8-1F0C-4B4E-8F56-0A4E5A5B6C02", DOCUMENT + PAGE, BINARY + PAGE, MISSING + PAGE,
         CONTAINER + "/unknown"})
@@ -1844,7 +1936,7 @@ class LwsHttpResourceTest extends JerseyTest {
             assertEquals(200, res.getStatus());
             assertEquals("Accept,Origin", res.getHeaderString(VARY));
             assertNull(res.getHeaderString(MEMENTO_DATETIME));
-            assertEquals(Set.of("describedby", STORAGE_LINK, "type", "up"),
+            assertEquals(Set.of("describedby", "linkset", STORAGE_LINK, "type", "up"),
                     res.getLinks().stream().map(l -> l.getRel()).collect(Collectors.toSet()));
         }
         try (final Response res = update(DOCUMENT, "PUT")) {
@@ -2034,7 +2126,7 @@ class LwsHttpResourceTest extends JerseyTest {
 
     @ParameterizedTest
     @CsvSource({DOCUMENT + "/versions/1496262001,404", MISSING + FIRST_PATH + ",404", MISSING + "/timemap,404",
-        DELETED + FIRST_PATH + ",410", DELETED + "/timemap,410", DOCUMENT + "/linkset,404"})
+        DELETED + FIRST_PATH + ",410", DELETED + "/timemap,410", DOCUMENT + "/linkset/versions/1496262729,404"})
     void testVersionNotFound(final String path, final int status) {
         turnOnVersions();
         // The storage layer returns the nearest version, but each version has only one URL
@@ -2308,6 +2400,10 @@ class LwsHttpResourceTest extends JerseyTest {
             triples.forEach(graph::add);
         }
         return graph;
+    }
+
+    private static JsonObjectBuilder href(final String url) {
+        return Json.createObjectBuilder().add("href", url);
     }
 
     private static Set<String> links(final Response res, final String rel) {

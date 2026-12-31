@@ -76,12 +76,11 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
         // The versions of a deleted resource are not available either
         final Resource resource = getExisting(getIdentifier());
         final boolean found = switch (path.type()) {
-            case RESOURCE, DESCRIPTION, STORAGE, STORAGE_REDIRECT -> true;
+            case RESOURCE, DESCRIPTION, LINKSET, STORAGE, STORAGE_REDIRECT -> true;
             case EXTENSION -> hasTriples(resource, getExtensionGraph());
             case TIMEMAP -> !getVersions().isEmpty();
             case VERSION -> getVersions().contains(getVersionTime());
             case PAGE -> isContainer(resource.getInteractionModel());
-            case LINKSET -> false;
         };
         if (!found) {
             throw new NotFoundException();
