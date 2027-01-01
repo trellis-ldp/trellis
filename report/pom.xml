@@ -21,6 +21,11 @@
   <dependencies>
     <dependency>
       <groupId>org.trellisldp</groupId>
+      <artifactId>trellis-access</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.trellisldp</groupId>
       <artifactId>trellis-api</artifactId>
       <version>${project.version}</version>
     </dependency>
