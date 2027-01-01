@@ -51,6 +51,45 @@ final class DBQueries {
     }
 
     /**
+     * Statements that run on one connection.
+     */
+    @FunctionalInterface
+    interface Statements {
+        /**
+         * Run the statements.
+         * @param conn the connection
+         * @throws SQLException if a statement fails
+         */
+        void run(Connection conn) throws SQLException;
+    }
+
+    /**
+     * Run several statements in one transaction, which is rolled back if they throw an exception.
+     * @param ds the data source
+     * @param statements the statements
+     * @throws SQLException if a statement fails
+     */
+    static void inTransaction(final DataSource ds, final Statements statements) throws SQLException {
+        try (final Connection conn = ds.getConnection()) {
+            if (!conn.getAutoCommit()) {
+                // The connection takes part in a transaction that the caller manages, such as a JTA transaction
+                statements.run(conn);
+                return;
+            }
+            conn.setAutoCommit(false);
+            try {
+                statements.run(conn);
+                conn.commit();
+            } catch (final SQLException | RuntimeException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        }
+    }
+
+    /**
      * Run a query and map every row.
      * @param <T> the type of each row value
      * @param ds the data source

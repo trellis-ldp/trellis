@@ -220,7 +220,7 @@ class DBContainmentClosureTest {
         return Metadata.builder(createIRI(identifier)).interactionModel(LDP.BasicContainer).container(parent).build();
     }
 
-    private static DBResourceService buildService(final DataSource ds) {
+    static DBResourceService buildService(final DataSource ds) {
         final DBResourceService svc = new DBResourceService();
         svc.ds = ds;
         svc.extensionConfig = Optional.empty();
