@@ -21,7 +21,7 @@ import static org.mockito.Mockito.when;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_BASE_URL;
 import static org.trellisldp.lws.LwsAddressing.Tenancy.MULTI;
 import static org.trellisldp.lws.LwsAddressing.Tenancy.SINGLE;
-import static org.trellisldp.lws.ProtectedResourceMetadataEndpoint.CONFIG_LWS_AUTHORIZATION_SERVERS;
+import static org.trellisldp.lws.ProtectedResourceMetadataEndpoint.CONFIG_OIDC_TOKEN_ISSUER;
 
 import io.smallrye.config.PropertiesConfigSource;
 import io.smallrye.config.SmallRyeConfigBuilder;
@@ -63,14 +63,6 @@ class ProtectedResourceMetadataEndpointTest {
         assertMetadata("http://localhost:8080" + expected, get("storage", config(ISSUER, ""), path));
     }
 
-    @Test
-    void severalServers() {
-        final Response response = get("storage", config(" https://a.example/x , https://b.example,https://b.example",
-                    ""), "/storage/");
-        assertEquals("{\"resource\":\"http://localhost:8080/storage/\","
-                + "\"authorization_servers\":[\"https://a.example/x\",\"https://b.example\"]}", read(response));
-    }
-
     @ParameterizedTest
     @ValueSource(strings = {"https://example.com", "https://example.com/"})
     void baseUrl(final String baseUrl) {
@@ -107,18 +99,17 @@ class ProtectedResourceMetadataEndpointTest {
         assertThrows(NotFoundException.class, endpoint::getMetadata);
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"", " ", ","})
-    void noServers(final String servers) {
-        final Config config = config(servers, "");
+    @Test
+    void noServer() {
+        final Config config = config("", "");
         assertThrows(NotFoundException.class, () -> get("storage", config, "/storage/"));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"as.example.com", "/as", "urn:example:as", "https:///as", "https://as.example.com?a=b",
-        "https://as.example.com#a", "https://as.example.com/a b", "https://as.example.com,ftp://as.example.com"})
-    void invalidServers(final String servers) {
-        final Config config = config(servers, "");
+        "https://as.example.com#a", "https://as.example.com/a b", "ftp://as.example.com", "any", " "})
+    void invalidServer(final String issuer) {
+        final Config config = config(issuer, "");
         assertThrows(IllegalArgumentException.class, () -> new ProtectedResourceMetadataEndpoint(config));
     }
 
@@ -146,9 +137,9 @@ class ProtectedResourceMetadataEndpointTest {
         return endpoint;
     }
 
-    private static Config config(final String servers, final String baseUrl) {
+    private static Config config(final String issuer, final String baseUrl) {
         return new SmallRyeConfigBuilder().withSources(new PropertiesConfigSource(Map.of(
-                        CONFIG_LWS_AUTHORIZATION_SERVERS, servers, CONFIG_HTTP_BASE_URL, baseUrl), "test")).build();
+                        CONFIG_OIDC_TOKEN_ISSUER, issuer, CONFIG_HTTP_BASE_URL, baseUrl), "test")).build();
     }
 
     private static void assertMetadata(final String resource, final Response response) {
