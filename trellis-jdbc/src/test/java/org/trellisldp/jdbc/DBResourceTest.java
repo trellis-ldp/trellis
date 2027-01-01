@@ -18,6 +18,8 @@ package org.trellisldp.jdbc;
 import static java.util.Collections.singleton;
 import static java.util.Collections.singletonMap;
 import static java.util.Optional.of;
+import static java.util.concurrent.TimeUnit.MILLISECONDS;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.apache.jena.graph.NodeFactory.createBlankNode;
 import static org.apache.jena.graph.NodeFactory.createLiteralLang;
 import static org.apache.jena.graph.NodeFactory.createLiteralString;
@@ -28,16 +30,24 @@ import static org.junit.jupiter.api.condition.OS.WINDOWS;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.trellisldp.api.Metadata.builder;
+import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeoutException;
 
 import javax.sql.DataSource;
 
@@ -210,6 +220,83 @@ class DBResourceTest {
                 .build()), "Error deleting child resource");
         assertDoesNotThrow(() -> svc.delete(builder(container).interactionModel(LDP.Resource)
                 .build()), "Error deleting child resource");
+    }
+
+    @Test
+    void testDeletedContainer() {
+        final Node container = createContainer();
+        final Node child = createChild(container);
+        svc.delete(builder(child).interactionModel(LDP.Resource).build());
+        svc.delete(builder(container).interactionModel(LDP.Resource).build());
+
+        final Metadata existing = builder(child).interactionModel(LDP.RDFSource).container(container).build();
+        final Metadata other = builder(createURI(container.getURI() + "/other")).interactionModel(LDP.RDFSource)
+            .container(container).build();
+        final DatasetGraph dataset = DatasetGraphFactory.create();
+        assertThrows(StorageConflictException.class, () -> svc.create(other, dataset));
+        assertThrows(StorageConflictException.class, () -> svc.replace(existing, dataset));
+        assertEquals(MISSING_RESOURCE, svc.get(other.getIdentifier()), "Check that nothing was stored");
+        assertEquals(DELETED_RESOURCE, svc.get(child), "Check that the resource is still deleted");
+    }
+
+    @Test
+    void testContainerDeletedByOtherTransaction() throws Exception {
+        final Node container = createContainer();
+        final Metadata child = builder(createURI(container.getURI() + "/child")).interactionModel(LDP.RDFSource)
+            .container(container).build();
+        try (final ExecutorService executor = Executors.newSingleThreadExecutor();
+                final Connection conn = ds.getConnection()) {
+            conn.setAutoCommit(false);
+            DBQueries.update(conn, "UPDATE resource SET deleted = true WHERE subject = ?", container.getURI());
+            final Future<?> created = executor.submit(() -> svc.create(child, DatasetGraphFactory.create()));
+            assertThrows(TimeoutException.class, () -> created.get(500, MILLISECONDS), "Check that this waits");
+            conn.commit();
+            final ExecutionException ex = assertThrows(ExecutionException.class, () -> created.get(10, SECONDS));
+            assertInstanceOf(StorageConflictException.class, ex.getCause());
+        }
+        assertEquals(MISSING_RESOURCE, svc.get(child.getIdentifier()), "Check that nothing was stored");
+    }
+
+    @Test
+    void testCreateWhileDeletingContainer() throws Exception {
+        try (final ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            for (int i = 0; i < 100; i++) {
+                final Node container = createContainer();
+                final CyclicBarrier barrier = new CyclicBarrier(2);
+                final Future<Boolean> created = executor.submit(() -> {
+                    barrier.await();
+                    return succeeds(() -> createChild(container));
+                });
+                final Future<Boolean> deleted = executor.submit(() -> {
+                    barrier.await();
+                    return succeeds(() -> svc.delete(builder(container).interactionModel(LDP.Resource).build()));
+                });
+                assertNotEquals(created.get(10, SECONDS), deleted.get(10, SECONDS), "Check that only one succeeds");
+            }
+        }
+    }
+
+    private static boolean succeeds(final Runnable action) {
+        try {
+            action.run();
+            return true;
+        } catch (final StorageConflictException ex) {
+            return false;
+        }
+    }
+
+    private static Node createContainer() {
+        final Node container = createURI(TRELLIS_DATA_PREFIX + idService.getSupplier().get());
+        svc.create(builder(container).interactionModel(LDP.BasicContainer).container(root).build(),
+                DatasetGraphFactory.create());
+        return container;
+    }
+
+    private static Node createChild(final Node container) {
+        final Node child = createURI(container.getURI() + "/" + idService.getSupplier().get());
+        svc.create(builder(child).interactionModel(LDP.RDFSource).container(container).build(),
+                DatasetGraphFactory.create());
+        return child;
     }
 
     @Test

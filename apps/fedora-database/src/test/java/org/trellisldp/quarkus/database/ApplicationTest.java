@@ -87,6 +87,17 @@ class ApplicationTest {
     }
 
     @Test
+    void createInDeletedContainer() {
+        final String container = "/deleted-container/";
+        given().header("Link", "<http://www.w3.org/ns/ldp#BasicContainer>; rel=\"type\"").contentType("text/turtle")
+            .when().put(container).then().assertThat().statusCode(201);
+        given().when().delete(container).then().assertThat().statusCode(204);
+        given().contentType("text/plain").body("Some text").when().put(container + "child").then().assertThat()
+            .statusCode(409);
+        given().when().get(container + "child").then().assertThat().statusCode(404);
+    }
+
+    @Test
     void rootResourceLinkHeaders() {
         final List<String> links = get("/").getHeaders().getValues("Link");
         assertTrue(links.contains("<http://www.w3.org/ns/ldp#BasicContainer>; rel=\"type\""));
