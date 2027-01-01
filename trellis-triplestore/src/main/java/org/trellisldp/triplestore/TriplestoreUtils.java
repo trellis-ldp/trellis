@@ -48,6 +48,8 @@ import org.trellisldp.vocabulary.Trellis;
  */
 final class TriplestoreUtils {
 
+    private static final String UUID_PREFIX = "urn:uuid:";
+
     public static final Var SUBJECT = Var.alloc("subject");
     public static final Var PREDICATE = Var.alloc("predicate");
     public static final Var OBJECT = Var.alloc("object");
@@ -115,7 +117,11 @@ final class TriplestoreUtils {
     }
 
     public static Node toIRI(final UUID identifier) {
-        return createURI("urn:uuid:" + identifier);
+        return createURI(UUID_PREFIX + identifier);
+    }
+
+    public static UUID toUUID(final Node identifier) {
+        return UUID.fromString(identifier.getURI().substring(UUID_PREFIX.length()));
     }
 
     public static Node literal(final Instant date) {
