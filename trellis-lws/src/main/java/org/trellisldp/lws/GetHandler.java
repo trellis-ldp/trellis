@@ -333,7 +333,7 @@ class GetHandler {
             return builder.build();
         }
         if (ContainerListing.isJson(type)) {
-            return builder.entity(listing.json()).build();
+            return builder.entity(listing.json().getBytes(UTF_8)).build();
         }
         final Lang syntax = getSyntax(ioService, List.of(type), null);
         return builder.entity((StreamingOutput) out ->

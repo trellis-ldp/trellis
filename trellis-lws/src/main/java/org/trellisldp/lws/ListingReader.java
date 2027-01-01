@@ -41,7 +41,7 @@ class ListingReader {
      * @param etag the entity tag of the listing
      * @param modified the time when the listing last changed
      */
-    record Listing(ContainerPages.Page page, ContainerListing content, byte[] json, EntityTag etag,
+    record Listing(ContainerPages.Page page, ContainerListing content, String json, EntityTag etag,
             Instant modified) {
     }
 
@@ -67,10 +67,10 @@ class ListingReader {
         final ContainerListing content = ContainerListing.from(context.getResourceUrl(),
                 resourceService.countMembers(context.getIdentifier()), page.members(),
                 exposedProperties.read(page.members(), context.baseUrl()), context::getUrl);
-        final byte[] json = Json.write(content);
+        final String json = new String(Json.write(content), UTF_8);
         // The members can change without the container. An empty container keeps its entity tag, for conditional DELETE
         final EntityTag tag = page.members().isEmpty() ? etag
-            : RequestContext.getEntityTag(etag.getValue() + new String(json, UTF_8));
+            : RequestContext.getEntityTag(etag.getValue() + json);
         return new Listing(page, content, json, tag, page.getModified(container.getModified()));
     }
 }
