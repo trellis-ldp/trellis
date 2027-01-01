@@ -66,10 +66,12 @@ public class TriplestoreDeletionJobService implements DeletionJobService {
         """;
 
     private static final String SELECT = PREFIXES + """
-        SELECT ?identifier ?target ?agent ?delegatedBy ?state ?checked ?deleted ?error ?created ?finished ?claim
+        SELECT ?identifier ?target ?agent ?delegatedBy ?baseUrl ?state ?checked ?deleted ?error ?created
+            ?finished ?claim
         WHERE { GRAPH trellis:DeletionJobs {
             %s
-            ?job dc:identifier ?identifier ; trellis:target ?target ; trellis:agent ?agent ; trellis:state ?state ;
+            ?job dc:identifier ?identifier ; trellis:target ?target ; trellis:agent ?agent ; trellis:baseUrl ?baseUrl ;
+                trellis:state ?state ;
                 trellis:checked ?checked ; trellis:deleted ?deleted ; dc:created ?created .
             OPTIONAL { ?job trellis:delegatedBy ?delegatedBy }
             OPTIONAL { ?job trellis:error ?error }
@@ -79,7 +81,8 @@ public class TriplestoreDeletionJobService implements DeletionJobService {
 
     private static final String CREATE = PREFIXES + """
         INSERT { GRAPH trellis:DeletionJobs {
-            ?job dc:identifier ?id ; trellis:target ?newTarget ; trellis:agent ?newAgent ; trellis:state "PENDING" ;
+            ?job dc:identifier ?id ; trellis:target ?newTarget ; trellis:agent ?newAgent ;
+                trellis:baseUrl ?newBaseUrl ; trellis:state "PENDING" ;
                 trellis:checked 0 ; trellis:deleted 0 ; dc:created ?now ; dc:modified ?now .
             %s
         } }
@@ -130,12 +133,13 @@ public class TriplestoreDeletionJobService implements DeletionJobService {
     RDFConnection rdfConnection;
 
     @Override
-    public DeletionJob create(final Node target, final Node agent, final Node delegatedBy) {
+    public DeletionJob create(final Node target, final Node agent, final Node delegatedBy,
+            final String baseUrl) {
         // The unfinished job can finish between the update and the query, and then a new one is needed
         for (int i = 0; i < MAX_ATTEMPTS; i++) {
             final UUID identifier = randomUUID();
             final Map<String, Node> values = new HashMap<>(Map.of("job", toIRI(identifier), "id", literal(identifier),
-                        "newTarget", target, "newAgent", agent, "now", literal(now())));
+                        "newTarget", target, "newAgent", agent, "newBaseUrl", literal(baseUrl), "now", literal(now())));
             if (delegatedBy != null) {
                 values.put("newDelegate", delegatedBy);
             }
@@ -223,7 +227,7 @@ public class TriplestoreDeletionJobService implements DeletionJobService {
     private static DeletionJob toJob(final QuerySolution qs) {
         return new DeletionJob(UUID.fromString(getString(qs, "identifier")), qs.get("target").asNode(),
                 qs.get("agent").asNode(), Optional.ofNullable(qs.get("delegatedBy")).map(RDFNode::asNode),
-                State.valueOf(getString(qs, "state")), qs.getLiteral("checked").getLong(),
+                getString(qs, "baseUrl"), State.valueOf(getString(qs, "state")), qs.getLiteral("checked").getLong(),
                 qs.getLiteral("deleted").getLong(), getOptional(qs, "error"),
                 Instant.parse(getString(qs, "created")), getOptional(qs, "finished").map(Instant::parse),
                 getOptional(qs, "claim").map(UUID::fromString));

@@ -2588,6 +2588,7 @@ class LwsHttpResourceTest extends JerseyTest {
         recorder.auditService = auditService;
         recorder.notificationService = notificationService;
         recorder.mementoService = mementoService;
+        recorder.addressing = new LwsAddressing(SINGLE, "storage", Map.of());
         return recorder;
     }
 

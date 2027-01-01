@@ -103,7 +103,7 @@ class PostHandler {
         resourceService.touch(parent.getIdentifier());
         final Resource container = context.getExisting(parent.getIdentifier());
 
-        final Metadata md = metadata.container(parent.getIdentifier()).agent(context.getAgent()).build();
+        final Metadata md = metadata.container(parent.getIdentifier()).agent(context.getSession().getAgent()).build();
         // A new resource has an empty description
         final DatasetGraph dataset = DatasetGraphFactory.create();
         try {
