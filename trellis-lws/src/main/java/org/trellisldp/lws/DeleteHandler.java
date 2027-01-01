@@ -133,7 +133,7 @@ class DeleteHandler {
         final Session session = context.getSession();
         // If there already is an unfinished job for this resource, then this is that job
         final DeletionJob job = jobService.create(context.getIdentifier(), session.getAgent(),
-                session.getDelegatedBy().orElse(null), context.baseUrl());
+                session.getDelegatedBy().orElse(null), session.getClientIdentifier().orElse(null), context.baseUrl());
         if (!OperationHandler.canRead(job, session)) {
             throw new ClientErrorException("Another agent is already deleting this resource", CONFLICT);
         }

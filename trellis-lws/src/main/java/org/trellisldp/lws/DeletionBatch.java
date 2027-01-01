@@ -79,7 +79,8 @@ class DeletionBatch {
         // In a database, this also locks the job, so that no other worker can claim it during this transaction
         recordProgress(job, checked, deleted);
 
-        final Session session = new HttpSession(job.agent(), job.delegatedBy().orElse(null));
+        final Session session = new HttpSession(job.agent(), job.delegatedBy().orElse(null),
+                job.clientIdentifier().orElse(null));
         final Session internalSession = getInternalSession(job);
         final Instant end = now().plus(MAX_DURATION);
         final Set<Node> containers = new LinkedHashSet<>();
@@ -126,7 +127,8 @@ class DeletionBatch {
      */
     Session getInternalSession(final DeletionJob job) {
         return new HttpSession(resourceService.toInternal(job.agent(), job.baseUrl()),
-                job.delegatedBy().map(user -> resourceService.toInternal(user, job.baseUrl())).orElse(null));
+                job.delegatedBy().map(user -> resourceService.toInternal(user, job.baseUrl())).orElse(null),
+                job.clientIdentifier().orElse(null));
     }
 
     private Outcome check(final Node identifier, final Session session) {

@@ -100,6 +100,7 @@ import org.apache.jena.riot.RDFParser;
 import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.Quad;
 import org.apache.jena.vocabulary.RDF;
+import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.glassfish.hk2.api.TypeLiteral;
 import org.glassfish.hk2.utilities.binding.AbstractBinder;
 import org.glassfish.jersey.client.ClientConfig;
@@ -323,8 +324,9 @@ class LwsHttpResourceTest extends JerseyTest {
         reset(resourceService, binaryService, binary, auditService, notificationService, constraintService,
                 mementoService, jobService, jobEvents);
         jobs = new InMemoryDeletionJobService();
-        when(jobService.create(any(), any(), any(), any())).thenAnswer(inv ->
-                jobs.create(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2), inv.getArgument(3)));
+        when(jobService.create(any(), any(), any(), any(), any())).thenAnswer(inv ->
+                jobs.create(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2), inv.getArgument(3),
+                    inv.getArgument(4)));
         when(jobService.get(any())).thenAnswer(inv -> jobs.get(inv.getArgument(0)));
         when(bundler.getResourceService()).thenReturn(resourceService);
         when(bundler.getBinaryService()).thenReturn(binaryService);
@@ -2297,7 +2299,7 @@ class LwsHttpResourceTest extends JerseyTest {
 
     @Test
     void testDeleteRecursiveOtherAgent() {
-        final DeletionJob job = jobs.create(id(CONTAINER), OTHER_AGENT, null, getBaseUri().toString());
+        final DeletionJob job = jobs.create(id(CONTAINER), OTHER_AGENT, null, null, getBaseUri().toString());
         try (final Response res = request(CONTAINER).header("Depth", "infinity").delete()) {
             assertEquals(409, res.getStatus());
             assertNull(res.getLocation());
@@ -2316,7 +2318,10 @@ class LwsHttpResourceTest extends JerseyTest {
         when(request.getMethod()).thenReturn("DELETE");
         when(request.getHeaders()).thenReturn(headers);
         when(request.getSecurityContext()).thenReturn(security);
-        when(security.getUserPrincipal()).thenReturn(() -> "https://example.com/admin");
+        final JsonWebToken token = mock(JsonWebToken.class);
+        when(token.getName()).thenReturn("https://example.com/admin");
+        when(token.getClaim("client_id")).thenReturn("https://app.example/id");
+        when(security.getUserPrincipal()).thenReturn(token);
         when(security.isUserInRole(TrellisRoles.ADMIN)).thenReturn(true);
         final DeleteHandler handler = new DeleteHandler(false);
         handler.jobService = jobService;
@@ -2327,7 +2332,7 @@ class LwsHttpResourceTest extends JerseyTest {
             assertEquals(uri("operations/" + job.identifier()), res.getLocation().toString());
         }
         verify(jobService).create(id(CONTAINER), Trellis.AdministratorAgent, createURI("https://example.com/admin"),
-                getBaseUri().toString());
+                "https://app.example/id", getBaseUri().toString());
     }
 
     @Test
@@ -2368,7 +2373,7 @@ class LwsHttpResourceTest extends JerseyTest {
     @Test
     void testOperationStatus() {
         final String path = "operations/"
-            + jobs.create(id(CONTAINER), Trellis.AnonymousAgent, null, getBaseUri().toString()).identifier();
+            + jobs.create(id(CONTAINER), Trellis.AnonymousAgent, null, null, getBaseUri().toString()).identifier();
         try (final Response res = request(path).get()) {
             assertEquals(200, res.getStatus());
             assertEquals(MediaType.APPLICATION_JSON_TYPE, res.getMediaType());
@@ -2425,7 +2430,7 @@ class LwsHttpResourceTest extends JerseyTest {
     @Test
     void testOperationOtherStorage() {
         final String tenant = uuid(MISSING) + "/";
-        final DeletionJob job = jobs.create(id(tenant + CONTAINER), Trellis.AnonymousAgent, null,
+        final DeletionJob job = jobs.create(id(tenant + CONTAINER), Trellis.AnonymousAgent, null, null,
                 getBaseUri().toString());
         final LwsAddressing addressing = new LwsAddressing(MULTI, "storage", Map.of());
         final TrellisRequest request = mock(TrellisRequest.class);
@@ -2842,7 +2847,7 @@ class LwsHttpResourceTest extends JerseyTest {
         verify(resourceService, never()).touch(any());
         verify(binaryService, never()).setContent(any(), any());
         verifyNoInteractions(notificationService, jobEvents);
-        verify(jobService, never()).create(any(), any(), any(), any());
+        verify(jobService, never()).create(any(), any(), any(), any(), any());
     }
 
     private Node createdId(final Response res, final String parent) {

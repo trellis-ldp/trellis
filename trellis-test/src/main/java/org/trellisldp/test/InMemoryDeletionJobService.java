@@ -40,12 +40,12 @@ public class InMemoryDeletionJobService implements DeletionJobService {
 
     @Override
     public synchronized DeletionJob create(final Node target, final Node agent, final Node delegatedBy,
-            final String baseUrl) {
+            final String clientIdentifier, final String baseUrl) {
         return entries.values().stream().map(Entry::job)
             .filter(job -> job.finished().isEmpty() && job.target().equals(target)).findFirst()
             .orElseGet(() -> store(new DeletionJob(randomUUID(), target, agent, Optional.ofNullable(delegatedBy),
-                            baseUrl, State.PENDING, 0L, 0L, Optional.empty(), now(), Optional.empty(),
-                            Optional.empty())));
+                            Optional.ofNullable(clientIdentifier), baseUrl, State.PENDING, 0L, 0L, Optional.empty(),
+                            now(), Optional.empty(), Optional.empty())));
     }
 
     @Override
@@ -61,8 +61,8 @@ public class InMemoryDeletionJobService implements DeletionJobService {
                     || entry.job().state() == State.RUNNING && !entry.updated().isAfter(expired))
             .map(Entry::job).findFirst()
             .map(job -> store(new DeletionJob(job.identifier(), job.target(), job.agent(), job.delegatedBy(),
-                            job.baseUrl(), State.RUNNING, job.checked(), job.deleted(), job.error(), job.created(),
-                            job.finished(), Optional.of(randomUUID()))));
+                            job.clientIdentifier(), job.baseUrl(), State.RUNNING, job.checked(), job.deleted(),
+                            job.error(), job.created(), job.finished(), Optional.of(randomUUID()))));
     }
 
     @Override
@@ -95,7 +95,7 @@ public class InMemoryDeletionJobService implements DeletionJobService {
         return get(job.identifier())
             .filter(stored -> stored.state() == State.RUNNING && stored.claim().equals(job.claim()))
             .map(stored -> store(new DeletionJob(stored.identifier(), stored.target(), stored.agent(),
-                            stored.delegatedBy(), stored.baseUrl(), state, checked, deleted,
+                            stored.delegatedBy(), stored.clientIdentifier(), stored.baseUrl(), state, checked, deleted,
                             Optional.ofNullable(error), stored.created(),
                             state == State.RUNNING ? Optional.empty() : Optional.of(now()),
                             stored.claim())))
