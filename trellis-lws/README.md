@@ -19,6 +19,31 @@ the root container is. It is a JSON document with the media type `application/ci
 `application/ld+json`. Clients can read it without authentication. The server generates it, so clients cannot change
 it.
 
+## Authorization servers
+
+To tell clients where to get an access token, set `trellis.lws.authorization-servers` to a comma-separated list of the
+issuer URLs of the authorization servers. The server then has
+[metadata](https://w3c.github.io/lws-protocol/lws10-oauth/#protected-resource-metadata)
+([RFC 9728](https://www.rfc-editor.org/rfc/rfc9728)) for every URL in a storage. To get the URL of the metadata, insert
+`/.well-known/oauth-protected-resource` after the host. For example, this is the response for
+`https://example.com/.well-known/oauth-protected-resource/storage/`:
+
+```json
+{
+  "resource": "https://example.com/storage/",
+  "authorization_servers": ["https://authorization.example"]
+}
+```
+
+Clients can read the metadata without authentication. It is the same whether or not the resource exists. If the setting
+has no value, the response is `404 Not Found`.
+
+**The server does not check the issuer of a token yet.** It accepts every token that is signed with one of the keys at
+`MP_JWT_VERIFY_PUBLICKEY_LOCATION`, so set that to the keys of the same authorization server.
+
+If `trellis.http.base-url` has a path, such as `https://example.com/app/`, a proxy must also forward requests for
+`https://example.com/.well-known/oauth-protected-resource/app/` to the server, without changing the rest of the path.
+
 ## Reading resources
 
 | Request | Response |
@@ -302,15 +327,16 @@ Clients can read versions with [Memento](https://www.rfc-editor.org/rfc/rfc7089)
 | Page of a container listing | `{resource}/pages/{cursor}` |
 | Configured extension graph | `{resource}/{name}` |
 | Status of a recursive deletion | `/operations/{uuid}` |
+| OAuth metadata of a URL | `/.well-known/oauth-protected-resource{path}` |
 
 To use another name instead of `storage`, set `trellis.lws.root-name`. Set it before the first start: if the name
 changes later, the server creates a new, empty root container, and the existing resources are not available.
 The name cannot be `operations`.
 
 By default, a server has one storage. To have one for each tenant, set `trellis.lws.tenancy` to `multi` before the first
-start. Every URL in the table then starts with the ID of the tenant, which is a UUID: the storage description is at
-`/{tenant}/`, and the root container is at `/{tenant}/storage/`. There is nothing at `/`. The server does not create a
-storage when it starts, and there is no way for an administrator to create one yet.
+start. Every URL in the table, except for the OAuth metadata, then starts with the ID of the tenant, which is a UUID:
+the storage description is at `/{tenant}/`, and the root container is at `/{tenant}/storage/`. There is nothing at `/`.
+The server does not create a storage when it starts, and there is no way for an administrator to create one yet.
 
 The auxiliary resources of the root container are directly under it, for example `/storage/linkset`.
 

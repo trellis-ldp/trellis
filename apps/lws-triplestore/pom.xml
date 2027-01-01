@@ -73,6 +73,7 @@
           <systemPropertyVariables>
             <trellis.file.binary-path>${project.build.directory}/data/binaries</trellis.file.binary-path>
             <trellis.file.memento-path>${project.build.directory}/data/mementos</trellis.file.memento-path>
+            <trellis.lws.authorization-servers>https://as.example.com</trellis.lws.authorization-servers>
             <mp.jwt.verify.publickey.location>https://www.trellisldp.org/tests/jwks.json</mp.jwt.verify.publickey.location>
             <trellis.triplestore.rdf-location>${project.build.directory}/data/rdf</trellis.triplestore.rdf-location>
           </systemPropertyVariables>

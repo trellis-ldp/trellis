@@ -73,6 +73,25 @@ class ApplicationTest {
         given().when().delete("/").then().assertThat().statusCode(405);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"/", "/storage/", "/storage/a%2Fb%20c?q=%C3%A9"})
+    void resourceMetadata(final String path) {
+        given().urlEncodingEnabled(false).when().get("/.well-known/oauth-protected-resource" + path).then().assertThat()
+            .statusCode(200)
+            .contentType(equalTo("application/json"))
+            .body("resource", allOf(startsWith("http"), endsWith(path)))
+            .body("authorization_servers", contains("https://as.example.com"));
+    }
+
+    @Test
+    void resourceMetadataWithoutPath() {
+        given().when().get("/.well-known/oauth-protected-resource").then().assertThat()
+            .statusCode(200)
+            .body("resource", endsWith("/"));
+        given().when().post("/.well-known/oauth-protected-resource").then().assertThat().statusCode(405);
+        given().when().get("/.well-known/other").then().assertThat().statusCode(404);
+    }
+
     @Test
     void rootContainer() {
         given().when().get("/storage/").then().assertThat()
