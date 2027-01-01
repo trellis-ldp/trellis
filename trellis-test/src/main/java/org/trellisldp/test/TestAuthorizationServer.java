@@ -106,10 +106,11 @@ public class TestAuthorizationServer implements AutoCloseable {
      * Create the claims of a valid token.
      *
      * @param agent the agent
+     * @param audience the audience, which is the URL of a storage
      * @return the claims
      */
-    public JwtClaimsBuilder createClaims(final String agent) {
-        return Jwt.issuer(issuer).subject(agent).audience("https://example.com/")
+    public JwtClaimsBuilder createClaims(final String agent, final String audience) {
+        return Jwt.issuer(issuer).subject(agent).audience(audience)
             .claim("client_id", "https://client.example/");
     }
 

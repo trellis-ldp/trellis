@@ -32,6 +32,7 @@ module org.trellisldp.lws {
     requires jakarta.json;
     requires jakarta.transaction;
     requires jakarta.ws.rs;
+    requires microprofile.jwt.auth.api;
     requires org.eclipse.microprofile.config;
     requires tools.jackson.databind;
     requires static micrometer.core;

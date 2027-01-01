@@ -27,6 +27,7 @@ import io.smallrye.jwt.build.JwtClaimsBuilder;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -45,24 +46,46 @@ class AccessTokenTest {
 
     @Test
     void validToken() {
-        assertStatus(200, server.sign(server.createClaims(AGENT)));
+        assertStatus(200, server.sign(server.createClaims(AGENT, getStorage())));
         given().when().get("/.well-known/oauth-protected-resource").then().assertThat()
             .statusCode(200).body("authorization_servers", contains(server.getIssuer()));
     }
 
     @Test
     void otherIssuer() {
-        assertStatus(401, server.sign(server.createClaims(AGENT).issuer("https://as.example.com")));
+        assertStatus(401, server.sign(server.createClaims(AGENT, getStorage()).issuer("https://as.example.com")));
+    }
+
+    @Test
+    void otherAudience() {
+        final String token = server.sign(server.createClaims(AGENT, "https://storage.example/"));
+        given().auth().oauth2(token).when().get(ROOT).then().assertThat().statusCode(401)
+            .contentType("application/problem+json")
+            .header("WWW-Authenticate", getChallenge(ROOT) + ", error=\"invalid_token\"");
+    }
+
+    @Test
+    void severalAudiences() {
+        assertStatus(200, server.sign(server.createClaims(AGENT, getStorage())
+                    .audience(Set.of("https://storage.example/", getStorage()))));
+    }
+
+    @Test
+    void noAudience() {
+        final JwtClaimsBuilder claims = server.createClaims(AGENT, getStorage());
+        claims.remove("aud");
+        assertStatus(401, server.sign(claims));
     }
 
     @Test
     void expired() {
-        assertStatus(401, server.sign(server.createClaims(AGENT).expiresAt(Instant.now().minusSeconds(60))));
+        assertStatus(401, server.sign(server.createClaims(AGENT, getStorage())
+                    .expiresAt(Instant.now().minusSeconds(60))));
     }
 
     @Test
     void noSubject() {
-        final JwtClaimsBuilder claims = server.createClaims(AGENT);
+        final JwtClaimsBuilder claims = server.createClaims(AGENT, getStorage());
         claims.remove("sub");
         assertStatus(401, server.sign(claims));
     }
@@ -71,7 +94,7 @@ class AccessTokenTest {
     void otherKey() throws Exception {
         // The introspection endpoint of the server says that these tokens are valid, but the application must not ask
         try (TestAuthorizationServer other = new TestAuthorizationServer("")) {
-            assertStatus(401, other.sign(server.createClaims(AGENT)));
+            assertStatus(401, other.sign(server.createClaims(AGENT, getStorage())));
         }
         assertStatus(401, "opaque");
     }
@@ -98,10 +121,13 @@ class AccessTokenTest {
             .header("WWW-Authenticate", getChallenge(path) + ", error=\"invalid_token\"");
     }
 
+    private static String getStorage() {
+        return RestAssured.baseURI + ":" + RestAssured.port + "/";
+    }
+
     private static String getChallenge(final String path) {
-        final String server = RestAssured.baseURI + ":" + RestAssured.port;
-        return "Bearer realm=\"" + server + "/\", resource_metadata=\"" + server
-            + "/.well-known/oauth-protected-resource" + ("/".equals(path) ? "" : path) + "\"";
+        return "Bearer realm=\"" + getStorage() + "\", resource_metadata=\"" + getStorage()
+            + ".well-known/oauth-protected-resource" + ("/".equals(path) ? "" : path) + "\"";
     }
 
     private static void assertStatus(final int status, final String token) {

@@ -28,7 +28,7 @@ import jakarta.ws.rs.container.ContainerResponseContext;
 import jakarta.ws.rs.container.ContainerResponseFilter;
 import jakarta.ws.rs.ext.Provider;
 
-import java.net.URI;
+import java.util.Optional;
 
 import org.eclipse.microprofile.config.Config;
 
@@ -70,24 +70,42 @@ public class AuthenticationChallengeFilter implements ContainerResponseFilter {
     }
 
     private String getChallenge(final ContainerRequestContext req) {
-        final String serverPath = req.getUriInfo().getBaseUri().getRawPath();
-        final URI uri = req.getUriInfo().getRequestUri();
-        final String rawPath = uri.getRawPath();
-        final String path = rawPath.startsWith(serverPath) ? rawPath.substring(serverPath.length()) : rawPath;
+        final String path = getPath(req);
         final String base = ProtectedResourceMetadataEndpoint.getBaseUrl(baseUrl, req.getUriInfo(), req.getHeaders());
 
         final StringBuilder challenge = new StringBuilder(BEARER);
         // A URL that is not in a storage has no realm
-        addressing.getStorage(path).ifPresent(storage -> {
-            addParameter(challenge, "realm", base + storage);
+        getRealm(addressing, baseUrl, req).ifPresent(realm -> {
+            addParameter(challenge, "realm", realm);
             addParameter(challenge, "resource_metadata",
-                    ProtectedResourceMetadataEndpoint.getMetadataUrl(base, path, uri.getRawQuery()));
+                    ProtectedResourceMetadataEndpoint.getMetadataUrl(base, path,
+                        req.getUriInfo().getRequestUri().getRawQuery()));
         });
         // With a valid token, a client that has no access gets a 403 response
         if (hasToken(req.getHeaderString(AUTHORIZATION))) {
             addParameter(challenge, "error", "invalid_token");
         }
         return challenge.toString();
+    }
+
+    /**
+     * Get the realm of a request, which is the URL of the storage.
+     *
+     * @param addressing the addressing of the server
+     * @param configured the base URL from the configuration, or null if there is none
+     * @param req the request
+     * @return the realm, or nothing if the URL of the request is not in a storage
+     */
+    static Optional<String> getRealm(final LwsAddressing addressing, final String configured,
+            final ContainerRequestContext req) {
+        return addressing.getStorage(getPath(req)).map(storage ->
+                ProtectedResourceMetadataEndpoint.getBaseUrl(configured, req.getUriInfo(), req.getHeaders()) + storage);
+    }
+
+    private static String getPath(final ContainerRequestContext req) {
+        final String serverPath = req.getUriInfo().getBaseUri().getRawPath();
+        final String path = req.getUriInfo().getRequestUri().getRawPath();
+        return path.startsWith(serverPath) ? path.substring(serverPath.length()) : path;
     }
 
     private static boolean hasToken(final String authorization) {

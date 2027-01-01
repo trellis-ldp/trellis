@@ -40,8 +40,13 @@ If a token has an unknown key, the application gets the keys again, at most once
 server is not available at startup, the application still starts, but until it can get the metadata, the response to a
 request with a token is `500 Internal Server Error`. Requests without a token are not affected.
 
-**The server does not check the audience (`aud`) of a token yet.** It accepts tokens that the authorization server issued
-for other services.
+The audience (`aud`) of a token must include the URL of the storage, such as `https://example.com/`, or
+`https://example.com/{tenant}/` if the server has several storages. The comparison is exact, including the trailing slash.
+Otherwise the response is `401 Unauthorized`.
+
+**Set `trellis.http.base-url` in production.** Without it, the server takes its own URL from the `Host` and `Forwarded`
+headers of a request. A service that receives a token from one of its users could then use it here, by sending its own
+URL in these headers.
 
 To tell clients where to get an access token, the server has
 [metadata](https://w3c.github.io/lws-protocol/lws10-oauth/#protected-resource-metadata)
