@@ -32,6 +32,7 @@ module org.trellisldp.http {
     requires jakarta.json;
     requires jakarta.ws.rs;
     requires org.eclipse.microprofile.config;
+    requires microprofile.jwt.auth.api;
 
     opens org.trellisldp.http;
     opens org.trellisldp.jena;

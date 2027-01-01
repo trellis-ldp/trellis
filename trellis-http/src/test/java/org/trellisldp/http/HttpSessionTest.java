@@ -27,8 +27,15 @@ import jakarta.ws.rs.core.SecurityContext;
 
 import java.security.Principal;
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
 
+import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.trellisldp.api.Session;
 import org.trellisldp.vocabulary.Trellis;
 
@@ -80,6 +87,33 @@ class HttpSessionTest {
         assertFalse(session.getDelegatedBy().isPresent(), "Incorrect delegate");
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void testClientIdentifier(final boolean admin) {
+        final String client = "https://app.example/id";
+        final Session session = HttpSession.from(createSecurityContext("http://example.com/agent", client, admin));
+        assertEquals(of(client), session.getClientIdentifier(), "Incorrect client");
+        assertEquals(admin, session.getDelegatedBy().isPresent(), "Incorrect delegate");
+    }
+
+    @ParameterizedTest
+    @MethodSource
+    void testNoClientIdentifier(final Object claim) {
+        final Session session = HttpSession.from(createSecurityContext("http://example.com/agent", claim, false));
+        assertEquals(Optional.empty(), session.getClientIdentifier(), "Unexpected client");
+    }
+
+    static Stream<Object> testNoClientIdentifier() {
+        return Stream.of(null, "", " ", 42L, List.of("https://app.example/id"));
+    }
+
+    @Test
+    void testClientIdentifierWithoutAgent() {
+        final Session session = HttpSession.from(createSecurityContext(null, "https://app.example/id", false));
+        assertEquals(Trellis.AnonymousAgent, session.getAgent(), "Incorrect agent");
+        assertEquals(Optional.empty(), session.getClientIdentifier(), "Unexpected client");
+    }
+
     @Test
     void testNullPrincipalNameHttpSession() {
         final SecurityContext mockSecurityContext = mock(SecurityContext.class);
@@ -107,5 +141,17 @@ class HttpSessionTest {
         final Session session = HttpSession.from(null);
         assertEquals(Trellis.AnonymousAgent, session.getAgent(), "Incorrect agent");
         assertFalse(session.getDelegatedBy().isPresent(), "Incorrect delegate");
+    }
+
+    private static SecurityContext createSecurityContext(final String agent, final Object client,
+            final boolean admin) {
+        final SecurityContext mockSecurityContext = mock(SecurityContext.class);
+        final JsonWebToken mockToken = mock(JsonWebToken.class);
+
+        when(mockSecurityContext.getUserPrincipal()).thenReturn(mockToken);
+        when(mockSecurityContext.isUserInRole(TrellisRoles.ADMIN)).thenReturn(admin);
+        when(mockToken.getName()).thenReturn(agent);
+        when(mockToken.getClaim("client_id")).thenReturn(client);
+        return mockSecurityContext;
     }
 }

@@ -257,10 +257,8 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
         final String context = getBaseUrl(ctx, baseUrl);
         if (session.getAgent().getURI().startsWith(context)) {
             final String path = session.getAgent().getURI().substring(context.length());
-            if (path.startsWith(SLASH)) {
-                return new HttpSession(createIRI(TRELLIS_DATA_PREFIX + path.substring(1)));
-            }
-            return new HttpSession(createIRI(TRELLIS_DATA_PREFIX + path));
+            final Node agent = createIRI(TRELLIS_DATA_PREFIX + (path.startsWith(SLASH) ? path.substring(1) : path));
+            return new HttpSession(agent, null, session.getClientIdentifier().orElse(null));
         }
         return session;
     }
