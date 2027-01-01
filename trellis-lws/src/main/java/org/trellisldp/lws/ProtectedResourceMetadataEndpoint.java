@@ -16,7 +16,6 @@
 package org.trellisldp.lws;
 
 import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
-import static java.util.function.Predicate.not;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_BASE_URL;
 
@@ -57,10 +56,10 @@ import org.trellisldp.http.TrellisRequest;
 public class ProtectedResourceMetadataEndpoint {
 
     /**
-     * The configuration key for the issuer identifiers of the authorization servers: a comma-separated list of URLs.
-     * Without a value, there is no metadata.
+     * The configuration key for the issuer identifier of the authorization server. Quarkus OIDC uses the same setting
+     * to check the issuer of a token. Without a value, there is no metadata.
      */
-    public static final String CONFIG_LWS_AUTHORIZATION_SERVERS = "trellis.lws.authorization-servers";
+    public static final String CONFIG_OIDC_TOKEN_ISSUER = "quarkus.oidc.token.issuer";
 
     static final String PATH = ".well-known/oauth-protected-resource";
 
@@ -75,22 +74,23 @@ public class ProtectedResourceMetadataEndpoint {
     @Context
     HttpHeaders headers;
 
-    private final List<String> authorizationServers;
+    private final String issuer;
     private final String baseUrl;
 
     /**
      * Create the endpoint from the configuration.
      *
-     * @throws IllegalArgumentException if an authorization server is not a valid issuer identifier
+     * @throws IllegalArgumentException if the issuer is not a valid issuer identifier
      */
     public ProtectedResourceMetadataEndpoint() {
         this(getConfig());
     }
 
     ProtectedResourceMetadataEndpoint(final Config config) {
-        this.authorizationServers = config.getOptionalValues(CONFIG_LWS_AUTHORIZATION_SERVERS, String.class)
-            .orElseGet(List::of).stream().map(String::strip).filter(not(String::isEmpty)).distinct().toList();
-        this.authorizationServers.forEach(ProtectedResourceMetadataEndpoint::checkIssuer);
+        this.issuer = config.getOptionalValue(CONFIG_OIDC_TOKEN_ISSUER, String.class).orElse(null);
+        if (issuer != null) {
+            checkIssuer(issuer);
+        }
         this.baseUrl = config.getOptionalValue(CONFIG_HTTP_BASE_URL, String.class).orElse(null);
     }
 
@@ -112,16 +112,16 @@ public class ProtectedResourceMetadataEndpoint {
     @Operation(summary = "Get the OAuth metadata of a resource")
     @APIResponse(
         responseCode = "200",
-        description = "The authorization servers that issue access tokens for the resource")
+        description = "The authorization server that issues access tokens for the resource")
     @APIResponse(
         responseCode = "404",
-        description = "The URL is not in a storage, or the server has no authorization servers")
+        description = "The URL is not in a storage, or the server has no authorization server")
     public Response getMetadata() {
-        if (authorizationServers.isEmpty()) {
+        if (issuer == null) {
             throw new NotFoundException();
         }
         final String resource = getResource().orElseThrow(NotFoundException::new);
-        return Response.ok(Json.write(new ProtectedResourceMetadata(resource, authorizationServers)), APPLICATION_JSON)
+        return Response.ok(Json.write(new ProtectedResourceMetadata(resource, List.of(issuer))), APPLICATION_JSON)
             .build();
     }
 
@@ -170,6 +170,6 @@ public class ProtectedResourceMetadataEndpoint {
     }
 
     private static String invalid(final String issuer) {
-        return "Invalid value in " + CONFIG_LWS_AUTHORIZATION_SERVERS + ": " + issuer;
+        return "Invalid value in " + CONFIG_OIDC_TOKEN_ISSUER + ": " + issuer;
     }
 }

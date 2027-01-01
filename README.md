@@ -75,7 +75,8 @@ docker run -p 8080:8080 \
 
 `TRELLIS_AWS_BINARY_PATH_PREFIX` and `TRELLIS_AWS_MEMENTO_PATH_PREFIX` add an optional prefix to the object keys.
 
-To accept JWT bearer tokens, set `MP_JWT_VERIFY_PUBLICKEY_LOCATION` to your identity provider's JWKS URL.
+To accept JWT bearer tokens, set `MP_JWT_VERIFY_PUBLICKEY_LOCATION` to your identity provider's JWKS URL. The LWS
+applications use `QUARKUS_OIDC_AUTH_SERVER_URL` instead, which is the issuer URL of the authorization server.
 Other settings are described on the [Module Configuration](https://github.com/trellis-ldp/trellis/wiki/Module-Configuration)
 page; any of them can be set as an environment variable, such as `TRELLIS_HTTP_BASE_URL` for `trellis.http.base-url`.
 

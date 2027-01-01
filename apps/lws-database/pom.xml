@@ -25,6 +25,10 @@
       <version>${project.version}</version>
     </dependency>
     <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-oidc</artifactId>
+    </dependency>
+    <dependency>
       <groupId>org.trellisldp</groupId>
       <artifactId>trellis-lws</artifactId>
       <version>${project.version}</version>
@@ -58,6 +62,12 @@
 
     <!-- testing -->
     <dependency>
+      <groupId>org.trellisldp</groupId>
+      <artifactId>trellis-test</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-junit</artifactId>
       <scope>test</scope>
@@ -87,10 +97,10 @@
           <!-- This module does not use Mockito, so it does not load the Mockito agent -->
           <argLine>@{argLine} ${surefire.jacoco.args}</argLine>
           <systemPropertyVariables>
+            <!-- Nothing listens here. The tests that need an authorization server start one. -->
+            <quarkus.oidc.auth-server-url>http://localhost:1</quarkus.oidc.auth-server-url>
             <trellis.file.binary-path>${project.build.directory}/data/binaries</trellis.file.binary-path>
             <trellis.file.memento-path>${project.build.directory}/data/mementos</trellis.file.memento-path>
-            <trellis.lws.authorization-servers>https://as.example.com</trellis.lws.authorization-servers>
-            <mp.jwt.verify.publickey.location>https://www.trellisldp.org/tests/jwks.json</mp.jwt.verify.publickey.location>
           </systemPropertyVariables>
         </configuration>
       </plugin>

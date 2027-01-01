@@ -19,10 +19,31 @@ the root container is. It is a JSON document with the media type `application/ci
 `application/ld+json`. Clients can read it without authentication. The server generates it, so clients cannot change
 it.
 
-## Authorization servers
+## Authorization server
 
-To tell clients where to get an access token, set `trellis.lws.authorization-servers` to a comma-separated list of the
-issuer URLs of the authorization servers. The server then has
+The LWS applications only accept access tokens from one authorization server. Set `quarkus.oidc.auth-server-url` to its
+issuer URL. This setting is required: without it, the applications do not start.
+
+The `iss` claim of a token must be exactly this URL, and the token must be signed with a key of the authorization server.
+To find the keys, the application gets the
+[metadata of the server](https://w3c.github.io/lws-protocol/lws10-oauth/), which is at
+`/.well-known/lws-configuration`. If the issuer URL has a path, three settings are necessary. For example, these are the
+settings for `https://authorization.example/realms/main`:
+
+```properties
+quarkus.oidc.auth-server-url=https://authorization.example
+quarkus.oidc.discovery-path=.well-known/lws-configuration/realms/main
+quarkus.oidc.token.issuer=https://authorization.example/realms/main
+```
+
+If a token has an unknown key, the application gets the keys again, at most once a minute. If the authorization
+server is not available at startup, the application still starts, but until it can get the metadata, the response to a
+request with a token is `500 Internal Server Error`. Requests without a token are not affected.
+
+**The server does not check the audience (`aud`) of a token yet.** It accepts tokens that the authorization server issued
+for other services.
+
+To tell clients where to get an access token, the server has
 [metadata](https://w3c.github.io/lws-protocol/lws10-oauth/#protected-resource-metadata)
 ([RFC 9728](https://www.rfc-editor.org/rfc/rfc9728)) for every URL in a storage. To get the URL of the metadata, insert
 `/.well-known/oauth-protected-resource` after the host. For example, this is the response for
@@ -35,11 +56,7 @@ issuer URLs of the authorization servers. The server then has
 }
 ```
 
-Clients can read the metadata without authentication. It is the same whether or not the resource exists. If the setting
-has no value, the response is `404 Not Found`.
-
-**The server does not check the issuer of a token yet.** It accepts every token that is signed with one of the keys at
-`MP_JWT_VERIFY_PUBLICKEY_LOCATION`, so set that to the keys of the same authorization server.
+Clients can read the metadata without authentication. It is the same whether or not the resource exists.
 
 If `trellis.http.base-url` has a path, such as `https://example.com/app/`, a proxy must also forward requests for
 `https://example.com/.well-known/oauth-protected-resource/app/` to the server, without changing the rest of the path.

@@ -80,7 +80,7 @@ class ApplicationTest {
             .statusCode(200)
             .contentType(equalTo("application/json"))
             .body("resource", allOf(startsWith("http"), endsWith(path)))
-            .body("authorization_servers", contains("https://as.example.com"));
+            .body("authorization_servers", contains("http://localhost:1"));
     }
 
     @Test

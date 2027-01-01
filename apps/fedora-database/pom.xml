@@ -25,6 +25,10 @@
       <version>${project.version}</version>
     </dependency>
     <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-smallrye-jwt</artifactId>
+    </dependency>
+    <dependency>
       <groupId>org.trellisldp</groupId>
       <artifactId>trellis-ldp</artifactId>
       <version>${project.version}</version>
