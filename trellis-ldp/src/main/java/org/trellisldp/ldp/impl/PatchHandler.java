@@ -156,6 +156,7 @@ public class PatchHandler extends MutatingLdpHandler {
             setResource(resource);
             resource.getContainer().ifPresent(p -> setParent(parent));
         } else {
+            checkParent(parent, internalId);
             setResource(null);
             setParent(parent);
         }

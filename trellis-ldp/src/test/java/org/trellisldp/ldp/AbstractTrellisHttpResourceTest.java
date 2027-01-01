@@ -37,7 +37,6 @@ import static org.apache.jena.graph.NodeFactory.createLiteralDT;
 import static org.apache.jena.graph.NodeFactory.createLiteralString;
 import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.apache.jena.vocabulary.RDF.Nodes.type;
-import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.*;
@@ -49,7 +48,6 @@ import static org.trellisldp.http.HttpConstants.ACCEPT_PATCH;
 import static org.trellisldp.http.HttpConstants.ACCEPT_POST;
 import static org.trellisldp.http.HttpConstants.ACCEPT_RANGES;
 import static org.trellisldp.http.HttpConstants.APPLICATION_LINK_FORMAT;
-import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_PUT_UNCONTAINED;
 import static org.trellisldp.http.HttpConstants.CONTENT_RANGE;
 import static org.trellisldp.http.HttpConstants.EXT;
 import static org.trellisldp.http.HttpConstants.IF_RANGE;
@@ -1660,12 +1658,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
         try (final Response res = target(RESOURCE_PATH).request()
                 .put(entity(TITLE_TRIPLE, TEXT_TURTLE_TYPE))) {
             assertEquals(SC_NO_CONTENT, res.getStatus(), ERR_RESPONSE_CODE);
-            if (getConfig().getOptionalValue(CONFIG_HTTP_PUT_UNCONTAINED, Boolean.class).orElse(Boolean.FALSE)) {
-                // only one notification if configured with PUT-UNCONTAINED
-                verify(myNotificationService, times(1)).emit(any());
-            } else {
-                verify(myNotificationService, times(2)).emit(any());
-            }
+            verify(myNotificationService, times(2)).emit(any());
         }
     }
 
@@ -1842,6 +1835,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testPutNew() {
+        when(mockResource.getInteractionModel()).thenReturn(LDP.BasicContainer);
         final Node identifier = createURI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + TEST_PATH);
         when(mockResourceService.get(identifier)).thenAnswer(inv -> MISSING_RESOURCE);
         when(mockMementoService.get(identifier, MAX)).thenAnswer(inv -> MISSING_RESOURCE);
@@ -2381,6 +2375,7 @@ abstract class AbstractTrellisHttpResourceTest extends BaseTrellisHttpResourceTe
 
     @Test
     void testPatchNew() {
+        when(mockResource.getInteractionModel()).thenReturn(LDP.BasicContainer);
         final Node identifier = createURI(TRELLIS_DATA_PREFIX + RESOURCE_PATH + TEST_PATH);
         when(mockResourceService.get(identifier)).thenAnswer(inv -> MISSING_RESOURCE);
         when(mockMementoService.get(identifier, MAX)).thenAnswer(inv -> MISSING_RESOURCE);

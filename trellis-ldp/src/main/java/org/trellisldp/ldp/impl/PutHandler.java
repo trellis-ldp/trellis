@@ -77,7 +77,6 @@ public class PutHandler extends MutatingLdpHandler {
     private final Lang rdfSyntax;
     private final Node heuristicType;
     private final boolean preconditionRequired;
-    private final boolean createUncontained;
     private final boolean supportsLdpTypeModifications;
 
     /**
@@ -88,19 +87,17 @@ public class PutHandler extends MutatingLdpHandler {
      * @param trellis the Trellis application bundle
      * @param extensions the extension graph mapping
      * @param preconditionRequired whether preconditions are required for PUT operations
-     * @param createUncontained whether PUT creates uncontained resources
      * @param baseUrl the base URL
      */
     public PutHandler(final LdpRequest req, final InputStream entity, final ServiceBundler trellis,
                     final Map<String, Node> extensions, final boolean preconditionRequired,
-                    final boolean createUncontained, final String baseUrl) {
+                    final String baseUrl) {
         super(req, trellis, extensions, baseUrl, entity);
         this.internalId = trellis.getResourceService()
             .getResourceIdentifier(getRequestBaseUrl(req, baseUrl), req.getPath());
         this.rdfSyntax = getRdfSyntax(req.getContentType(), trellis.getIOService().supportedWriteSyntaxes());
         this.heuristicType = req.getContentType() != null && rdfSyntax == null ? LDP.NonRDFSource : LDP.RDFSource;
         this.preconditionRequired = preconditionRequired;
-        this.createUncontained = createUncontained;
         this.supportsLdpTypeModifications = getConfig()
             .getOptionalValue(CONFIG_HTTP_LDP_MODEL_MODIFICATIONS, Boolean.class).orElse(Boolean.TRUE);
     }
@@ -129,16 +126,13 @@ public class PutHandler extends MutatingLdpHandler {
             throw new NotAcceptableException();
         }
 
-        // For operations that modify resources, the parent resource may need to be updated via
-        // ResourceService::touch. This allows us to keep a reference to the parent resource
-        // since it has already been looked up. However, access to the parent resource is not necessary
-        // if, in the case of creation/deletion, PUT operations are configured as 'uncontained' (not the default)
-        // or, in the case of updates, the resource has no parent container.
-        // Here, the `resource` object is used directly rather than doing a null check on `getResource()` since
-        // in this case, they amount to the same thing.
-        if (!createUncontained || resource.getContainer().isPresent()) {
-            setParent(parent);
+        if (getResource() == null) {
+            checkParent(parent, internalId);
         }
+
+        // The parent resource may need to be updated via ResourceService::touch. This keeps a reference to it, since it
+        // has already been looked up.
+        setParent(parent);
         return status(NO_CONTENT);
     }
 
@@ -265,7 +259,7 @@ public class PutHandler extends MutatingLdpHandler {
             try (final Stream<Quad> remaining = getResource().stream(getNonCurrentGraphNames())) {
                 remaining.forEachOrdered(mutable::add);
             }
-        } else if (!createUncontained) {
+        } else {
             getContainer(internalId).ifPresent(metadata::container);
         }
 

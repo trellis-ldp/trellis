@@ -109,7 +109,6 @@ public class TrellisHttpResource {
     protected final boolean weakEtags;
     protected final boolean includeMementoDates;
     protected final boolean preconditionRequired;
-    protected final boolean createUncontained;
     protected final boolean supportsCreateOnPatch;
 
     @Inject
@@ -141,8 +140,6 @@ public class TrellisHttpResource {
         this.includeMementoDates = config.getOptionalValue(CONFIG_HTTP_MEMENTO_HEADER_DATES, Boolean.class)
             .orElse(Boolean.TRUE);
         this.preconditionRequired = config.getOptionalValue(CONFIG_HTTP_PRECONDITION_REQUIRED, Boolean.class)
-            .orElse(Boolean.FALSE);
-        this.createUncontained = config.getOptionalValue(CONFIG_HTTP_PUT_UNCONTAINED, Boolean.class)
             .orElse(Boolean.FALSE);
         this.supportsCreateOnPatch = config.getOptionalValue(CONFIG_HTTP_PATCH_CREATE, Boolean.class)
             .orElse(Boolean.TRUE);
@@ -386,7 +383,7 @@ public class TrellisHttpResource {
         final String urlBase = getBaseUrl(req);
         final Node identifier = services.getResourceService().getResourceIdentifier(urlBase, req.getPath());
         final PutHandler putHandler = new PutHandler(req, body, services, extensions, preconditionRequired,
-                createUncontained, urlBase);
+                urlBase);
 
         try {
             final ResponseBuilder builder = putHandler.initialize(getParent(identifier),

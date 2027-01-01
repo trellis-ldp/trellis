@@ -131,6 +131,20 @@ class PatchHandlerTest extends BaseTestHandler {
     }
 
     @Test
+    void testPatchCreateMissingParent() {
+        when(mockLdpRequest.getContentType()).thenReturn(APPLICATION_SPARQL_UPDATE);
+        when(mockLdpRequest.getPath()).thenReturn("parent/" + RESOURCE_NAME);
+
+        final PatchHandler patchHandler = new PatchHandler(mockLdpRequest, INSERT, mockBundler, extensions, true,
+                null, BASE_URL);
+        checkConflict(() -> patchHandler.initialize(MISSING_RESOURCE, MISSING_RESOURCE));
+        checkConflict(() -> patchHandler.initialize(DELETED_RESOURCE, MISSING_RESOURCE));
+        when(mockParent.getInteractionModel()).thenReturn(LDP.NonRDFSource);
+        checkConflict(() -> patchHandler.initialize(mockParent, MISSING_RESOURCE));
+        assertDoesNotThrow(() -> patchHandler.initialize(MISSING_RESOURCE, mockResource), "Check an existing resource");
+    }
+
+    @Test
     void testBadAudit() {
         when(mockResource.getInteractionModel()).thenReturn(LDP.BasicContainer);
         when(mockLdpRequest.getLink()).thenReturn(fromUri(LDP.BasicContainer.getURI()).rel(TYPE).build());
