@@ -46,6 +46,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import org.apache.jena.graph.Node;
+import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -875,6 +876,20 @@ class WebAcFilterTest {
         final String baseUrl = "https://example.com";
         final Session session = WebAcFilter.buildSession(mockContext, baseUrl);
         assertEquals("trellis:data/user#me", session.getAgent().getURI());
+    }
+
+    @Test
+    void testSessionBuilderClientIdentifier() {
+        final String client = "https://app.example/id";
+        final JsonWebToken mockToken = mock(JsonWebToken.class);
+        when(mockToken.getName()).thenReturn(WEBID);
+        when(mockToken.getClaim("client_id")).thenReturn(client);
+        when(mockSecurityContext.getUserPrincipal()).thenReturn(mockToken);
+        when(mockContext.getSecurityContext()).thenReturn(mockSecurityContext);
+
+        final Session session = WebAcFilter.buildSession(mockContext, "https://example.com/");
+        assertEquals("trellis:data/user#me", session.getAgent().getURI());
+        assertEquals(Optional.of(client), session.getClientIdentifier());
     }
 
     @Test

@@ -55,6 +55,10 @@
       <artifactId>microprofile-config-api</artifactId>
       <scope>provided</scope>
     </dependency>
+    <dependency>
+      <groupId>org.eclipse.microprofile.jwt</groupId>
+      <artifactId>microprofile-jwt-auth-api</artifactId>
+    </dependency>
     <!-- Jena also provides the Titanium JSON-LD library -->
     <dependency>
       <groupId>org.apache.jena</groupId>

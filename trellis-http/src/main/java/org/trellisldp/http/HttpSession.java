@@ -24,10 +24,12 @@ import static org.trellisldp.vocabulary.Trellis.AnonymousAgent;
 
 import jakarta.ws.rs.core.SecurityContext;
 
+import java.security.Principal;
 import java.time.Instant;
 import java.util.Optional;
 
 import org.apache.jena.graph.Node;
+import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.trellisldp.api.Session;
 import org.trellisldp.vocabulary.Trellis;
 
@@ -36,21 +38,36 @@ import org.trellisldp.vocabulary.Trellis;
  */
 public class HttpSession implements Session {
 
+    private static final String CLIENT_ID = "client_id";
+
     private final Node identifier = createIRI(TRELLIS_SESSION_PREFIX + randomUUID());
     private final Node agent;
     private final Node delegatedBy;
+    private final String clientIdentifier;
     private final Instant created;
 
     /**
      * Create an HTTP-based session.
      *
      * @param agent the agent
-     * @param delegatedBy the delegatedBy value
+     * @param delegatedBy the delegatedBy value, may be null
+     * @param clientIdentifier the identifier of the client application, may be null
      */
-    public HttpSession(final Node agent, final Node delegatedBy) {
+    public HttpSession(final Node agent, final Node delegatedBy, final String clientIdentifier) {
         this.agent = agent;
         this.delegatedBy = delegatedBy;
+        this.clientIdentifier = clientIdentifier;
         this.created = now();
+    }
+
+    /**
+     * Create an HTTP-based session.
+     *
+     * @param agent the agent
+     * @param delegatedBy the delegatedBy value, may be null
+     */
+    public HttpSession(final Node agent, final Node delegatedBy) {
+        this(agent, delegatedBy, null);
     }
 
     /**
@@ -85,24 +102,44 @@ public class HttpSession implements Session {
     }
 
     @Override
+    public Optional<String> getClientIdentifier() {
+        return ofNullable(clientIdentifier);
+    }
+
+    @Override
     public Instant getCreated() {
         return created;
     }
 
     /**
      * Create a session from a security context.
+     *
+     * <p>
+     * If the user is authenticated with a JSON Web Token, the client identifier is its {@code client_id} claim.
+     *
      * @param security the security context
      * @return the session
      */
     public static Session from(final SecurityContext security) {
         if (security != null && security.getUserPrincipal() != null && security.getUserPrincipal().getName() != null) {
             final Node webid = createIRI(security.getUserPrincipal().getName());
+            final String client = getClientIdentifier(security.getUserPrincipal());
             if (security.isUserInRole(TrellisRoles.ADMIN)) {
-                return new HttpSession(Trellis.AdministratorAgent, webid);
+                return new HttpSession(Trellis.AdministratorAgent, webid, client);
             }
-            return new HttpSession(webid);
+            return new HttpSession(webid, null, client);
         }
         return new HttpSession();
+    }
 
+    private static String getClientIdentifier(final Principal principal) {
+        if (principal instanceof final JsonWebToken jwt) {
+            final Object client = jwt.getClaim(CLIENT_ID);
+            // A claim of another type does not identify a client
+            if (client instanceof final String id && !id.isBlank()) {
+                return id;
+            }
+        }
+        return null;
     }
 }

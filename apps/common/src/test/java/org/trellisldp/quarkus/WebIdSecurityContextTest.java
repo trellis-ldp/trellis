@@ -25,11 +25,13 @@ import io.smallrye.jwt.auth.principal.DefaultJWTCallerPrincipal;
 import jakarta.ws.rs.core.SecurityContext;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.jose4j.jwt.JwtClaims;
 import org.junit.jupiter.api.Test;
+import org.trellisldp.http.HttpSession;
 import org.trellisldp.http.TrellisRoles;
 
 class WebIdSecurityContextTest {
@@ -50,6 +52,14 @@ class WebIdSecurityContextTest {
         assertFalse(ctx.isUserInRole(TrellisRoles.ADMIN));
         assertTrue(ctx.isUserInRole(TrellisRoles.USER));
         assertFalse(ctx.isUserInRole("other-role"));
+    }
+
+    @Test
+    void testClientIdentifier() {
+        final String client = "https://app.example/id";
+        assertEquals(Optional.of(client), getClientIdentifier(client));
+        assertEquals(Optional.empty(), getClientIdentifier(List.of(client)));
+        assertEquals(Optional.empty(), getClientIdentifier(null));
     }
 
     @Test
@@ -94,5 +104,16 @@ class WebIdSecurityContextTest {
         assertTrue(ctx.isUserInRole(TrellisRoles.USER));
         assertFalse(ctx.isUserInRole("other-role"));
         assertTrue(ctx.isUserInRole("testers"));
+    }
+
+    private static Optional<String> getClientIdentifier(final Object client) {
+        final JwtClaims claims = new JwtClaims();
+        claims.setSubject("https://example.com/users/acoburn");
+        if (client != null) {
+            claims.setClaim("client_id", client);
+        }
+        final SecurityContext ctx = new WebIdSecurityContext(mock(SecurityContext.class),
+                new DefaultJWTCallerPrincipal(claims), emptySet());
+        return HttpSession.from(ctx).getClientIdentifier();
     }
 }
