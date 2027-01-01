@@ -29,6 +29,7 @@ import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
+import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 
@@ -140,7 +141,7 @@ public class ProtectedResourceMetadataEndpoint {
         // The URL of the metadata does not have the slash of a URL that has no other path
         final String suffix = uri.getRawPath().substring(prefix.length());
         final String path = suffix.isEmpty() ? SLASH : suffix;
-        final URI base = URI.create(getBaseUrl());
+        final URI base = URI.create(getBaseUrl(baseUrl, uriInfo, headers.getRequestHeaders()));
         if (!path.startsWith(base.getRawPath())
                 || addressing.getStorage(path.substring(base.getRawPath().length())).isEmpty()) {
             return Optional.empty();
@@ -149,9 +150,33 @@ public class ProtectedResourceMetadataEndpoint {
         return Optional.of(base.getScheme() + "://" + base.getRawAuthority() + path + query);
     }
 
-    private String getBaseUrl() {
-        final String base = baseUrl != null ? baseUrl
-            : TrellisRequest.buildBaseUrl(uriInfo.getBaseUri(), headers.getRequestHeaders());
+    /**
+     * Get the URL of the metadata of a resource.
+     *
+     * @param baseUrl the base URL of the server, with a trailing slash
+     * @param path the path of the resource, relative to the base URL and still percent-encoded
+     * @param query the query of the resource, still percent-encoded, or null if there is none
+     * @return the URL of the metadata, which is on the same host as the resource
+     */
+    static String getMetadataUrl(final String baseUrl, final String path, final String query) {
+        final URI base = URI.create(baseUrl);
+        final String resource = base.getRawPath() + path;
+        return base.getScheme() + "://" + base.getRawAuthority() + SLASH + PATH
+            + (SLASH.equals(resource) ? "" : resource) + (query == null ? "" : "?" + query);
+    }
+
+    /**
+     * Get the base URL of the server.
+     *
+     * @param configured the base URL from the configuration, or null if there is none
+     * @param uriInfo the URI information of the request
+     * @param headers the headers of the request
+     * @return the base URL, with a trailing slash
+     */
+    static String getBaseUrl(final String configured, final UriInfo uriInfo,
+            final MultivaluedMap<String, String> headers) {
+        final String base = configured != null ? configured
+            : TrellisRequest.buildBaseUrl(uriInfo.getBaseUri(), headers);
         return base.endsWith(SLASH) ? base : base + SLASH;
     }
 
