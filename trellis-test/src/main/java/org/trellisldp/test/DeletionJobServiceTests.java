@@ -19,6 +19,7 @@ import static java.time.Instant.now;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
 import static org.apache.jena.graph.NodeFactory.createURI;
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 
@@ -102,6 +103,7 @@ public interface DeletionJobServiceTests {
         assertEquals(empty(), job.delegatedBy(), "Check that there is no delegating user");
         assertEquals(job, svc.create(TARGET, createURI("https://example.com/other"), null, BASE_URL),
                 "Check a pending job");
+        awaitLaterThan(job);
         final DeletionJob other = svc.create(createURI(TARGET.getURI() + "/child"), AGENT, null, BASE_URL);
         assertNotEquals(job.identifier(), other.identifier(), "Check a different target");
 
@@ -118,6 +120,7 @@ public interface DeletionJobServiceTests {
         final DeletionJobService svc = getDeletionJobService();
         assertEquals(empty(), svc.claim(TIMEOUT), "Check that there is nothing to claim");
         final DeletionJob first = svc.create(TARGET, AGENT, null, BASE_URL);
+        awaitLaterThan(first);
         final DeletionJob second = svc.create(createURI(TARGET.getURI() + "/child"), AGENT, null, BASE_URL);
 
         final DeletionJob claimed = svc.claim(TIMEOUT).orElseThrow();
@@ -226,5 +229,13 @@ public interface DeletionJobServiceTests {
             }
         }
         return results;
+    }
+
+    /**
+     * Wait until a new job is later than another one. On some systems, two jobs can otherwise have the same time, and
+     * then they have no order.
+     */
+    private static void awaitLaterThan(final DeletionJob job) {
+        await().until(() -> now().isAfter(job.created()));
     }
 }
