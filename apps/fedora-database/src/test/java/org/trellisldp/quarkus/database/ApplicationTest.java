@@ -104,6 +104,21 @@ class ApplicationTest {
     }
 
     @Test
+    void corsConditionalHeaders() {
+        final String headers = "If-Match,If-None-Match,If-Modified-Since,If-Unmodified-Since";
+        final String allowed = given().header("Origin", "https://app.example.com")
+            .header("Access-Control-Request-Method", "PUT")
+            .header("Access-Control-Request-Headers", headers)
+            .when().options("/").then().assertThat()
+            .statusCode(200)
+            .extract().header("Access-Control-Allow-Headers");
+        assertNotNull(allowed);
+        for (final String header : headers.split(",")) {
+            assertTrue(allowed.contains(header), header);
+        }
+    }
+
+    @Test
     void corsExposedHeaders() {
         final String exposed = given().header("Origin", "https://app.example.com").when().get("/")
             .getHeader("Access-Control-Expose-Headers");
