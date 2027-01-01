@@ -158,6 +158,16 @@ public class LwsAddressing implements ResourceAddressing {
         return parse(path.startsWith(basePath) ? path.substring(basePath.length()) : path);
     }
 
+    /**
+     * Get the storage that a path belongs to. Neither the storage nor the resource has to exist.
+     *
+     * @param path the URL path, relative to the base URL and still percent-encoded, without a leading slash
+     * @return the path of the storage, or empty if the path is not in a storage
+     */
+    Optional<String> getStorage(final String path) {
+        return tenancy == Tenancy.MULTI && isUuid(path) ? Optional.of(path + SLASH) : findStorage(path);
+    }
+
     private Optional<LwsPath> parse(final String storage, final String relative) {
         final String root = storage + rootPath;
         if (relative.isEmpty()) {

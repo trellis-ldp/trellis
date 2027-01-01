@@ -104,6 +104,18 @@ class MultiTenantTest {
         given().redirects().follow(false).when().get(path).then().assertThat().statusCode(404);
     }
 
+    @Test
+    void resourceMetadata() {
+        final String metadata = "/.well-known/oauth-protected-resource";
+        // The storage does not exist
+        final String path = "/" + randomUUID() + "/storage/";
+        given().when().get(metadata + path).then().assertThat()
+            .statusCode(200)
+            .body("resource", endsWith(path));
+        given().when().get(metadata + "/storage/").then().assertThat().statusCode(404);
+        given().when().get(metadata).then().assertThat().statusCode(404);
+    }
+
     /**
      * Create a storage directly, because there is no admin API yet.
      */
