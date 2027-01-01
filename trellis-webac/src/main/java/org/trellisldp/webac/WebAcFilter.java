@@ -138,6 +138,9 @@ public class WebAcFilter implements ContainerRequestFilter, ContainerResponseFil
         if (!enabled) {
             return; // If WebAC is disabled then skip the checks
         }
+        if (addressing.hasOwnAccessRules(ctx.getUriInfo())) {
+            return;
+        }
 
         final String path = ctx.getUriInfo().getPath();
         final String base = getBaseUrl(ctx, baseUrl);

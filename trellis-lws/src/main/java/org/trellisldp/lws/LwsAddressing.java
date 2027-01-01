@@ -51,6 +51,8 @@ import org.trellisldp.vocabulary.Trellis;
  * Every other resource is at {@code {root}/{uuid}}, whether it is a container or not. Of these resources, only the root
  * container ends with a slash. The auxiliary resources of a resource use reserved names after its path, such as
  * {@code {root}/{uuid}/linkset}, or {@code {root}/linkset} for the root container.
+ *
+ * <p>The status of a background operation is next to the root container, at {@code operations/{uuid}}.
  */
 @ApplicationScoped
 public class LwsAddressing implements ResourceAddressing {
@@ -72,6 +74,7 @@ public class LwsAddressing implements ResourceAddressing {
 
     private static final String INVALID_VALUE = "Invalid value in ";
     private static final String SLASH = "/";
+    private static final String OPERATIONS = "operations";
     private static final String WELL_KNOWN = ".well-known";
     private static final Set<String> RESERVED = Set.of(ACL, DESCRIPTION, LINKSET, PAGES, TIMEMAP, VERSIONS);
 
@@ -140,10 +143,29 @@ public class LwsAddressing implements ResourceAddressing {
         return findStorage(relative).flatMap(storage -> parse(storage, relative.substring(storage.length())));
     }
 
+    /**
+     * Read the path of a request.
+     *
+     * <p>Each resource has exactly one URL, so this uses the path as the client sent it. A path that only matches after
+     * decoding does not refer to a resource.
+     *
+     * @param uriInfo the URI information of the request
+     * @return the parts of the path, or empty if no resource can have this path
+     */
+    Optional<LwsPath> parse(final UriInfo uriInfo) {
+        final String basePath = uriInfo.getBaseUri().getRawPath();
+        final String path = uriInfo.getRequestUri().getRawPath();
+        return parse(path.startsWith(basePath) ? path.substring(basePath.length()) : path);
+    }
+
     private Optional<LwsPath> parse(final String storage, final String relative) {
         final String root = storage + rootPath;
         if (relative.isEmpty()) {
             return Optional.of(new LwsPath(storage, root, LwsPath.Type.STORAGE, Optional.empty()));
+        }
+        if (relative.startsWith(OPERATIONS + SLASH)) {
+            return Optional.of(relative.substring(OPERATIONS.length() + 1)).filter(LwsAddressing::isUuid)
+                .map(id -> new LwsPath(storage, storage + relative, LwsPath.Type.OPERATION, Optional.of(id)));
         }
         if (!relative.startsWith(rootPath)) {
             return Optional.empty();
@@ -245,6 +267,28 @@ public class LwsAddressing implements ResourceAddressing {
     }
 
     /**
+     * Get the URL of the status of a background operation.
+     *
+     * @param storageUrl the URL of the storage
+     * @param id the ID of the operation
+     * @return the URL of the status
+     */
+    public String getOperationUrl(final String storageUrl, final UUID id) {
+        return append(storageUrl, OPERATIONS + SLASH + id);
+    }
+
+    /**
+     * Check whether a resource is in the storage of a path.
+     *
+     * @param identifier the identifier of the resource
+     * @param path a path in the storage
+     * @return true if the resource is in the same storage
+     */
+    boolean isInStorage(final Node identifier, final LwsPath path) {
+        return identifier.getURI().startsWith(TRELLIS_DATA_PREFIX + path.storage() + rootPath);
+    }
+
+    /**
      * Get the URL of an extension graph of a resource.
      *
      * @param identifier the URL of the resource
@@ -313,6 +357,11 @@ public class LwsAddressing implements ResourceAddressing {
     }
 
     @Override
+    public boolean hasOwnAccessRules(final UriInfo uriInfo) {
+        return parse(uriInfo).filter(path -> path.type() == LwsPath.Type.OPERATION).isPresent();
+    }
+
+    @Override
     public Optional<URI> getAclUrl(final String path) {
         return Optional.empty();
     }
@@ -361,9 +410,10 @@ public class LwsAddressing implements ResourceAddressing {
 
     private static void checkRootName(final String name) {
         // The server metadata is always under the .well-known path (RFC 8615)
-        if (WELL_KNOWN.equals(name) || !NAME_PATTERN.matcher(name).matches()) {
+        // The status of an operation is next to the root container
+        if (Set.of(WELL_KNOWN, OPERATIONS).contains(name) || !NAME_PATTERN.matcher(name).matches()) {
             throw new IllegalArgumentException(INVALID_VALUE + CONFIG_LWS_ROOT_NAME + ": the name '" + name
-                    + "' cannot be used in a URL");
+                    + "' is reserved or cannot be used in a URL");
         }
     }
 

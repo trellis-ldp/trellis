@@ -38,6 +38,16 @@ public interface ResourceAddressing {
     boolean isAclRequest(UriInfo uriInfo);
 
     /**
+     * Check whether a request is for something that has its own access rules, so access control lists do not apply.
+     *
+     * @param uriInfo the URI information of the request
+     * @return true if the code that handles the request checks the access itself; false otherwise
+     */
+    default boolean hasOwnAccessRules(final UriInfo uriInfo) {
+        return false;
+    }
+
+    /**
      * Get the URL of the access control list of a resource.
      *
      * @param path the absolute URL path of the resource, starting with a slash

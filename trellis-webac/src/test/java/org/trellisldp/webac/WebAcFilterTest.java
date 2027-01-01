@@ -132,6 +132,21 @@ class WebAcFilterTest {
     }
 
     @Test
+    void testFilterOwnAccessRules() {
+        final ResourceAddressing addressing = mock(ResourceAddressing.class);
+        when(addressing.hasOwnAccessRules(mockUriInfo)).thenReturn(true);
+        when(mockContext.getUriInfo()).thenReturn(mockUriInfo);
+        final WebAcFilter filter = new WebAcFilter();
+        filter.accessService = mockWebAcService;
+        filter.resourceService = mockResourceService;
+        filter.addressing = addressing;
+        assertDoesNotThrow(() -> filter.filter(mockContext));
+        verifyNoInteractions(mockWebAcService);
+        verify(mockContext, never()).setProperty(any(), any());
+        assertFalse(ADDRESSING.hasOwnAccessRules(mockUriInfo));
+    }
+
+    @Test
     void testFilterRead() {
         final Set<Node> modes = new HashSet<>();
         when(mockContext.getUriInfo()).thenReturn(mockUriInfo);

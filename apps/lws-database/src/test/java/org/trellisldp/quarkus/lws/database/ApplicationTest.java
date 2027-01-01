@@ -17,7 +17,6 @@ package org.trellisldp.quarkus.lws.database;
 
 import static io.restassured.RestAssured.given;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.condition.OS.WINDOWS;
@@ -36,8 +35,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.trellisldp.api.DeletionJob;
-import org.trellisldp.api.DeletionJobService;
 import org.trellisldp.http.ResourceAddressing;
 
 @DisabledOnOs(value = WINDOWS, disabledReason = "Dev Services needs Linux containers")
@@ -52,9 +49,6 @@ class ApplicationTest {
 
     @Inject
     ResourceAddressing addressing;
-
-    @Inject
-    DeletionJobService jobService;
 
     @Test
     void readinessCheckTest() {
@@ -148,9 +142,6 @@ class ApplicationTest {
         given().when().delete(container).then().assertThat().statusCode(409);
         given().header("Depth", "0").when().delete(container).then().assertThat().statusCode(409);
         given().header("Depth", "1").when().delete(container).then().assertThat().statusCode(400);
-        given().header("Depth", "infinity").when().delete(container).then().assertThat()
-            .statusCode(501)
-            .contentType("application/problem+json");
         given().when().delete(binary).then().assertThat().statusCode(204);
         given().when().get(binary).then().assertThat().statusCode(410);
         given().when().get(container).then().assertThat().statusCode(200).body(not(containsString(binary)));
@@ -347,20 +338,33 @@ class ApplicationTest {
         final String member = given().contentType("text/plain").body("text").when().post(child).then().assertThat()
             .statusCode(201).extract().header("Location");
         final String etag = given().when().get(parent).header("ETag");
+        final String targetEtag = given().when().get(target).header("ETag");
 
-        final String baseUrl = parent.substring(0, parent.indexOf("storage/"));
-        final DeletionJob job = jobService.create(
-                createURI("trellis:data/" + target.substring(baseUrl.length())),
-                createURI("https://example.com/agent"), null, baseUrl);
-        DeletionJob current = job;
-        // The worker looks for jobs every 10 seconds
-        for (int i = 0; i < 300 && current.finished().isEmpty(); i++) {
+        given().header("Depth", "infinity").header("If-Match", etag).when().delete(target).then().assertThat()
+            .statusCode(412)
+            .contentType("application/problem+json");
+        final String status = given().header("Depth", "infinity").header("If-Match", targetEtag).when().delete(target)
+            .then().assertThat().statusCode(202).extract().header("Location");
+        assertTrue(status.startsWith(parent.substring(0, parent.indexOf("storage/")) + "operations/"), status);
+
+        // The request wakes the worker, so this does not wait for its schedule
+        Response response = given().when().get(status);
+        for (int i = 0; i < 300 && List.of("pending", "running").contains(response.path("state").toString()); i++) {
             Thread.sleep(100);
-            current = jobService.get(job.identifier()).orElseThrow();
+            response = given().when().get(status);
         }
-        assertEquals(DeletionJob.State.SUCCEEDED, current.state());
-        assertEquals(3L, current.checked());
-        assertEquals(3L, current.deleted());
+        response.then().assertThat()
+            .statusCode(200)
+            .contentType(ContentType.JSON)
+            .body("id", equalTo(status))
+            .body("target", equalTo(target))
+            .body("state", equalTo("succeeded"))
+            .body("checked", equalTo(3))
+            .body("deleted", equalTo(3))
+            .body("finished", notNullValue())
+            .body("error", nullValue());
+        given().when().delete(status).then().assertThat().statusCode(405);
+        given().when().get(status.substring(0, status.length() - 4) + "0000").then().assertThat().statusCode(404);
         for (final String url : List.of(target, child, member)) {
             given().when().get(url).then().assertThat().statusCode(410);
         }

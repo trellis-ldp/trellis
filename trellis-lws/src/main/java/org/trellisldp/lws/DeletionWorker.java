@@ -25,18 +25,22 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.event.Shutdown;
 import jakarta.enterprise.event.Startup;
+import jakarta.enterprise.event.TransactionPhase;
 import jakarta.inject.Inject;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 
 import org.apache.jena.graph.Node;
+import org.eclipse.microprofile.config.Config;
 import org.slf4j.Logger;
 import org.trellisldp.api.AuthorizationService;
 import org.trellisldp.api.BinaryService;
@@ -56,12 +60,17 @@ import org.trellisldp.api.Session;
 @ApplicationScoped
 public class DeletionWorker {
 
+    /** The configuration key for how long the status of a finished job is available, 24 hours by default. */
+    public static final String CONFIG_LWS_OPERATION_RETENTION = "trellis.lws.operation-retention";
+
     static final int BATCH_SIZE = 100;
     static final int MAX_ATTEMPTS = 10;
 
     private static final Logger LOGGER = getLogger(DeletionWorker.class);
     private static final Duration CLAIM_TIMEOUT = Duration.ofMinutes(5);
     private static final Duration DEFAULT_INTERVAL = Duration.ofSeconds(10);
+    private static final Duration DEFAULT_RETENTION = Duration.ofHours(24);
+    private static final int CLEANUP_FACTOR = 60;
     private static final long SHUTDOWN_SECONDS = 30;
 
     @Inject
@@ -81,15 +90,23 @@ public class DeletionWorker {
 
     private final boolean purgeBinaries;
     private final Duration interval;
+    private final Duration retention;
     private ScheduledExecutorService executor;
     private volatile boolean stopping;
 
     /**
      * Create the worker from the configuration.
+     *
+     * @throws IllegalArgumentException if the retention period is invalid
      */
     public DeletionWorker() {
-        this(getConfig().getOptionalValue(CONFIG_HTTP_PURGE_BINARY_ON_DELETE, Boolean.class).orElse(Boolean.FALSE),
-                DEFAULT_INTERVAL);
+        this(getConfig());
+    }
+
+    DeletionWorker(final Config config) {
+        this(config.getOptionalValue(CONFIG_HTTP_PURGE_BINARY_ON_DELETE, Boolean.class).orElse(Boolean.FALSE),
+                DEFAULT_INTERVAL,
+                config.getOptionalValue(CONFIG_LWS_OPERATION_RETENTION, Duration.class).orElse(DEFAULT_RETENTION));
     }
 
     /**
@@ -97,10 +114,15 @@ public class DeletionWorker {
      *
      * @param purgeBinaries whether to remove the content of deleted binaries
      * @param interval how long to wait before looking for new jobs
+     * @param retention how long to keep finished jobs
      */
-    DeletionWorker(final boolean purgeBinaries, final Duration interval) {
+    DeletionWorker(final boolean purgeBinaries, final Duration interval, final Duration retention) {
+        if (!retention.isPositive()) {
+            throw new IllegalArgumentException("Invalid value in " + CONFIG_LWS_OPERATION_RETENTION + ": " + retention);
+        }
         this.purgeBinaries = purgeBinaries;
         this.interval = interval;
+        this.retention = retention;
     }
 
     /**
@@ -115,6 +137,23 @@ public class DeletionWorker {
             return thread;
         });
         executor.scheduleWithFixedDelay(this::runJobs, interval.toMillis(), interval.toMillis(), MILLISECONDS);
+        final long cleanup = interval.multipliedBy(CLEANUP_FACTOR).toMillis();
+        executor.scheduleWithFixedDelay(this::removeFinishedJobs, interval.toMillis(), cleanup, MILLISECONDS);
+    }
+
+    /**
+     * Look for jobs now, because there is a new one. This does not wait for the job.
+     *
+     * @param job the new job, which is stored by the time that this is called
+     */
+    void onCreated(@Observes(during = TransactionPhase.AFTER_SUCCESS) final DeletionJob job) {
+        try {
+            if (executor != null) {
+                executor.execute(this::runJobs);
+            }
+        } catch (final RejectedExecutionException ex) {
+            LOGGER.debug("The server is stopping. Another worker can run deletion job {} later", job.identifier(), ex);
+        }
     }
 
     /**
@@ -150,6 +189,18 @@ public class DeletionWorker {
         } catch (final RuntimeException ex) {
             // An exception would end the schedule. A job that is still claimed becomes available again later.
             LOGGER.error("Unable to run deletion jobs", ex);
+        }
+    }
+
+    /**
+     * Remove the jobs that finished longer ago than the retention period.
+     */
+    void removeFinishedJobs() {
+        try {
+            jobService.removeFinished(Instant.now().minus(retention));
+        } catch (final RuntimeException ex) {
+            // An exception would end the schedule
+            LOGGER.error("Unable to remove finished deletion jobs", ex);
         }
     }
 

@@ -75,6 +75,10 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
      * @throws ClientErrorException if there is no such resource
      */
     Resource findResource() {
+        if (path.type() == LwsPath.Type.OPERATION) {
+            // Operations are not stored as resources. Only the handler of their status can read them
+            throw new NotAllowedException(GET, new String[] {HEAD, OPTIONS});
+        }
         // The versions of a deleted resource are not available either
         final Resource resource = getExisting(getIdentifier());
         final boolean found = switch (path.type()) {
@@ -83,6 +87,7 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
             case TIMEMAP -> !getVersions().isEmpty();
             case VERSION -> getVersions().contains(getVersionTime());
             case PAGE -> isContainer(resource.getInteractionModel());
+            case OPERATION -> false;
         };
         if (!found) {
             throw new NotFoundException();

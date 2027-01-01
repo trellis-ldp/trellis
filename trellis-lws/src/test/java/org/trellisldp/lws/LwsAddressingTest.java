@@ -25,7 +25,9 @@ import static org.trellisldp.lws.LwsAddressing.Tenancy.SINGLE;
 
 import jakarta.ws.rs.core.UriInfo;
 
+import java.net.URI;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -87,7 +89,7 @@ class LwsAddressingTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "a/b", "/data", "data/", "a b", "%61", "é", ".", "..", ".well-known"})
+    @ValueSource(strings = {"", "a/b", "/data", "data/", "a b", "%61", "é", ".", "..", ".well-known", "operations"})
     void testInvalidRootNames(final String name) {
         final Config config = rootName(name);
         final var ex = assertThrows(IllegalArgumentException.class, () -> new LwsAddressing(config));
@@ -159,6 +161,39 @@ class LwsAddressingTest {
         assertParsed(prefix + "versions/1496262729", resource, LwsPath.Type.VERSION, "1496262729");
         assertParsed(prefix + "pages/" + CURSOR, resource, LwsPath.Type.PAGE, CURSOR);
         assertParsed(prefix + "audit", resource, LwsPath.Type.EXTENSION, "audit");
+    }
+
+    @Test
+    void testOperation() {
+        final String path = "operations/" + ID;
+        assertEquals(BASE + "/" + path, addressing.getOperationUrl(BASE + "/", UUID.fromString(ID)));
+        assertParsed(path, path, LwsPath.Type.OPERATION, ID);
+        final String tenant = CURSOR + "/";
+        final LwsAddressing multi = new LwsAddressing(MULTI, "storage", Map.of());
+        final LwsPath expected = new LwsPath(tenant, tenant + path, LwsPath.Type.OPERATION, Optional.of(ID));
+        assertEquals(Optional.of(expected), multi.parse("/" + tenant + path));
+        assertEquals(Optional.empty(), multi.parse(path));
+        assertTrue(multi.isInStorage(createURI("trellis:data/" + tenant + RESOURCE), expected));
+        assertFalse(multi.isInStorage(createURI("trellis:data/" + ID + "/" + RESOURCE), expected));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"operations", "operations/", "operations/1", "operations/" + ID + "/",
+        "operations/" + ID + "/linkset", "/operations/" + ID, ROOT + "operations/" + ID, "%6Fperations/" + ID})
+    void testUnknownOperation(final String path) {
+        assertEquals(Optional.empty(), addressing.parse("/" + path));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"operations/" + ID + ", true", "%6Fperations/" + ID + ", false", "operations/" + ID + "/, false",
+        "operations/../" + RESOURCE + ", false", RESOURCE + ", false", ROOT + ", false", "'', false"})
+    void testOwnAccessRules(final String path, final boolean expected) {
+        for (final String base : List.of("/", "/base/")) {
+            final UriInfo uriInfo = mock(UriInfo.class);
+            when(uriInfo.getBaseUri()).thenReturn(URI.create(BASE + base));
+            when(uriInfo.getRequestUri()).thenReturn(URI.create(BASE + base + path));
+            assertEquals(expected, addressing.hasOwnAccessRules(uriInfo));
+        }
     }
 
     @ParameterizedTest

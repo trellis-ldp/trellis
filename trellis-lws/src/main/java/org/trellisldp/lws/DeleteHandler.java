@@ -16,27 +16,38 @@
 package org.trellisldp.lws;
 
 import static jakarta.ws.rs.HttpMethod.DELETE;
+import static jakarta.ws.rs.core.HttpHeaders.IF_MATCH;
+import static jakarta.ws.rs.core.HttpHeaders.IF_NONE_MATCH;
+import static jakarta.ws.rs.core.HttpHeaders.IF_UNMODIFIED_SINCE;
 import static jakarta.ws.rs.core.Response.Status.CONFLICT;
-import static jakarta.ws.rs.core.Response.Status.NOT_IMPLEMENTED;
+import static jakarta.ws.rs.core.Response.accepted;
 import static jakarta.ws.rs.core.Response.noContent;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_PURGE_BINARY_ON_DELETE;
 import static org.trellisldp.http.impl.HttpUtils.checkConditions;
+import static org.trellisldp.http.impl.HttpUtils.isContainer;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.ClientErrorException;
-import jakarta.ws.rs.ServerErrorException;
+import jakarta.ws.rs.core.EntityTag;
+import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.Response;
 
+import java.net.URI;
 import java.util.List;
+import java.util.Set;
 
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.BinaryService;
+import org.trellisldp.api.DeletionJob;
+import org.trellisldp.api.DeletionJobService;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
+import org.trellisldp.api.Session;
 import org.trellisldp.vocabulary.LDP;
 
 /**
@@ -47,6 +58,7 @@ class DeleteHandler {
 
     private static final String DEPTH = "Depth";
     private static final String INFINITY = "infinity";
+    private static final Set<String> CONDITIONS = Set.of(IF_MATCH, IF_NONE_MATCH, IF_UNMODIFIED_SINCE);
 
     @Inject
     ResourceService resourceService;
@@ -56,6 +68,15 @@ class DeleteHandler {
 
     @Inject
     ChangeRecorder recorder;
+
+    @Inject
+    ListingReader listings;
+
+    @Inject
+    DeletionJobService jobService;
+
+    @Inject
+    Event<DeletionJob> jobEvents;
 
     private final boolean purgeBinaries;
 
@@ -76,7 +97,7 @@ class DeleteHandler {
     }
 
     /**
-     * Delete the resource.
+     * Delete the resource, or start to delete it together with everything that it contains.
      *
      * @param context the request
      * @return the response
@@ -84,7 +105,9 @@ class DeleteHandler {
     Response delete(final RequestContext context) {
         final Resource resource = context.findResource();
         context.checkMethod(resource, DELETE);
-        checkDepth(context);
+        if (isRecursive(context)) {
+            return deleteRecursively(context, resource);
+        }
         checkConditions(context.request(), RequestContext.getEntityTag(resource), resource.getModified());
         // Not every storage layer checks this
         if (RequestContext.hasTriples(resource, LDP.PreferContainment)) {
@@ -105,16 +128,50 @@ class DeleteHandler {
         return noContent().build();
     }
 
-    private static void checkDepth(final RequestContext context) {
+    private Response deleteRecursively(final RequestContext context, final Resource resource) {
+        checkRecursiveConditions(context, resource);
+        final Session session = context.getSession();
+        // If there already is an unfinished job for this resource, then this is that job
+        final DeletionJob job = jobService.create(context.getIdentifier(), session.getAgent(),
+                session.getDelegatedBy().orElse(null), context.baseUrl());
+        if (!OperationHandler.canRead(job, session)) {
+            throw new ClientErrorException("Another agent is already deleting this resource", CONFLICT);
+        }
+        jobEvents.fire(job);
+        return accepted().location(URI.create(context.addressing()
+                    .getOperationUrl(context.getStorageUrl(), job.identifier()))).build();
+    }
+
+    /**
+     * Check the conditional headers of a recursive deletion.
+     *
+     * <p>A container that has members has two entity tags: its own, and the one of its listing, which is what a client
+     * gets from a GET request. Both are accepted here.
+     */
+    private void checkRecursiveConditions(final RequestContext context, final Resource resource) {
+        final MultivaluedMap<String, String> headers = context.request().getHeaders();
+        final EntityTag etag = RequestContext.getEntityTag(resource);
+        if (!isContainer(resource.getInteractionModel()) || CONDITIONS.stream().noneMatch(headers::containsKey)) {
+            checkConditions(context.request(), etag, resource.getModified());
+            return;
+        }
+        final ListingReader.Listing listing = listings.read(context, resource, etag);
+        final String ifMatch = headers.getFirst(IF_MATCH);
+        final boolean own = ifMatch != null && ifMatch.contains(etag.getValue());
+        checkConditions(context.request(), own ? etag : listing.etag(), listing.modified());
+    }
+
+    private static boolean isRecursive(final RequestContext context) {
         final List<String> values = context.request().getHeaders().getOrDefault(DEPTH, List.of());
         if (values.isEmpty()) {
-            return;
+            return false;
         }
         final String depth = String.join(",", values).strip();
         if (INFINITY.equalsIgnoreCase(depth)) {
-            throw new ServerErrorException("Recursive deletion is not supported", NOT_IMPLEMENTED);
+            return true;
         } else if (!"0".equals(depth)) {
             throw new BadRequestException("The Depth header must be 0 or infinity");
         }
+        return false;
     }
 }
