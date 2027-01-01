@@ -21,82 +21,39 @@ import io.smallrye.jwt.auth.principal.DefaultJWTCallerPrincipal;
 
 import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.jose4j.jwt.JwtClaims;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class WebIdPrincipalTest {
 
-    @Test
-    void testBasicPrincipal() {
-        final String iss = "https://example.com/idp/";
-        final String sub = "acoburn";
-        final JwtClaims claims = new JwtClaims();
-        claims.setSubject(sub);
-        claims.setIssuer(iss);
-        final JsonWebToken principal = new WebIdPrincipal(new DefaultJWTCallerPrincipal(claims));
+    private static final String ISSUER = "https://example.com/idp/";
+
+    @ParameterizedTest
+    @ValueSource(strings = {"https://example.com/profile#me", "http://example.com/profile", "did:key:z6Mk",
+        "urn:uuid:5d3f3c52-5b0e-4c39-8a0c-0c1ad7f7a1d5"})
+    void testSubject(final String subject) {
+        final JsonWebToken principal = createPrincipal(subject);
+        assertEquals(subject, principal.getName());
         assertTrue(principal.getClaimNames().contains("sub"));
-        assertEquals(iss + sub, principal.getName());
-        assertEquals(iss, principal.getIssuer());
-        assertEquals(iss, principal.getClaim("iss"));
+        assertEquals(ISSUER, principal.getIssuer());
+        assertEquals(ISSUER, principal.getClaim("iss"));
     }
 
-    @Test
-    void testIssNoSlashPrincipal() {
-        final String iss = "http://idp.example.com";
-        final String sub = "acoburn";
-        final JwtClaims claims = new JwtClaims();
-        claims.setSubject(sub);
-        claims.setIssuer(iss);
-        final JsonWebToken principal = new WebIdPrincipal(new DefaultJWTCallerPrincipal(claims));
-        assertTrue(principal.getClaimNames().contains("sub"));
-        assertEquals(iss + "/" + sub, principal.getName());
-        assertEquals(iss, principal.getIssuer());
-        assertEquals(iss, principal.getClaim("iss"));
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"acoburn", "auth0|acoburn", "//example.com/profile", "https://example.com/a b"})
+    void testInvalidSubject(final String subject) {
+        assertNull(createPrincipal(subject).getName());
     }
 
-    @Test
-    void testWebIdPrincipal() {
-        final String iss = "https://example.com/idp/";
-        final String sub = "acoburn";
-        final String webid = "https://example.com/profile#me";
+    private static JsonWebToken createPrincipal(final String subject) {
         final JwtClaims claims = new JwtClaims();
-        claims.setSubject(sub);
-        claims.setIssuer(iss);
-        claims.setClaim("webid", webid);
-        final JsonWebToken principal = new WebIdPrincipal(new DefaultJWTCallerPrincipal(claims));
-        assertEquals(webid, principal.getName());
-        assertEquals(iss, principal.getIssuer());
-        assertEquals(iss, principal.getClaim("iss"));
-        assertEquals(sub, principal.getClaim("sub"));
-    }
-
-    @Test
-    void testWebIdSubPrincipal() {
-        final String iss = "https://example.com/idp/";
-        final String webid = "https://example.com/profile#me";
-        final JwtClaims claims = new JwtClaims();
-        claims.setSubject(webid);
-        claims.setIssuer(iss);
-        final JsonWebToken principal = new WebIdPrincipal(new DefaultJWTCallerPrincipal(claims));
-        assertEquals(webid, principal.getName());
-        assertEquals(iss, principal.getIssuer());
-        assertEquals(iss, principal.getClaim("iss"));
-    }
-
-    @Test
-    void testNoIssuerPrincipal() {
-        final String sub = "acoburn";
-        final JwtClaims claims = new JwtClaims();
-        claims.setSubject(sub);
-        final JsonWebToken principal = new WebIdPrincipal(new DefaultJWTCallerPrincipal(claims));
-        assertNull(principal.getName());
-    }
-
-    @Test
-    void testNoSubPrincipal() {
-        final String iss = "https://example.com/idp/";
-        final JwtClaims claims = new JwtClaims();
-        claims.setIssuer(iss);
-        final JsonWebToken principal = new WebIdPrincipal(new DefaultJWTCallerPrincipal(claims));
-        assertNull(principal.getName());
+        if (subject != null) {
+            claims.setSubject(subject);
+        }
+        claims.setIssuer(ISSUER);
+        claims.setClaim("webid", "https://example.com/other#me");
+        return new WebIdPrincipal(new DefaultJWTCallerPrincipal(claims));
     }
 }

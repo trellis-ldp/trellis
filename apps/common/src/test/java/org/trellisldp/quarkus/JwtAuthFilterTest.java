@@ -19,15 +19,23 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import io.quarkus.test.component.QuarkusComponentTest;
+import io.quarkus.test.component.SkipInject;
 import io.smallrye.jwt.auth.cdi.PrincipalProducer;
 import io.smallrye.jwt.auth.principal.DefaultJWTCallerPrincipal;
 
 import jakarta.inject.Inject;
+import jakarta.ws.rs.NotAuthorizedException;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.core.SecurityContext;
 
+import java.util.List;
+
+import org.eclipse.microprofile.jwt.Claims;
 import org.jose4j.jwt.JwtClaims;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
 /**
@@ -47,35 +55,24 @@ class JwtAuthFilterTest {
     @Test
     void testJwtAuthFilter() {
         final ContainerRequestContext mockContext = mock(ContainerRequestContext.class);
+        final String agent = "https://people.apache.org/~acoburn/#i";
 
-        final String iss = "https://example.com/idp/";
-        final String sub = "acoburn";
-        final JwtClaims claims = new JwtClaims();
-        claims.setSubject(sub);
-        claims.setIssuer(iss);
-
-        producer.setJsonWebToken(new DefaultJWTCallerPrincipal(claims));
+        producer.setJsonWebToken(createToken(agent));
         assertDoesNotThrow(() -> filter.filter(mockContext));
         verify(mockContext).setSecurityContext(securityArgument.capture());
-        assertEquals(iss + sub, securityArgument.getValue().getUserPrincipal().getName());
+        assertEquals(agent, securityArgument.getValue().getUserPrincipal().getName());
     }
 
-    @Test
-    void testJwtAuthWebidFilter() {
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"acoburn", "auth0|acoburn", "/acoburn", ""})
+    void testJwtAuthInvalidSubject(@SkipInject final String subject) {
         final ContainerRequestContext mockContext = mock(ContainerRequestContext.class);
 
-        final String webid = "https://people.apache.org/~acoburn/#i";
-        final String iss = "https://example.com/idp/";
-        final String sub = "acoburn";
-        final JwtClaims claims = new JwtClaims();
-        claims.setSubject(sub);
-        claims.setIssuer(iss);
-        claims.setClaim("webid", webid);
-
-        producer.setJsonWebToken(new DefaultJWTCallerPrincipal(claims));
-        assertDoesNotThrow(() -> filter.filter(mockContext));
-        verify(mockContext).setSecurityContext(securityArgument.capture());
-        assertEquals(webid, securityArgument.getValue().getUserPrincipal().getName());
+        producer.setJsonWebToken(createToken(subject));
+        final NotAuthorizedException ex = assertThrows(NotAuthorizedException.class, () -> filter.filter(mockContext));
+        assertEquals(List.of("Bearer error=\"invalid_token\""), ex.getChallenges());
+        verify(mockContext, never()).setSecurityContext(any());
     }
 
     @Test
@@ -85,5 +82,17 @@ class JwtAuthFilterTest {
         assertDoesNotThrow(() -> filter.filter(mockContext));
         verify(mockContext).setSecurityContext(securityArgument.capture());
         assertNull(securityArgument.getValue().getUserPrincipal().getName());
+    }
+
+    private static DefaultJWTCallerPrincipal createToken(final String subject) {
+        final JwtClaims claims = new JwtClaims();
+        if (subject != null) {
+            claims.setSubject(subject);
+        }
+        claims.setIssuer("https://example.com/idp/");
+        // The server must ignore this claim
+        claims.setClaim("webid", "https://example.com/profile#me");
+        claims.setClaim(Claims.raw_token.name(), "abc");
+        return new DefaultJWTCallerPrincipal(claims);
     }
 }

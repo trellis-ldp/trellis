@@ -29,10 +29,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.trellisldp.http.HttpConstants.SLUG;
 import static org.trellisldp.http.RdfMediaType.APPLICATION_SPARQL_UPDATE;
 import static org.trellisldp.http.RdfMediaType.TEXT_TURTLE;
+import static org.trellisldp.test.TestUtils.buildJwt;
 import static org.trellisldp.test.TestUtils.getResourceAsString;
 import static org.trellisldp.test.TestUtils.readEntityAsGraph;
-
-import io.smallrye.jwt.build.Jwt;
 
 import jakarta.ws.rs.core.Response;
 
@@ -69,11 +68,11 @@ public interface AuditTests extends CommonTests {
      * Set up the test infrastructure.
      */
     default void setUp() {
-        final String jwt = "Bearer " + Jwt.claims().claim("webid", Trellis.AdministratorAgent.getURI()).sign();
+        final String jwt = buildJwt(Trellis.AdministratorAgent.getURI());
 
-        final String user1 = "Bearer " + Jwt.claims().claim("webid", "https://people.apache.org/~acoburn/#i").sign();
+        final String user1 = buildJwt("https://people.apache.org/~acoburn/#i");
 
-        final String user2 = "Bearer " + Jwt.claims().claim("webid", "https://madison.example.com/profile#me").sign();
+        final String user2 = buildJwt("https://madison.example.com/profile#me");
 
         final String container;
         final String containerContent = getResourceAsString("/basicContainer.ttl");

@@ -77,6 +77,10 @@ docker run -p 8080:8080 \
 
 To accept JWT bearer tokens, set `MP_JWT_VERIFY_PUBLICKEY_LOCATION` to your identity provider's JWKS URL. The LWS
 applications use `QUARKUS_OIDC_AUTH_SERVER_URL` instead, which is the issuer URL of the authorization server.
+
+The agent of a request is the `sub` claim of the token, which must be an absolute URI. Otherwise the response is
+`401 Unauthorized`. The server does not use the `webid` claim.
+
 Other settings are described on the [Module Configuration](https://github.com/trellis-ldp/trellis/wiki/Module-Configuration)
 page; any of them can be set as an environment variable, such as `TRELLIS_HTTP_BASE_URL` for `trellis.http.base-url`.
 
