@@ -58,6 +58,16 @@ To tell clients where to get an access token, the server has
 
 Clients can read the metadata without authentication. It is the same whether or not the resource exists.
 
+A `401 Unauthorized` response has a [challenge](https://w3c.github.io/lws-protocol/lws10-oauth/) with the URL of the
+storage (`realm`) and the URL of this metadata (`resource_metadata`). If the request had a token, the challenge also has
+`error="invalid_token"`:
+
+```
+WWW-Authenticate: Bearer realm="https://example.com/", resource_metadata="https://example.com/.well-known/oauth-protected-resource/storage/", error="invalid_token"
+```
+
+The `TRELLIS_WEBAC_CHALLENGES`, `TRELLIS_WEBAC_REALM` and `TRELLIS_WEBAC_SCOPE` settings have no effect here.
+
 If `trellis.http.base-url` has a path, such as `https://example.com/app/`, a proxy must also forward requests for
 `https://example.com/.well-known/oauth-protected-resource/app/` to the server, without changing the rest of the path.
 

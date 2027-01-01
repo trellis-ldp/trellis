@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.condition.OS.WINDOWS;
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.RestAssured;
 import io.smallrye.jwt.build.JwtClaimsBuilder;
 
 import java.io.IOException;
@@ -30,7 +31,10 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.trellisldp.test.TestAuthorizationServer;
+import org.trellisldp.vocabulary.Trellis;
 
 @DisabledOnOs(value = WINDOWS, disabledReason = "Dev Services needs Linux containers")
 @QuarkusTest
@@ -80,6 +84,29 @@ class AccessTokenTest {
     @Test
     void noToken() {
         given().when().get(ROOT).then().assertThat().statusCode(200);
+    }
+
+    @Test
+    void challengeWithoutToken() {
+        // Everyone can read and write the root container, but the audit data needs Control access
+        given().header("Prefer", "return=representation; include=\"" + Trellis.PreferAudit.getURI() + "\"")
+            .when().get(ROOT).then().assertThat().statusCode(401)
+            .header("WWW-Authenticate", getChallenge(ROOT));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {ROOT, "/", "/storage/5d3f3c52-5b0e-4c39-8a0c-0c1ad7f7a1d5?a=b%20c", "/storage/other",
+        "/operations/5d3f3c52-5b0e-4c39-8a0c-0c1ad7f7a1d5", "/.well-known/oauth-protected-resource/storage/"})
+    void challengeWithInvalidToken(final String path) {
+        given().urlEncodingEnabled(false).auth().oauth2("invalid").when().get(path).then().assertThat().statusCode(401)
+            .contentType("application/problem+json")
+            .header("WWW-Authenticate", getChallenge(path) + ", error=\"invalid_token\"");
+    }
+
+    private static String getChallenge(final String path) {
+        final String server = RestAssured.baseURI + ":" + RestAssured.port;
+        return "Bearer realm=\"" + server + "/\", resource_metadata=\"" + server
+            + "/.well-known/oauth-protected-resource" + ("/".equals(path) ? "" : path) + "\"";
     }
 
     private static void assertStatus(final int status, final String token) {
