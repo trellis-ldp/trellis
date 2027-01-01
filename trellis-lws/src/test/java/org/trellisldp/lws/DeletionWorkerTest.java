@@ -133,17 +133,19 @@ class DeletionWorkerTest {
     void deleteSingleResource() {
         final Node member = member(CHILD, 1);
         create(member, CHILD, LDP.NonRDFSource);
-        jobService.create(member, AGENT, createURI("https://example.org/user"), BASE_URL);
+        final String client = "https://app.example/id";
+        jobService.create(member, AGENT, createURI("https://example.org/user"), client, BASE_URL);
         worker.runJobs();
         assertEquals(List.of(), members(CHILD));
         assertEquals(List.of(CHILD), members(TARGET));
         assertEquals(Optional.of(createURI("https://example.org/user")), sessions.get(0).getDelegatedBy());
+        assertEquals(Optional.of(client), sessions.get(0).getClientIdentifier());
         verify(binaryService).purgeContent(BINARY);
     }
 
     @Test
     void missingTarget() {
-        final DeletionJob job = jobService.create(member(TARGET, 1), AGENT, null, BASE_URL);
+        final DeletionJob job = jobService.create(member(TARGET, 1), AGENT, null, null, BASE_URL);
         worker.runJobs();
         assertEquals(State.SUCCEEDED, find(job).state());
         assertEquals(0L, find(job).deleted());
@@ -231,7 +233,7 @@ class DeletionWorkerTest {
 
     @Test
     void continueJob() {
-        final DeletionJob job = jobService.create(TARGET, AGENT, null, BASE_URL);
+        final DeletionJob job = jobService.create(TARGET, AGENT, null, null, BASE_URL);
         final DeletionJob abandoned = jobService.claim(Duration.ZERO).orElseThrow();
         assertTrue(jobService.recordProgress(abandoned, 7L, 5L));
         // The claim has not expired yet
@@ -252,8 +254,8 @@ class DeletionWorkerTest {
         create(other, PARENT, LDP.BasicContainer);
         doThrow(new TrellisRuntimeException("Secret details")).when(resourceService)
             .delete(argThat(md -> CHILD.equals(md.getIdentifier())));
-        final DeletionJob job = jobService.create(TARGET, AGENT, null, BASE_URL);
-        final DeletionJob next = jobService.create(other, AGENT, null, BASE_URL);
+        final DeletionJob job = jobService.create(TARGET, AGENT, null, null, BASE_URL);
+        final DeletionJob next = jobService.create(other, AGENT, null, null, BASE_URL);
         worker.runJobs();
         assertEquals(State.FAILED, find(job).state());
         assertEquals(Optional.of("An unexpected error occurred"), find(job).error());
@@ -292,11 +294,11 @@ class DeletionWorkerTest {
             return result;
         }).when(jobService).succeed(any());
         worker.onStartup(new Startup());
-        jobService.create(TARGET, AGENT, null, BASE_URL);
+        jobService.create(TARGET, AGENT, null, null, BASE_URL);
         assertTrue(finished.await(10, TimeUnit.SECONDS), "Check that the worker finds the job");
         worker.onShutdown(new Shutdown());
 
-        final DeletionJob job = jobService.create(PARENT, AGENT, null, BASE_URL);
+        final DeletionJob job = jobService.create(PARENT, AGENT, null, null, BASE_URL);
         worker.runJobs();
         assertEquals(State.PENDING, find(job).state(), "Check that a stopped worker does not start a job");
     }
@@ -311,7 +313,7 @@ class DeletionWorkerTest {
             finished.countDown();
             return result;
         }).when(jobService).succeed(any());
-        final DeletionJob job = jobService.create(TARGET, AGENT, null, BASE_URL);
+        final DeletionJob job = jobService.create(TARGET, AGENT, null, null, BASE_URL);
         assertDoesNotThrow(() -> worker.onCreated(job), "Check an event before the worker starts");
         worker.onStartup(new Startup());
         worker.onCreated(job);
@@ -385,7 +387,7 @@ class DeletionWorkerTest {
     }
 
     private DeletionJob run() {
-        final DeletionJob job = jobService.create(TARGET, AGENT, null, BASE_URL);
+        final DeletionJob job = jobService.create(TARGET, AGENT, null, null, BASE_URL);
         worker.runJobs();
         return find(job);
     }

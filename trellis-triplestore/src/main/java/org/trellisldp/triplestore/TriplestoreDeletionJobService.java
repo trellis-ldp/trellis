@@ -66,14 +66,15 @@ public class TriplestoreDeletionJobService implements DeletionJobService {
         """;
 
     private static final String SELECT = PREFIXES + """
-        SELECT ?identifier ?target ?agent ?delegatedBy ?baseUrl ?state ?checked ?deleted ?error ?created
-            ?finished ?claim
+        SELECT ?identifier ?target ?agent ?delegatedBy ?client ?baseUrl ?state ?checked ?deleted ?error
+            ?created ?finished ?claim
         WHERE { GRAPH trellis:DeletionJobs {
             %s
             ?job dc:identifier ?identifier ; trellis:target ?target ; trellis:agent ?agent ; trellis:baseUrl ?baseUrl ;
                 trellis:state ?state ;
                 trellis:checked ?checked ; trellis:deleted ?deleted ; dc:created ?created .
             OPTIONAL { ?job trellis:delegatedBy ?delegatedBy }
+            OPTIONAL { ?job trellis:client ?client }
             OPTIONAL { ?job trellis:error ?error }
             OPTIONAL { ?job trellis:finished ?finished }
             OPTIONAL { ?job trellis:claim ?claim }
@@ -134,16 +135,22 @@ public class TriplestoreDeletionJobService implements DeletionJobService {
 
     @Override
     public DeletionJob create(final Node target, final Node agent, final Node delegatedBy,
-            final String baseUrl) {
+            final String clientIdentifier, final String baseUrl) {
         // The unfinished job can finish between the update and the query, and then a new one is needed
         for (int i = 0; i < MAX_ATTEMPTS; i++) {
             final UUID identifier = randomUUID();
             final Map<String, Node> values = new HashMap<>(Map.of("job", toIRI(identifier), "id", literal(identifier),
                         "newTarget", target, "newAgent", agent, "newBaseUrl", literal(baseUrl), "now", literal(now())));
+            final StringBuilder optional = new StringBuilder();
             if (delegatedBy != null) {
                 values.put("newDelegate", delegatedBy);
+                optional.append("?job trellis:delegatedBy ?newDelegate . ");
             }
-            update(CREATE.formatted(delegatedBy == null ? "" : "?job trellis:delegatedBy ?newDelegate ."), values);
+            if (clientIdentifier != null) {
+                values.put("newClient", literal(clientIdentifier));
+                optional.append("?job trellis:client ?newClient .");
+            }
+            update(CREATE.formatted(optional), values);
             final Optional<DeletionJob> job = get(identifier).or(() -> find("""
                         ?job trellis:target ?value FILTER NOT EXISTS { ?job trellis:finished ?date }""", target));
             if (job.isPresent()) {
@@ -227,8 +234,8 @@ public class TriplestoreDeletionJobService implements DeletionJobService {
     private static DeletionJob toJob(final QuerySolution qs) {
         return new DeletionJob(UUID.fromString(getString(qs, "identifier")), qs.get("target").asNode(),
                 qs.get("agent").asNode(), Optional.ofNullable(qs.get("delegatedBy")).map(RDFNode::asNode),
-                getString(qs, "baseUrl"), State.valueOf(getString(qs, "state")), qs.getLiteral("checked").getLong(),
-                qs.getLiteral("deleted").getLong(), getOptional(qs, "error"),
+                getOptional(qs, "client"), getString(qs, "baseUrl"), State.valueOf(getString(qs, "state")),
+                qs.getLiteral("checked").getLong(), qs.getLiteral("deleted").getLong(), getOptional(qs, "error"),
                 Instant.parse(getString(qs, "created")), getOptional(qs, "finished").map(Instant::parse),
                 getOptional(qs, "claim").map(UUID::fromString));
     }

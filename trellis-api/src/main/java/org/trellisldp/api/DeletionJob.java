@@ -30,6 +30,7 @@ import org.apache.jena.graph.Node;
  * @param target the identifier of the resource to delete
  * @param agent the agent that requested the deletion
  * @param delegatedBy the user that delegated access to the agent, if there is one
+ * @param clientIdentifier the identifier of the client application that requested the deletion, if it is known
  * @param baseUrl the base URL of the server in the request, with a trailing slash
  * @param state the state of the job
  * @param checked the number of resources for which the job has checked the agent's permission
@@ -39,9 +40,9 @@ import org.apache.jena.graph.Node;
  * @param finished the date when the job succeeded or failed, if it has
  * @param claim identifies the claim of the worker that has the job, if one has claimed it
  */
-public record DeletionJob(UUID identifier, Node target, Node agent, Optional<Node> delegatedBy, String baseUrl,
-        State state, long checked, long deleted, Optional<String> error, Instant created, Optional<Instant> finished,
-        Optional<UUID> claim) {
+public record DeletionJob(UUID identifier, Node target, Node agent, Optional<Node> delegatedBy,
+        Optional<String> clientIdentifier, String baseUrl, State state, long checked, long deleted,
+        Optional<String> error, Instant created, Optional<Instant> finished, Optional<UUID> claim) {
 
     /** The state of a job. */
     public enum State {
@@ -65,6 +66,7 @@ public record DeletionJob(UUID identifier, Node target, Node agent, Optional<Nod
         requireNonNull(target, "Target may not be null!");
         requireNonNull(agent, "Agent may not be null!");
         requireNonNull(delegatedBy, "Delegating user may not be null!");
+        requireNonNull(clientIdentifier, "Client identifier may not be null!");
         requireNonNull(baseUrl, "Base URL may not be null!");
         requireNonNull(state, "State may not be null!");
         requireNonNull(error, "Error may not be null!");

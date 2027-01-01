@@ -57,15 +57,16 @@ public class DBDeletionJobService implements DeletionJobService {
 
     @Override
     public DeletionJob create(final Node target, final Node agent, final Node delegatedBy,
-            final String baseUrl) {
+            final String clientIdentifier, final String baseUrl) {
         final String delegate = delegatedBy == null ? null : delegatedBy.getURI();
         // The unfinished job can finish between the two statements, and then a new one is needed
         for (int i = 0; i < MAX_ATTEMPTS; i++) {
             final List<DeletionJob> created = query(ds, """
-                    INSERT INTO deletion_job (id, target, agent, delegated_by, base_url) VALUES (?, ?, ?, ?, ?)
+                    INSERT INTO deletion_job (id, target, agent, delegated_by, client_id, base_url)
+                    VALUES (?, ?, ?, ?, ?, ?)
                     ON CONFLICT (target) WHERE finished IS NULL DO NOTHING RETURNING *""",
                     DBDeletionJobService::toJob, randomUUID(), target.getURI(), agent.getURI(), delegate,
-                    baseUrl);
+                    clientIdentifier, baseUrl);
             final List<DeletionJob> jobs = created.isEmpty()
                 ? query(ds, "SELECT * FROM deletion_job WHERE target = ? AND finished IS NULL",
                         DBDeletionJobService::toJob, target.getURI()) : created;
@@ -129,8 +130,8 @@ public class DBDeletionJobService implements DeletionJobService {
         return new DeletionJob(rs.getObject("id", UUID.class), createIRI(rs.getString("target")),
                 createIRI(rs.getString("agent")),
                 Optional.ofNullable(rs.getString("delegated_by")).map(TrellisUtils::createIRI),
-                rs.getString("base_url"), State.valueOf(rs.getString("state")),
-                rs.getLong("checked"), rs.getLong("deleted"),
+                Optional.ofNullable(rs.getString("client_id")), rs.getString("base_url"),
+                State.valueOf(rs.getString("state")), rs.getLong("checked"), rs.getLong("deleted"),
                 Optional.ofNullable(rs.getString("error")),
                 rs.getObject("created", OffsetDateTime.class).toInstant(),
                 Optional.ofNullable(rs.getObject("finished", OffsetDateTime.class)).map(OffsetDateTime::toInstant),
