@@ -50,6 +50,20 @@ final class DBTestUtils {
         return datasource;
     }
 
+    /*
+     * Migrate a schema of its own, so that these tests don't affect the others.
+     */
+    static DataSource migrate(final String schema, final String version) {
+        final PGSimpleDataSource shared = (PGSimpleDataSource) setupDatabase();
+        final PGSimpleDataSource ds = new PGSimpleDataSource();
+        ds.setURL(shared.getURL());
+        ds.setUser(shared.getUser());
+        ds.setPassword(shared.getPassword());
+        ds.setCurrentSchema(schema);
+        Flyway.configure().dataSource(ds).defaultSchema(schema).target(version).load().migrate();
+        return ds;
+    }
+
     private DBTestUtils() {
         // prevent instantiation
     }

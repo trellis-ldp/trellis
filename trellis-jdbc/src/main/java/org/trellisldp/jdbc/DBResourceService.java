@@ -411,25 +411,32 @@ public class DBResourceService implements ResourceService {
                     metadata.getIdentifier().getURI()).get(0))) {
                 throw new StorageConflictException("Cannot delete non-empty containers");
             }
-        } else if (metadata.getContainer().isPresent()) {
-            checkContainer(conn, metadata.getContainer().get(), opType);
+            DBContainmentClosure.remove(conn, resourceId);
+        } else if (opType == OperationType.CREATE) {
+            addToContainer(conn, resourceId, metadata.getContainer().orElse(null));
+        } else if (!DBContainmentClosure.contains(conn, resourceId)) {
+            // A container cannot be deleted before its members, so this covers the container, too
+            throw new StorageConflictException("Cannot replace a resource that does not exist");
         }
     }
 
     /*
-     * Verify that the container has not been deleted.
+     * Record the position of a new resource in the hierarchy.
      *
-     * A new resource locks the row of its container until the transaction ends. If the container is being deleted
-     * at the same time, then either this sees the deletion or the deletion sees the new resource. This runs last, so
-     * that the lock is held only briefly.
+     * This locks the row of the container until the transaction ends. If the container is being deleted at the same
+     * time, then either this sees the deletion or the deletion sees the new resource. This runs last, so that the lock
+     * is held only briefly.
      */
-    private static void checkContainer(final Connection conn, final Node container, final OperationType opType)
+    private static void addToContainer(final Connection conn, final long resourceId, final Node container)
             throws SQLException {
-        final String query = "SELECT deleted FROM resource WHERE subject = ?"
-            + (opType == OperationType.CREATE ? " FOR NO KEY UPDATE" : "");
-        if (query(conn, query, rs -> rs.getBoolean(1), container.getURI()).contains(true)) {
-            throw new StorageConflictException("Cannot store a resource in a deleted container");
+        if (container == null) {
+            DBContainmentClosure.addRoot(conn, resourceId);
+            return;
         }
+        final long parent = query(conn, "SELECT id FROM resource WHERE subject = ? AND NOT deleted FOR NO KEY UPDATE",
+                rs -> rs.getLong(1), container.getURI()).stream().findFirst()
+            .orElseThrow(() -> new StorageConflictException("Cannot store a resource without an existing container"));
+        DBContainmentClosure.addMember(conn, resourceId, parent);
     }
 
     private enum OperationType {
