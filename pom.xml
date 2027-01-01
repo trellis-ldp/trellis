@@ -32,6 +32,7 @@
 
     <!-- plugins -->
     <assembly.plugin.version>3.8.0</assembly.plugin.version>
+    <build-helper.plugin.version>3.6.1</build-helper.plugin.version>
     <checkstyle.plugin.version>3.6.0</checkstyle.plugin.version>
     <clean.plugin.version>3.5.0</clean.plugin.version>
     <compiler.plugin.version>3.16.0</compiler.plugin.version>
@@ -305,6 +306,11 @@
               <arg>-Xlint:unchecked</arg>
             </compilerArgs>
           </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.codehaus.mojo</groupId>
+          <artifactId>build-helper-maven-plugin</artifactId>
+          <version>${build-helper.plugin.version}</version>
         </plugin>
         <plugin>
           <artifactId>maven-surefire-plugin</artifactId>

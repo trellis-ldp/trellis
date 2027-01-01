@@ -44,9 +44,10 @@ The audience (`aud`) of a token must include the URL of the storage, such as `ht
 `https://example.com/{tenant}/` if the server has several storages. The comparison is exact, including the trailing slash.
 Otherwise the response is `401 Unauthorized`.
 
-**Set `trellis.http.base-url` in production.** Without it, the server takes its own URL from the `Host` and `Forwarded`
-headers of a request. A service that receives a token from one of its users could then use it here, by sending its own
-URL in these headers.
+`trellis.http.base-url` is required: without it, or if it is not an absolute HTTP URL, the applications do not start. It
+is the public URL of the server, and every URL in a response starts with it. The server does not use the `Host` and
+`Forwarded` headers of a request for this. Otherwise, a service that receives a token from one of its users could use it
+here, by sending its own URL in these headers. In dev mode, the default is `http://localhost:8080/`.
 
 To tell clients where to get an access token, the server has
 [metadata](https://w3c.github.io/lws-protocol/lws10-oauth/#protected-resource-metadata)

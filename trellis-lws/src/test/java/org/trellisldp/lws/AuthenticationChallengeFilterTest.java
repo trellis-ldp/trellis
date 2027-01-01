@@ -52,7 +52,7 @@ class AuthenticationChallengeFilterTest {
     @ParameterizedTest
     @CsvSource({"storage/, /storage/", "'', ''", "?a=b, ?a=b", "storage/a%2Fb?q=%C3%A9, /storage/a%2Fb?q=%C3%A9"})
     void singleStorage(final String path, final String expected) {
-        assertEquals(challenge(SERVER, SERVER + METADATA + expected), filter(SINGLE, "", path));
+        assertEquals(challenge(SERVER, SERVER + METADATA + expected), filter(SINGLE, SERVER, path));
     }
 
     @ParameterizedTest
@@ -60,29 +60,24 @@ class AuthenticationChallengeFilterTest {
         "https://example.com/app, https://example.com/app/, /app",
         "https://example.com/app/, https://example.com/app/, /app"})
     void baseUrl(final String baseUrl, final String realm, final String path) {
+        // The headers of a request do not change the URL
+        requestHeaders.putSingle("Forwarded", "host=other.example;proto=https");
         assertEquals(challenge(realm, "https://example.com/" + METADATA + path + "/storage/?a=b"),
                 filter(SINGLE, baseUrl, "storage/?a=b"));
-    }
-
-    @Test
-    void forwarded() {
-        requestHeaders.putSingle("Forwarded", "host=example.com:8443;proto=https");
-        assertEquals(challenge("https://example.com:8443/", "https://example.com:8443/" + METADATA + "/storage/"),
-                filter(SINGLE, "", "storage/"));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {TENANT, TENANT + "/", TENANT + "/storage/"})
     void multipleStorages(final String path) {
         assertEquals(challenge(SERVER + TENANT + "/", SERVER + METADATA + "/" + path),
-                filter(MULTI, "", path));
+                filter(MULTI, SERVER, path));
     }
 
     @Test
     void notInStorage() {
-        assertEquals("Bearer", filter(MULTI, "", "other"));
+        assertEquals("Bearer", filter(MULTI, SERVER, "other"));
         requestHeaders.putSingle(HttpHeaders.AUTHORIZATION, "Bearer abc");
-        assertEquals("Bearer error=\"invalid_token\"", filter(MULTI, "", "other"));
+        assertEquals("Bearer error=\"invalid_token\"", filter(MULTI, SERVER, "other"));
     }
 
     @ParameterizedTest
@@ -90,13 +85,13 @@ class AuthenticationChallengeFilterTest {
     void invalidToken(final String authorization, final boolean expected) {
         requestHeaders.putSingle(HttpHeaders.AUTHORIZATION, authorization);
         assertEquals(challenge(SERVER, SERVER + METADATA + "/storage/") + (expected ? ", error=\"invalid_token\"" : ""),
-                filter(SINGLE, "", "storage/"));
+                filter(SINGLE, SERVER, "storage/"));
     }
 
     @ParameterizedTest
     @ValueSource(ints = {200, 403, 404})
     void otherStatus(final int status) {
-        assertNull(filter(SINGLE, "", "storage/", status, new MultivaluedHashMap<>()));
+        assertNull(filter(SINGLE, SERVER, "storage/", status, new MultivaluedHashMap<>()));
     }
 
     private String filter(final LwsAddressing.Tenancy tenancy, final String baseUrl, final String path) {

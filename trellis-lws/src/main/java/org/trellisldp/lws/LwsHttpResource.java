@@ -17,7 +17,6 @@ package org.trellisldp.lws;
 
 import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
-import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_BASE_URL;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_VERSIONING;
 
 import io.micrometer.core.annotation.Timed;
@@ -65,7 +64,6 @@ import org.trellisldp.http.TrellisRequest;
 @PermitAll
 public class LwsHttpResource {
 
-    private static final String SLASH = "/";
 
     /** The schema of a resource in the API description. */
     @Schema(name = "LinkedWebStorageResource", description = "A Linked Web Storage resource")
@@ -112,7 +110,7 @@ public class LwsHttpResource {
      * Create the HTTP resource from the configuration.
      */
     public LwsHttpResource() {
-        this.baseUrl = getConfig().getOptionalValue(CONFIG_HTTP_BASE_URL, String.class).orElse(null);
+        this.baseUrl = UrlSettings.getBaseUrl(getConfig());
         // Versions are not part of the LWS protocol
         this.versioning = getConfig().getOptionalValue(CONFIG_HTTP_VERSIONING, Boolean.class).orElse(Boolean.FALSE);
     }
@@ -287,8 +285,6 @@ public class LwsHttpResource {
     private RequestContext getContext() {
         final LwsPath path = addressing.parse(uriInfo).orElseThrow(NotFoundException::new);
         final TrellisRequest req = new TrellisRequest(request, uriInfo, headers, security);
-        final String base = baseUrl != null ? baseUrl : req.getBaseUrl();
-        return new RequestContext(req, services, addressing, path, base.endsWith(SLASH) ? base : base + SLASH,
-                versioning);
+        return new RequestContext(req, services, addressing, path, baseUrl, versioning);
     }
 }

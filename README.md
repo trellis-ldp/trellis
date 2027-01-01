@@ -76,7 +76,8 @@ docker run -p 8080:8080 \
 `TRELLIS_AWS_BINARY_PATH_PREFIX` and `TRELLIS_AWS_MEMENTO_PATH_PREFIX` add an optional prefix to the object keys.
 
 To accept JWT bearer tokens, set `MP_JWT_VERIFY_PUBLICKEY_LOCATION` to your identity provider's JWKS URL. The LWS
-applications use `QUARKUS_OIDC_AUTH_SERVER_URL` instead, which is the issuer URL of the authorization server.
+applications use `QUARKUS_OIDC_AUTH_SERVER_URL` instead, which is the issuer URL of the authorization server. They also
+need `TRELLIS_HTTP_BASE_URL`, which is the public URL of the server. Without these two settings, they do not start.
 
 The agent of a request is the `sub` claim of the token, which must be an absolute URI. Otherwise the response is
 `401 Unauthorized`. The server does not use the `webid` claim.

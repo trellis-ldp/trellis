@@ -91,12 +91,33 @@
         <artifactId>quarkus-maven-plugin</artifactId>
       </plugin>
       <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>build-helper-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <!-- The base URL includes the port, so the tests need to know the port before the application starts -->
+            <id>reserve-test-port</id>
+            <phase>process-test-classes</phase>
+            <goals>
+              <goal>reserve-network-port</goal>
+            </goals>
+            <configuration>
+              <portNames>
+                <portName>lws.test.port</portName>
+              </portNames>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
           <!-- This module does not use Mockito, so it does not load the Mockito agent -->
           <argLine>@{argLine} ${surefire.jacoco.args}</argLine>
           <systemPropertyVariables>
+            <quarkus.http.test-port>${lws.test.port}</quarkus.http.test-port>
+            <trellis.http.base-url>http://localhost:${lws.test.port}/</trellis.http.base-url>
             <!-- Nothing listens here. The tests that need an authorization server start one. -->
             <quarkus.oidc.auth-server-url>http://localhost:1</quarkus.oidc.auth-server-url>
             <trellis.file.binary-path>${project.build.directory}/data/binaries</trellis.file.binary-path>
