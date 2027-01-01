@@ -113,7 +113,7 @@ class GetHandler {
     BinaryService binaryService;
 
     @Inject
-    ContainerPages pages;
+    ListingReader listings;
 
     @Inject
     ExposedProperties exposedProperties;
@@ -319,32 +319,25 @@ class GetHandler {
     private Response getListing(final RequestContext context, final ResponseBuilder builder, final Resource resource,
             final EntityTag etag) {
         final MediaType type = ContainerListing.getMediaType(ioService, context.request().getAcceptableMediaTypes());
-        final ContainerPages.Page page = pages.read(context.getIdentifier(), context.getPageCursor());
-        final ContainerListing listing = ContainerListing.from(context.getResourceUrl(),
-                resourceService.countMembers(context.getIdentifier()), page.members(),
-                exposedProperties.read(page.members(), context.baseUrl()), context::getUrl);
-        final byte[] json = Json.write(listing);
-        // The members can change without the container. An empty container keeps its entity tag, for conditional DELETE
-        final EntityTag tag = page.members().isEmpty() ? etag
-            : RequestContext.getEntityTag(etag.getValue() + new String(json, UTF_8));
-        final Instant modified = page.getModified(resource.getModified());
-        checkConditions(context.request(), tag, modified);
+        final ListingReader.Listing listing = listings.read(context, resource, etag);
+        checkConditions(context.request(), listing.etag(), listing.modified());
 
-        builder.type(type).tag(tag).lastModified(Date.from(modified)).header(VARY, getVary(context));
-        final boolean paged = isPaged(context, page);
+        builder.type(type).tag(listing.etag()).lastModified(Date.from(listing.modified()))
+            .header(VARY, getVary(context));
+        final boolean paged = isPaged(context, listing.page());
         if (paged) {
-            addPageLinks(context, builder, page);
+            addPageLinks(context, builder, listing.page());
         }
         addVersionLinks(context, builder, resource, paged);
         if (HEAD.equals(context.request().getMethod())) {
             return builder.build();
         }
         if (ContainerListing.isJson(type)) {
-            return builder.entity(json).build();
+            return builder.entity(listing.json()).build();
         }
         final Lang syntax = getSyntax(ioService, List.of(type), null);
         return builder.entity((StreamingOutput) out ->
-                ioService.write(listing.triples().stream(), out, syntax, context.getResourceUrl())).build();
+                ioService.write(listing.content().triples().stream(), out, syntax, context.getResourceUrl())).build();
     }
 
     /**

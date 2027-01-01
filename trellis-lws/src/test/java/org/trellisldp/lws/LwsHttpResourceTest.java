@@ -19,6 +19,7 @@ import static jakarta.ws.rs.core.HttpHeaders.ACCEPT;
 import static jakarta.ws.rs.core.HttpHeaders.ALLOW;
 import static jakarta.ws.rs.core.HttpHeaders.IF_MATCH;
 import static jakarta.ws.rs.core.HttpHeaders.IF_NONE_MATCH;
+import static jakarta.ws.rs.core.HttpHeaders.IF_UNMODIFIED_SINCE;
 import static jakarta.ws.rs.core.HttpHeaders.LINK;
 import static jakarta.ws.rs.core.HttpHeaders.VARY;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -43,8 +44,10 @@ import static org.trellisldp.http.HttpConstants.MEMENTO_DATETIME;
 import static org.trellisldp.http.HttpConstants.PREFER;
 import static org.trellisldp.http.HttpConstants.PREFERENCE_APPLIED;
 import static org.trellisldp.http.HttpConstants.RANGE;
+import static org.trellisldp.lws.LwsAddressing.Tenancy.MULTI;
 import static org.trellisldp.lws.LwsAddressing.Tenancy.SINGLE;
 
+import jakarta.enterprise.event.Event;
 import jakarta.inject.Singleton;
 import jakarta.json.Json;
 import jakarta.json.JsonArrayBuilder;
@@ -52,6 +55,7 @@ import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
 import jakarta.json.JsonReader;
 import jakarta.ws.rs.ClientErrorException;
+import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.client.Entity;
 import jakarta.ws.rs.client.Invocation;
 import jakarta.ws.rs.core.Application;
@@ -59,6 +63,7 @@ import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.MultivaluedHashMap;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.SecurityContext;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -67,6 +72,7 @@ import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -79,6 +85,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -93,6 +100,7 @@ import org.apache.jena.riot.RDFParser;
 import org.apache.jena.sparql.core.DatasetGraph;
 import org.apache.jena.sparql.core.Quad;
 import org.apache.jena.vocabulary.RDF;
+import org.glassfish.hk2.api.TypeLiteral;
 import org.glassfish.hk2.utilities.binding.AbstractBinder;
 import org.glassfish.jersey.client.ClientConfig;
 import org.glassfish.jersey.client.ClientProperties;
@@ -120,6 +128,8 @@ import org.trellisldp.api.BinaryService;
 import org.trellisldp.api.ConstraintService;
 import org.trellisldp.api.ConstraintViolation;
 import org.trellisldp.api.ContainerMember;
+import org.trellisldp.api.DeletionJob;
+import org.trellisldp.api.DeletionJobService;
 import org.trellisldp.api.IOService;
 import org.trellisldp.api.Linkset;
 import org.trellisldp.api.MementoService;
@@ -133,8 +143,10 @@ import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.http.DefaultTimemapGenerator;
 import org.trellisldp.http.ServiceBundler;
 import org.trellisldp.http.TrellisRequest;
+import org.trellisldp.http.TrellisRoles;
 import org.trellisldp.http.WebApplicationExceptionMapper;
 import org.trellisldp.jena.JenaIOService;
+import org.trellisldp.test.InMemoryDeletionJobService;
 import org.trellisldp.vocabulary.ACL;
 import org.trellisldp.vocabulary.AS;
 import org.trellisldp.vocabulary.DC;
@@ -183,6 +195,7 @@ class LwsHttpResourceTest extends JerseyTest {
     private static final Node DOCUMENT_ID = createURI("file:///document");
     private static final BinaryMetadata DOCUMENT_METADATA = BinaryMetadata.builder(DOCUMENT_ID).mimeType(TURTLE)
         .build();
+    private static final Node OTHER_AGENT = createURI("https://example.com/agent");
     private static final Node TITLE = createLiteralString("A title");
     private static final int MAX_LENGTH = 100;
 
@@ -196,6 +209,9 @@ class LwsHttpResourceTest extends JerseyTest {
     private final Map<Node, List<ContainerMember>> members = new HashMap<>();
 
     private final ContainerPages pages = new ContainerPages(2);
+
+    private final ListingReader listings = new ListingReader();
+
 
     private final ExposedProperties exposedProperties = new ExposedProperties(
             List.of(DC.title.getURI(), DC.relation.getURI()), MAX_LENGTH);
@@ -229,6 +245,15 @@ class LwsHttpResourceTest extends JerseyTest {
     @Mock
     private ConstraintService constraintService;
 
+    @Mock
+    private DeletionJobService jobService;
+
+    @Mock
+    private Event<DeletionJob> jobEvents;
+
+    // The jobs that the service has stored
+    private DeletionJobService jobs;
+
     @Override
     protected Application configure() {
         openMocks(this);
@@ -259,6 +284,13 @@ class LwsHttpResourceTest extends JerseyTest {
                 bind(pages).to(ContainerPages.class);
                 exposedProperties.resourceService = resourceService;
                 bind(exposedProperties).to(ExposedProperties.class);
+                listings.resourceService = resourceService;
+                listings.pages = pages;
+                listings.exposedProperties = exposedProperties;
+                bind(listings).to(ListingReader.class);
+                bind(jobService).to(DeletionJobService.class);
+                bind(jobEvents).to(new TypeLiteral<Event<DeletionJob>>() { });
+                bindAsContract(OperationHandler.class).in(Singleton.class);
                 bindAsContract(ChangeRecorder.class).in(Singleton.class);
                 bindAsContract(GetHandler.class).in(Singleton.class);
                 bindAsContract(PostHandler.class).in(Singleton.class);
@@ -289,7 +321,11 @@ class LwsHttpResourceTest extends JerseyTest {
     @BeforeEach
     void setUpServices() {
         reset(resourceService, binaryService, binary, auditService, notificationService, constraintService,
-                mementoService);
+                mementoService, jobService, jobEvents);
+        jobs = new InMemoryDeletionJobService();
+        when(jobService.create(any(), any(), any(), any())).thenAnswer(inv ->
+                jobs.create(inv.getArgument(0), inv.getArgument(1), inv.getArgument(2), inv.getArgument(3)));
+        when(jobService.get(any())).thenAnswer(inv -> jobs.get(inv.getArgument(0)));
         when(bundler.getResourceService()).thenReturn(resourceService);
         when(bundler.getBinaryService()).thenReturn(binaryService);
         when(bundler.getMementoService()).thenReturn(mementoService);
@@ -2235,10 +2271,175 @@ class LwsHttpResourceTest extends JerseyTest {
     @ParameterizedTest
     @CsvSource({CONTAINER + ",infinity", EMPTY + ",infinity", BINARY + ",infinity", CONTAINER + ",Infinity"})
     void testDeleteRecursive(final String path, final String depth) {
+        final URI location;
         try (final Response res = request(path).header("Depth", depth).delete()) {
-            assertEquals(501, res.getStatus());
+            assertEquals(202, res.getStatus());
+            assertFalse(res.hasEntity());
+            location = res.getLocation();
+            assertTrue(location.toString().matches(uri("operations/") + UUID_PATTERN), location.toString());
         }
-        verifyNothingWritten();
+        final DeletionJob job = jobs.get(UUID.fromString(location.getPath().substring("/operations/".length())))
+            .orElseThrow();
+        assertEquals(id(path), job.target());
+        assertEquals(Trellis.AnonymousAgent, job.agent());
+        assertEquals(Optional.empty(), job.delegatedBy());
+        assertEquals(getBaseUri().toString(), job.baseUrl());
+        verify(jobEvents).fire(job);
+        // The request itself does not delete anything
+        verify(resourceService, never()).delete(any());
+        verifyNoInteractions(notificationService);
+
+        try (final Response res = request(path).header("Depth", depth).delete()) {
+            assertEquals(202, res.getStatus());
+            assertEquals(location, res.getLocation());
+        }
+    }
+
+    @Test
+    void testDeleteRecursiveOtherAgent() {
+        final DeletionJob job = jobs.create(id(CONTAINER), OTHER_AGENT, null, getBaseUri().toString());
+        try (final Response res = request(CONTAINER).header("Depth", "infinity").delete()) {
+            assertEquals(409, res.getStatus());
+            assertNull(res.getLocation());
+        }
+        try (final Response res = request("operations/" + job.identifier()).get()) {
+            assertEquals(404, res.getStatus());
+        }
+        verifyNoInteractions(jobEvents);
+
+        // An administrator can read every status
+        final LwsAddressing addressing = new LwsAddressing(SINGLE, "storage", Map.of());
+        final TrellisRequest request = mock(TrellisRequest.class);
+        final SecurityContext security = mock(SecurityContext.class);
+        final MultivaluedHashMap<String, String> headers = new MultivaluedHashMap<>();
+        headers.putSingle("Depth", "infinity");
+        when(request.getMethod()).thenReturn("DELETE");
+        when(request.getHeaders()).thenReturn(headers);
+        when(request.getSecurityContext()).thenReturn(security);
+        when(security.getUserPrincipal()).thenReturn(() -> "https://example.com/admin");
+        when(security.isUserInRole(TrellisRoles.ADMIN)).thenReturn(true);
+        final DeleteHandler handler = new DeleteHandler(false);
+        handler.jobService = jobService;
+        handler.jobEvents = jobEvents;
+        try (final Response res = handler.delete(new RequestContext(request, bundler, addressing,
+                        addressing.parse("/" + CONTAINER).orElseThrow(), getBaseUri().toString(), false))) {
+            assertEquals(202, res.getStatus());
+            assertEquals(uri("operations/" + job.identifier()), res.getLocation().toString());
+        }
+        verify(jobService).create(id(CONTAINER), Trellis.AdministratorAgent, createURI("https://example.com/admin"),
+                getBaseUri().toString());
+    }
+
+    @Test
+    void testDeleteRecursiveConditions() {
+        final EntityTag listing;
+        try (final Response res = listingRequest(CONTAINER).get()) {
+            listing = res.getEntityTag();
+        }
+        final EntityTag own = RequestContext.getEntityTag(resourceService.get(id(CONTAINER)));
+        assertNotEquals(own, listing);
+        final EntityTag other = new EntityTag("other");
+        for (final String tag : List.of(listing.toString(), own.toString(), other + ", " + listing, "*")) {
+            assertEquals(202, deleteRecursively(CONTAINER, IF_MATCH, tag), tag);
+        }
+        assertEquals(412, deleteRecursively(CONTAINER, IF_MATCH, other.toString()));
+        assertEquals(412, deleteRecursively(CONTAINER, IF_MATCH, "W/" + listing));
+        assertEquals(412, deleteRecursively(CONTAINER, IF_NONE_MATCH, listing.toString()));
+        assertEquals(202, deleteRecursively(CONTAINER, IF_NONE_MATCH, other.toString()));
+        assertEquals(412, deleteRecursively(BINARY, IF_MATCH, other.toString()));
+        assertEquals(202, deleteRecursively(BINARY, IF_MATCH,
+                    RequestContext.getEntityTag(resourceService.get(id(BINARY))).toString()));
+
+        // A change of a member also changes the listing
+        final String date = "Wed, 31 May 2017 20:32:09 GMT";
+        assertEquals(202, deleteRecursively(CONTAINER, IF_UNMODIFIED_SINCE, date));
+        members.put(id(CONTAINER), List.of(new ContainerMember(id(BINARY), LDP.NonRDFSource,
+                        MODIFIED.plusSeconds(5), Optional.of(DOCUMENT_METADATA))));
+        assertEquals(412, deleteRecursively(CONTAINER, IF_UNMODIFIED_SINCE, date));
+        assertEquals(412, deleteRecursively(CONTAINER, IF_MATCH, listing.toString()));
+    }
+
+    private int deleteRecursively(final String path, final String header, final String value) {
+        try (final Response res = request(path).header("Depth", "infinity").header(header, value).delete()) {
+            return res.getStatus();
+        }
+    }
+
+    @Test
+    void testOperationStatus() {
+        final String path = "operations/"
+            + jobs.create(id(CONTAINER), Trellis.AnonymousAgent, null, getBaseUri().toString()).identifier();
+        try (final Response res = request(path).get()) {
+            assertEquals(200, res.getStatus());
+            assertEquals(MediaType.APPLICATION_JSON_TYPE, res.getMediaType());
+            assertEquals("no-store", res.getHeaderString("Cache-Control"));
+            assertEquals("GET,HEAD,OPTIONS", res.getHeaderString(ALLOW));
+            final JsonObject json = json(res);
+            assertEquals(Set.of("id", "target", "state", "checked", "deleted", "created"), json.keySet());
+            assertEquals(uri(path), json.getString("id"));
+            assertEquals(uri(CONTAINER), json.getString("target"));
+            assertEquals("pending", json.getString("state"));
+            assertDoesNotThrow(() -> Instant.parse(json.getString("created")));
+        }
+
+        final DeletionJob claimed = jobs.claim(Duration.ofMinutes(1)).orElseThrow();
+        jobs.recordProgress(claimed, 7, 3);
+        jobs.fail(claimed, "Not allowed");
+        try (final Response res = request(path).get()) {
+            final JsonObject json = json(res);
+            assertEquals("failed", json.getString("state"));
+            assertEquals(7, json.getInt("checked"));
+            assertEquals(3, json.getInt("deleted"));
+            assertDoesNotThrow(() -> Instant.parse(json.getString("finished")));
+            assertEquals(Json.createObjectBuilder().add("type", "about:blank").add("detail", "Not allowed").build(),
+                    json.getJsonObject("error"));
+        }
+        try (final Response res = request(path).head()) {
+            assertEquals(200, res.getStatus());
+            assertFalse(res.hasEntity());
+        }
+        try (final Response res = request(path).options()) {
+            assertEquals(204, res.getStatus());
+            assertEquals("GET,HEAD,OPTIONS", res.getHeaderString(ALLOW));
+        }
+        try (final Response res = request(path).accept(TURTLE).get()) {
+            assertEquals(406, res.getStatus());
+        }
+        try (final Response res = request(path).delete()) {
+            assertEquals(405, res.getStatus());
+            assertEquals(Set.of("GET", "HEAD", "OPTIONS"), res.getAllowedMethods());
+        }
+        try (final Response res = request(path).post(Entity.text(CONTENT))) {
+            assertEquals(405, res.getStatus());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"GET", "HEAD", "OPTIONS"})
+    void testUnknownOperation(final String method) {
+        try (final Response res = request("operations/" + uuid(MISSING)).method(method)) {
+            assertEquals(404, res.getStatus());
+        }
+    }
+
+    @Test
+    void testOperationOtherStorage() {
+        final String tenant = uuid(MISSING) + "/";
+        final DeletionJob job = jobs.create(id(tenant + CONTAINER), Trellis.AnonymousAgent, null,
+                getBaseUri().toString());
+        final LwsAddressing addressing = new LwsAddressing(MULTI, "storage", Map.of());
+        final TrellisRequest request = mock(TrellisRequest.class);
+        when(request.getAcceptableMediaTypes()).thenReturn(List.of(MediaType.WILDCARD_TYPE));
+        final OperationHandler handler = new OperationHandler();
+        handler.jobService = jobService;
+        final String path = "operations/" + job.identifier();
+        try (final Response res = handler.get(new RequestContext(request, bundler, addressing,
+                        addressing.parse(tenant + path).orElseThrow(), getBaseUri().toString(), false))) {
+            assertEquals(200, res.getStatus());
+        }
+        final RequestContext other = new RequestContext(request, bundler, addressing,
+                addressing.parse(uuid(BINARY) + "/" + path).orElseThrow(), getBaseUri().toString(), false);
+        assertThrows(NotFoundException.class, () -> handler.get(other));
     }
 
     @ParameterizedTest
@@ -2640,7 +2841,8 @@ class LwsHttpResourceTest extends JerseyTest {
         verify(resourceService, never()).delete(any());
         verify(resourceService, never()).touch(any());
         verify(binaryService, never()).setContent(any(), any());
-        verifyNoInteractions(notificationService);
+        verifyNoInteractions(notificationService, jobEvents);
+        verify(jobService, never()).create(any(), any(), any(), any());
     }
 
     private Node createdId(final Response res, final String parent) {

@@ -26,10 +26,13 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.trellisldp.lws.LwsAddressing.Tenancy.SINGLE;
 
+import io.smallrye.config.SmallRyeConfigBuilder;
+
 import jakarta.enterprise.event.Shutdown;
 import jakarta.enterprise.event.Startup;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -43,8 +46,12 @@ import java.util.stream.IntStream;
 
 import org.apache.jena.graph.Node;
 import org.apache.jena.sparql.core.DatasetGraphFactory;
+import org.eclipse.microprofile.config.Config;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.trellisldp.api.AuthorizationService;
 import org.trellisldp.api.BinaryMetadata;
 import org.trellisldp.api.BinaryService;
@@ -87,7 +94,7 @@ class DeletionWorkerTest {
 
     @BeforeEach
     void setUp() {
-        worker = createWorker(true);
+        worker = createWorker(true, Duration.ofMillis(20));
         create(PARENT, null, LDP.BasicContainer);
         create(TARGET, PARENT, LDP.BasicContainer);
         create(CHILD, TARGET, LDP.BasicContainer);
@@ -270,7 +277,7 @@ class DeletionWorkerTest {
 
     @Test
     void keepContent() {
-        worker = createWorker(false);
+        worker = createWorker(false, Duration.ofMillis(20));
         create(member(CHILD, 1), CHILD, LDP.NonRDFSource);
         assertEquals(State.SUCCEEDED, run().state());
         verifyNoInteractions(binaryService);
@@ -292,6 +299,69 @@ class DeletionWorkerTest {
         final DeletionJob job = jobService.create(PARENT, AGENT, null, BASE_URL);
         worker.runJobs();
         assertEquals(State.PENDING, find(job).state(), "Check that a stopped worker does not start a job");
+    }
+
+    @Test
+    void newJob() throws InterruptedException {
+        // The schedule would be too slow for this test
+        worker = createWorker(true, Duration.ofHours(1));
+        final CountDownLatch finished = new CountDownLatch(1);
+        doAnswer(inv -> {
+            final Object result = inv.callRealMethod();
+            finished.countDown();
+            return result;
+        }).when(jobService).succeed(any());
+        final DeletionJob job = jobService.create(TARGET, AGENT, null, BASE_URL);
+        assertDoesNotThrow(() -> worker.onCreated(job), "Check an event before the worker starts");
+        worker.onStartup(new Startup());
+        worker.onCreated(job);
+        assertTrue(finished.await(10, TimeUnit.SECONDS), "Check that the worker runs the job at once");
+        worker.onShutdown(new Shutdown());
+        assertDoesNotThrow(() -> worker.onCreated(job), "Check an event after the worker stops");
+    }
+
+    @Test
+    void removeFinishedJobs() {
+        final Instant start = Instant.now();
+        worker.removeFinishedJobs();
+        final ArgumentCaptor<Instant> before = ArgumentCaptor.forClass(Instant.class);
+        verify(jobService).removeFinished(before.capture());
+        assertFalse(before.getValue().isBefore(start.minus(Duration.ofHours(1))));
+        assertFalse(before.getValue().isAfter(Instant.now().minus(Duration.ofHours(1))));
+
+        doThrow(new TrellisRuntimeException("Expected")).when(jobService).removeFinished(any());
+        assertDoesNotThrow(worker::removeFinishedJobs);
+    }
+
+    @Test
+    void removeFinishedJobsOnSchedule() throws InterruptedException {
+        final CountDownLatch removed = new CountDownLatch(1);
+        doAnswer(inv -> {
+            removed.countDown();
+            return inv.callRealMethod();
+        }).when(jobService).removeFinished(any());
+        worker.onStartup(new Startup());
+        assertTrue(removed.await(10, TimeUnit.SECONDS));
+        worker.onShutdown(new Shutdown());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PT0S", "-PT1H", "P1DT", "tomorrow"})
+    void invalidRetention(final String value) {
+        final Config config = retention(value);
+        assertThrows(IllegalArgumentException.class, () -> new DeletionWorker(config));
+    }
+
+    @Test
+    void validRetention() {
+        final Config config = retention("P7D");
+        assertDoesNotThrow(() -> new DeletionWorker(config));
+        assertDoesNotThrow(() -> new DeletionWorker());
+    }
+
+    private static Config retention(final String value) {
+        return new SmallRyeConfigBuilder()
+            .withDefaultValue(DeletionWorker.CONFIG_LWS_OPERATION_RETENTION, value).build();
     }
 
     @Test
@@ -324,7 +394,7 @@ class DeletionWorkerTest {
         return jobService.get(job.identifier()).orElseThrow();
     }
 
-    private DeletionWorker createWorker(final boolean purge) {
+    private DeletionWorker createWorker(final boolean purge, final Duration interval) {
         final ChangeRecorder recorder = new ChangeRecorder();
         recorder.resourceService = resourceService;
         recorder.auditService = new DefaultAuditService();
@@ -335,7 +405,7 @@ class DeletionWorkerTest {
         batch.jobService = jobService;
         batch.authorizationService = authorizationService;
         batch.recorder = recorder;
-        final DeletionWorker created = new DeletionWorker(purge, Duration.ofMillis(20));
+        final DeletionWorker created = new DeletionWorker(purge, interval, Duration.ofHours(1));
         created.resourceService = resourceService;
         created.jobService = jobService;
         created.binaryService = binaryService;

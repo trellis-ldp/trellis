@@ -204,9 +204,41 @@ A `DELETE` request removes a resource. A container must be empty, and the root c
 the server keeps the content of a deleted data resource. To remove it, set `trellis.http.purge-binary-on-delete` to
 `true`.
 
-A `DELETE` request can have a `Depth` header. The value `0` has the same meaning as no header. Recursive deletion is not
-available yet, so the response to `Depth: infinity` is `501 Not Implemented`. The response to any other value is
-`400 Bad Request`.
+A `DELETE` request can have a `Depth` header. The value `0` has the same meaning as no header, and
+`infinity` starts a recursive deletion. The response to any other value is `400 Bad Request`.
+
+### Recursive deletion
+
+A `DELETE` request with `Depth: infinity` deletes a resource and everything that it contains. The server does this in
+the background, whatever the number of resources. The response is `202 Accepted`, and its `Location` header has the URL
+of the status, which is a JSON document:
+
+```json
+{
+  "id": "https://example.com/operations/0d6c4b1e-7a52-4f0e-9d3b-5a1c8e2f6b47",
+  "target": "https://example.com/storage/2ba0e4b1-3c5c-4a4d-8f39-6f5a8f1f3a52",
+  "state": "running",
+  "checked": 2500,
+  "deleted": 1200,
+  "created": "2026-05-04T10:15:30Z"
+}
+```
+
+The `state` is `pending`, `running`, `succeeded` or `failed`. A finished deletion also has a `finished` time, and a
+failed one has an `error` with the reason.
+
+- The server first checks that the client may delete every resource. If the client may not, the deletion fails and
+  nothing is deleted.
+- If the deletion fails later, for example because the permissions have changed, the resources that are already deleted
+  stay deleted. The client can send the request again.
+- A second request for the same resource does not start another deletion. The `Location` header has the URL of the
+  status of the first one. If another agent started that deletion, the response is `409 Conflict`.
+- Only the agent that started a deletion, or an administrator, can read its status. For anyone else, the response is
+  `404 Not Found`. Without authentication, anyone who has the URL of the status of an anonymous deletion can read it.
+- The status is available for 24 hours after the deletion has finished. To change this, set
+  `trellis.lws.operation-retention` to an ISO 8601 duration, such as `P7D`.
+- The `If-Match` header can have the `ETag` of the first page of the container listing. This only protects against
+  changes to the container and the members on that page, not against changes deeper in the hierarchy.
 
 ## Changing resources
 
@@ -269,9 +301,11 @@ Clients can read versions with [Memento](https://www.rfc-editor.org/rfc/rfc7089)
 | Versions, if they are turned on | `{resource}/timemap` and `{resource}/versions/{time}` |
 | Page of a container listing | `{resource}/pages/{cursor}` |
 | Configured extension graph | `{resource}/{name}` |
+| Status of a recursive deletion | `/operations/{uuid}` |
 
 To use another name instead of `storage`, set `trellis.lws.root-name`. Set it before the first start: if the name
 changes later, the server creates a new, empty root container, and the existing resources are not available.
+The name cannot be `operations`.
 
 By default, a server has one storage. To have one for each tenant, set `trellis.lws.tenancy` to `multi` before the first
 start. Every URL in the table then starts with the ID of the tenant, which is a UUID: the storage description is at

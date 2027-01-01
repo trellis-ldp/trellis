@@ -25,8 +25,8 @@ import java.util.Optional;
  * @param storage the path of the storage, without a leading slash. This is empty for the only storage of a server
  * @param resource the path of the resource, without a leading slash
  * @param type what the path refers to
- * @param value the time of a version in epoch seconds, the cursor of a page or the name of an extension graph;
- *      empty for every other type
+ * @param value the time of a version in epoch seconds, the cursor of a page, the name of an extension graph or the ID
+ *      of an operation; empty for every other type
  */
 public record LwsPath(String storage, String resource, Type type, Optional<String> value) {
 
@@ -49,7 +49,9 @@ public record LwsPath(String storage, String resource, Type type, Optional<Strin
         /** One page of a container listing. */
         PAGE,
         /** A configured extension graph. */
-        EXTENSION
+        EXTENSION,
+        /** The status of a background operation. The resource of this path is the status itself. */
+        OPERATION
     }
 
     /**
@@ -58,7 +60,7 @@ public record LwsPath(String storage, String resource, Type type, Optional<Strin
      * @param storage the path of the storage, without a leading slash
      * @param resource the path of the resource, without a leading slash
      * @param type what the path refers to
-     * @param value the version, cursor or extension name, if there is one
+     * @param value the version, cursor, extension name or operation ID, if there is one
      */
     public LwsPath {
         requireNonNull(storage, "The storage may not be null!");

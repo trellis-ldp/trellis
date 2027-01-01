@@ -90,6 +90,9 @@ public class LwsHttpResource {
     @Inject
     DeleteHandler deleteHandler;
 
+    @Inject
+    OperationHandler operationHandler;
+
     @Context
     Request request;
 
@@ -137,7 +140,7 @@ public class LwsHttpResource {
             @Content(mediaType = "application/n-triples",
                      schema = @Schema(implementation = LinkedWebStorageResource.class))})
     public Response getResource() {
-        return getHandler.get(getContext());
+        return read();
     }
 
     /**
@@ -153,7 +156,7 @@ public class LwsHttpResource {
         description = "The resource",
         content = {})
     public Response getResourceHeaders() {
-        return getHandler.get(getContext());
+        return read();
     }
 
     /**
@@ -169,7 +172,8 @@ public class LwsHttpResource {
         description = "The options of the resource",
         content = {})
     public Response options() {
-        return getHandler.options(getContext());
+        final RequestContext context = getContext();
+        return isOperation(context) ? operationHandler.options(context) : getHandler.options(context);
     }
 
     /**
@@ -254,8 +258,22 @@ public class LwsHttpResource {
         responseCode = "204",
         description = "The resource was deleted",
         content = {})
+    @APIResponse(
+        responseCode = "202",
+        description = "The resource and everything that it contains will be deleted. The Location header has the URL "
+            + "of the status of the deletion",
+        content = {})
     public Response deleteResource() {
         return write(() -> deleteHandler.delete(getContext()));
+    }
+
+    private Response read() {
+        final RequestContext context = getContext();
+        return isOperation(context) ? operationHandler.get(context) : getHandler.get(context);
+    }
+
+    private static boolean isOperation(final RequestContext context) {
+        return context.path().type() == LwsPath.Type.OPERATION;
     }
 
     private static Response write(final Supplier<Response> action) {
@@ -267,20 +285,10 @@ public class LwsHttpResource {
     }
 
     private RequestContext getContext() {
-        final LwsPath path = addressing.parse(getEncodedPath()).orElseThrow(NotFoundException::new);
+        final LwsPath path = addressing.parse(uriInfo).orElseThrow(NotFoundException::new);
         final TrellisRequest req = new TrellisRequest(request, uriInfo, headers, security);
         final String base = baseUrl != null ? baseUrl : req.getBaseUrl();
         return new RequestContext(req, services, addressing, path, base.endsWith(SLASH) ? base : base + SLASH,
                 versioning);
-    }
-
-    /**
-     * Get the request path as the client sent it. Each resource has exactly one URL, so a path that only matches
-     * after decoding does not refer to a resource.
-     */
-    private String getEncodedPath() {
-        final String basePath = uriInfo.getBaseUri().getRawPath();
-        final String path = uriInfo.getRequestUri().getRawPath();
-        return path.startsWith(basePath) ? SLASH + path.substring(basePath.length()) : path;
     }
 }
