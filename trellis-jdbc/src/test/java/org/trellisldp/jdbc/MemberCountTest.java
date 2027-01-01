@@ -17,6 +17,7 @@ package org.trellisldp.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.condition.OS.WINDOWS;
+import static org.trellisldp.jdbc.DBTestUtils.migrate;
 
 import java.sql.Connection;
 import java.util.ArrayList;
@@ -27,10 +28,8 @@ import java.util.concurrent.Future;
 
 import javax.sql.DataSource;
 
-import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.postgresql.ds.PGSimpleDataSource;
 
 /**
  * Tests for the member count that the database maintains.
@@ -118,19 +117,5 @@ class MemberCountTest {
     private static long getCount(final DataSource ds, final String subject) {
         return DBQueries.query(ds, "SELECT member_count FROM resource WHERE subject = ?", rs -> rs.getLong(1),
                 subject).get(0);
-    }
-
-    /*
-     * Migrate a schema of its own, so that these tests don't affect the others.
-     */
-    private static DataSource migrate(final String schema, final String version) {
-        final PGSimpleDataSource shared = (PGSimpleDataSource) DBTestUtils.setupDatabase();
-        final PGSimpleDataSource ds = new PGSimpleDataSource();
-        ds.setURL(shared.getURL());
-        ds.setUser(shared.getUser());
-        ds.setPassword(shared.getPassword());
-        ds.setCurrentSchema(schema);
-        Flyway.configure().dataSource(ds).defaultSchema(schema).target(version).load().migrate();
-        return ds;
     }
 }

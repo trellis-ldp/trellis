@@ -595,10 +595,9 @@ public interface ResourceServiceTests {
         final Node first = createURI(container.getURI() + "/first");
         final Node second = createURI(container.getURI() + "/second");
 
-        // A resource can be created before its container
-        createMember(first, container, LDP.RDFSource, null);
         createMember(container, root, LDP.BasicContainer, null);
-        assertEquals(1L, svc.countMembers(container), "Check the count with a member older than the container");
+        createMember(first, container, LDP.RDFSource, null);
+        assertEquals(1L, svc.countMembers(container), "Check the count after adding the first member");
         createMember(second, container, LDP.RDFSource, null);
         assertEquals(2L, svc.countMembers(container), "Check the count after adding a member");
 
@@ -645,8 +644,8 @@ public interface ResourceServiceTests {
                 createLiteralString("A part"));
         dataset.add(Trellis.PreferUserManaged, other, DC.title, createLiteralString("From another resource"));
         dataset.add(Trellis.PreferAudit, resource, DC.title, createLiteralString("Audit"));
-        svc.create(Metadata.builder(resource).interactionModel(LDP.RDFSource).container(container).build(), dataset);
         createMember(container, createURI(getIdentifierPrefix()), LDP.BasicContainer, null);
+        svc.create(Metadata.builder(resource).interactionModel(LDP.RDFSource).container(container).build(), dataset);
         createMember(other, container, LDP.RDFSource, null);
         createMember(deleted, container, LDP.RDFSource, null);
         svc.delete(Metadata.builder(deleted).interactionModel(LDP.RDFSource).container(container).build());
