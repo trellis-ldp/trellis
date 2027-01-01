@@ -29,6 +29,7 @@ import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.apache.jena.riot.Lang.TURTLE;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import static org.trellisldp.api.Resource.SpecialResources.DELETED_RESOURCE;
 import static org.trellisldp.api.Resource.SpecialResources.MISSING_RESOURCE;
 import static org.trellisldp.http.RdfMediaType.TEXT_TURTLE;
 import static org.trellisldp.vocabulary.Trellis.UnsupportedInteractionModel;
@@ -126,7 +127,7 @@ class PutHandlerTest extends BaseTestHandler {
         try {
             System.setProperty(HttpConstants.CONFIG_HTTP_VERSIONING, "false");
             System.setProperty(HttpConstants.CONFIG_HTTP_LDP_MODEL_MODIFICATIONS, "false");
-            final PutHandler handler = buildPutHandler(RESOURCE_TURTLE, null, false);
+            final PutHandler handler = buildPutHandler(RESOURCE_TURTLE, null);
             try (final Response res = handler.updateMemento(handler.setResource(handler.initialize(mockParent,
                     MISSING_RESOURCE))).build()) {
                 assertEquals(CREATED, res.getStatusInfo(), ERR_RESPONSE_CODE);
@@ -146,7 +147,7 @@ class PutHandlerTest extends BaseTestHandler {
         when(mockLdpRequest.getContentType()).thenReturn(TEXT_TURTLE);
         when(mockLdpRequest.getLink()).thenReturn(null);
 
-        final PutHandler handler = buildPutHandler(RESOURCE_TURTLE, null, false);
+        final PutHandler handler = buildPutHandler(RESOURCE_TURTLE, null);
         try (final Response res = handler.setResource(handler.initialize(mockParent, mockResource)).build()) {
             assertEquals(NO_CONTENT, res.getStatusInfo(), ERR_RESPONSE_CODE);
             assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.RDFSource));
@@ -179,7 +180,7 @@ class PutHandlerTest extends BaseTestHandler {
         when(mockLdpRequest.getContentType()).thenReturn(TEXT_TURTLE);
         when(mockLdpRequest.getLink()).thenReturn(fromUri(LDP.Container.getURI()).rel(TYPE).build());
 
-        final PutHandler handler = buildPutHandler(RESOURCE_TURTLE, null, false);
+        final PutHandler handler = buildPutHandler(RESOURCE_TURTLE, null);
         try (final Response res = handler.setResource(handler.initialize(mockParent, MISSING_RESOURCE)).build()) {
             assertEquals(CREATED, res.getStatusInfo(), ERR_RESPONSE_CODE);
             assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.Container));
@@ -190,19 +191,34 @@ class PutHandlerTest extends BaseTestHandler {
     }
 
     @Test
-    void testPutLdpResourceContainerUncontained() {
-        when(mockLdpRequest.getPath()).thenReturn(RESOURCE_NAME);
+    void testPutMissingParent() {
+        when(mockLdpRequest.getPath()).thenReturn("missing/" + RESOURCE_NAME);
         when(mockLdpRequest.getContentType()).thenReturn(TEXT_TURTLE);
-        when(mockLdpRequest.getLink()).thenReturn(fromUri(LDP.Container.getURI()).rel(TYPE).build());
 
         final PutHandler handler = buildPutHandler(RESOURCE_TURTLE, null);
-        try (final Response res = handler.setResource(handler.initialize(mockParent, MISSING_RESOURCE)).build()) {
-            assertEquals(CREATED, res.getStatusInfo(), ERR_RESPONSE_CODE);
-            assertAll(CHECK_LINK_TYPES, checkLdpType(res, LDP.Container));
+        checkConflict(() -> handler.initialize(MISSING_RESOURCE, MISSING_RESOURCE));
+        checkConflict(() -> handler.initialize(DELETED_RESOURCE, MISSING_RESOURCE));
+        checkConflict(() -> handler.initialize(MISSING_RESOURCE, DELETED_RESOURCE));
+        assertDoesNotThrow(() -> handler.initialize(MISSING_RESOURCE, mockResource), "Check an existing resource");
+    }
 
-            verify(mockIoService).read(any(InputStream.class), eq(TURTLE), eq(BASE_URL + RESOURCE_NAME + "/"));
-            verify(mockBinaryService, never()).setContent(any(BinaryMetadata.class), any(InputStream.class));
-        }
+    @Test
+    void testPutParentNotContainer() {
+        when(mockLdpRequest.getPath()).thenReturn("parent/" + RESOURCE_NAME);
+        when(mockLdpRequest.getContentType()).thenReturn(TEXT_TURTLE);
+        when(mockParent.getInteractionModel()).thenReturn(LDP.RDFSource);
+
+        final PutHandler handler = buildPutHandler(RESOURCE_TURTLE, null);
+        checkConflict(() -> handler.initialize(mockParent, MISSING_RESOURCE));
+    }
+
+    @Test
+    void testPutDeletedRoot() {
+        when(mockLdpRequest.getPath()).thenReturn("");
+        when(mockLdpRequest.getContentType()).thenReturn(TEXT_TURTLE);
+
+        final PutHandler handler = buildPutHandler(RESOURCE_TURTLE, null);
+        assertDoesNotThrow(() -> handler.initialize(MISSING_RESOURCE, DELETED_RESOURCE), "Check the root resource");
     }
 
     @Test
@@ -351,7 +367,7 @@ class PutHandlerTest extends BaseTestHandler {
 
         try (final InputStream entity = getClass().getResource(RESOURCE_SIMPLE).openStream()) {
             final PutHandler handler = new PutHandler(mockLdpRequest, entity, mockBundler, extensions,
-                    false, true, null);
+                    false, null);
             final Response.ResponseBuilder builder = handler.initialize(mockParent, mockResource);
             assertThrows(TrellisRuntimeException.class, () -> handler.setResource(builder),
                             "No exception when there's a problem with the backend binary service!");
@@ -359,13 +375,9 @@ class PutHandlerTest extends BaseTestHandler {
     }
 
     private PutHandler buildPutHandler(final String resourceName, final String baseUrl) {
-        return buildPutHandler(resourceName, baseUrl, true);
-    }
-
-    private PutHandler buildPutHandler(final String resourceName, final String baseUrl, final boolean uncontained) {
         try {
             return new PutHandler(mockLdpRequest, getClass().getResource(resourceName).openStream(), mockBundler,
-                            extensions, false, uncontained, baseUrl);
+                            extensions, false, baseUrl);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

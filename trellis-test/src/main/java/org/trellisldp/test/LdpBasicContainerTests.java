@@ -29,7 +29,6 @@ import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_PATCH_CREATE;
-import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_PUT_UNCONTAINED;
 import static org.trellisldp.http.HttpConstants.PREFER;
 import static org.trellisldp.http.HttpConstants.SLUG;
 import static org.trellisldp.http.RdfMediaType.APPLICATION_SPARQL_UPDATE;
@@ -228,8 +227,6 @@ public interface LdpBasicContainerTests extends CommonTests {
      */
     default void testCreateContainerViaPut() {
         final String containerContent = getResourceAsString(BASIC_CONTAINER);
-        final boolean createUncontained = getConfig().getOptionalValue(CONFIG_HTTP_PUT_UNCONTAINED, Boolean.class)
-            .orElse(Boolean.FALSE);
 
         // First fetch the container headers to get the initial ETag
         final EntityTag initialETag = getETag(getContainerLocation());
@@ -248,15 +245,9 @@ public interface LdpBasicContainerTests extends CommonTests {
             final Node identifier = createURI(getContainerLocation());
             final EntityTag etag = res.getEntityTag();
             assertAll("Check the resulting graph", checkRdfGraph(g, identifier));
-            if (createUncontained) {
-                assertFalse(g.contains(identifier, LDP.contains, createURI(child4)),
-                        "Check for the absense of an ldp:contains triple");
-                assertEquals(initialETag, etag, "Check ETags");
-            } else {
-                assertTrue(g.contains(identifier, LDP.contains, createURI(child4)),
-                        "Check for the presence of an ldp:contains triple");
-                assertNotEquals(initialETag, etag, "Check ETags");
-            }
+            assertTrue(g.contains(identifier, LDP.contains, createURI(child4)),
+                    "Check for the presence of an ldp:contains triple");
+            assertNotEquals(initialETag, etag, "Check ETags");
             assertFalse(etag.isWeak(), "Check for a strong ETag");
         }
     }

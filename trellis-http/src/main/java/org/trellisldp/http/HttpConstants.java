@@ -82,9 +82,6 @@ public final class HttpConstants {
     /** Configuration key defining whether PATCH requests can create resources. */
     public static final String CONFIG_HTTP_PATCH_CREATE = "trellis.http.patch-create";
 
-    /** Configuration key defining whether PUT-on-create generates contained or uncontained resources. */
-    public static final String CONFIG_HTTP_PUT_UNCONTAINED = "trellis.http.put-uncontained";
-
     /** Configuration key to purge binaries on delete. */
     public static final String CONFIG_HTTP_PURGE_BINARY_ON_DELETE = "trellis.http.purge-binary-on-delete";
 

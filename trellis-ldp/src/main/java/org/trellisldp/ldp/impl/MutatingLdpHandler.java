@@ -15,6 +15,7 @@
  */
 package org.trellisldp.ldp.impl;
 
+import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 import static java.util.function.Predicate.isEqual;
 import static java.util.stream.Collectors.toSet;
 import static org.apache.jena.atlas.iterator.Iter.asStream;
@@ -24,6 +25,7 @@ import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_VERSIONING;
 import static org.trellisldp.http.impl.HttpUtils.*;
 
 import jakarta.ws.rs.BadRequestException;
+import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.core.Response.ResponseBuilder;
 
 import java.io.ByteArrayInputStream;
@@ -108,6 +110,20 @@ class MutatingLdpHandler extends BaseLdpHandler {
 
     protected void setParent(final Resource parent) {
         this.parent = parent;
+    }
+
+    /**
+     * Check that a new resource has an existing container as its parent.
+     * @param parent the parent resource
+     * @param identifier the identifier of the new resource
+     * @throws ClientErrorException if the parent is not an existing container
+     */
+    protected static void checkParent(final Resource parent, final Node identifier) {
+        // The root resource has no parent
+        if (TrellisUtils.getContainer(identifier).isPresent()
+                && (!exists(parent) || !isContainer(parent.getInteractionModel()))) {
+            throw new ClientErrorException("The parent of a new resource must be an existing container", CONFLICT);
+        }
     }
 
     protected Node getParentIdentifier() {

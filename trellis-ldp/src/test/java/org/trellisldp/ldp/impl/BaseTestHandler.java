@@ -24,6 +24,7 @@ import static jakarta.ws.rs.HttpMethod.POST;
 import static jakarta.ws.rs.HttpMethod.PUT;
 import static jakarta.ws.rs.core.HttpHeaders.ALLOW;
 import static jakarta.ws.rs.core.Link.TYPE;
+import static jakarta.ws.rs.core.Response.Status.CONFLICT;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.time.Instant.ofEpochSecond;
 import static java.util.Collections.singletonMap;
@@ -43,6 +44,7 @@ import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 import static org.trellisldp.http.HttpConstants.ACL;
 import static org.trellisldp.http.RdfMediaType.TEXT_TURTLE_TYPE;
 
+import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.core.Link;
 import jakarta.ws.rs.core.MultivaluedHashMap;
 import jakarta.ws.rs.core.Response;
@@ -223,6 +225,12 @@ class BaseTestHandler {
         when(mockIoService.supportedReadSyntaxes()).thenReturn(List.of(TURTLE, JSONLD));
         when(mockIoService.supportedWriteSyntaxes()).thenReturn(List.of(TURTLE, JSONLD));
         when(mockIoService.supportedUpdateSyntaxes()).thenReturn(List.of(SPARQL_UPDATE));
+    }
+
+    protected static void checkConflict(final Executable executable) {
+        try (final Response res = assertThrows(ClientErrorException.class, executable).getResponse()) {
+            assertEquals(CONFLICT, res.getStatusInfo(), ERR_RESPONSE_CODE);
+        }
     }
 
     private void setUpResources() {

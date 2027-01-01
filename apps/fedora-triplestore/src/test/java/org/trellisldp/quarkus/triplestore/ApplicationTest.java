@@ -205,6 +205,23 @@ class ApplicationTest {
     }
 
     @Test
+    void createWithoutContainer() {
+        final String document = "/parent-document-" + UUID.randomUUID();
+        final String missing = "/parent-missing-" + UUID.randomUUID();
+        given().contentType("text/plain").body("Some text").when().put(document).then().assertThat()
+            .statusCode(201);
+        for (final String parent : List.of(document, missing)) {
+            final String child = parent + "/child";
+            given().contentType("text/plain").body("Some text").when().put(child).then().assertThat()
+                .statusCode(409);
+            given().contentType("application/sparql-update")
+                .body("INSERT DATA { <> a <urn:example:Type> }".getBytes(UTF_8))
+                .when().patch(child).then().assertThat().statusCode(409);
+            given().when().get(child).then().assertThat().statusCode(404);
+        }
+    }
+
+    @Test
     void methodNotAllowedProblem() {
         final Response res = given().when().post("/?ext=timemap");
         res.then().assertThat().statusCode(405).contentType(PROBLEM_JSON);
