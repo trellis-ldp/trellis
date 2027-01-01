@@ -24,7 +24,6 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.NotAuthorizedException;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
-import jakarta.ws.rs.core.SecurityContext;
 import jakarta.ws.rs.ext.Provider;
 
 import java.io.IOException;
@@ -51,7 +50,7 @@ public class JwtAuthFilter implements ContainerRequestFilter {
     private final Set<String> admins;
 
     @Inject
-    private JsonWebToken jwt;
+    JsonWebToken jwt;
 
     /**
      * Create an auth filter that takes the agent from the subject of a token.
@@ -64,12 +63,11 @@ public class JwtAuthFilter implements ContainerRequestFilter {
     @Override
     public void filter(final ContainerRequestContext ctx) throws IOException {
         LOGGER.trace("JWT Auth Token: {}", jwt);
-        final SecurityContext security = new WebIdSecurityContext(ctx.getSecurityContext(), jwt, admins);
         // A request without a token has an empty JWT
-        if (jwt.getRawToken() != null && security.getUserPrincipal().getName() == null) {
+        if (jwt.getRawToken() != null && WebIdPrincipal.getWebId(jwt) == null) {
             LOGGER.debug("The subject of the access token is not an absolute URI");
             throw new NotAuthorizedException("Bearer error=\"invalid_token\"");
         }
-        ctx.setSecurityContext(security);
+        ctx.setSecurityContext(new WebIdSecurityContext(ctx.getSecurityContext(), jwt, admins));
     }
 }

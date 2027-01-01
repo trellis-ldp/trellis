@@ -18,12 +18,8 @@ package org.trellisldp.quarkus;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import io.quarkus.test.component.QuarkusComponentTest;
-import io.quarkus.test.component.SkipInject;
-import io.smallrye.jwt.auth.cdi.PrincipalProducer;
 import io.smallrye.jwt.auth.principal.DefaultJWTCallerPrincipal;
 
-import jakarta.inject.Inject;
 import jakarta.ws.rs.NotAuthorizedException;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.core.SecurityContext;
@@ -31,6 +27,7 @@ import jakarta.ws.rs.core.SecurityContext;
 import java.util.List;
 
 import org.eclipse.microprofile.jwt.Claims;
+import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.jose4j.jwt.JwtClaims;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -41,23 +38,18 @@ import org.mockito.ArgumentCaptor;
 /**
  * @author acoburn
  */
-@QuarkusComponentTest({JwtAuthFilter.class, PrincipalProducer.class})
 class JwtAuthFilterTest {
 
     private final ArgumentCaptor<SecurityContext> securityArgument = ArgumentCaptor.captor();
 
-    @Inject
-    PrincipalProducer producer;
-
-    @Inject
-    JwtAuthFilter filter;
+    private final JwtAuthFilter filter = new JwtAuthFilter();
 
     @Test
     void testJwtAuthFilter() {
         final ContainerRequestContext mockContext = mock(ContainerRequestContext.class);
         final String agent = "https://people.apache.org/~acoburn/#i";
 
-        producer.setJsonWebToken(createToken(agent));
+        filter.jwt = createToken(agent);
         assertDoesNotThrow(() -> filter.filter(mockContext));
         verify(mockContext).setSecurityContext(securityArgument.capture());
         assertEquals(agent, securityArgument.getValue().getUserPrincipal().getName());
@@ -66,10 +58,10 @@ class JwtAuthFilterTest {
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = {"acoburn", "auth0|acoburn", "/acoburn", ""})
-    void testJwtAuthInvalidSubject(@SkipInject final String subject) {
+    void testJwtAuthInvalidSubject(final String subject) {
         final ContainerRequestContext mockContext = mock(ContainerRequestContext.class);
 
-        producer.setJsonWebToken(createToken(subject));
+        filter.jwt = createToken(subject);
         final NotAuthorizedException ex = assertThrows(NotAuthorizedException.class, () -> filter.filter(mockContext));
         assertEquals(List.of("Bearer error=\"invalid_token\""), ex.getChallenges());
         verify(mockContext, never()).setSecurityContext(any());
@@ -79,6 +71,8 @@ class JwtAuthFilterTest {
     void testJwtAuthNoTokenFilter() {
         final ContainerRequestContext mockContext = mock(ContainerRequestContext.class);
 
+        // The application injects an empty token
+        filter.jwt = mock(JsonWebToken.class);
         assertDoesNotThrow(() -> filter.filter(mockContext));
         verify(mockContext).setSecurityContext(securityArgument.capture());
         assertNull(securityArgument.getValue().getUserPrincipal().getName());
