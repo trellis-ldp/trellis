@@ -17,6 +17,8 @@ package org.trellisldp.quarkus;
 
 import static org.slf4j.LoggerFactory.getLogger;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.Set;
 
 import org.eclipse.microprofile.jwt.JsonWebToken;
@@ -55,37 +57,21 @@ public class WebIdPrincipal implements JsonWebToken {
         return webid;
     }
 
+    /**
+     * Get the agent from the subject of a token, which must be an absolute URI.
+     *
+     * @param jwt the JWT
+     * @return the URI of the agent, or null if there is none
+     */
     static String getWebId(final JsonWebToken jwt) {
-        if (jwt.containsClaim("webid")) {
-            return jwt.getClaim("webid");
-        }
-
         final String subject = jwt.getSubject();
-        if (isUrl(subject)) {
-            return subject;
-        }
-
-        final String issuer = jwt.getIssuer();
-        if (isUrl(issuer)) {
-            return concat(issuer, subject);
-        }
-
-        return null;
-    }
-
-    static String concat(final String issuer, final String subject) {
         if (subject != null) {
-            if (issuer.endsWith("/")) {
-                return issuer + subject;
+            try {
+                return new URI(subject).isAbsolute() ? subject : null;
+            } catch (final URISyntaxException ex) {
+                LOGGER.debug("The subject of the token is not a URI: {}", ex.getMessage());
             }
-            return issuer + "/" + subject;
         }
-
         return null;
-    }
-
-    static boolean isUrl(final String url) {
-        return url != null && (url.startsWith("http://") || url.startsWith("https://"));
     }
 }
-

@@ -91,6 +91,14 @@ class AccessTokenTest {
     }
 
     @Test
+    void subjectIsNotUri() {
+        given().auth().oauth2(server.sign(server.createClaims("agent", getStorage()).claim("webid", AGENT)))
+            .when().get(ROOT).then().assertThat().statusCode(401)
+            .contentType("application/problem+json")
+            .header("WWW-Authenticate", getChallenge(ROOT) + ", error=\"invalid_token\"");
+    }
+
+    @Test
     void otherKey() throws Exception {
         // The introspection endpoint of the server says that these tokens are valid, but the application must not ask
         try (TestAuthorizationServer other = new TestAuthorizationServer("")) {

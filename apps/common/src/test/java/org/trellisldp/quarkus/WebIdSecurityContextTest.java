@@ -69,11 +69,9 @@ class WebIdSecurityContextTest {
     @Test
     void testUserRoles() {
         final SecurityContext mockDelegate = mock(SecurityContext.class);
-        final String iss = "https://example.com/idp/";
-        final String sub = "acoburn";
+        final String sub = "https://example.com/users/acoburn";
         final JwtClaims claims = new JwtClaims();
         claims.setSubject(sub);
-        claims.setIssuer(iss);
         final JsonWebToken principal = new DefaultJWTCallerPrincipal(claims);
 
         final SecurityContext ctx = new WebIdSecurityContext(mockDelegate, principal, emptySet());
@@ -85,15 +83,13 @@ class WebIdSecurityContextTest {
     @Test
     void testAdminRoles() {
         final SecurityContext mockDelegate = mock(SecurityContext.class);
-        final String iss = "https://example.com/idp/";
-        final String sub = "acoburn";
+        final String sub = "https://example.com/users/acoburn";
         final JwtClaims claims = new JwtClaims();
         claims.setSubject(sub);
-        claims.setIssuer(iss);
         claims.setClaim("groups", List.of("testers"));
         final JsonWebToken principal = new DefaultJWTCallerPrincipal(claims);
 
-        final SecurityContext ctx = new WebIdSecurityContext(mockDelegate, principal, singleton(iss + sub));
+        final SecurityContext ctx = new WebIdSecurityContext(mockDelegate, principal, singleton(sub));
         assertTrue(ctx.isUserInRole(TrellisRoles.ADMIN));
         assertTrue(ctx.isUserInRole(TrellisRoles.USER));
         assertFalse(ctx.isUserInRole("other-role"));

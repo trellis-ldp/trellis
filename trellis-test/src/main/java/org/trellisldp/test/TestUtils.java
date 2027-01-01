@@ -57,12 +57,12 @@ public final class TestUtils {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     /**
-     * Get a bearer token for the given webid.
-     * @param webid the webid
+     * Get a bearer token for the given agent.
+     * @param agent the URI of the agent
      * @return the bearer token
      */
-    public static String buildJwt(final String webid) {
-        return "Bearer " + Jwt.claims().claim("webid", webid).sign();
+    public static String buildJwt(final String agent) {
+        return "Bearer " + Jwt.subject(agent).sign();
     }
 
     /**
