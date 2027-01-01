@@ -69,6 +69,7 @@
   </properties>
 
   <modules>
+      <module>trellis-access</module>
       <module>trellis-api</module>
       <module>trellis-aws</module>
       <module>trellis-file</module>
