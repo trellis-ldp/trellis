@@ -35,13 +35,13 @@ import org.trellisldp.api.NotificationService;
 import org.trellisldp.api.Resource;
 import org.trellisldp.api.ResourceService;
 import org.trellisldp.api.Session;
-import org.trellisldp.http.HttpSession;
 import org.trellisldp.http.SimpleNotification;
 import org.trellisldp.vocabulary.AS;
 import org.trellisldp.vocabulary.PROV;
 
 /**
- * Records the changes that a request makes: in the audit log, as notifications and as versions of the resource.
+ * Records the changes that a request or a background job makes: in the audit log, as notifications and as versions of
+ * the resource.
  */
 @ApplicationScoped
 class ChangeRecorder {
@@ -60,6 +60,9 @@ class ChangeRecorder {
     @Inject
     MementoService mementoService;
 
+    @Inject
+    LwsAddressing addressing;
+
     /**
      * Record that a resource was created. Call this after the resource has been stored.
      *
@@ -68,9 +71,9 @@ class ChangeRecorder {
      * @param model the interaction model of the resource
      */
     void created(final RequestContext context, final Node identifier, final Node model) {
-        audit(context, identifier, auditService.creation(identifier, getSession(context)));
+        audit(context.baseUrl(), identifier, auditService.creation(identifier, context.getSession()));
         addVersion(context, identifier);
-        notify(context, identifier, AS.Create, model, null);
+        notify(context.getSession(), context.baseUrl(), identifier, AS.Create, model, null);
     }
 
     /**
@@ -80,9 +83,19 @@ class ChangeRecorder {
      * @param resource the resource, as it was before
      */
     void deleted(final RequestContext context, final Resource resource) {
-        audit(context, resource.getIdentifier(),
-                auditService.deletion(resource.getIdentifier(), getSession(context)));
-        notify(context, resource.getIdentifier(), AS.Delete, resource.getInteractionModel(),
+        deleted(context.getSession(), context.baseUrl(), resource);
+    }
+
+    /**
+     * Record that a resource was deleted. Call this after the resource has been deleted.
+     *
+     * @param session the session of the agent that requested the deletion
+     * @param baseUrl the base URL of the server, with a trailing slash
+     * @param resource the resource, as it was before
+     */
+    void deleted(final Session session, final String baseUrl, final Resource resource) {
+        audit(baseUrl, resource.getIdentifier(), auditService.deletion(resource.getIdentifier(), session));
+        notify(session, baseUrl, resource.getIdentifier(), AS.Delete, resource.getInteractionModel(),
                 RequestContext.getEntityTag(resource).getValue());
     }
 
@@ -94,9 +107,9 @@ class ChangeRecorder {
      * @param identifier the identifier of the resource
      */
     void updated(final RequestContext context, final Node identifier) {
-        audit(context, identifier, auditService.update(identifier, getSession(context)));
+        audit(context.baseUrl(), identifier, auditService.update(identifier, context.getSession()));
         addVersion(context, identifier);
-        notifyUpdate(context, resourceService.get(identifier));
+        notifyUpdate(context.getSession(), context.baseUrl(), resourceService.get(identifier));
     }
 
     /**
@@ -106,7 +119,18 @@ class ChangeRecorder {
      * @param container the container, with its current state
      */
     void membersChanged(final RequestContext context, final Resource container) {
-        notifyUpdate(context, container);
+        membersChanged(context.getSession(), context.baseUrl(), container);
+    }
+
+    /**
+     * Record that the members of a container have changed.
+     *
+     * @param session the session of the agent that requested the change
+     * @param baseUrl the base URL of the server, with a trailing slash
+     * @param container the container, with its current state
+     */
+    void membersChanged(final Session session, final String baseUrl, final Resource container) {
+        notifyUpdate(session, baseUrl, container);
     }
 
     private void addVersion(final RequestContext context, final Node identifier) {
@@ -120,31 +144,27 @@ class ChangeRecorder {
         }
     }
 
-    private void notifyUpdate(final RequestContext context, final Resource resource) {
+    private void notifyUpdate(final Session session, final String baseUrl, final Resource resource) {
         if (exists(resource)) {
-            notify(context, resource.getIdentifier(), AS.Update, resource.getInteractionModel(),
+            notify(session, baseUrl, resource.getIdentifier(), AS.Update, resource.getInteractionModel(),
                     RequestContext.getEntityTag(resource).getValue());
         }
     }
 
-    private void audit(final RequestContext context, final Node identifier, final List<Quad> quads) {
+    private void audit(final String baseUrl, final Node identifier, final List<Quad> quads) {
         final DatasetGraph dataset = DatasetGraphFactory.create();
         try {
-            quads.stream().map(skolemizeQuads(resourceService, context.baseUrl())).forEachOrdered(dataset::add);
+            quads.stream().map(skolemizeQuads(resourceService, baseUrl)).forEachOrdered(dataset::add);
             resourceService.add(identifier, dataset);
         } finally {
             dataset.close();
         }
     }
 
-    private void notify(final RequestContext context, final Node identifier, final Node activity, final Node model,
-            final String state) {
-        notificationService.emit(new SimpleNotification(context.getUrl(identifier),
-                    context.getAgent(), List.of(PROV.Activity, activity),
-                    ResourceTypes.getLdpTypes(model).toList(), state));
-    }
-
-    private static Session getSession(final RequestContext context) {
-        return HttpSession.from(context.request().getSecurityContext());
+    private void notify(final Session session, final String baseUrl, final Node identifier, final Node activity,
+            final Node model, final String state) {
+        final Node url = resourceService.toExternal(addressing.toLwsIdentifier(identifier), baseUrl);
+        notificationService.emit(new SimpleNotification(url.getURI(), session.getAgent(),
+                    List.of(PROV.Activity, activity), ResourceTypes.getLdpTypes(model).toList(), state));
     }
 }

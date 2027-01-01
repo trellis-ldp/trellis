@@ -255,7 +255,7 @@ class UpdateHandler {
         // log is separate: it only ever grows.
         copyGraphs(current, current.getMetadataGraphNames().stream().filter(not(Trellis.PreferAudit::equals))
                 .collect(toSet()), dataset);
-        resourceService.replace(metadata.agent(context.getAgent()).build(), dataset);
+        resourceService.replace(metadata.agent(context.getSession().getAgent()).build(), dataset);
         recorder.updated(context, current.getIdentifier());
     }
 

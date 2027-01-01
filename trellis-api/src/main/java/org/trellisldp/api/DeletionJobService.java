@@ -36,9 +36,10 @@ public interface DeletionJobService {
      * @param target the identifier of the resource to delete
      * @param agent the agent that requested the deletion
      * @param delegatedBy the user that delegated access to the agent, or {@code null} if there isn't one
+     * @param baseUrl the base URL of the server in the request, with a trailing slash
      * @return the new job, or the unfinished job for this target, which another agent may have requested
      */
-    DeletionJob create(Node target, Node agent, Node delegatedBy);
+    DeletionJob create(Node target, Node agent, Node delegatedBy, String baseUrl);
 
     /**
      * Get a job.

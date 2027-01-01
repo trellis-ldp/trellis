@@ -17,6 +17,7 @@ package org.trellisldp.quarkus.lws.triplestore;
 
 import static io.restassured.RestAssured.given;
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -33,6 +34,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.trellisldp.api.DeletionJob;
+import org.trellisldp.api.DeletionJobService;
 import org.trellisldp.http.ResourceAddressing;
 
 @QuarkusTest
@@ -46,6 +49,9 @@ class ApplicationTest {
 
     @Inject
     ResourceAddressing addressing;
+
+    @Inject
+    DeletionJobService jobService;
 
     @Test
     void readinessCheckTest() {
@@ -313,5 +319,41 @@ class ApplicationTest {
     private static byte[] bytes(final String value) {
         // REST Assured only encodes strings for the media types that it knows
         return value.getBytes(UTF_8);
+    }
+
+    @Test
+    void deleteSubtree() throws InterruptedException {
+        final String parent = createContainer("/storage/");
+        final String target = createContainer(parent);
+        final String child = createContainer(target);
+        final String member = given().contentType("text/plain").body("text").when().post(child).then().assertThat()
+            .statusCode(201).extract().header("Location");
+        final String etag = given().when().get(parent).header("ETag");
+
+        final String baseUrl = parent.substring(0, parent.indexOf("storage/"));
+        final DeletionJob job = jobService.create(
+                createURI("trellis:data/" + target.substring(baseUrl.length())),
+                createURI("https://example.com/agent"), null, baseUrl);
+        DeletionJob current = job;
+        // The worker looks for jobs every 10 seconds
+        for (int i = 0; i < 300 && current.finished().isEmpty(); i++) {
+            Thread.sleep(100);
+            current = jobService.get(job.identifier()).orElseThrow();
+        }
+        assertEquals(DeletionJob.State.SUCCEEDED, current.state());
+        assertEquals(3L, current.checked());
+        assertEquals(3L, current.deleted());
+        for (final String url : List.of(target, child, member)) {
+            given().when().get(url).then().assertThat().statusCode(410);
+        }
+        given().accept("application/json").when().get(parent).then().assertThat()
+            .statusCode(200)
+            .header("ETag", not(equalTo(etag)))
+            .body("totalItems", equalTo(0));
+    }
+
+    private static String createContainer(final String parent) {
+        return given().header("Link", "<https://www.w3.org/ns/lws#Container>; rel=\"type\"").when().post(parent).then()
+            .assertThat().statusCode(201).extract().header("Location");
     }
 }

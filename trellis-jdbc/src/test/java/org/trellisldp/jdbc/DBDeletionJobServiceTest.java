@@ -40,15 +40,16 @@ class DBDeletionJobServiceTest implements DeletionJobServiceTests {
 
     @Test
     void testClaimSkipsLockedJobs() throws Exception {
-        final DeletionJob first = svc.create(TARGET, AGENT, null);
-        final DeletionJob second = svc.create(createURI(TARGET.getURI() + "/child"), AGENT, null);
+        final DeletionJob first = svc.create(TARGET, AGENT, null, BASE_URL);
+        final DeletionJob second = svc.create(createURI(TARGET.getURI() + "/child"), AGENT, null, BASE_URL);
         try (final Connection conn = svc.ds.getConnection()) {
             conn.setAutoCommit(false);
             DBQueries.query(conn, "SELECT id FROM deletion_job WHERE id = ? FOR UPDATE", rs -> rs.getString(1),
                     first.identifier());
             assertEquals(Optional.of(second.identifier()), svc.claim(TIMEOUT).map(DeletionJob::identifier),
                     "Check that a job that another worker is claiming is skipped");
-            assertEquals(first, svc.create(TARGET, AGENT, null), "Check that a request doesn't wait for a worker");
+            assertEquals(first, svc.create(TARGET, AGENT, null, BASE_URL),
+                    "Check that a request doesn't wait for a worker");
             conn.rollback();
         }
         assertEquals(Optional.of(first.identifier()), svc.claim(TIMEOUT).map(DeletionJob::identifier),

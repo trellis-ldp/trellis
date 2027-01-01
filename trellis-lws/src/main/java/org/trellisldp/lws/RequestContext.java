@@ -49,6 +49,7 @@ import org.apache.jena.graph.Node;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.sparql.core.Quad;
 import org.trellisldp.api.Resource;
+import org.trellisldp.api.Session;
 import org.trellisldp.http.HttpSession;
 import org.trellisldp.http.ServiceBundler;
 import org.trellisldp.http.TrellisRequest;
@@ -192,12 +193,12 @@ record RequestContext(TrellisRequest request, ServiceBundler services, LwsAddres
     }
 
     /**
-     * Get the agent that made the request.
+     * Get the session of the agent that made the request.
      *
-     * @return the identifier of the agent
+     * @return the session
      */
-    Node getAgent() {
-        return HttpSession.from(request.getSecurityContext()).getAgent();
+    Session getSession() {
+        return HttpSession.from(request.getSecurityContext());
     }
 
     static EntityTag getEntityTag(final Resource resource) {

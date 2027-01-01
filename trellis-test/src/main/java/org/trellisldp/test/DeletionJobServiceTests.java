@@ -48,6 +48,8 @@ public interface DeletionJobServiceTests {
 
     Duration TIMEOUT = Duration.ofMinutes(5);
 
+    String BASE_URL = "https://example.com/";
+
     Node AGENT = createURI("https://example.com/agent");
 
     Node TARGET = createURI(TRELLIS_DATA_PREFIX + "container");
@@ -77,10 +79,11 @@ public interface DeletionJobServiceTests {
         final DeletionJobService svc = getDeletionJobService();
         final Node user = createURI("https://example.com/user");
         final Instant before = now().minusSeconds(60);
-        final DeletionJob job = svc.create(TARGET, AGENT, user);
+        final DeletionJob job = svc.create(TARGET, AGENT, user, BASE_URL);
         assertEquals(TARGET, job.target(), "Check the target");
         assertEquals(AGENT, job.agent(), "Check the agent");
         assertEquals(of(user), job.delegatedBy(), "Check the delegating user");
+        assertEquals(BASE_URL, job.baseUrl(), "Check the base URL");
         assertEquals(State.PENDING, job.state(), "Check the state");
         assertEquals(0L, job.checked(), "Check the number of checked resources");
         assertEquals(0L, job.deleted(), "Check the number of deleted resources");
@@ -95,16 +98,17 @@ public interface DeletionJobServiceTests {
     @Test
     default void testExistingJob() {
         final DeletionJobService svc = getDeletionJobService();
-        final DeletionJob job = svc.create(TARGET, AGENT, null);
+        final DeletionJob job = svc.create(TARGET, AGENT, null, BASE_URL);
         assertEquals(empty(), job.delegatedBy(), "Check that there is no delegating user");
-        assertEquals(job, svc.create(TARGET, createURI("https://example.com/other"), null), "Check a pending job");
-        final DeletionJob other = svc.create(createURI(TARGET.getURI() + "/child"), AGENT, null);
+        assertEquals(job, svc.create(TARGET, createURI("https://example.com/other"), null, BASE_URL),
+                "Check a pending job");
+        final DeletionJob other = svc.create(createURI(TARGET.getURI() + "/child"), AGENT, null, BASE_URL);
         assertNotEquals(job.identifier(), other.identifier(), "Check a different target");
 
         final DeletionJob claimed = svc.claim(TIMEOUT).orElseThrow();
-        assertEquals(claimed, svc.create(TARGET, AGENT, null), "Check a running job");
+        assertEquals(claimed, svc.create(TARGET, AGENT, null, BASE_URL), "Check a running job");
         assertTrue(svc.succeed(claimed), "Check that the job can be finished");
-        final DeletionJob next = svc.create(TARGET, AGENT, null);
+        final DeletionJob next = svc.create(TARGET, AGENT, null, BASE_URL);
         assertNotEquals(job.identifier(), next.identifier(), "Check that a finished job is not used again");
         assertEquals(State.PENDING, next.state(), "Check the state of the new job");
     }
@@ -113,8 +117,8 @@ public interface DeletionJobServiceTests {
     default void testClaimJob() {
         final DeletionJobService svc = getDeletionJobService();
         assertEquals(empty(), svc.claim(TIMEOUT), "Check that there is nothing to claim");
-        final DeletionJob first = svc.create(TARGET, AGENT, null);
-        final DeletionJob second = svc.create(createURI(TARGET.getURI() + "/child"), AGENT, null);
+        final DeletionJob first = svc.create(TARGET, AGENT, null, BASE_URL);
+        final DeletionJob second = svc.create(createURI(TARGET.getURI() + "/child"), AGENT, null, BASE_URL);
 
         final DeletionJob claimed = svc.claim(TIMEOUT).orElseThrow();
         assertEquals(first.identifier(), claimed.identifier(), "Check that the oldest job is first");
@@ -128,7 +132,7 @@ public interface DeletionJobServiceTests {
     @Test
     default void testExpiredClaim() {
         final DeletionJobService svc = getDeletionJobService();
-        svc.create(TARGET, AGENT, null);
+        svc.create(TARGET, AGENT, null, BASE_URL);
         final DeletionJob expired = svc.claim(TIMEOUT).orElseThrow();
         assertTrue(svc.recordProgress(expired, 10L, 3L), "Check that progress can be recorded");
 
@@ -148,7 +152,7 @@ public interface DeletionJobServiceTests {
     @Test
     default void testFinishJob() {
         final DeletionJobService svc = getDeletionJobService();
-        assertFalse(svc.succeed(svc.create(TARGET, AGENT, null)), "Finished a job without a claim!");
+        assertFalse(svc.succeed(svc.create(TARGET, AGENT, null, BASE_URL)), "Finished a job without a claim!");
         final DeletionJob first = svc.claim(TIMEOUT).orElseThrow();
         assertTrue(svc.recordProgress(first, 4L, 4L), "Check that progress can be recorded");
         assertTrue(svc.succeed(first), "Check that the job can succeed");
@@ -158,7 +162,7 @@ public interface DeletionJobServiceTests {
         assertTrue(succeeded.finished().isPresent(), "Check the finish date of a job that succeeded");
         assertFalse(svc.recordProgress(first, 5L, 5L), "Recorded progress for a finished job!");
 
-        svc.create(TARGET, AGENT, null);
+        svc.create(TARGET, AGENT, null, BASE_URL);
         final DeletionJob second = svc.claim(TIMEOUT).orElseThrow();
         final String error = "Can't delete \"a\\b\" } ;\n ?now";
         assertTrue(svc.fail(second, error), "Check that the job can fail");
@@ -172,9 +176,9 @@ public interface DeletionJobServiceTests {
     @Test
     default void testRemoveFinished() {
         final DeletionJobService svc = getDeletionJobService();
-        final DeletionJob finished = svc.create(TARGET, AGENT, null);
+        final DeletionJob finished = svc.create(TARGET, AGENT, null, BASE_URL);
         svc.succeed(svc.claim(TIMEOUT).orElseThrow());
-        final DeletionJob pending = svc.create(TARGET, AGENT, null);
+        final DeletionJob pending = svc.create(TARGET, AGENT, null, BASE_URL);
 
         svc.removeFinished(now().minus(Duration.ofDays(1)));
         assertTrue(svc.get(finished.identifier()).isPresent(), "Check that a recent job is kept");
@@ -191,7 +195,7 @@ public interface DeletionJobServiceTests {
         final List<UUID> created = runAll(workers, () -> {
             final List<UUID> ids = new ArrayList<>();
             for (int i = 0; i < jobs; i++) {
-                ids.add(svc.create(createURI(TARGET.getURI() + i), AGENT, null).identifier());
+                ids.add(svc.create(createURI(TARGET.getURI() + i), AGENT, null, BASE_URL).identifier());
             }
             return ids;
         });
