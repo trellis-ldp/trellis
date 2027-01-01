@@ -25,6 +25,7 @@ import static org.apache.jena.riot.Lang.NTRIPLES;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.trellisldp.api.TrellisUtils.createIRI;
 import static org.trellisldp.api.TrellisUtils.normalizeIdentifier;
+import static org.trellisldp.jdbc.DBQueries.inTransaction;
 import static org.trellisldp.jdbc.DBQueries.query;
 import static org.trellisldp.jdbc.DBQueries.update;
 import static org.trellisldp.jdbc.DBUtils.getBinaryMetadata;
@@ -371,22 +372,8 @@ public class DBResourceService implements ResourceService {
 
     private void storeResource(final Metadata metadata, final DatasetGraph dataset, final Instant time,
             final OperationType opType) {
-        try (final Connection conn = ds.getConnection()) {
-            if (!conn.getAutoCommit()) {
-                // The connection takes part in a transaction that the caller manages, such as a JTA transaction
-                writeResource(conn, metadata, dataset, time, opType);
-                return;
-            }
-            conn.setAutoCommit(false);
-            try {
-                writeResource(conn, metadata, dataset, time, opType);
-                conn.commit();
-            } catch (final SQLException | RuntimeException ex) {
-                conn.rollback();
-                throw ex;
-            } finally {
-                conn.setAutoCommit(true);
-            }
+        try {
+            inTransaction(ds, conn -> writeResource(conn, metadata, dataset, time, opType));
         } catch (final TrellisRuntimeException ex) {
             throw ex;
         } catch (final Exception ex) {

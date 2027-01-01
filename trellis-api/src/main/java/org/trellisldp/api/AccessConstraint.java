@@ -19,6 +19,11 @@ import static java.util.Objects.requireNonNull;
 
 import java.util.List;
 
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
 /**
  * A condition that limits an {@link AccessPermission}.
  *
@@ -31,6 +36,11 @@ import java.util.List;
  */
 public record AccessConstraint(String leftOperand, String operator, List<String> rightOperand) {
 
+    // Ignoring part of a stored constraint could allow more than its author intended
+    private static final ObjectMapper MAPPER = JsonMapper.builder()
+        .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+        .build();
+
     /**
      * Create a constraint.
      *
@@ -40,5 +50,30 @@ public record AccessConstraint(String leftOperand, String operator, List<String>
         requireNonNull(leftOperand, "Left operand may not be null!");
         requireNonNull(operator, "Operator may not be null!");
         rightOperand = List.copyOf(rightOperand);
+    }
+
+    /**
+     * Read constraints from JSON.
+     *
+     * @param json the JSON, as written by {@link #toJson}
+     * @return the constraints
+     * @throws IllegalArgumentException if the value is not a list of constraints
+     */
+    public static List<AccessConstraint> fromJson(final String json) {
+        try {
+            return List.of(MAPPER.readValue(json, AccessConstraint[].class));
+        } catch (final JacksonException | NullPointerException ex) {
+            throw new IllegalArgumentException("Invalid constraints: " + ex.getMessage(), ex);
+        }
+    }
+
+    /**
+     * Write constraints as JSON, so that they can be stored.
+     *
+     * @param constraints the constraints
+     * @return the JSON
+     */
+    public static String toJson(final List<AccessConstraint> constraints) {
+        return MAPPER.writeValueAsString(constraints);
     }
 }

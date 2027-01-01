@@ -17,9 +17,11 @@ package org.trellisldp.triplestore;
 
 import static java.time.Instant.now;
 import static java.util.UUID.randomUUID;
-import static org.apache.jena.graph.NodeFactory.createLiteralDT;
-import static org.apache.jena.graph.NodeFactory.createLiteralString;
-import static org.apache.jena.graph.NodeFactory.createURI;
+import static org.trellisldp.triplestore.TriplestoreUtils.getString;
+import static org.trellisldp.triplestore.TriplestoreUtils.literal;
+import static org.trellisldp.triplestore.TriplestoreUtils.select;
+import static org.trellisldp.triplestore.TriplestoreUtils.toIRI;
+import static org.trellisldp.triplestore.TriplestoreUtils.update;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -33,16 +35,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.apache.jena.datatypes.xsd.XSDDatatype;
 import org.apache.jena.graph.Node;
-import org.apache.jena.query.QueryFactory;
 import org.apache.jena.query.QuerySolution;
 import org.apache.jena.rdf.model.RDFNode;
 import org.apache.jena.rdfconnection.RDFConnection;
-import org.apache.jena.sparql.core.Var;
-import org.apache.jena.sparql.syntax.syntaxtransform.QueryTransformOps;
-import org.apache.jena.sparql.syntax.syntaxtransform.UpdateTransformOps;
-import org.apache.jena.update.UpdateFactory;
 import org.trellisldp.api.DeletionJob;
 import org.trellisldp.api.DeletionJob.State;
 import org.trellisldp.api.DeletionJobService;
@@ -150,7 +146,7 @@ public class TriplestoreDeletionJobService implements DeletionJobService {
                 values.put("newClient", literal(clientIdentifier));
                 optional.append("?job trellis:client ?newClient .");
             }
-            update(CREATE.formatted(optional), values);
+            update(rdfConnection, CREATE.formatted(optional), values);
             final Optional<DeletionJob> job = get(identifier).or(() -> find("""
                         ?job trellis:target ?value FILTER NOT EXISTS { ?job trellis:finished ?date }""", target));
             if (job.isPresent()) {
@@ -169,7 +165,8 @@ public class TriplestoreDeletionJobService implements DeletionJobService {
     public Optional<DeletionJob> claim(final Duration timeout) {
         final Node claim = literal(randomUUID());
         final Instant time = now();
-        update(CLAIM, Map.of("newClaim", claim, "now", literal(time), "expired", literal(time.minus(timeout))));
+        update(rdfConnection, CLAIM, Map.of("newClaim", claim, "now", literal(time),
+                    "expired", literal(time.minus(timeout))));
         return find("?job trellis:claim ?value .", claim);
     }
 
@@ -193,7 +190,7 @@ public class TriplestoreDeletionJobService implements DeletionJobService {
 
     @Override
     public void removeFinished(final Instant before) {
-        update(REMOVE, Map.of("before", literal(before)));
+        update(rdfConnection, REMOVE, Map.of("before", literal(before)));
     }
 
     private boolean updateClaimed(final String update, final DeletionJob job, final State state,
@@ -205,29 +202,14 @@ public class TriplestoreDeletionJobService implements DeletionJobService {
         allValues.put("job", toIRI(job.identifier()));
         allValues.put("currentClaim", literal(job.claim().get()));
         allValues.put("now", literal(now()));
-        update(update, allValues);
+        update(rdfConnection, update, allValues);
         return get(job.identifier()).filter(stored -> stored.claim().equals(job.claim()))
             .filter(stored -> stored.state() == state).isPresent();
     }
 
-    private void update(final String update, final Map<String, Node> values) {
-        final Map<Var, Node> variables = new HashMap<>();
-        values.forEach((name, value) -> variables.put(Var.alloc(name), value));
-        try {
-            rdfConnection.update(UpdateTransformOps.transform(UpdateFactory.create(update), variables));
-        } catch (final Exception ex) {
-            throw new TrellisRuntimeException("Could not update deletion jobs", ex);
-        }
-    }
-
     private Optional<DeletionJob> find(final String pattern, final Node value) {
         final List<DeletionJob> jobs = new ArrayList<>();
-        try {
-            rdfConnection.querySelect(QueryTransformOps.replaceVars(QueryFactory.create(SELECT.formatted(pattern)),
-                        Map.of(Var.alloc("value"), value)), qs -> jobs.add(toJob(qs)));
-        } catch (final Exception ex) {
-            throw new TrellisRuntimeException("Could not read deletion jobs", ex);
-        }
+        select(rdfConnection, SELECT.formatted(pattern), Map.of("value", value), qs -> jobs.add(toJob(qs)));
         return jobs.stream().findFirst();
     }
 
@@ -240,27 +222,7 @@ public class TriplestoreDeletionJobService implements DeletionJobService {
                 getOptional(qs, "claim").map(UUID::fromString));
     }
 
-    private static String getString(final QuerySolution qs, final String name) {
-        return qs.getLiteral(name).getLexicalForm();
-    }
-
     private static Optional<String> getOptional(final QuerySolution qs, final String name) {
         return qs.contains(name) ? Optional.of(getString(qs, name)) : Optional.empty();
-    }
-
-    private static Node toIRI(final UUID identifier) {
-        return createURI("urn:uuid:" + identifier);
-    }
-
-    private static Node literal(final Instant date) {
-        return createLiteralDT(date.toString(), XSDDatatype.XSDdateTime);
-    }
-
-    private static Node literal(final long number) {
-        return createLiteralDT(Long.toString(number), XSDDatatype.XSDinteger);
-    }
-
-    private static Node literal(final Object value) {
-        return createLiteralString(value.toString());
     }
 }

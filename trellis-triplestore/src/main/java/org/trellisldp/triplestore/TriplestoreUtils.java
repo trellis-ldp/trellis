@@ -17,20 +17,34 @@ package org.trellisldp.triplestore;
 
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
+import static java.util.stream.Collectors.toMap;
+import static org.apache.jena.graph.NodeFactory.createLiteralDT;
+import static org.apache.jena.graph.NodeFactory.createLiteralString;
 import static org.apache.jena.graph.NodeFactory.createURI;
 import static org.apache.jena.graph.Triple.create;
 
+import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Consumer;
 
+import org.apache.jena.datatypes.xsd.XSDDatatype;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
+import org.apache.jena.query.QueryFactory;
 import org.apache.jena.query.QuerySolution;
 import org.apache.jena.rdf.model.RDFNode;
+import org.apache.jena.rdfconnection.RDFConnection;
 import org.apache.jena.sparql.core.Var;
+import org.apache.jena.sparql.syntax.syntaxtransform.QueryTransformOps;
+import org.apache.jena.sparql.syntax.syntaxtransform.UpdateTransformOps;
+import org.apache.jena.update.UpdateFactory;
+import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.vocabulary.Trellis;
 
 /**
- * Utilities for the Triplestore resource service.
+ * Utilities for the services that use a triplestore.
  */
 final class TriplestoreUtils {
 
@@ -63,6 +77,61 @@ final class TriplestoreUtils {
             return of(create(s.asNode(), p.asNode(), o.asNode()));
         }
         return empty();
+    }
+
+    /**
+     * Run an update.
+     * @param connection the connection
+     * @param update the update, with variables in the place of values
+     * @param values the value of each variable
+     */
+    public static void update(final RDFConnection connection, final String update, final Map<String, Node> values) {
+        try {
+            connection.update(UpdateTransformOps.transform(UpdateFactory.create(update), toVariables(values)));
+        } catch (final Exception ex) {
+            throw new TrellisRuntimeException("Could not update the triplestore", ex);
+        }
+    }
+
+    /**
+     * Run a query.
+     * @param connection the connection
+     * @param query the query, with variables in the place of values
+     * @param values the value of each variable
+     * @param consumer receives each solution
+     */
+    public static void select(final RDFConnection connection, final String query, final Map<String, Node> values,
+            final Consumer<QuerySolution> consumer) {
+        try {
+            connection.querySelect(QueryTransformOps.replaceVars(QueryFactory.create(query), toVariables(values)),
+                    consumer);
+        } catch (final Exception ex) {
+            throw new TrellisRuntimeException("Could not query the triplestore", ex);
+        }
+    }
+
+    public static String getString(final QuerySolution qs, final String name) {
+        return qs.getLiteral(name).getLexicalForm();
+    }
+
+    public static Node toIRI(final UUID identifier) {
+        return createURI("urn:uuid:" + identifier);
+    }
+
+    public static Node literal(final Instant date) {
+        return createLiteralDT(date.toString(), XSDDatatype.XSDdateTime);
+    }
+
+    public static Node literal(final long number) {
+        return createLiteralDT(Long.toString(number), XSDDatatype.XSDinteger);
+    }
+
+    public static Node literal(final Object value) {
+        return createLiteralString(value.toString());
+    }
+
+    private static Map<Var, Node> toVariables(final Map<String, Node> values) {
+        return values.entrySet().stream().collect(toMap(entry -> Var.alloc(entry.getKey()), Map.Entry::getValue));
     }
 
     private TriplestoreUtils() {
