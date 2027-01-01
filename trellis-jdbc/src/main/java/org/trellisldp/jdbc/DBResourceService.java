@@ -411,6 +411,24 @@ public class DBResourceService implements ResourceService {
                     metadata.getIdentifier().getURI()).get(0))) {
                 throw new StorageConflictException("Cannot delete non-empty containers");
             }
+        } else if (metadata.getContainer().isPresent()) {
+            checkContainer(conn, metadata.getContainer().get(), opType);
+        }
+    }
+
+    /*
+     * Verify that the container has not been deleted.
+     *
+     * A new resource locks the row of its container until the transaction ends. If the container is being deleted
+     * at the same time, then either this sees the deletion or the deletion sees the new resource. This runs last, so
+     * that the lock is held only briefly.
+     */
+    private static void checkContainer(final Connection conn, final Node container, final OperationType opType)
+            throws SQLException {
+        final String query = "SELECT deleted FROM resource WHERE subject = ?"
+            + (opType == OperationType.CREATE ? " FOR NO KEY UPDATE" : "");
+        if (query(conn, query, rs -> rs.getBoolean(1), container.getURI()).contains(true)) {
+            throw new StorageConflictException("Cannot store a resource in a deleted container");
         }
     }
 
