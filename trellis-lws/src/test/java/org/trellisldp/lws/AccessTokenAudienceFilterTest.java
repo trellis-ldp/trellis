@@ -53,36 +53,36 @@ class AccessTokenAudienceFilterTest {
     @ParameterizedTest
     @ValueSource(strings = {"", "storage/", "storage/" + TENANT + "?a=b", "operations/" + TENANT})
     void singleStorage(final String path) {
-        assertAccepted(SINGLE, "", path, token(SERVER));
-        assertAccepted(SINGLE, "", path, token("https://other.example/", SERVER));
-        assertRejected(SINGLE, "", path, token("https://other.example/"));
+        assertAccepted(SINGLE, SERVER, path, token(SERVER));
+        assertAccepted(SINGLE, SERVER, path, token("https://other.example/", SERVER));
+        assertRejected(SINGLE, SERVER, path, token("https://other.example/"));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"http://localhost:8080", "http://localhost:8080/storage/", "HTTP://localhost:8080/"})
     void similarAudience(final String audience) {
-        assertRejected(SINGLE, "", "storage/", token(audience));
+        assertRejected(SINGLE, SERVER, "storage/", token(audience));
     }
 
     @Test
     void noAudience() {
         final JsonWebToken token = token();
-        assertRejected(SINGLE, "", "storage/", token);
+        assertRejected(SINGLE, SERVER, "storage/", token);
         when(token.getAudience()).thenReturn(null);
-        assertRejected(SINGLE, "", "storage/", token);
+        assertRejected(SINGLE, SERVER, "storage/", token);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {TENANT, TENANT + "/", TENANT + "/storage/"})
     void multipleStorages(final String path) {
-        assertAccepted(MULTI, "", path, token(SERVER + TENANT + "/"));
-        assertRejected(MULTI, "", path, token(SERVER + OTHER_TENANT + "/"));
-        assertRejected(MULTI, "", path, token(SERVER));
+        assertAccepted(MULTI, SERVER, path, token(SERVER + TENANT + "/"));
+        assertRejected(MULTI, SERVER, path, token(SERVER + OTHER_TENANT + "/"));
+        assertRejected(MULTI, SERVER, path, token(SERVER));
     }
 
     @Test
     void baseUrl() {
-        // With a configured base URL, the headers of a request do not change the audience
+        // The headers of a request do not change the audience
         headers.putSingle("Forwarded", "host=other.example;proto=https");
         assertAccepted(SINGLE, "https://example.com", "storage/", token("https://example.com/"));
         assertRejected(SINGLE, "https://example.com", "storage/", token("https://other.example/"));
@@ -91,18 +91,18 @@ class AccessTokenAudienceFilterTest {
 
     @Test
     void notInStorage() {
-        assertAccepted(MULTI, "", "other", token("https://other.example/"));
+        assertAccepted(MULTI, SERVER, "other", token("https://other.example/"));
     }
 
     @Test
     void noToken() {
-        assertAccepted(SINGLE, "", "storage/", null);
-        assertAccepted(SINGLE, "", "storage/", mock(JsonWebToken.class));
+        assertAccepted(SINGLE, SERVER, "storage/", null);
+        assertAccepted(SINGLE, SERVER, "storage/", mock(JsonWebToken.class));
     }
 
     @Test
     void otherPrincipal() {
-        assertRejected(SINGLE, "", "storage/", () -> "https://id.example/agent");
+        assertRejected(SINGLE, SERVER, "storage/", () -> "https://id.example/agent");
     }
 
     private void assertAccepted(final LwsAddressing.Tenancy tenancy, final String baseUrl, final String path,

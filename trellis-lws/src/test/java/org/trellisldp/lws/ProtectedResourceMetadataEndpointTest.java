@@ -27,9 +27,7 @@ import io.smallrye.config.PropertiesConfigSource;
 import io.smallrye.config.SmallRyeConfigBuilder;
 
 import jakarta.ws.rs.NotFoundException;
-import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.MultivaluedHashMap;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 
@@ -54,13 +52,13 @@ class ProtectedResourceMetadataEndpointTest {
     @ValueSource(strings = {"/", "/?a=b", "/storage/", "/storage/" + TENANT, "/storage/" + TENANT + "/linkset",
         "/storage/a%2Fb%20c?q=%C3%A9&r", "/other"})
     void singleStorage(final String path) {
-        assertMetadata("http://localhost:8080" + path, get("storage", config(ISSUER, ""), path));
+        assertMetadata("http://localhost:8080" + path, get("storage", config(ISSUER, SERVER), path));
     }
 
     @ParameterizedTest
     @CsvSource({"'', /", "?a=b, /?a=b"})
     void noPath(final String path, final String expected) {
-        assertMetadata("http://localhost:8080" + expected, get("storage", config(ISSUER, ""), path));
+        assertMetadata("http://localhost:8080" + expected, get("storage", config(ISSUER, SERVER), path));
     }
 
     @ParameterizedTest
@@ -92,7 +90,7 @@ class ProtectedResourceMetadataEndpointTest {
     @Test
     void otherPaths() {
         final ProtectedResourceMetadataEndpoint endpoint = endpoint(new LwsAddressing(SINGLE, "storage", Map.of()),
-                config(ISSUER, ""));
+                config(ISSUER, SERVER));
         when(endpoint.uriInfo.getRequestUri()).thenReturn(URI.create(SERVER + METADATA + "s"),
                 URI.create(SERVER + "%2Ewell-known/oauth-protected-resource/storage/"));
         assertThrows(NotFoundException.class, endpoint::getMetadata);
@@ -101,7 +99,7 @@ class ProtectedResourceMetadataEndpointTest {
 
     @Test
     void noServer() {
-        final Config config = config("", "");
+        final Config config = config("", SERVER);
         assertThrows(NotFoundException.class, () -> get("storage", config, "/storage/"));
     }
 
@@ -109,12 +107,22 @@ class ProtectedResourceMetadataEndpointTest {
     @ValueSource(strings = {"as.example.com", "/as", "urn:example:as", "https:///as", "https://as.example.com?a=b",
         "https://as.example.com#a", "https://as.example.com/a b", "ftp://as.example.com", "any", " "})
     void invalidServer(final String issuer) {
-        final Config config = config(issuer, "");
+        final Config config = config(issuer, SERVER);
         assertThrows(IllegalArgumentException.class, () -> new ProtectedResourceMetadataEndpoint(config));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "example.com", "/app", "https:///app", "https://example.com?a=b",
+        "https://example.com#a", "https://example.com/a b", "ftp://example.com"})
+    void invalidBaseUrl(final String baseUrl) {
+        final Config config = config(ISSUER, baseUrl);
+        final Exception ex = assertThrows(IllegalArgumentException.class,
+                () -> new ProtectedResourceMetadataEndpoint(config));
+        assertTrue(ex.getMessage().contains(CONFIG_HTTP_BASE_URL));
+    }
+
     private static Response getMultiTenant(final String path) {
-        return get(new LwsAddressing(MULTI, "storage", Map.of()), config(ISSUER, ""), path);
+        return get(new LwsAddressing(MULTI, "storage", Map.of()), config(ISSUER, SERVER), path);
     }
 
     private static Response get(final String rootName, final Config config, final String path) {
@@ -131,9 +139,7 @@ class ProtectedResourceMetadataEndpointTest {
         final ProtectedResourceMetadataEndpoint endpoint = new ProtectedResourceMetadataEndpoint(config);
         endpoint.addressing = addressing;
         endpoint.uriInfo = mock(UriInfo.class);
-        endpoint.headers = mock(HttpHeaders.class);
         when(endpoint.uriInfo.getBaseUri()).thenReturn(URI.create(SERVER));
-        when(endpoint.headers.getRequestHeaders()).thenReturn(new MultivaluedHashMap<>());
         return endpoint;
     }
 

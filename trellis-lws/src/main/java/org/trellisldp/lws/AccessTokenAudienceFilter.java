@@ -18,12 +18,9 @@ package org.trellisldp.lws;
 import static jakarta.ws.rs.Priorities.AUTHENTICATION;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
 import static org.slf4j.LoggerFactory.getLogger;
-import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_BASE_URL;
 
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
-import jakarta.enterprise.event.Startup;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.NotAuthorizedException;
 import jakarta.ws.rs.container.ContainerRequestContext;
@@ -68,19 +65,7 @@ public class AccessTokenAudienceFilter implements ContainerRequestFilter {
     }
 
     AccessTokenAudienceFilter(final Config config) {
-        this.baseUrl = config.getOptionalValue(CONFIG_HTTP_BASE_URL, String.class).orElse(null);
-    }
-
-    /**
-     * Warn if the audience depends on headers that a client controls.
-     *
-     * @param event the startup event
-     */
-    void onStartup(@Observes final Startup event) {
-        if (baseUrl == null) {
-            LOGGER.warn("Set {} in production: without it, a client can choose the expected audience of its token "
-                    + "with the Host and Forwarded headers", CONFIG_HTTP_BASE_URL);
-        }
+        this.baseUrl = UrlSettings.getBaseUrl(config);
     }
 
     @Override

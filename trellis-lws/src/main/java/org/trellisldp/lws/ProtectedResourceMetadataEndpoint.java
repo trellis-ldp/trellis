@@ -17,7 +17,6 @@ package org.trellisldp.lws;
 
 import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
 import static org.eclipse.microprofile.config.ConfigProvider.getConfig;
-import static org.trellisldp.http.HttpConstants.CONFIG_HTTP_BASE_URL;
 
 import jakarta.annotation.security.PermitAll;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -28,8 +27,6 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.Context;
-import jakarta.ws.rs.core.HttpHeaders;
-import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 
@@ -40,7 +37,6 @@ import java.util.Optional;
 import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.trellisldp.http.TrellisRequest;
 
 /**
  * Serves the OAuth metadata of every URL in a storage.
@@ -72,16 +68,13 @@ public class ProtectedResourceMetadataEndpoint {
     @Context
     UriInfo uriInfo;
 
-    @Context
-    HttpHeaders headers;
-
     private final String issuer;
     private final String baseUrl;
 
     /**
      * Create the endpoint from the configuration.
      *
-     * @throws IllegalArgumentException if the issuer is not a valid issuer identifier
+     * @throws IllegalArgumentException if the issuer or the base URL is not valid, or if there is no base URL
      */
     public ProtectedResourceMetadataEndpoint() {
         this(getConfig());
@@ -90,9 +83,9 @@ public class ProtectedResourceMetadataEndpoint {
     ProtectedResourceMetadataEndpoint(final Config config) {
         this.issuer = config.getOptionalValue(CONFIG_OIDC_TOKEN_ISSUER, String.class).orElse(null);
         if (issuer != null) {
-            checkIssuer(issuer);
+            UrlSettings.check(CONFIG_OIDC_TOKEN_ISSUER, issuer);
         }
-        this.baseUrl = config.getOptionalValue(CONFIG_HTTP_BASE_URL, String.class).orElse(null);
+        this.baseUrl = UrlSettings.getBaseUrl(config);
     }
 
     /**
@@ -141,7 +134,7 @@ public class ProtectedResourceMetadataEndpoint {
         // The URL of the metadata does not have the slash of a URL that has no other path
         final String suffix = uri.getRawPath().substring(prefix.length());
         final String path = suffix.isEmpty() ? SLASH : suffix;
-        final URI base = URI.create(getBaseUrl(baseUrl, uriInfo, headers.getRequestHeaders()));
+        final URI base = URI.create(baseUrl);
         if (!path.startsWith(base.getRawPath())
                 || addressing.getStorage(path.substring(base.getRawPath().length())).isEmpty()) {
             return Optional.empty();
@@ -163,38 +156,5 @@ public class ProtectedResourceMetadataEndpoint {
         final String resource = base.getRawPath() + path;
         return base.getScheme() + "://" + base.getRawAuthority() + SLASH + PATH
             + (SLASH.equals(resource) ? "" : resource) + (query == null ? "" : "?" + query);
-    }
-
-    /**
-     * Get the base URL of the server.
-     *
-     * @param configured the base URL from the configuration, or null if there is none
-     * @param uriInfo the URI information of the request
-     * @param headers the headers of the request
-     * @return the base URL, with a trailing slash
-     */
-    static String getBaseUrl(final String configured, final UriInfo uriInfo,
-            final MultivaluedMap<String, String> headers) {
-        final String base = configured != null ? configured
-            : TrellisRequest.buildBaseUrl(uriInfo.getBaseUri(), headers);
-        return base.endsWith(SLASH) ? base : base + SLASH;
-    }
-
-    private static void checkIssuer(final String issuer) {
-        final URI uri;
-        try {
-            uri = URI.create(issuer);
-        } catch (final IllegalArgumentException ex) {
-            throw new IllegalArgumentException(invalid(issuer), ex);
-        }
-        // Plain HTTP is only for development, but the server cannot tell
-        if (!("https".equals(uri.getScheme()) || "http".equals(uri.getScheme())) || uri.getHost() == null
-                || uri.getRawQuery() != null || uri.getRawFragment() != null) {
-            throw new IllegalArgumentException(invalid(issuer));
-        }
-    }
-
-    private static String invalid(final String issuer) {
-        return "Invalid value in " + CONFIG_OIDC_TOKEN_ISSUER + ": " + issuer;
     }
 }
