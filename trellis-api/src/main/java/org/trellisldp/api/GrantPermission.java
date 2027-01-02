@@ -22,7 +22,7 @@ import java.util.Set;
 import org.apache.jena.graph.Node;
 
 /**
- * A permission in an access grant, with the agent and the resources that it applies to.
+ * A permission in an access request or grant, with the agent and the resources that it applies to.
  *
  * @param assignee the agent, or {@code foaf:Agent} for everyone
  * @param targets the resources

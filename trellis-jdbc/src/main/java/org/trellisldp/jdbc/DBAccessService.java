@@ -54,57 +54,73 @@ import org.trellisldp.api.StorageConflictException;
 import org.trellisldp.api.TrellisRuntimeException;
 
 /**
- * A service that stores access grants in a database.
+ * A service that stores access requests and access grants in a database.
  */
 @ApplicationScoped
 public class DBAccessService implements AccessService {
+
+    private static final String ACCESS_GRANT = "access_grant";
+    private static final String ACCESS_REQUEST = "access_request";
 
     @Inject
     DataSource ds;
 
     @Override
+    public void createRequest(final AccessDocument request, final List<GrantPermission> permissions) {
+        create(ACCESS_REQUEST, request, conn -> {
+            for (final GrantPermission permission : permissions) {
+                addRequestPermission(conn, request, permission);
+            }
+        });
+    }
+
+    @Override
+    public Optional<AccessDocument> getRequest(final Node storage, final UUID identifier, final Node agent) {
+        return get(storage, identifier, selectRequests(storage, agent, AccessFilter.ALL));
+    }
+
+    @Override
+    public List<AccessDocument> getRequests(final Node storage, final Node agent, final AccessFilter filter,
+            final UUID after, final int limit) {
+        return list(storage, selectRequests(storage, agent, filter), after, limit);
+    }
+
+    @Override
+    public long countRequests(final Node storage, final Node agent, final AccessFilter filter) {
+        return count(selectRequests(storage, agent, filter));
+    }
+
+    @Override
+    public void deleteRequest(final Node storage, final UUID identifier) {
+        update(ds, """
+                DELETE FROM access_request
+                WHERE id = ? AND storage_id = (SELECT id FROM resource WHERE subject = ?)""",
+                identifier, storage.getURI());
+    }
+
+    @Override
     public void createGrant(final AccessDocument grant, final List<GrantPermission> permissions) {
-        try {
-            inTransaction(ds, conn -> {
-                final int rows = update(conn, """
-                        INSERT INTO access_grant (id, storage_id, content, created)
-                        SELECT ?, id, ?::json, ? FROM resource WHERE subject = ?""",
-                        grant.identifier(), grant.content(), grant.created().atOffset(UTC), grant.storage().getURI());
-                if (rows == 0) {
-                    throw new StorageConflictException("There is no storage at " + grant.storage());
-                }
-                for (final GrantPermission permission : permissions) {
-                    addPermission(conn, grant, permission);
-                }
-            });
-        } catch (final SQLException ex) {
-            throw new TrellisRuntimeException("Could not store access grant " + grant.identifier(), ex);
-        }
+        create(ACCESS_GRANT, grant, conn -> {
+            for (final GrantPermission permission : permissions) {
+                addPermission(conn, grant, permission);
+            }
+        });
     }
 
     @Override
     public Optional<AccessDocument> getGrant(final Node storage, final UUID identifier, final AccessViewer viewer) {
-        final Selection grants = select(storage, viewer, AccessFilter.ALL);
-        grants.add("AND " + grants.column + " = ?", identifier);
-        return list(storage, grants).stream().findFirst();
+        return get(storage, identifier, selectGrants(storage, viewer, AccessFilter.ALL));
     }
 
     @Override
     public List<AccessDocument> getGrants(final Node storage, final AccessViewer viewer, final AccessFilter filter,
             final UUID after, final int limit) {
-        final Selection grants = select(storage, viewer, filter);
-        if (after != null) {
-            grants.add("AND " + grants.column + " > ?", after);
-        }
-        grants.add("ORDER BY " + grants.column + " LIMIT ?", limit);
-        return list(storage, grants);
+        return list(storage, selectGrants(storage, viewer, filter), after, limit);
     }
 
     @Override
     public long countGrants(final Node storage, final AccessViewer viewer, final AccessFilter filter) {
-        final Selection grants = select(storage, viewer, filter);
-        return query(ds, "SELECT count(DISTINCT " + grants.column + ")" + grants.sql, rs -> rs.getLong(1),
-                grants.params.toArray()).get(0);
+        return count(selectGrants(storage, viewer, filter));
     }
 
     @Override
@@ -135,40 +151,105 @@ public class DBAccessService implements AccessService {
                 DBAccessService::toPermission, resource.getURI(), agent.getURI(), FOAF.Agent.getURI());
     }
 
-    /* The page is found first, in an index that has the same order, so that only its own grants are read. */
-    private List<AccessDocument> list(final Node storage, final Selection grants) {
-        return query(ds, """
-                SELECT id, content, created FROM access_grant WHERE id IN (SELECT DISTINCT %s%s) ORDER BY id"""
-                .formatted(grants.column, grants.sql), rs -> toDocument(rs, storage), grants.params.toArray());
+    private void create(final String table, final AccessDocument document, final DBQueries.Statements permissions) {
+        try {
+            inTransaction(ds, conn -> {
+                final int rows = update(conn, """
+                        INSERT INTO %s (id, storage_id, content, created)
+                        SELECT ?, id, ?::json, ? FROM resource WHERE subject = ?""".formatted(table),
+                        document.identifier(), document.content(), document.created().atOffset(UTC),
+                        document.storage().getURI());
+                if (rows == 0) {
+                    throw new StorageConflictException("There is no storage at " + document.storage());
+                }
+                permissions.run(conn);
+            });
+        } catch (final SQLException ex) {
+            throw new TrellisRuntimeException("Could not store access document " + document.identifier(), ex);
+        }
     }
 
-    private static Selection select(final Node storage, final AccessViewer viewer, final AccessFilter filter) {
+    private Optional<AccessDocument> get(final Node storage, final UUID identifier, final Selection documents) {
+        documents.add("AND " + documents.column + " = ?", identifier);
+        return list(storage, documents).stream().findFirst();
+    }
+
+    private List<AccessDocument> list(final Node storage, final Selection documents, final UUID after,
+            final int limit) {
+        if (after != null) {
+            documents.add("AND " + documents.column + " > ?", after);
+        }
+        documents.add("ORDER BY " + documents.column + " LIMIT ?", limit);
+        return list(storage, documents);
+    }
+
+    /* The page is found first, in an index that has the same order, so that only its own documents are read. */
+    private List<AccessDocument> list(final Node storage, final Selection documents) {
+        return query(ds, "SELECT id, content, created FROM %s WHERE id IN (SELECT DISTINCT %s%s) ORDER BY id"
+                .formatted(documents.table, documents.column, documents.sql), rs -> toDocument(rs, storage),
+                documents.params.toArray());
+    }
+
+    private long count(final Selection documents) {
+        return query(ds, "SELECT count(DISTINCT " + documents.column + ")" + documents.sql, rs -> rs.getLong(1),
+                documents.params.toArray()).get(0);
+    }
+
+    private static Selection selectRequests(final Node storage, final Node agent, final AccessFilter filter) {
+        if (agent == null && AccessFilter.ALL.equals(filter)) {
+            return selectAll(ACCESS_REQUEST, storage);
+        }
+        if (AccessFilter.ALL.equals(filter)) {
+            return selectRequestPermissions(storage, agent);
+        }
+        final Selection matches = selectRequestPermissions(storage, filter.assignee());
+        addActions(matches, filter);
+        for (final AccessTarget target : filter.targets()) {
+            matches.add("""
+                    AND p.id IN (
+                        SELECT permission_id FROM access_request_target WHERE target = ? AND collection = ?)""",
+                    target.resource().getURI(), target.collection());
+        }
+        return agent == null ? matches : selectRequestPermissions(storage, agent).and(matches);
+    }
+
+    private static Selection selectRequestPermissions(final Node storage, final Node assignee) {
+        final Selection permissions = new Selection(ACCESS_REQUEST, "p.request_id");
+        permissions.add("""
+                FROM access_request_permission p
+                WHERE p.storage_id = (SELECT id FROM resource WHERE subject = ?)""", storage.getURI());
+        if (assignee != null) {
+            permissions.add("AND p.assignee = ?", assignee.getURI());
+        }
+        return permissions;
+    }
+
+    private static Selection selectGrants(final Node storage, final AccessViewer viewer, final AccessFilter filter) {
         if (viewer != null) {
             final Selection visible = selectPermissions(storage, viewer.agent());
             visible.add("""
                     AND ((p.clients_excluded AND p.clients = '{}')
                         OR (?::text = ANY (p.clients)) != p.clients_excluded)""", viewer.client());
-            if (!AccessFilter.ALL.equals(filter)) {
-                final Selection matches = selectMatches(storage, filter);
-                visible.add("AND t.grant_id IN (SELECT t.grant_id" + matches.sql + ")", matches.params.toArray());
-            }
-            return visible;
+            return AccessFilter.ALL.equals(filter) ? visible : visible.and(selectMatches(storage, filter));
         }
         if (!AccessFilter.ALL.equals(filter)) {
             return selectMatches(storage, filter);
         }
-        final Selection all = new Selection("g.id");
-        all.add("""
-                FROM access_grant g WHERE g.revoked IS NULL
-                    AND g.storage_id = (SELECT id FROM resource WHERE subject = ?)""", storage.getURI());
+        final Selection all = selectAll(ACCESS_GRANT, storage);
+        all.add("AND d.revoked IS NULL");
+        return all;
+    }
+
+    private static Selection selectAll(final String table, final Node storage) {
+        final Selection all = new Selection(table, "d.id");
+        all.add("FROM " + table + " d WHERE d.storage_id = (SELECT id FROM resource WHERE subject = ?)",
+                storage.getURI());
         return all;
     }
 
     private static Selection selectMatches(final Node storage, final AccessFilter filter) {
         final Selection matches = selectPermissions(storage, filter.assignee());
-        if (!filter.actions().isEmpty()) {
-            matches.add("AND p.actions @> ?::text[]", (Object) toArray(filter.actions()));
-        }
+        addActions(matches, filter);
         for (final AccessTarget target : filter.targets()) {
             matches.add("""
                     AND p.id IN (
@@ -180,7 +261,7 @@ public class DBAccessService implements AccessService {
     }
 
     private static Selection selectPermissions(final Node storage, final Node assignee) {
-        final Selection permissions = new Selection("t.grant_id");
+        final Selection permissions = new Selection(ACCESS_GRANT, "t.grant_id");
         permissions.add("""
                 FROM access_target t JOIN access_permission p ON p.id = t.permission_id WHERE t.revoked IS NULL
                     AND t.storage_id = (SELECT id FROM resource WHERE subject = ?)""", storage.getURI());
@@ -190,21 +271,48 @@ public class DBAccessService implements AccessService {
         return permissions;
     }
 
+    private static void addActions(final Selection permissions, final AccessFilter filter) {
+        if (!filter.actions().isEmpty()) {
+            permissions.add("AND p.actions @> ?::text[]", (Object) toArray(filter.actions()));
+        }
+    }
+
     /**
-     * The part of a query that finds grants.
+     * The part of a query that finds requests or grants.
      */
     private static final class Selection {
+        private final String table;
         private final String column;
         private final StringBuilder sql = new StringBuilder();
         private final List<Object> params = new ArrayList<>();
 
-        Selection(final String column) {
+        Selection(final String table, final String column) {
+            this.table = table;
             this.column = column;
         }
 
         void add(final String part, final Object... values) {
             sql.append(' ').append(part);
             params.addAll(Arrays.asList(values));
+        }
+
+        /* Two different permissions in the same document can match. */
+        Selection and(final Selection other) {
+            add("AND " + column + " IN (SELECT " + other.column + other.sql + ")", other.params.toArray());
+            return this;
+        }
+    }
+
+    private static void addRequestPermission(final Connection conn, final AccessDocument request,
+            final GrantPermission permission) throws SQLException {
+        final long id = query(conn, """
+                INSERT INTO access_request_permission (request_id, storage_id, assignee, actions)
+                SELECT ?, id, ?, ? FROM resource WHERE subject = ?
+                RETURNING id""", rs -> rs.getLong(1), request.identifier(), permission.assignee().getURI(),
+                toArray(permission.permission().actions()), request.storage().getURI()).get(0);
+        for (final AccessTarget target : permission.targets()) {
+            update(conn, "INSERT INTO access_request_target (permission_id, target, collection) VALUES (?, ?, ?)",
+                    id, target.resource().getURI(), target.collection());
         }
     }
 
