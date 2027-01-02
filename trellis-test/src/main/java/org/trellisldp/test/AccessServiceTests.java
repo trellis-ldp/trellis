@@ -284,6 +284,126 @@ public interface AccessServiceTests {
                     null, 10), "Check that a filter doesn't change what an agent can see");
     }
 
+    @Test
+    default void testRequest() {
+        final AccessService svc = getAccessService();
+        final Node other = createResource(null);
+        final Node agent = newAgent();
+        final Node resource = createResource(ROOT);
+        final AccessDocument request = createRequest(ROOT, permission(agent, resource, true));
+        final AccessDocument second = createRequest(ROOT, permission(agent, resource, true));
+        assertEquals(of(request), svc.getRequest(ROOT, request.identifier(), null), "Check the stored request");
+        assertEquals(of(request), svc.getRequest(ROOT, request.identifier(), agent), "Check the requester");
+        assertEquals(empty(), svc.getRequest(ROOT, request.identifier(), newAgent()), "Check another agent");
+        assertEquals(empty(), svc.getRequest(other, request.identifier(), null), "Check a different storage");
+
+        // A request is not a grant
+        assertEquals(List.of(), getPermissions(resource, agent), "Check that the request gives no access");
+        assertEquals(empty(), svc.getGrant(ROOT, request.identifier(), null), "Check that there is no grant");
+        final AccessDocument grant = createGrant(permission(agent, resource, true));
+        assertEquals(empty(), svc.getRequest(ROOT, grant.identifier(), null), "Check that a grant is not a request");
+        svc.revokeGrant(ROOT, request.identifier());
+        svc.deleteRequest(ROOT, grant.identifier());
+        svc.deleteRequest(other, request.identifier());
+        svc.deleteRequest(ROOT, UUID.randomUUID());
+        assertEquals(of(request), svc.getRequest(ROOT, request.identifier(), null), "Check that it was not deleted");
+        assertEquals(of(grant), svc.getGrant(ROOT, grant.identifier(), null), "Check that the grant was not deleted");
+
+        svc.deleteRequest(ROOT, request.identifier());
+        svc.deleteRequest(ROOT, request.identifier());
+        assertEquals(empty(), svc.getRequest(ROOT, request.identifier(), null), "Check the deleted request");
+        assertEquals(List.of(second), svc.getRequests(ROOT, agent, AccessFilter.ALL, null, 10), "Check the other one");
+    }
+
+    @Test
+    default void testRequestTargets() {
+        final AccessService svc = getAccessService();
+        final Node storage = createResource(null);
+        final Node agent = newAgent();
+        final String prefix = newIdentifier().getURI();
+        // Anyone can choose these targets, so they can have any length and any characters
+        for (final Node target : List.of(createURI(prefix), createURI(prefix + "/" + "a\u00e9".repeat(5000)),
+                    createURI(prefix + "> ?now } ; \"\\u003e' \n#"))) {
+            final AccessDocument request = createRequest(storage, permission(agent, target, false));
+            assertEquals(of(request), svc.getRequest(storage, request.identifier(), agent), "Check the request");
+            checkRequests(storage, null, new AccessFilter(null, Set.of(new AccessTarget(target, false)), Set.of()),
+                    List.of(request));
+        }
+        final AccessDocument request = document(newIdentifier());
+        final List<GrantPermission> permissions = List.of(permission(agent, storage, true));
+        assertThrows(StorageConflictException.class, () -> svc.createRequest(request, permissions),
+                "Check a storage that doesn't exist");
+        assertThrows(StorageConflictException.class, () -> svc.createRequest(request, List.of()),
+                "Check a storage that doesn't exist, without any targets");
+    }
+
+    @Test
+    default void testListRequests() {
+        final AccessService svc = getAccessService();
+        final Node storage = createResource(null);
+        final Node agent = newAgent();
+        final List<AccessDocument> requests = Stream.generate(() -> createRequest(storage,
+                    permission(agent, storage, false), permission(agent, storage, true))).limit(5)
+            .sorted(comparing(request -> request.identifier().toString())).toList();
+        createRequest(ROOT, permission(agent, storage, true));
+        createGrant(storage, permission(agent, storage, true));
+
+        for (final Node viewer : Arrays.asList(null, agent)) {
+            assertEquals(requests, svc.getRequests(storage, viewer, AccessFilter.ALL, null, 10),
+                    "Check all of the requests");
+            assertEquals(requests.subList(0, 2), svc.getRequests(storage, viewer, AccessFilter.ALL, null, 2),
+                    "Check the first page");
+            assertEquals(requests.subList(2, 4), svc.getRequests(storage, viewer, AccessFilter.ALL,
+                        requests.get(1).identifier(), 2), "Check the second page");
+            assertEquals(5, svc.countRequests(storage, viewer, AccessFilter.ALL), "Check the number of requests");
+        }
+    }
+
+    @Test
+    default void testFilterRequests() {
+        final Node storage = createResource(null);
+        final Node container = newIdentifier();
+        final Node child = newIdentifier();
+        final Node agent = newAgent();
+        final Node other = newAgent();
+        final AccessTarget single = new AccessTarget(container, false);
+        final AccessTarget collection = new AccessTarget(container, true);
+        final AccessTarget member = new AccessTarget(child, false);
+        final AccessDocument first = createRequest(storage, permission(agent, container, false));
+        final AccessDocument second = createRequest(storage, permission(other, container, true));
+        final AccessDocument third = createRequest(storage, new GrantPermission(agent, Set.of(single, member),
+                    new AccessPermission(Set.of(READ, MODIFY), List.of())));
+        // No single permission here has both the child and the collection
+        final AccessDocument fourth = createRequest(storage, permission(agent, child, false),
+                permission(agent, container, true));
+
+        checkRequests(storage, null, AccessFilter.ALL, List.of(first, second, third, fourth));
+        checkRequests(storage, agent, AccessFilter.ALL, List.of(first, third, fourth));
+        checkRequests(storage, newAgent(), AccessFilter.ALL, List.of());
+        checkRequests(storage, null, new AccessFilter(agent, Set.of(), Set.of()), List.of(first, third, fourth));
+        checkRequests(storage, null, new AccessFilter(null, Set.of(single), Set.of()), List.of(first, third));
+        checkRequests(storage, null, new AccessFilter(null, Set.of(collection), Set.of()), List.of(second, fourth));
+        checkRequests(storage, agent, new AccessFilter(null, Set.of(collection), Set.of()), List.of(fourth));
+        checkRequests(storage, null, new AccessFilter(null, Set.of(member, single), Set.of()), List.of(third));
+        checkRequests(storage, null, new AccessFilter(null, Set.of(member, collection), Set.of()), List.of());
+        checkRequests(storage, null, new AccessFilter(null, Set.of(), Set.of(READ, MODIFY)), List.of(third));
+        checkRequests(storage, agent, new AccessFilter(other, Set.of(), Set.of()), List.of());
+    }
+
+    private void checkRequests(final Node storage, final Node agent, final AccessFilter filter,
+            final List<AccessDocument> expected) {
+        final AccessService svc = getAccessService();
+        assertEquals(Set.copyOf(expected), Set.copyOf(svc.getRequests(storage, agent, filter, null, 10)),
+                "Check the requests for " + filter);
+        assertEquals(expected.size(), svc.countRequests(storage, agent, filter), "Check the number of requests");
+    }
+
+    private AccessDocument createRequest(final Node storage, final GrantPermission... permissions) {
+        final AccessDocument request = document(storage);
+        getAccessService().createRequest(request, List.of(permissions));
+        return request;
+    }
+
     private void checkVisible(final Node storage, final AccessViewer viewer, final List<AccessDocument> grants,
             final List<AccessDocument> expected) {
         final AccessService svc = getAccessService();

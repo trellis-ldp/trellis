@@ -28,7 +28,9 @@ import static org.trellisldp.triplestore.TriplestoreTestUtils.asRemote;
 
 import java.net.URISyntaxException;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.apache.jena.graph.Node;
@@ -39,8 +41,13 @@ import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.apache.jena.update.UpdateRequest;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.trellisldp.api.AccessAction;
+import org.trellisldp.api.AccessDocument;
+import org.trellisldp.api.AccessPermission;
 import org.trellisldp.api.AccessService;
+import org.trellisldp.api.AccessTarget;
 import org.trellisldp.api.DefaultIdentifierService;
+import org.trellisldp.api.GrantPermission;
 import org.trellisldp.api.ResourceService;
 import org.trellisldp.api.TrellisRuntimeException;
 import org.trellisldp.test.AccessServiceTests;
@@ -115,6 +122,22 @@ class TriplestoreAccessServiceTest {
         dataset.executeWrite(() -> dataset.add(createURI("http://www.trellisldp.org/ns/trellis#AccessGrants"),
                     createURI(graph), createURI("http://www.trellisldp.org/ns/trellis#storage"), ROOT));
         assertEquals(1, svc.getPermissions(ROOT, agent).size(), "Check that the triples are valid");
+    }
+
+    @Test
+    void testDeletedRequestContent() {
+        final DatasetGraph dataset = DatasetGraphFactory.createTxnMem();
+        final RDFConnection connection = RDFConnection.connect(wrap(dataset));
+        buildResourceService(connection);
+        final AccessService svc = buildService(connection);
+        final UUID identifier = randomUUID();
+        final Node graph = createURI("urn:uuid:" + identifier);
+        svc.createRequest(new AccessDocument(identifier, ROOT, "{}", Instant.parse("2027-01-01T00:00:00Z")),
+                List.of(new GrantPermission(newAgent(), Set.of(new AccessTarget(ROOT, true)),
+                        new AccessPermission(Set.of(AccessAction.READ), List.of()))));
+        assertTrue(dataset.calculateRead(() -> dataset.containsGraph(graph)), "Check the stored content");
+        svc.deleteRequest(ROOT, identifier);
+        assertFalse(dataset.calculateRead(() -> dataset.containsGraph(graph)), "Check that no content is left");
     }
 
     @Test

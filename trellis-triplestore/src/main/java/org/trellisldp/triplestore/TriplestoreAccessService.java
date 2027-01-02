@@ -56,16 +56,19 @@ import org.trellisldp.api.AccessTarget;
 import org.trellisldp.api.AccessViewer;
 import org.trellisldp.api.GrantPermission;
 import org.trellisldp.api.StorageConflictException;
+import org.trellisldp.vocabulary.Trellis;
 
 /**
- * A service that stores access grants in a triplestore.
+ * A service that stores access requests and access grants in a triplestore.
  *
- * <p>Each grant has a named graph with its document and its permissions. The graph {@code trellis:AccessGrants} lists
- * the grants. Clients can put any triples in the graphs of their own resources, but not in that one, so a permission
- * only counts if its graph is listed there.
+ * <p>Each one has a named graph with its document and its permissions. The graphs {@code trellis:AccessRequests} and
+ * {@code trellis:AccessGrants} list them. Clients can put any triples in the graphs of their own resources, but not in
+ * those two, so a permission only counts if its graph is listed as a grant.
+ *
+ * <p>The targets of a request are strings, because they might not exist and anyone can choose them.
  *
  * <p>A triplestore runs each update in one transaction, so the conditions are part of the updates. An update doesn't
- * report whether it changed anything, so a new grant is read afterwards.
+ * report whether it changed anything, so a new document is read afterwards.
  */
 @ApplicationScoped
 public class TriplestoreAccessService implements AccessService {
@@ -78,9 +81,9 @@ public class TriplestoreAccessService implements AccessService {
     // The storage needs a pattern of its own, because a path of length zero also matches a resource that doesn't exist
     private static final String CREATE = PREFIXES + """
         INSERT {
-            GRAPH trellis:AccessGrants { ?grant trellis:storage ?storage ; dc:created ?created }
-            GRAPH ?grant {
-                ?grant trellis:content ?content .
+            GRAPH ?list { ?document trellis:storage ?storage ; dc:created ?created }
+            GRAPH ?document {
+                ?document trellis:content ?content .
                 %s
             }
         }
@@ -93,42 +96,42 @@ public class TriplestoreAccessService implements AccessService {
         SELECT DISTINCT ?content ?created
         WHERE {
             %s
-            GRAPH trellis:AccessGrants { ?grant dc:created ?created }
-            GRAPH ?grant { ?grant trellis:content ?content }
+            GRAPH ?list { ?document dc:created ?created }
+            GRAPH ?document { ?document trellis:content ?content }
         }""";
 
     // The page is found first, so that only its own documents are read
     private static final String LIST = PREFIXES + """
-        SELECT ?grant ?content ?created
+        SELECT ?document ?content ?created
         WHERE {
             {
-                SELECT DISTINCT ?grant
+                SELECT DISTINCT ?document
                 WHERE {
                     %s
                 }
-                ORDER BY STR(?grant)
+                ORDER BY STR(?document)
                 LIMIT %d
             }
-            GRAPH trellis:AccessGrants { ?grant dc:created ?created }
-            GRAPH ?grant { ?grant trellis:content ?content }
+            GRAPH ?list { ?document dc:created ?created }
+            GRAPH ?document { ?document trellis:content ?content }
         }
-        ORDER BY STR(?grant)""";
+        ORDER BY STR(?document)""";
 
     private static final String COUNT = PREFIXES + """
-        SELECT (COUNT(DISTINCT ?grant) AS ?count)
+        SELECT (COUNT(DISTINCT ?document) AS ?count)
         WHERE {
             %s
         }""";
 
     private static final String ACTIVE = """
-        GRAPH trellis:AccessGrants {
-            ?grant trellis:storage ?storage
-            FILTER NOT EXISTS { ?grant trellis:revoked ?date }
+        GRAPH ?list {
+            ?document trellis:storage ?storage
+            FILTER NOT EXISTS { ?document trellis:revoked ?date }
         }
         """;
 
     private static final String VISIBLE = """
-        GRAPH ?grant {
+        GRAPH ?document {
             ?visible trellis:assignee ?viewer .
             { ?visible trellis:client ?client } UNION {
                 ?visible trellis:clientsExcluded true
@@ -138,11 +141,25 @@ public class TriplestoreAccessService implements AccessService {
         """;
 
     private static final String VISIBLE_WITHOUT_CLIENT = """
-        GRAPH ?grant {
+        GRAPH ?document {
             ?visible trellis:assignee ?viewer ; trellis:clientsExcluded true
             FILTER NOT EXISTS { ?visible trellis:excludedClient ?anyClient }
         }
         """;
+
+    private static final String VISIBLE_REQUEST = """
+        GRAPH ?document { ?visible trellis:assignee ?viewer }
+        """;
+
+    private static final String DELETE_REQUEST = PREFIXES + """
+        DELETE {
+            GRAPH ?list { ?document ?property ?value }
+            GRAPH ?document { ?subject ?predicate ?object }
+        }
+        WHERE {
+            GRAPH ?list { ?document trellis:storage ?storage ; ?property ?value }
+            GRAPH ?document { ?subject ?predicate ?object }
+        }""";
 
     private static final String REVOKE = PREFIXES + """
         INSERT { GRAPH trellis:AccessGrants { ?grant trellis:revoked ?now } }
@@ -173,52 +190,81 @@ public class TriplestoreAccessService implements AccessService {
             }
         }""";
 
+    private static final Node REQUESTS = createURI(Trellis.getNamespace() + "AccessRequests");
+    private static final Node GRANTS = createURI(Trellis.getNamespace() + "AccessGrants");
+
     private static final String SEPARATOR = " ";
-    private static final String GRANT = "grant";
+    private static final String DOCUMENT = "document";
+    private static final String STORAGE = "storage";
     private static final String TARGET = "target";
 
     @Inject
     RDFConnection rdfConnection;
 
     @Override
-    public void createGrant(final AccessDocument grant, final List<GrantPermission> permissions) {
-        final Node graph = toIRI(grant.identifier());
-        final Map<String, Node> values = new HashMap<>(Map.of(GRANT, graph, "storage", grant.storage(),
-                    "created", literal(grant.created()), "content", createLiteralDT(grant.content(), RDF.dtRDFJSON)));
-        final Map<Node, String> targets = new HashMap<>();
+    public void createRequest(final AccessDocument request, final List<GrantPermission> permissions) {
+        final Map<String, Node> values = new HashMap<>();
         final StringBuilder triples = new StringBuilder();
         for (int i = 0; i < permissions.size(); i++) {
+            addPermission(triples, values, REQUESTS, request, i, permissions.get(i));
+        }
+        create(REQUESTS, request, triples.toString(), "", values);
+        if (getRequest(request.storage(), request.identifier(), null).isEmpty()) {
+            throw new StorageConflictException("There is no storage at " + request.storage());
+        }
+    }
+
+    @Override
+    public Optional<AccessDocument> getRequest(final Node storage, final UUID identifier, final Node agent) {
+        final Map<String, Node> values = new HashMap<>();
+        return get(storage, identifier, getRequestPatterns(storage, agent, AccessFilter.ALL, values), values);
+    }
+
+    @Override
+    public List<AccessDocument> getRequests(final Node storage, final Node agent, final AccessFilter filter,
+            final UUID after, final int limit) {
+        final Map<String, Node> values = new HashMap<>();
+        return list(storage, getRequestPatterns(storage, agent, filter, values), values, after, limit);
+    }
+
+    @Override
+    public long countRequests(final Node storage, final Node agent, final AccessFilter filter) {
+        final Map<String, Node> values = new HashMap<>();
+        return count(getRequestPatterns(storage, agent, filter, values), values);
+    }
+
+    @Override
+    public void deleteRequest(final Node storage, final UUID identifier) {
+        update(rdfConnection, DELETE_REQUEST, Map.of("list", REQUESTS, DOCUMENT, toIRI(identifier), STORAGE, storage));
+    }
+
+    @Override
+    public void createGrant(final AccessDocument grant, final List<GrantPermission> permissions) {
+        final Map<String, Node> values = new HashMap<>();
+        final StringBuilder triples = new StringBuilder();
+        final StringBuilder conditions = new StringBuilder();
+        for (int i = 0; i < permissions.size(); i++) {
             final GrantPermission permission = permissions.get(i);
-            values.put("permission" + i, createURI(graph.getURI() + "#permission" + i));
-            values.put("assignee" + i, permission.assignee());
-            values.put("actions" + i, literal(String.join(SEPARATOR,
-                            permission.permission().actions().stream().map(AccessAction::name).toList())));
+            addPermission(triples, values, GRANTS, grant, i, permission);
             values.put("constraints" + i, createLiteralDT(
                         AccessConstraint.toJson(permission.permission().constraints()), RDF.dtRDFJSON));
             final AccessClients clients = AccessClients.of(permission.permission().constraints());
-            triples.append("?permission%d trellis:clientsExcluded %s .\n".formatted(i, clients.excluded()));
+            triples.append("?permission%1$d trellis:constraints ?constraints%1$d ; trellis:clientsExcluded %2$s .\n"
+                    .formatted(i, clients.excluded()));
             for (final String client : clients.values()) {
-                final String name = "client" + i + "_" + values.size();
+                final String name = "client" + values.size();
                 values.put(name, literal(client));
                 triples.append("?permission%d trellis:%s ?%s .\n".formatted(i,
                             clients.excluded() ? "excludedClient" : "client", name));
             }
-            triples.append("""
-                    ?permission%1$d trellis:assignee ?assignee%1$d ; trellis:actions ?actions%1$d ;
-                        trellis:constraints ?constraints%1$d .
-                    """.formatted(i));
-            for (final AccessTarget target : permission.targets()) {
-                final String name = targets.computeIfAbsent(target.resource(), resource -> TARGET + targets.size());
-                triples.append("?permission%d trellis:%s ?%s .\n".formatted(i,
-                            target.collection() ? "collection" : TARGET, name));
-            }
         }
-        final StringBuilder conditions = new StringBuilder();
-        targets.forEach((resource, name) -> {
-            values.put(name, resource);
-            conditions.append("?%s dc:isPartOf* ?storage .\n".formatted(name));
-        });
-        update(rdfConnection, CREATE.formatted(triples, conditions), values);
+        permissions.stream().flatMap(permission -> permission.targets().stream()).map(AccessTarget::resource)
+            .distinct().forEach(resource -> {
+                final String name = "resource" + values.size();
+                values.put(name, resource);
+                conditions.append("?%s dc:isPartOf* ?storage .\n".formatted(name));
+            });
+        create(GRANTS, grant, triples.toString(), conditions.toString(), values);
         if (getGrant(grant.storage(), grant.identifier(), null).isEmpty()) {
             throw new StorageConflictException("A target of an access grant is not in the storage " + grant.storage());
         }
@@ -226,36 +272,26 @@ public class TriplestoreAccessService implements AccessService {
 
     @Override
     public Optional<AccessDocument> getGrant(final Node storage, final UUID identifier, final AccessViewer viewer) {
-        final Map<String, Node> values = new HashMap<>(Map.of(GRANT, toIRI(identifier)));
-        final String query = GET.formatted(getPatterns(storage, viewer, AccessFilter.ALL, values));
-        return list(query, values, qs -> toDocument(qs, identifier, storage)).stream().findFirst();
+        final Map<String, Node> values = new HashMap<>();
+        return get(storage, identifier, getGrantPatterns(storage, viewer, AccessFilter.ALL, values), values);
     }
 
     @Override
     public List<AccessDocument> getGrants(final Node storage, final AccessViewer viewer, final AccessFilter filter,
             final UUID after, final int limit) {
         final Map<String, Node> values = new HashMap<>();
-        String patterns = getPatterns(storage, viewer, filter, values);
-        if (after != null) {
-            values.put("after", literal(toIRI(after).getURI()));
-            patterns += "FILTER (STR(?grant) > ?after)";
-        }
-        return list(LIST.formatted(patterns, limit), values, qs ->
-                toDocument(qs, toUUID(qs.getResource(GRANT).asNode()), storage));
+        return list(storage, getGrantPatterns(storage, viewer, filter, values), values, after, limit);
     }
 
     @Override
     public long countGrants(final Node storage, final AccessViewer viewer, final AccessFilter filter) {
         final Map<String, Node> values = new HashMap<>();
-        final String patterns = getPatterns(storage, viewer, filter, values);
-        final AtomicLong count = new AtomicLong();
-        select(rdfConnection, COUNT.formatted(patterns), values, qs -> count.set(qs.getLiteral("count").getLong()));
-        return count.get();
+        return count(getGrantPatterns(storage, viewer, filter, values), values);
     }
 
     @Override
     public void revokeGrant(final Node storage, final UUID identifier) {
-        update(rdfConnection, REVOKE, Map.of(GRANT, toIRI(identifier), "storage", storage, "now", literal(now())));
+        update(rdfConnection, REVOKE, Map.of("grant", toIRI(identifier), STORAGE, storage, "now", literal(now())));
     }
 
     @Override
@@ -269,11 +305,42 @@ public class TriplestoreAccessService implements AccessService {
         return permissions;
     }
 
+    private void create(final Node list, final AccessDocument document, final String triples, final String conditions,
+            final Map<String, Node> values) {
+        values.putAll(Map.of("list", list, DOCUMENT, toIRI(document.identifier()), STORAGE, document.storage(),
+                    "created", literal(document.created()),
+                    "content", createLiteralDT(document.content(), RDF.dtRDFJSON)));
+        update(rdfConnection, CREATE.formatted(triples, conditions), values);
+    }
+
+    private Optional<AccessDocument> get(final Node storage, final UUID identifier, final String patterns,
+            final Map<String, Node> values) {
+        values.put(DOCUMENT, toIRI(identifier));
+        return list(GET.formatted(patterns), values, qs -> toDocument(qs, identifier, storage)).stream().findFirst();
+    }
+
+    private List<AccessDocument> list(final Node storage, final String patterns, final Map<String, Node> values,
+            final UUID after, final int limit) {
+        String page = patterns;
+        if (after != null) {
+            values.put("after", literal(toIRI(after).getURI()));
+            page += "FILTER (STR(?document) > ?after)";
+        }
+        return list(LIST.formatted(page, limit), values, qs ->
+                toDocument(qs, toUUID(qs.getResource(DOCUMENT).asNode()), storage));
+    }
+
     private List<AccessDocument> list(final String query, final Map<String, Node> values,
             final Function<QuerySolution, AccessDocument> mapper) {
-        final List<AccessDocument> grants = new ArrayList<>();
-        select(rdfConnection, query, values, qs -> grants.add(mapper.apply(qs)));
-        return grants;
+        final List<AccessDocument> documents = new ArrayList<>();
+        select(rdfConnection, query, values, qs -> documents.add(mapper.apply(qs)));
+        return documents;
+    }
+
+    private long count(final String patterns, final Map<String, Node> values) {
+        final AtomicLong count = new AtomicLong();
+        select(rdfConnection, COUNT.formatted(patterns), values, qs -> count.set(qs.getLiteral("count").getLong()));
+        return count.get();
     }
 
     private static AccessDocument toDocument(final QuerySolution qs, final UUID identifier, final Node storage) {
@@ -281,21 +348,58 @@ public class TriplestoreAccessService implements AccessService {
                 Instant.parse(getString(qs, "created")));
     }
 
-    /*
-     * Get the patterns that find the grants, and add the values of their variables. Those that match the fewest grants
-     * are first, because the order matters to the query engine.
-     */
-    private static String getPatterns(final Node storage, final AccessViewer viewer, final AccessFilter filter,
+    /* Add the triples that a listing needs, and the values of their variables. */
+    private static void addPermission(final StringBuilder triples, final Map<String, Node> values, final Node list,
+            final AccessDocument document, final int index, final GrantPermission permission) {
+        values.put("permission" + index, createURI(toIRI(document.identifier()).getURI() + "#permission" + index));
+        values.put("assignee" + index, permission.assignee());
+        values.put("actions" + index, literal(String.join(SEPARATOR,
+                        permission.permission().actions().stream().map(AccessAction::name).toList())));
+        triples.append("?permission%1$d trellis:assignee ?assignee%1$d ; trellis:actions ?actions%1$d .\n"
+                .formatted(index));
+        permission.targets().forEach(target ->
+                addTarget(triples, values, list, "?permission" + index, target));
+    }
+
+    private static void addTarget(final StringBuilder patterns, final Map<String, Node> values, final Node list,
+            final String subject, final AccessTarget target) {
+        final String name = TARGET + values.size();
+        patterns.append("%s trellis:%s ?%s .\n".formatted(subject, target.collection() ? "collection" : TARGET, name));
+        values.put(name, REQUESTS.equals(list) ? literal(target.resource().getURI()) : target.resource());
+    }
+
+    private static String getRequestPatterns(final Node storage, final Node agent, final AccessFilter filter,
             final Map<String, Node> values) {
+        if (agent == null) {
+            return getPatterns(REQUESTS, storage, "", filter, values);
+        }
+        values.put("viewer", agent);
+        return getPatterns(REQUESTS, storage, VISIBLE_REQUEST, filter, values);
+    }
+
+    private static String getGrantPatterns(final Node storage, final AccessViewer viewer, final AccessFilter filter,
+            final Map<String, Node> values) {
+        if (viewer == null) {
+            return getPatterns(GRANTS, storage, "", filter, values);
+        }
+        values.put("viewer", viewer.agent());
+        if (viewer.client() == null) {
+            return getPatterns(GRANTS, storage, VISIBLE_WITHOUT_CLIENT, filter, values);
+        }
+        values.put("client", literal(viewer.client()));
+        return getPatterns(GRANTS, storage, VISIBLE, filter, values);
+    }
+
+    /*
+     * Get the patterns that find the documents, and add the values of their variables. Those that match the fewest
+     * documents are first, because the order matters to the query engine.
+     */
+    private static String getPatterns(final Node list, final Node storage, final String visible,
+            final AccessFilter filter, final Map<String, Node> values) {
         final StringBuilder patterns = new StringBuilder();
         if (!AccessFilter.ALL.equals(filter)) {
-            patterns.append("GRAPH ?grant {\n");
-            for (final AccessTarget target : filter.targets()) {
-                final String name = TARGET + values.size();
-                patterns.append("?match trellis:%s ?%s .\n".formatted(
-                            target.collection() ? "collection" : TARGET, name));
-                values.put(name, target.resource());
-            }
+            patterns.append("GRAPH ?document {\n");
+            filter.targets().forEach(target -> addTarget(patterns, values, list, "?match", target));
             if (filter.assignee() != null) {
                 patterns.append("?match trellis:assignee ?assignee .\n");
                 values.put("assignee", filter.assignee());
@@ -305,16 +409,8 @@ public class TriplestoreAccessService implements AccessService {
                     patterns.append("FILTER (CONTAINS(?actions, \"%s\"))\n".formatted(action)));
             patterns.append("}\n");
         }
-        if (viewer != null) {
-            values.put("viewer", viewer.agent());
-            if (viewer.client() == null) {
-                patterns.append(VISIBLE_WITHOUT_CLIENT);
-            } else {
-                patterns.append(VISIBLE);
-                values.put("client", literal(viewer.client()));
-            }
-        }
-        values.put("storage", storage);
-        return patterns.append(ACTIVE).toString();
+        values.put("list", list);
+        values.put(STORAGE, storage);
+        return patterns.append(visible).append(ACTIVE).toString();
     }
 }

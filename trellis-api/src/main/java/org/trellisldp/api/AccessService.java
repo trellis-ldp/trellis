@@ -22,12 +22,61 @@ import java.util.UUID;
 import org.apache.jena.graph.Node;
 
 /**
- * A service that stores access grants and finds the permissions that they contain.
+ * A service that stores access requests and access grants, and finds the permissions that the grants contain.
  *
- * <p>Each grant is stored as the document that clients receive, and as permissions that are quick to search. Only the
- * permissions are used to decide whether a request is allowed.
+ * <p>Each one is stored as the document that clients receive, and as permissions that are quick to search. Only the
+ * permissions of grants are used to decide whether a client can use a resource.
  */
 public interface AccessService {
+
+    /**
+     * Store an access request.
+     *
+     * @param request the document
+     * @param permissions every permission in the document, with targets that might not exist
+     * @throws StorageConflictException if the storage does not exist, in which case nothing is stored
+     */
+    void createRequest(AccessDocument request, List<GrantPermission> permissions);
+
+    /**
+     * Get an access request.
+     *
+     * @param storage the identifier of the root container of the storage
+     * @param identifier the identifier of the request
+     * @param agent the agent who reads the request, or null for full access
+     * @return the request, unless it does not exist in this storage or is not for this agent
+     */
+    Optional<AccessDocument> getRequest(Node storage, UUID identifier, Node agent);
+
+    /**
+     * List access requests in the order of their identifiers.
+     *
+     * @param storage the identifier of the root container of the storage
+     * @param agent the agent who reads the requests, or null for full access
+     * @param filter the filter
+     * @param after only include requests with identifiers after this one, or null to start from the beginning
+     * @param limit the maximum number of requests
+     * @return the requests that match the filter and are for this agent
+     */
+    List<AccessDocument> getRequests(Node storage, Node agent, AccessFilter filter, UUID after, int limit);
+
+    /**
+     * Count access requests.
+     *
+     * @param storage the identifier of the root container of the storage
+     * @param agent the agent who reads the requests, or null for full access
+     * @param filter the filter
+     * @return the number of requests that {@link #getRequests} would return without a limit
+     */
+    long countRequests(Node storage, Node agent, AccessFilter filter);
+
+    /**
+     * Delete an access request. Nothing happens if the request does not exist in this storage.
+     *
+     * @param storage the identifier of the root container of the storage
+     * @param identifier the identifier of the request
+     */
+    void deleteRequest(Node storage, UUID identifier);
 
     /**
      * Store an access grant.
