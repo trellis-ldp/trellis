@@ -125,7 +125,7 @@ class TriplestoreAccessServiceTest {
         final AccessService svc = buildService(connection);
         final UUID identifier = randomUUID();
         assertThrows(TrellisRuntimeException.class, () -> svc.revokeGrant(ROOT, identifier));
-        assertThrows(TrellisRuntimeException.class, () -> svc.getGrant(ROOT, identifier));
+        assertThrows(TrellisRuntimeException.class, () -> svc.getGrant(ROOT, identifier, null));
     }
 
     private static AccessService buildService(final RDFConnection connection) {

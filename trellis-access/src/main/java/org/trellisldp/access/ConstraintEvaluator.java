@@ -15,6 +15,8 @@
  */
 package org.trellisldp.access;
 
+import static org.trellisldp.api.AccessClients.CLIENT;
+
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Instant;
@@ -25,6 +27,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import org.trellisldp.api.AccessClients;
 import org.trellisldp.api.AccessConstraint;
 import org.trellisldp.api.Session;
 
@@ -35,7 +38,6 @@ import org.trellisldp.api.Session;
  */
 final class ConstraintEvaluator {
 
-    private static final String CLIENT = "client";
     private static final String DATE_TIME = "dateTime";
     private static final String PURPOSE = "purpose";
 
@@ -51,10 +53,13 @@ final class ConstraintEvaluator {
      * @return true if all of the constraints are satisfied; false otherwise
      */
     static boolean isSatisfied(final List<AccessConstraint> constraints, final Session session) {
+        if (!AccessClients.of(constraints).matches(session.getClientIdentifier().orElse(null))) {
+            return false;
+        }
         return constraints.stream().allMatch(constraint -> switch (constraint.leftOperand()) {
-            case CLIENT -> session.getClientIdentifier().filter(client -> checkClient(constraint, client)).isPresent();
             case DATE_TIME -> checkDateTime(constraint, session.getCreated());
-            case PURPOSE -> true;
+            // The clients were checked above
+            case CLIENT, PURPOSE -> true;
             default -> false;
         });
     }
@@ -92,21 +97,6 @@ final class ConstraintEvaluator {
             }
         }
         return uris;
-    }
-
-    private static boolean checkClient(final AccessConstraint constraint, final String client) {
-        final List<String> values = constraint.rightOperand();
-        if (values.isEmpty()) {
-            return false;
-        }
-        return switch (constraint.operator()) {
-            case EQ -> values.size() == 1 && values.contains(client);
-            case NEQ -> values.size() == 1 && !values.contains(client);
-            case IS_ANY_OF -> values.contains(client);
-            case "isAllOf" -> values.stream().allMatch(client::equals);
-            case "isNoneOf" -> !values.contains(client);
-            default -> false;
-        };
     }
 
     private static boolean checkDateTime(final AccessConstraint constraint, final Instant time) {

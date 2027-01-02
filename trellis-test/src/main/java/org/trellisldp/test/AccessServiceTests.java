@@ -15,6 +15,7 @@
  */
 package org.trellisldp.test;
 
+import static java.util.Comparator.comparing;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
 import static org.apache.jena.graph.NodeFactory.createURI;
@@ -26,20 +27,25 @@ import static org.trellisldp.api.AccessAction.READ;
 import static org.trellisldp.api.TrellisUtils.TRELLIS_DATA_PREFIX;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.apache.jena.graph.Node;
 import org.apache.jena.sparql.core.DatasetGraphFactory;
 import org.apache.jena.sparql.vocabulary.FOAF;
 import org.junit.jupiter.api.Test;
+import org.trellisldp.api.AccessClients;
 import org.trellisldp.api.AccessConstraint;
 import org.trellisldp.api.AccessDocument;
+import org.trellisldp.api.AccessFilter;
 import org.trellisldp.api.AccessPermission;
 import org.trellisldp.api.AccessService;
 import org.trellisldp.api.AccessTarget;
+import org.trellisldp.api.AccessViewer;
 import org.trellisldp.api.GrantPermission;
 import org.trellisldp.api.Metadata;
 import org.trellisldp.api.ResourceService;
@@ -75,9 +81,9 @@ public interface AccessServiceTests {
         final Node other = createResource(null);
         final AccessDocument grant = document(ROOT);
         svc.createGrant(grant, List.of(permission(newAgent(), ROOT, true)));
-        assertEquals(of(grant), svc.getGrant(ROOT, grant.identifier()), "Check the stored grant");
-        assertEquals(empty(), svc.getGrant(other, grant.identifier()), "Check a different storage");
-        assertEquals(empty(), svc.getGrant(ROOT, UUID.randomUUID()), "Check a grant that doesn't exist");
+        assertEquals(of(grant), svc.getGrant(ROOT, grant.identifier(), null), "Check the stored grant");
+        assertEquals(empty(), svc.getGrant(other, grant.identifier(), null), "Check a different storage");
+        assertEquals(empty(), svc.getGrant(ROOT, UUID.randomUUID(), null), "Check a grant that doesn't exist");
     }
 
     @Test
@@ -147,13 +153,13 @@ public interface AccessServiceTests {
 
         svc.revokeGrant(createResource(null), grant.identifier());
         svc.revokeGrant(ROOT, UUID.randomUUID());
-        assertEquals(of(grant), svc.getGrant(ROOT, grant.identifier()), "Check that the storage has to match");
+        assertEquals(of(grant), svc.getGrant(ROOT, grant.identifier(), null), "Check that the storage has to match");
         assertEquals(2, getPermissions(resource, agent).size(), "Check that nothing was revoked");
 
         svc.revokeGrant(ROOT, grant.identifier());
         svc.revokeGrant(ROOT, grant.identifier());
-        assertEquals(empty(), svc.getGrant(ROOT, grant.identifier()), "Check the revoked grant");
-        assertEquals(of(other), svc.getGrant(ROOT, other.identifier()), "Check the other grant");
+        assertEquals(empty(), svc.getGrant(ROOT, grant.identifier(), null), "Check the revoked grant");
+        assertEquals(of(other), svc.getGrant(ROOT, other.identifier(), null), "Check the other grant");
         assertEquals(List.of(READ_ONLY), getPermissions(resource, agent), "Check that one permission is left");
     }
 
@@ -172,7 +178,7 @@ public interface AccessServiceTests {
                     permission(agent, target, false));
             assertThrows(StorageConflictException.class, () -> svc.createGrant(grant, permissions),
                     "Check that the target is rejected");
-            assertEquals(empty(), svc.getGrant(ROOT, grant.identifier()), "Check that the grant is not stored");
+            assertEquals(empty(), svc.getGrant(ROOT, grant.identifier(), null), "Check that the grant is not stored");
         }
         assertEquals(List.of(), getPermissions(resource, agent), "Check that no permission is stored");
 
@@ -196,6 +202,107 @@ public interface AccessServiceTests {
         assertEquals(List.of(READ_ONLY), getPermissions(container, agent), "Check its container");
     }
 
+    @Test
+    default void testListGrants() {
+        final AccessService svc = getAccessService();
+        final Node storage = createResource(null);
+        final Node agent = newAgent();
+        final List<AccessDocument> grants = Stream.generate(() -> createGrant(storage,
+                    permission(agent, storage, false), permission(newAgent(), storage, true))).limit(5)
+            .sorted(comparing(grant -> grant.identifier().toString())).toList();
+        final AccessDocument revoked = createGrant(storage, permission(agent, storage, true));
+        svc.revokeGrant(storage, revoked.identifier());
+        createGrant(permission(agent, ROOT, true));
+
+        for (final AccessViewer viewer : Arrays.asList(null, new AccessViewer(agent, null))) {
+            assertEquals(grants, svc.getGrants(storage, viewer, AccessFilter.ALL, null, 10), "Check all of the grants");
+            assertEquals(grants.subList(0, 2), svc.getGrants(storage, viewer, AccessFilter.ALL, null, 2),
+                    "Check the first page");
+            assertEquals(grants.subList(2, 4), svc.getGrants(storage, viewer, AccessFilter.ALL,
+                        grants.get(1).identifier(), 2), "Check the second page");
+            assertEquals(List.of(), svc.getGrants(storage, viewer, AccessFilter.ALL, grants.get(4).identifier(), 2),
+                    "Check the end of the list");
+            assertEquals(5, svc.countGrants(storage, viewer, AccessFilter.ALL), "Check the number of grants");
+        }
+    }
+
+    @Test
+    default void testVisibleGrants() {
+        final Node storage = createResource(null);
+        final Node agent = newAgent();
+        final String client = "https://app.example/\"a\\b\"";
+        final AccessDocument open = createGrant(storage, permission(agent, storage, true));
+        final AccessDocument allowed = createGrant(storage, permission(agent, storage, "isAnyOf", client, "b"));
+        final AccessDocument excluded = createGrant(storage, permission(agent, storage, "isNoneOf", client, "b"));
+        final AccessDocument invalid = createGrant(storage, permission(agent, storage, "unknown", client));
+        final AccessDocument everyone = createGrant(storage, permission(FOAF.Agent.asNode(), storage, true));
+        final AccessDocument other = createGrant(storage, permission(newAgent(), storage, true));
+        // The client is checked with the permission of the agent, and not with another one
+        final AccessDocument mixed = createGrant(storage, permission(agent, storage, "eq", "c"),
+                permission(newAgent(), storage, true));
+        final List<AccessDocument> grants = List.of(open, allowed, excluded, invalid, everyone, other, mixed);
+
+        checkVisible(storage, null, grants, grants);
+        checkVisible(storage, new AccessViewer(agent, client), grants, List.of(open, allowed));
+        checkVisible(storage, new AccessViewer(agent, "c"), grants, List.of(open, excluded, mixed));
+        checkVisible(storage, new AccessViewer(agent, null), grants, List.of(open));
+        checkVisible(storage, new AccessViewer(newAgent(), client), grants, List.of());
+    }
+
+    @Test
+    default void testFilterGrants() {
+        final Node storage = createResource(null);
+        final Node container = createResource(storage);
+        final Node child = createResource(container);
+        final Node agent = newAgent();
+        final Node other = newAgent();
+        final AccessTarget single = new AccessTarget(container, false);
+        final AccessTarget collection = new AccessTarget(container, true);
+        final AccessTarget member = new AccessTarget(child, false);
+        final AccessDocument first = createGrant(storage, permission(agent, container, false));
+        final AccessDocument second = createGrant(storage, permission(other, container, true));
+        final AccessDocument third = createGrant(storage, new GrantPermission(agent, Set.of(single, member),
+                    new AccessPermission(Set.of(READ, MODIFY), List.of())));
+        // No single permission here has both the first agent and the collection
+        final AccessDocument fourth = createGrant(storage, permission(agent, child, false),
+                permission(other, container, true));
+
+        checkFilter(storage, new AccessFilter(agent, Set.of(), Set.of()), List.of(first, third, fourth));
+        checkFilter(storage, new AccessFilter(newAgent(), Set.of(), Set.of()), List.of());
+        checkFilter(storage, new AccessFilter(null, Set.of(single), Set.of()), List.of(first, third));
+        checkFilter(storage, new AccessFilter(null, Set.of(collection), Set.of()), List.of(second, fourth));
+        checkFilter(storage, new AccessFilter(null, Set.of(single, member), Set.of()), List.of(third));
+        checkFilter(storage, new AccessFilter(null, Set.of(new AccessTarget(newIdentifier(), false)), Set.of()),
+                List.of());
+        checkFilter(storage, new AccessFilter(agent, Set.of(collection), Set.of()), List.of());
+        checkFilter(storage, new AccessFilter(null, Set.of(), Set.of(READ)), List.of(first, second, third, fourth));
+        checkFilter(storage, new AccessFilter(null, Set.of(), Set.of(READ, MODIFY)), List.of(third));
+        checkFilter(storage, new AccessFilter(agent, Set.of(member), Set.of(READ)), List.of(third, fourth));
+
+        final AccessFilter filter = new AccessFilter(other, Set.of(), Set.of());
+        assertEquals(List.of(fourth), getAccessService().getGrants(storage, new AccessViewer(agent, null), filter,
+                    null, 10), "Check that a filter doesn't change what an agent can see");
+    }
+
+    private void checkVisible(final Node storage, final AccessViewer viewer, final List<AccessDocument> grants,
+            final List<AccessDocument> expected) {
+        final AccessService svc = getAccessService();
+        assertEquals(Set.copyOf(expected), Set.copyOf(svc.getGrants(storage, viewer, AccessFilter.ALL, null, 10)),
+                "Check the list for " + viewer);
+        assertEquals(expected.size(), svc.countGrants(storage, viewer, AccessFilter.ALL), "Check the number of grants");
+        for (final AccessDocument grant : grants) {
+            assertEquals(of(grant).filter(expected::contains), svc.getGrant(storage, grant.identifier(), viewer),
+                    "Check each grant for " + viewer);
+        }
+    }
+
+    private void checkFilter(final Node storage, final AccessFilter filter, final List<AccessDocument> expected) {
+        final AccessService svc = getAccessService();
+        assertEquals(Set.copyOf(expected), Set.copyOf(svc.getGrants(storage, null, filter, null, 10)),
+                "Check the grants for " + filter);
+        assertEquals(expected.size(), svc.countGrants(storage, null, filter), "Check the number of grants");
+    }
+
     /**
      * Create a document with content that is easy to change by accident.
      * @param storage the storage
@@ -217,8 +324,18 @@ public interface AccessServiceTests {
         return new GrantPermission(agent, Set.of(new AccessTarget(target, collection)), READ_ONLY);
     }
 
+    private static GrantPermission permission(final Node agent, final Node target, final String operator,
+            final String... clients) {
+        return new GrantPermission(agent, Set.of(new AccessTarget(target, true)), new AccessPermission(Set.of(READ),
+                    List.of(new AccessConstraint(AccessClients.CLIENT, operator, List.of(clients)))));
+    }
+
     private AccessDocument createGrant(final GrantPermission... permissions) {
-        final AccessDocument grant = document(ROOT);
+        return createGrant(ROOT, permissions);
+    }
+
+    private AccessDocument createGrant(final Node storage, final GrantPermission... permissions) {
+        final AccessDocument grant = document(storage);
         getAccessService().createGrant(grant, List.of(permissions));
         return grant;
     }

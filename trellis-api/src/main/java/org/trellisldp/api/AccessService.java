@@ -44,9 +44,32 @@ public interface AccessService {
      *
      * @param storage the identifier of the root container of the storage
      * @param identifier the identifier of the grant
-     * @return the grant, unless it does not exist in this storage or was revoked
+     * @param viewer the agent who reads the grant, or null for full access
+     * @return the grant, unless it does not exist in this storage, was revoked or is not visible to the viewer
      */
-    Optional<AccessDocument> getGrant(Node storage, UUID identifier);
+    Optional<AccessDocument> getGrant(Node storage, UUID identifier, AccessViewer viewer);
+
+    /**
+     * List access grants in the order of their identifiers.
+     *
+     * @param storage the identifier of the root container of the storage
+     * @param viewer the agent who reads the grants, or null for full access
+     * @param filter the filter
+     * @param after only include grants with identifiers after this one, or null to start from the beginning
+     * @param limit the maximum number of grants
+     * @return the grants that match the filter, were not revoked and are visible to the viewer
+     */
+    List<AccessDocument> getGrants(Node storage, AccessViewer viewer, AccessFilter filter, UUID after, int limit);
+
+    /**
+     * Count access grants.
+     *
+     * @param storage the identifier of the root container of the storage
+     * @param viewer the agent who reads the grants, or null for full access
+     * @param filter the filter
+     * @return the number of grants that {@link #getGrants} would return without a limit
+     */
+    long countGrants(Node storage, AccessViewer viewer, AccessFilter filter);
 
     /**
      * Revoke an access grant, so that its permissions no longer apply. The storage layer keeps the grant and the time
